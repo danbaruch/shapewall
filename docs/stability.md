@@ -1,12 +1,12 @@
 # Stability and versioning
 
 Shapewall follows [Semantic Versioning](https://semver.org/) from 1.0.0. This page says what that covers: what you can build on
-without it changing under you within a major version (2.x now), and what is marked experimental or internal and may change in a
+without it changing under you within a major version (1.x), and what is marked experimental or internal and may change in a
 minor release.
 
 ## The promise
 
-Within a major version (1.x before, 2.x now) we will not remove or rename, or change the meaning of:
+Within a major version we will not remove or rename, or change the meaning of:
 
 - the CLI commands and their flags, and the exit codes;
 - the keys of `shapewall.config.json`;
@@ -20,10 +20,10 @@ New commands, flags, config keys, JSON fields and event types can arrive in any 
 fields you do not know.
 
 Before something stable is removed, it is deprecated for at least one minor release: it keeps working and prints a one-line
-warning on stderr when it is used (`Warning: ... is deprecated and will be removed in Shapewall 3.0; ...`), and it is removed only
+warning on stderr when it is used (`Warning: ... is deprecated and will be removed in Shapewall 2.0; ...`), and it is removed only
 in the next major. Once removed, using it stops with a one-line error that names the replacement (`... was removed in Shapewall
-2.0; ...`). The [CLI reference](https://shapewall.com/docs/cli#deprecated-spellings) lists the spellings deprecated now and the
-ones 2.0 removed.
+1.2; ...`). The [CLI reference](https://shapewall.com/docs/cli#deprecated-spellings) lists the spellings deprecated now and the
+ones 1.2 removed.
 
 Shapewall supports the Node.js versions in active or maintenance LTS from 22.19 on. Dropping one is announced a minor release
 ahead.
@@ -36,16 +36,16 @@ The core of Shapewall:
   `variant`, `export`, `notify`, `github`, `ci`, `doctor`, `auth record`, `push`, `share`, `login --remote`, `agent connect`
   (except the link policy flags below), `agent status` (its human-readable output is not covered, see Internal), and `hosted`
   (its server flags, `backup` and `restore`);
-- the solo engine, stable from 2.0 (experimental in 1.5.0): `serve` runs it, with `--engine hosted`, `--port`, `--open`,
+- the solo engine, default from 1.2: `serve` runs it, with `--engine hosted`, `--port`, `--open`,
   `--print-owner-link`, `--read-only`, `--no-chat`, `--no-capture`, `--skip-git-check`, `--team [on|off]` and `--team-port`,
   and what the project-folder commands (`comments`, `watch`, `mcp`, `export`, `capture`, `push`, ...) do once the engine holds
-  the project ([the solo engine](hosted.md#the-solo-engine)). `serve --engine legacy` and `SHAPEWALL_ENGINE=legacy` (the 1.x
-  board server) are deprecated and go in 3.0;
-- the migration, stable from 2.0: `shapewall migrate` with `--dry-run`, `--board`, `--rollback` and `--json`, its JSON
+  the project ([the solo engine](hosted.md#the-solo-engine)). `serve --engine legacy` and `SHAPEWALL_ENGINE=legacy` (the legacy 1.x
+  board server) are deprecated and go in 2.0;
+- the migration, from 1.2: `shapewall migrate` with `--dry-run`, `--board`, `--rollback` and `--json`, its JSON
   output and exit codes, and where it puts the backup (`.shapewall/backup-1x-<time>/`)
-  ([upgrading from 1.x](upgrading.md));
-- the core config keys, including `commands`, `agent.browser.allow`, `agent.fixIn` and `agent.localSession` (1.4.0; its value
-  `"own"` was removed in 2.0), the comment item JSON, the MCP tools, `/api/v1` (except `/api/v1/agent/*`), `/mcp`, the webhook payload and
+  ([upgrading to 1.2](upgrading.md));
+- the core config keys, including `commands`, `agent.browser.allow`, `agent.fixIn` and `agent.localSession` (its value
+  `"own"` was removed in 1.2), the comment item JSON, the MCP tools, `/api/v1` (except `/api/v1/agent/*`), `/mcp`, the webhook payload and
   its signature, `events.jsonl`, the environment variables that are not listed as experimental below, the exit codes, and the
   `shapewall` bin name.
 

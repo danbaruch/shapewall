@@ -48,8 +48,8 @@ test('a flag the command does not take is an error with the closest real one', a
       (error) => error.code === 'removed' && pattern.test(error.message) && !/unknown option/.test(error.message),
       argv.join(' '),
     )
-  gone(['export', '--noindex', '--config', 'x.json'], /^export --noindex was removed in Shapewall 2\.0; use --no-index\.$/)
-  gone(['capture', '-y', '--only=home'], /^capture --yes was removed in Shapewall 2\.0; leave it out: capture never prompts\.$/)
+  gone(['export', '--noindex', '--config', 'x.json'], /^export --noindex was removed in Shapewall 1\.2; use --no-index\.$/)
+  gone(['capture', '-y', '--only=home'], /^capture --yes was removed in Shapewall 1\.2; leave it out: capture never prompts\.$/)
   gone(['checks', 'lighthouse', '--production', 'development'], /^checks lighthouse --production was removed.*use --build-mode/)
   gone(['--production', 'x', 'checks', 'lighthouse'], /--production was removed.*use --build-mode/)
   assert.equal(parseArgs(['export', '--no-index'], { strict: true }).flags['no-index'], true)

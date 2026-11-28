@@ -16,7 +16,7 @@ the same board on your tailnet, nothing copied. A 1.x project moves into the eng
 
 The rest of this section, and [Legacy local-board proxy access](#legacy-local-board-proxy-access) and
 [Your own other devices](#your-own-other-devices-local-mode) below, describe the 1.x board server: `serve --engine legacy`
-(or `SHAPEWALL_ENGINE=legacy`), deprecated in 2.0 and removed in 3.0. A flag only it has (`--host`, `--lan`, `--tailscale`,
+(or `SHAPEWALL_ENGINE=legacy`), deprecated in 1.2 and removed in 2.0. A flag only it has (`--host`, `--lan`, `--tailscale`,
 `--allowed-host`, `--tls-cert`, `--accounts`, ...) picks it, with a warning. It binds to 127.0.0.1 and has no login. Two
 protections are always on:
 
@@ -251,7 +251,7 @@ a large machine. Live HTML files are capped at 5 MB each; screenshots are usuall
 
 ## Your own other devices (local mode)
 
-This is the 1.x board server (deprecated, removed in 3.0): `--tailscale` and `--lan` run it. Local mode has one owner;
+This is the 1.x board server (deprecated, removed in 2.0): `--tailscale` and `--lan` run it. Local mode has one owner;
 optional `--accounts` adds that owner's local passkey gate. Use it for your own phone and computers. On the solo engine, the
 tailnet way in is [team mode](hosted.md#inviting-people-team-mode). Use `shapewall hosted` for other people and workspaces.
 
@@ -333,8 +333,8 @@ closes with Ctrl-C. Remote settings remain read-only; the account and device gat
 
 ### LAN pairing
 
-**Deprecated in 2.0.** `serve --lan` and the `shapewall devices` command still work through 2.x, each with a one-line warning,
-and go in 3.0. Reach the board from your other devices through the tailnet instead (`shapewall serve --team`).
+**Deprecated in 1.2.** `serve --lan` and the `shapewall devices` command still work through 1.x, each with a one-line warning,
+and go in 2.0. Reach the board from your other devices through the tailnet instead (`shapewall serve --team`).
 
 ```sh
 shapewall serve --lan

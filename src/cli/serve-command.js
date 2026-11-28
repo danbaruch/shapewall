@@ -45,17 +45,41 @@ export async function autoMigrate(config, out, { env = process.env, version = 'd
   }
   const ids = plan.boards.map((board) => board.id)
   const folder = path.basename(config.outputDir)
-  out(
-    `Shapewall 2 keeps the board in the solo engine (${folder}/.engine/). This is the first start here, so the 1.x board data of ${ids.join(', ')} (captures, comments, chat) moves there now.`,
-  )
-  out(
-    `A backup goes to ${folder}/backup-1x-<time>/ first. Undo it with shapewall migrate --rollback; shapewall serve --engine legacy runs the 1.x server instead (deprecated).`,
-  )
-  const code = await M.migrateCommand(config, {}, out, { env, version, fromServe: true, ...(now ? { now } : {}) })
-  if (code !== 0)
-    throw new AutoMigrateError(
-      'Did not start: the 1.x board data could not move to the solo engine (above). Nothing was changed. Fix what it lists and run shapewall serve again, or run the 1.x server with shapewall serve --engine legacy (deprecated).',
+  // A brand-new project where `init` + `capture` ran before the first `serve` has only initial captures (zero
+  // comments, chat, accounts or history): move them quietly into the solo engine without printing legacy 1.x migration
+  // instructions.
+  const freshCapturesOnly =
+    !plan.accounts &&
+    plan.boards.every(
+      (board) =>
+        board.counts &&
+        board.counts.comments === 0 &&
+        board.counts.threads === 0 &&
+        Array.isArray(board.move) &&
+        board.move.every((entry) => entry === 'captures'),
     )
+  const runOut = freshCapturesOnly ? () => {} : out
+  if (!freshCapturesOnly) {
+    out(
+      `Shapewall keeps the board in the solo engine (${folder}/.engine/). This is the first start here, so the earlier board data of ${ids.join(', ')} (captures, comments, chat) moves there now.`,
+    )
+    out(
+      `A backup goes to ${folder}/backup-1x-<time>/ first. Undo it with shapewall migrate --rollback; shapewall serve --engine legacy runs the legacy 1.x server instead (deprecated).`,
+    )
+  }
+  const captured = []
+  const code = await M.migrateCommand(config, {}, freshCapturesOnly ? (line) => captured.push(line) : runOut, {
+    env,
+    version,
+    fromServe: true,
+    ...(now ? { now } : {}),
+  })
+  if (code !== 0) {
+    if (freshCapturesOnly) for (const line of captured) out(line)
+    throw new AutoMigrateError(
+      'Did not start: the earlier board data could not move to the solo engine (above). Nothing was changed. Fix what it lists and run shapewall serve again, or run the legacy 1.x server with shapewall serve --engine legacy (deprecated).',
+    )
+  }
   return { migrated: true, boards: ids }
 }
 

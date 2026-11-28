@@ -9,7 +9,7 @@ let sink = (line) => console.error(line)
 const said = new Set()
 
 // The major that removes what is deprecated now.
-export const REMOVED_IN = '3.0'
+export const REMOVED_IN = '2.0'
 
 // Where the warnings go (the CLI's err); also forgets what was said, so each
 // run of the CLI (and each test) warns afresh.
@@ -19,8 +19,8 @@ export function setDeprecationSink(write) {
 }
 
 // `what` is the old spelling, `instead` what to do now; `removedIn` the
-// major that removes it (default REMOVED_IN, 3.0: what 2.x deprecates, such
-// as the 1.x board server).
+// major that removes it (default REMOVED_IN, 2.0: what 1.2 deprecates, such
+// as the legacy 1.x board server).
 export function deprecated(what, instead, { removedIn = REMOVED_IN } = {}) {
   const line = `Warning: ${what} is deprecated and will be removed in Shapewall ${removedIn}; ${instead}.`
   if (said.has(line)) return
@@ -28,10 +28,10 @@ export function deprecated(what, instead, { removedIn = REMOVED_IN } = {}) {
   sink(line)
 }
 
-// The line for something Shapewall 2.0 removed: `what` the old spelling,
+// The line for something Shapewall 1.2 removed: `what` the old spelling,
 // `instead` what to do now.
 export function removedLine(what, instead) {
-  return `${what} was removed in Shapewall 2.0; ${instead}.`
+  return `${what} was removed in Shapewall 1.2; ${instead}.`
 }
 
 // The error to throw for it (code "removed").

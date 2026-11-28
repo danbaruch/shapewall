@@ -1,16 +1,16 @@
-# Upgrading from 1.x to 2.0
+# Upgrading to Shapewall 1.2
 
-Shapewall 2.0 makes the solo engine the local board. `shapewall serve` now runs the same engine as the team server, for one
+Shapewall 1.2 makes the solo engine the local board. `shapewall serve` now runs the same engine as the team server, for one
 project and one owner, on this machine only, with its data in `.shapewall/.engine/`. You still start alone with
-`npx shapewall init && npx shapewall serve`, with no account to make, and invite people when you are ready
+`npx shapewall init && npx shapewall serve --open`, with no account to make, and invite people when you are ready
 (`shapewall serve --team`).
 
-The upgrade is one command, and it can be undone. Read this page before the first `shapewall serve` of 2.0 in a project you
-care about.
+The upgrade is one command, and it can be undone. Read this page before the first `shapewall serve` of 1.2 in a project you
+care about that was created on Shapewall 1.0 or 1.1.
 
 ## What happens on the first start
 
-The first `shapewall serve` of 2.x in a project that has 1.x board data in `.shapewall/`:
+The first `shapewall serve` of 1.2 in a project that has earlier 1.0/1.1 board data in `.shapewall/`:
 
 1. Says which boards move and where the backup goes.
 2. Runs `shapewall migrate`, which makes a full backup in `.shapewall/backup-1x-<time>/` (hard links where it can) and then
@@ -27,7 +27,7 @@ board the engine cannot take.
 
 ## What moves
 
-| 1.x data in `.shapewall/<board>/`                                   | In 2.0                                               |
+| Earlier data in `.shapewall/<board>/`                               | In 1.2                                               |
 | ------------------------------------------------------------------- | ---------------------------------------------------- |
 | Captures, versions, variants, environments, diffs, journeys, checks | Moved as files into `.shapewall/.engine/files/`      |
 | Comments, replies, reactions, comment images and drawings           | Rows in the engine's database, with their numbers    |
@@ -64,15 +64,15 @@ go too. Rollback is part of the Apache 2.0 core and never needs the engine.
 A moved board's 1.x folder keeps only a note (`comments.json` and `status.json` are folders, `chat` is a file), so nothing a
 1.x build writes lands beside the moved board. An older Shapewall cannot be changed to know that note. Started on a migrated
 project, Shapewall 1.1.0 starts and says it is serving the board, but the board API answers 500 ("Something went wrong")
-and `shapewall comments` fails with "Not a regular capture file." Nothing is lost either way: roll back with 2.x first.
+and `shapewall comments` fails with "Not a regular capture file." Nothing is lost either way: roll back with 1.2 first.
 
-## Staying on 1.x
+## Staying on 1.1
 
-- **Pin the old version.** Roll back with 2.x first (an older Shapewall cannot read a moved project), then run 1.x pinned:
-  `npx shapewall@1 serve`, or `npm install --save-dev shapewall@1` in the project.
-- **Run the 1.x board server on 2.x.** `shapewall serve --engine legacy`, or `SHAPEWALL_ENGINE=legacy` for a service or a
-  script, keeps the 1.x server and puts every command back on the 1.x files. It is deprecated: it stays through 2.x, prints a
-  warning, and goes in 3.0. A flag only the 1.x server has (`--host`, `--lan`, `--tailscale`, `--tls-cert`, `--tls-key`,
+- **Pin the old version.** Roll back with 1.2 first (an older Shapewall cannot read a moved project), then run 1.1 pinned:
+  `npx shapewall@1.1.0 serve`, or `npm install --save-dev shapewall@1.1.0` in the project.
+- **Run the 1.x board server on 1.2.** `shapewall serve --engine legacy`, or `SHAPEWALL_ENGINE=legacy` for a service or a
+  script, keeps the 1.x server and puts every command back on the 1.x files. It is deprecated: it stays through 1.x, prints a
+  warning, and goes in 2.0. A flag only the 1.x server has (`--host`, `--lan`, `--tailscale`, `--tls-cert`, `--tls-key`,
   `--allowed-host`, `--accounts`, `--accounts-origin`, `--agent-acp`, `--allow-remote-agent`, `--buzz-bridge`,
   `--trust-proxy` and the device flags) also picks it, with the same warning, so `serve --host 0.0.0.0` in a container
   keeps working. A board that already moved is refused by the 1.x server: roll back first.
@@ -117,15 +117,15 @@ and `shapewall comments` fails with "Not a regular capture file." Nothing is los
 ## Refused on the engine
 
 - **`shapewall share --remote`** refuses a board the engine holds. To bring people to it, use `shapewall serve --team`:
-  the same board on your tailnet, nothing copied. Moving an engine board to a team server is not in 2.0; to move a project
+  the same board on your tailnet, nothing copied. Moving an engine board to a team server is not in 1.2; to move a project
   there, roll it back and share the 1.x board.
 - **`comments delete`** is not on the engine yet; delete a comment on the board.
 - **Flags that reach beyond this machine** (`--host`, `--lan`, `--tailscale`, `--tls-cert`, `--accounts`, `--allowed-host`,
   ...) run the deprecated 1.x server instead (above). For other people use team mode, or a team server on your own domain.
 
-## Removed in 2.0
+## Removed in 1.2
 
-Each removed spelling stops with a one-line error that names its replacement (`... was removed in Shapewall 2.0; use ...`).
+Each removed spelling stops with a one-line error that names its replacement (`... was removed in Shapewall 1.2; use ...`).
 
 | Removed                                                         | Use instead                                                                            |
 | --------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -142,9 +142,9 @@ Each removed spelling stops with a one-line error that names its replacement (`.
 | Config `agent.localSession: "own"`                              | Leave it out: a local board's Claude Code session is always the restricted one         |
 | `SHAPEWALL_USERCONTENT_ORIGIN`                                  | `SHAPEWALL_HOSTED_USERCONTENT_ORIGIN` (a server with only the old name stops at start) |
 
-## Deprecated in 2.0, removed in 3.0
+## Deprecated in 1.2, removed in 2.0
 
-These still work through 2.x with a one-line warning on stderr:
+These still work through 1.x with a one-line warning on stderr:
 
 - `shapewall serve --engine legacy` and `SHAPEWALL_ENGINE=legacy` (the 1.x board server, above).
 - `serve --lan` and the `shapewall devices` command: use the tailnet instead.

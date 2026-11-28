@@ -37,7 +37,7 @@ says to rename it. `$schema` is allowed anywhere.
 | `setup`         | Action[] or object    | none                                | Single-board configs: actions run once per viewport, whose state the pages reuse. See [Setup](#setup-shared-state).                                                                                                                                                                                                                                         |
 | `liveHtml`      | boolean               | `true`                              | `false` captures screenshots only.                                                                                                                                                                                                                                                                                                                          |
 | `agentDocs`     | boolean               | not set                             | Not set: the first `serve` or `capture` creates `AGENTS.md` with the Shapewall section in a project that has neither `AGENTS.md` nor `CLAUDE.md`. `false` (written by `init --no-agent-docs` and `agent docs --remove`) or `true`: serve and capture leave the files alone. See [Your agent finds the board](agent-workflow.md#your-agent-finds-the-board). |
-| `keepVersions`  | 0-50                  | `5`                                 | Previous captures kept per page and viewport, for before/after. `0` keeps none. (The old `versions` key was removed in 2.0; use `keepVersions`.)                                                                                                                                                                                                            |
+| `keepVersions`  | 0-50                  | `5`                                 | Previous captures kept per page and viewport, for before/after. `0` keeps none. (The old `versions` key was removed in 1.2; use `keepVersions`.)                                                                                                                                                                                                            |
 | `boardUrl`      | http(s) URL           | the running `serve` address         | Where people open the board, for links in notifications and GitHub issues. Without it, links use a running `shapewall serve` for this config, else port 4600.                                                                                                                                                                                               |
 | `environments`  | Environment[]         | none                                | The same pages at other base URLs, for compare mode. 1 to 8 of them. See below.                                                                                                                                                                                                                                                                             |
 | `journeys`      | Journey[]             | none                                | Named page sequences, which may fork. See [Journeys and links](journeys.md).                                                                                                                                                                                                                                                                                |
@@ -483,9 +483,9 @@ What an agent's tools may reach (1.4.0, see [what an agent can do](agent-capabil
   checkout, never from the fix copy an agent writes in.
 - `fixIn`: `"copy"` (the default, every fix in a fix copy of its own) or `"checkout"`, which lets a local board's owner keep solo
   fixes in this checkout. Every other tier and every hosted path still uses a fix copy.
-- `localSession`: `"restricted"`, the only value since 2.0 (a local board's Claude Code session gets read and edit tools plus
+- `localSession`: `"restricted"`, the only value since 1.2 (a local board's Claude Code session gets read and edit tools plus
   Shapewall's own tools for commands, the sandboxed shell and the browser, and never its own shell or your `~/.claude` settings).
-  `"own"`, the 1.2.0 session with the agent's own full tool set, was removed in 2.0; leave the key out.
+  `"own"` was removed in 1.2; leave the key out.
 
 ```json
 { "agent": { "browser": { "allow": ["https://staging.example.com"] }, "fixIn": "copy" } }
@@ -524,7 +524,7 @@ Whether a command runs at once or waits for a card on the board depends on who w
 allows, not on this file: see [what each turn may do](agent-hardening.md#what-each-turn-may-do) and
 [commands through Shapewall](agent-hardening.md#commands-through-shapewall). The lines are always read from your checkout, never
 from the copy an agent edits. `starterAgent.testCommand` still
-works through 2.x with a deprecation warning (it goes in 3.0); `commands.test` wins when both are set. A change needs a restart of `serve`.
+works through 1.x with a deprecation warning (it goes in 2.0); `commands.test` wins when both are set. A change needs a restart of `serve`.
 
 ## Auth
 

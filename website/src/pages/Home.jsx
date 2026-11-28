@@ -472,7 +472,8 @@ function OpenSourceSection() {
       <Container className="grid gap-12 lg:grid-cols-2 lg:gap-16">
         <div>
           <SectionHead eyebrow="Licenses and self-hosting" title={<span id="open-source">Your screens stay on machines you control</span>}>
-            Captures, comments and journeys are files in your project, or on the team server you run. {LICENSE_SUMMARY}
+            Captures, comments and journeys stay in <code>.shapewall/</code> in your project, or on the team server you run.{' '}
+            {LICENSE_SUMMARY}
           </SectionHead>
           <dl className="mt-10 grid gap-6 sm:grid-cols-2">
             {[
@@ -516,7 +517,7 @@ function OpenSourceSection() {
               {'\n'}
               <span className="text-zinc-400"> ...</span>
               {'\n'}
-              <span className="text-wall-bright">$</span> npx shapewall serve
+              <span className="text-wall-bright">$</span> npx shapewall serve --open
               {'\n'}
               <span className="text-zinc-400">
                 Shapewall is serving 1 board at http://lumen-notes-k3x7q2mvw9a4bd.shapewall.localhost:4600 (the solo engine)

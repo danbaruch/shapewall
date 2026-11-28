@@ -95,9 +95,9 @@ export const SECTIONS = {
       --agent-acp "CMD"     chat with an agent CLI over ACP, e.g. "claude-agent-acp" (installed globally)
                             (also $SHAPEWALL_AGENT_ACP; never read from the config; https://shapewall.com/docs/chat)
       --allow-remote-agent  with --chat on a shared board, let an ACP agent run anyway (anyone reaching it acts as you)
-      --engine hosted       the default from 2.0: the hosted engine for this project, on this machine only: one
+      --engine hosted       the default: the hosted engine for this project, on this machine only: one
                             owner, signed in by a one-time page (--open), data in .shapewall/.engine/; the first
-                            start in a 1.x project runs shapewall migrate (backup first); takes --port, --open,
+                            start in an earlier 1.x project runs shapewall migrate (backup first); takes --port, --open,
                             --print-owner-link, --read-only, --no-chat, --no-capture, --skip-git-check
                             (start even when git cannot say whether it tracks .engine/); while it runs,
                             comments, watch and mcp in this folder go to it, and it runs this project's
@@ -108,8 +108,8 @@ export const SECTIONS = {
                             was left; each start prints who can reach it. While the engine runs it switches
                             there. Invite people in the console does the same
       --team-port N         with --team: the HTTPS port on your tailnet (default 443)
-      --engine legacy       the 1.x board server (deprecated, removed in 3.0; also $SHAPEWALL_ENGINE=legacy);
-                            --host, --lan, --tailscale, --accounts, --agent-acp and the other 1.x-only flags pick it too`,
+      --engine legacy       the legacy 1.x board server (deprecated, removed in 2.0; also $SHAPEWALL_ENGINE=legacy);
+                            --host, --lan, --tailscale, --accounts, --agent-acp and the other legacy flags pick it too`,
   devices: `  devices list              paired devices and pending requests for this project [--json]
                             (deprecated: invite people with serve's team mode on your tailnet instead)
   devices approve CODE      approve after matching the code on your device
@@ -342,7 +342,7 @@ export const SECTIONS = {
   migrate: `  migrate                   move this project's .shapewall/ into the solo engine (.shapewall/.engine/)
                             captures, comments, chat and the local account; a backup goes to
                             .shapewall/backup-1x-<time>/ first; the solo engine serves it after (the first
-                            serve of 2.x runs it; https://shapewall.com/docs/upgrading). Refuses while
+                            serve of 1.2 runs it; https://shapewall.com/docs/upgrading). Refuses while
                             serve (either engine), capture, watch or an agent runs
       --dry-run             counts, and every item that would not come along; writes nothing
       --board ID            only this board (default: every board)

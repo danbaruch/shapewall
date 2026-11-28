@@ -154,10 +154,9 @@ export function mountTokenApi({
   const soloOnly = (req, res, next) => (solo ? next() : fail(res, 404, 'not_found', 'Not on this server.'))
   // The solo engine only, and only this machine's command-line token (cli.token): never an agent's
   // (watch.token, agent.token, a connected agent) or a console token, and never on the team listener.
+  const isOwnerCli = (req) => Boolean(solo && req.token.id === machineTokenId(dataDir, 'cli') && !req.token.scopes.includes('claim'))
   const cliOnly = (req, res, next) =>
-    solo && req.token.id === machineTokenId(dataDir, 'cli') && !req.token.scopes.includes('claim')
-      ? next()
-      : fail(res, 403, 'owner_command_line', "Only the owner's own command line on this machine may use this route.")
+    isOwnerCli(req) ? next() : fail(res, 403, 'owner_command_line', "Only the owner's own command line on this machine may use this route.")
   // An imported comment's image comes in its own request: 5 MB as base64
   // and its envelope. Batches of comments keep 2 MB.
   v1.use('/boards/:bid/import/images', express.json({ limit: '7mb' }))
@@ -904,11 +903,13 @@ export function mountTokenApi({
         // the token whose claim was ended is late.
         if (!['queued', 'working'].includes(row.agent_status) && !(taking && onlyFrom))
           requireClaimNotEnded(req, ctx.board.id, row, { taking })
-        if (taking && !req.token.scopes.includes('claim')) throw new HttpError(403, 'missing_scope', 'Taking work needs the claim scope.')
+        const ownerCli = isOwnerCli(req)
+        if (taking && !ownerCli && !req.token.scopes.includes('claim'))
+          throw new HttpError(403, 'missing_scope', 'Taking work needs the claim scope.')
         // Only open comments are claimed (and counted against the budget).
         if (taking && row.status !== 'open') throw new HttpError(409, 'not_open', 'Only an open comment can be taken.')
         const agents = agentsFor(req.t)
-        if (taking && row.status === 'open' && (!onlyFrom || onlyFrom.includes(row.agent_status || null))) {
+        if (taking && !ownerCli && row.status === 'open' && (!onlyFrom || onlyFrom.includes(row.agent_status || null))) {
           // Checked again on the row this transaction reads: a comment sent
           // to another agent, or by someone outside this agent's audience,
           // is never taken.

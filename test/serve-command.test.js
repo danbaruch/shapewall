@@ -50,9 +50,9 @@ test('chooseEngine: the engine by default, legacy by flag, variable or a 1.x-onl
   assert.deepEqual(
     said.map(([what, , options]) => [what, options.removedIn]),
     [
-      ['serve --engine legacy', '3.0'],
-      [`${ENGINE_VAR}=legacy`, '3.0'],
-      ['serve --host (which only the 1.x board server takes)', '3.0'],
+      ['serve --engine legacy', '2.0'],
+      [`${ENGINE_VAR}=legacy`, '2.0'],
+      ['serve --host (which only the 1.x board server takes)', '2.0'],
     ],
   )
   // The engine asked for by name with a 1.x-only flag: the engine's own refusal (engineFlagProblem) says why.
@@ -80,18 +80,38 @@ test('autoMigrate: nothing to move in a new project; says what happens, then mig
     },
   })
   fs.mkdirSync(fresh.outputDir, { recursive: true })
-  assert.deepEqual(await autoMigrate(fresh, (line) => lines.push(line), { env: ENV, version: '2.0.0', migrate: fake(0) }), {
+  assert.deepEqual(await autoMigrate(fresh, (line) => lines.push(line), { env: ENV, version: '1.2.0', migrate: fake(0) }), {
     migrated: true,
     boards: ['site'],
   })
-  assert.match(lines[0], /first start here, so the 1\.x board data of site/)
+  assert.match(lines[0], /first start here, so the earlier board data of site/)
   assert.match(lines[1], /backup-1x-<time>.*migrate --rollback.*--engine legacy/)
   assert.equal(calls[0].fromServe, true)
-  assert.equal(calls[0].version, '2.0.0')
+  assert.equal(calls[0].version, '1.2.0')
   await assert.rejects(
     autoMigrate(fresh, () => {}, { env: ENV, migrate: fake(1) }),
     AutoMigrateError,
   )
+
+  // E2E-2: brand-new project with only initial captures (0 comments, 0 chat, no accounts) migrates quietly.
+  const quietLines = []
+  const quiet = await autoMigrate(fresh, (line) => quietLines.push(line), {
+    env: ENV,
+    version: '1.2.0',
+    migrate: {
+      pendingMigration: async () => ({
+        accounts: null,
+        problems: [],
+        boards: [{ id: 'site', counts: { comments: 0, threads: 0 }, move: ['captures'] }],
+      }),
+      migrateCommand: async (_c, _f, emit) => {
+        emit('verbose migration output that should stay quiet on fresh captures')
+        return 0
+      },
+    },
+  })
+  assert.deepEqual(quiet, { migrated: true, boards: ['site'] })
+  assert.deepEqual(quietLines, [], 'no noisy 1.x migration essay on a fresh capture-only project')
 })
 
 test('autoMigrate for real: a 1.x project moves once, with a backup; capture then writes into the engine folder', async () => {

@@ -3318,7 +3318,7 @@ Roll back migration 25 first.
 
 ### Migration 25 and rollback
 
-Migration 25 (2.0.0) adds one column, `comments.github`: a comment's GitHub links on the solo engine, the issue made from it and
+Migration 25 (1.2.0) adds one column, `comments.github`: a comment's GitHub links on the solo engine, the issue made from it and
 the pull requests linked to it, in the shape a local board keeps them (`{ "issue": ..., "pulls": [...] }`, see
 [GitHub](github.md)), or `NULL` for none. A check keeps it a JSON object. `shapewall github` writes it through two token API
 routes of the solo engine (`POST /api/v1/boards/:board/comments/:id/github/issue`, scope `reply`, and `.../github/pulls`, scope
@@ -3463,7 +3463,7 @@ token's project. Rotate/revoke tokens from the project's console.
 
 This moves a 1.x local board (the 1.x board server's files). A board the solo engine holds is refused: to bring people to it,
 turn on [team mode](#inviting-people-team-mode) (`shapewall serve --team`), the same board on your tailnet with nothing copied.
-Moving an engine board to a team server is not in 2.0; `shapewall migrate --rollback` puts the 1.x board back to share it.
+Moving an engine board to a team server is not in 1.2; `shapewall migrate --rollback` puts the 1.x board back to share it.
 
 Run `shapewall share --remote https://board.example.com` from the local project, or use **Profile > Share with your team...** through the
 host's private settings link. Sign in on the destination's `/device` page, choose or create a project, and explicitly select **Import local

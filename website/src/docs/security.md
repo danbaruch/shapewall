@@ -54,7 +54,7 @@ From 2.0, `shapewall serve` runs the [solo engine](/docs/hosted#the-solo-engine)
 - **Narrow inputs.** Stored selectors must match a small grammar (ids, test ids, ARIA labels, nth-of-type steps), so a comment can never
   hold an arbitrary CSS expression. Files are served only by allowlisted names.
 
-The deprecated 1.x board server (`shapewall serve --engine legacy`, removed in 3.0) has no login by default and relies on binding to
+The deprecated 1.x board server (`shapewall serve --engine legacy`, removed in 2.0) has no login by default and relies on binding to
 `127.0.0.1`, a `Host` header check (`127.0.0.1`, `localhost`, `[::1]` or `--allowed-host`, else 421), JSON-only writes (`POST` and
 `PATCH` require `Content-Type: application/json`, and `DELETE` requires a CORS preflight Shapewall never grants), and the same narrow
 input rules.

@@ -129,7 +129,7 @@ test('config: github takes a repo and URLs; secrets in the file are refused', ()
     () => normalizeConfig({ ...structuredClone(SAMPLE), github: { repo: 'acme/site', boardUrl: 'http://board.test/' } }),
     (error) =>
       error.problems.includes(
-        'github.boardUrl was removed in Shapewall 2.0; move it to the top-level "boardUrl" (or set SHAPEWALL_BOARD_URL).',
+        'github.boardUrl was removed in Shapewall 1.2; move it to the top-level "boardUrl" (or set SHAPEWALL_BOARD_URL).',
       ),
   )
   assert.throws(

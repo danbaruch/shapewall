@@ -33,7 +33,7 @@ never written to `.shapewall/`, never exported, never sent to the board, and err
 | Key               | What it does                                                                                                                                                                                                                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `github.repo`     | `owner/name`. Also `$SHAPEWALL_GITHUB_REPO`, which wins over the config.                                                                                                                                                                                                                          |
-| `github.boardUrl` | Removed in 2.0 (the config refuses it): set the top-level `boardUrl`, which is where people open the board, for the link back from an issue and the screenshot link. Without it: a running `shapewall serve` for this config, else `http://127.0.0.1:4600/`; `$SHAPEWALL_BOARD_URL` overrides it. |
+| `github.boardUrl` | Removed in 1.2 (the config refuses it): set the top-level `boardUrl`, which is where people open the board, for the link back from an issue and the screenshot link. Without it: a running `shapewall serve` for this config, else `http://127.0.0.1:4600/`; `$SHAPEWALL_BOARD_URL` overrides it. |
 | `github.labels`   | Labels put on new issues (up to 10). They should exist in the repo.                                                                                                                                                                                                                               |
 | `github.board`    | The board that bare `shapewall:<id>` markers mean (default: the first board).                                                                                                                                                                                                                     |
 | `github.apiUrl`   | GitHub Enterprise Server: `https://HOST/api/v3`. Your token is only sent there once `$SHAPEWALL_GITHUB_API_URL` is set to the same URL in your environment, so a cloned config cannot redirect it. Must be https (plain http only on 127.0.0.1 or localhost).                                     |
@@ -81,7 +81,7 @@ pull requests per run). Run it by hand, after a merge in CI, or on whatever sche
 
 ## On the solo engine
 
-Once the solo engine holds the project (2.0.0: `shapewall serve`, or `shapewall migrate`), `issue`, `link` and `sync` work on its
+Once the solo engine holds the project (1.2.0: `shapewall serve`, or `shapewall migrate`), `issue`, `link` and `sync` work on its
 comments, whether `serve` runs or not (with none running, the command starts the engine for itself and stops it at the end). The
 command still asks GitHub itself, with the token from this machine's environment; the engine never sees that token, it only keeps
 the issue and pull request links (through its token API) and resolves a comment once when its pull request merges. The sync state is
