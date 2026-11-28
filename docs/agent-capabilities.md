@@ -87,7 +87,7 @@ Two rules sit on top of the table:
 | `watch --exec`                       | `SHAPEWALL_CAPABILITIES_FILE`, a `0600` JSON file with the comment's capabilities. Not enforced: your command's own sandbox is the boundary ([agent workflow](agent-workflow.md#shapewall-watch-the-loop-closes-by-itself)) |
 | The starter agent                    | Team or open from the trigger gate; named commands and the browser inside its container ([starter agent](starter-agent.md))                                                                                                 |
 
-`agent.localSession: "own"` (a local board's 1.2.0 Claude Code session, with its own full tool set) was removed in 2.0: the config
+`agent.localSession: "own"` (a local board's earlier Claude Code session, with its own full tool set) was removed in 1.2: the config
 refuses it with a one-line error. Leave the key out.
 
 ## A local board and a connected agent

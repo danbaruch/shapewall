@@ -286,10 +286,10 @@ export const DOC_GROUPS = [
         path: '/docs/upgrading',
         file: 'upgrading',
         repo: 'upgrading',
-        nav: 'Upgrading from 1.x',
-        title: 'Upgrading from Shapewall 1.x to 2.0 | Shapewall',
+        nav: 'Upgrading to 1.2',
+        title: 'Upgrading to Shapewall 1.2 | Shapewall',
         description:
-          'What the first 2.0 start moves into the solo engine, where the backup goes, how to roll back or stay on 1.x, and what was removed.',
+          'What the first 1.2 start moves into the solo engine, where the backup goes, how to roll back or use the legacy server, and what changed.',
         og: 'docs-self-hosting',
       },
       {

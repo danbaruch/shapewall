@@ -438,3 +438,46 @@ test('F11, F13d & F15: SHAPEWALL_REMOTE does not break export, SHAPEWALL_NO_ENGI
     else process.env.SHAPEWALL_NO_ENGINE = savedNoEngine
   }
 })
+
+test('E2E-1: solo owner CLI and MCP can set comment status working/done/clear without missing_scope', async (t) => {
+  const { serveEngine } = await import('../src/hosted/solo/serve.js')
+  const { startHosted } = await import('../src/hosted/server.js')
+  const { config, file } = await migratedProject('everywhere-owner-status')
+  const handle = await serveEngine({ engine: 'hosted', config: file, port: 0, 'no-chat': true }, () => {}, {
+    env: ENV,
+    start: (options) => startHosted({ ...options, exitOnStop: false, handleSignals: false }),
+  })
+  t.after(() => handle.stop())
+
+  // CLI comments status working -> done -> clear works with solo cli.token.
+  const working = await cli(['comments', 'status', '1', 'working', '--config', file, '--json'])
+  assert.equal(working.code, 0, working.err)
+  assert.equal(JSON.parse(working.out).comment.agentStatus, 'working')
+
+  const done = await cli(['comments', 'status', '1', 'done', '--config', file, '--json'])
+  assert.equal(done.code, 0, done.err)
+  assert.equal(JSON.parse(done.out).comment.agentStatus, 'done')
+
+  const cleared = await cli(['comments', 'status', '1', 'clear', '--config', file, '--json'])
+  assert.equal(cleared.code, 0, cleared.err)
+  assert.equal(JSON.parse(cleared.out).comment.agentStatus, null)
+
+  // MCP set_comment_status("working") -> "done" works against the live solo engine.
+  const client = new Client({ name: 'everywhere-status-mcp', version: '1.0.0' })
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [CLI, 'mcp', '--config', file],
+      cwd: config.dir,
+      env: { ...process.env, ...ENV },
+      stderr: 'pipe',
+    }),
+  )
+  t.after(() => client.close())
+  const mcpWorking = await client.callTool({ name: 'set_comment_status', arguments: { id: 1, agentStatus: 'working' } })
+  assert.ok(!mcpWorking.isError, mcpWorking.content?.[0]?.text)
+  assert.equal(JSON.parse(mcpWorking.content[0].text).agentStatus, 'working')
+  const mcpDone = await client.callTool({ name: 'set_comment_status', arguments: { id: 1, agentStatus: 'done' } })
+  assert.ok(!mcpDone.isError, mcpDone.content?.[0]?.text)
+  assert.equal(JSON.parse(mcpDone.content[0].text).agentStatus, 'done')
+})

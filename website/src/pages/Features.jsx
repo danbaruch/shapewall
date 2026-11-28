@@ -154,7 +154,7 @@ const SECTIONS = [
     group: 'Steer your agents',
     nav: 'Agent setup',
     title: 'Your agent finds the board on its own',
-    text: 'shapewall init adds a short Shapewall section to your project\u2019s AGENTS.md, so any agent that opens the project knows the board is there and how to read it. One more command registers the MCP server with Claude Code and Codex, or install the plugin for the same server plus skills.',
+    text: 'shapewall init adds a short Shapewall section to your project\u2019s AGENTS.md, so any agent that opens the project knows the board is there and how to read it. One more command registers the MCP server with Claude Code and Codex (or point any MCP client at shapewall mcp), or install the plugin for the same server plus skills.',
     points: [
       'A marked section in AGENTS.md (and a one-line CLAUDE.md that imports it); a file you already have is never edited unless you ask',
       'shapewall agent setup shows the change, asks first, backs up each file and undoes cleanly with --remove',
@@ -335,7 +335,7 @@ const SECTIONS = [
     nav: 'Teams',
     badge: 'Beta',
     title: 'Start alone, invite when ready',
-    text: 'Your board starts as yours alone, on your machine. shapewall serve --team (or Invite people) puts the same board on your tailnet for the people you invite, with nothing copied. For a wall that stays on, host the team server and everyone steers from it. People sign in with a passkey, or, on your tailnet, with just their tailnet login. Each workspace has owners, admins, members and viewers. Admins invite people, hand out expiring share links, issue API tokens for agents and read an audit log of who changed what. A Usage page charts every agent turn with the tokens and cost each agent reported, and Activity shows who signed in, changed a setting or approved what. The live demo has the roles, the links and both pages, with made-up numbers: switch who you are with View as.',
+    text: 'Your board starts as yours alone on your machine. Run shapewall serve --team (or click Invite people) to put the same board on your tailnet with tailnet sign-in and nothing copied, or host shapewall hosted for an always-on team server with passkey accounts. Roles, expiring invites, share links, Usage and Activity are all in the live demo: switch who you are with View as.',
     points: [
       'One command from solo to a few people: the same data, you stay the owner, and shapewall serve --team off takes it back',
       'Four workspace roles (owner, admin, member, viewer), checked on every request',

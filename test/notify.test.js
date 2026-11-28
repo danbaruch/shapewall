@@ -158,7 +158,7 @@ test('config: channels, defaults, people and env-only channels; secrets only by 
     () => normalizeConfig({ ...structuredClone(SAMPLE), notifications: { boardUrl: 'https://x.example.com/' } }),
     (error) =>
       error.problems.includes(
-        'notifications.boardUrl was removed in Shapewall 2.0; move it to the top-level "boardUrl" (or set SHAPEWALL_BOARD_URL).',
+        'notifications.boardUrl was removed in Shapewall 1.2; move it to the top-level "boardUrl" (or set SHAPEWALL_BOARD_URL).',
       ),
   )
   assert.equal(config.notifications.retries, 2)

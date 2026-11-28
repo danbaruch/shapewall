@@ -54,11 +54,11 @@ test('audit was removed in 2.0: it names checks lighthouse, also with --help; ch
   ]) {
     const gone = await run(argv)
     assert.equal(gone.error?.code, 'removed', argv.join(' '))
-    assert.equal(gone.error.message, 'audit was removed in Shapewall 2.0; use checks lighthouse.')
+    assert.equal(gone.error.message, 'audit was removed in Shapewall 1.2; use checks lighthouse.')
   }
   // The board argument (audit BOARD) went too.
   const board = await run(['checks', 'lighthouse', 'site', '--config', file])
-  assert.match(board.error.message, /^the board argument \("checks lighthouse BOARD"\) was removed in Shapewall 2\.0; use --board BOARD\.$/)
+  assert.match(board.error.message, /^the board argument \("checks lighthouse BOARD"\) was removed in Shapewall 1\.2; use --board BOARD\.$/)
   setDeprecationSink(() => {})
 })
 
@@ -66,7 +66,7 @@ test('agent sandbox run|watch|doctor|build-image; the old bare spellings were re
   for (const action of ['run', 'watch', 'doctor', 'build-image']) {
     const old = await run(['agent', action])
     assert.equal(old.error?.code, 'removed', action)
-    assert.equal(old.error.message, `agent ${action} was removed in Shapewall 2.0; use agent sandbox ${action}.`)
+    assert.equal(old.error.message, `agent ${action} was removed in Shapewall 1.2; use agent sandbox ${action}.`)
   }
   const now = await run(['agent', 'sandbox', 'build-image', '--runtime', 'nope'])
   assert.equal(now.err, '')
@@ -115,7 +115,7 @@ test('keepVersions is the config key; versions was removed in 2.0: the config re
   for (const raw of [{ versions: 3 }, { versions: 3, keepVersions: 1 }])
     assert.throws(
       () => normalizeConfig({ ...structuredClone(SAMPLE), ...raw }, { dir, file }),
-      (error) => error.problems.includes('the config key "versions" was removed in Shapewall 2.0; rename it to "keepVersions".'),
+      (error) => error.problems.includes('the config key "versions" was removed in Shapewall 1.2; rename it to "keepVersions".'),
     )
   assert.throws(
     () => normalizeConfig({ ...structuredClone(SAMPLE), keepVersions: 99 }, { dir, file }),
@@ -194,7 +194,7 @@ test('checks takes the Lighthouse flags only for checks lighthouse, and its own 
   assert.equal(strict(['checks', '--samples', '2', 'lighthouse']).flags.samples, '2')
   assert.throws(
     () => strict(['checks', 'lighthouse', '--production', 'x']),
-    /checks lighthouse --production was removed in Shapewall 2\.0; use --build-mode/,
+    /checks lighthouse --production was removed in Shapewall 1\.2; use --build-mode/,
   )
   setDeprecationSink(() => {})
 })

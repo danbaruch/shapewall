@@ -28,11 +28,11 @@ No. Captures use Chromium, and thumbnails depend on a Chromium DevTools call. Us
 
 ## Where is my data?
 
-In `outputDir` (default `.shapewall/`), in your project. From 2.0 the board's engine keeps its data in `.shapewall/.engine/`:
+In `outputDir` (default `.shapewall/`), in your project. From 1.2 the board's solo engine keeps its data in `.shapewall/.engine/`:
 comments, replies, chat and your owner account in a SQLite file (`shapewall.db`), and the captures as files (PNGs, HTML snapshots,
 `manifest.json`, earlier captures, other environments, diffs, journeys and checks) under `files/`. The folder is private and
-ignored by git. A 1.x project's files (`comments.json` and the rest in `.shapewall/<board>/`) move there on the first 2.0 start,
-after a backup in `.shapewall/backup-1x-<time>/` ([upgrading from 1.x](/docs/upgrading)). A [self-hosted team server](/docs/hosted) keeps SQLite account/workspace data and uploaded files in its
+ignored by git. An earlier 1.0/1.1 project's files (`comments.json` and the rest in `.shapewall/<board>/`) move there on the first 1.2 start,
+after a backup in `.shapewall/backup-1x-<time>/` ([upgrading to 1.2](/docs/upgrading)). A [self-hosted team server](/docs/hosted) keeps SQLite account/workspace data and uploaded files in its
 configured data directory; follow its operator backup procedure.
 
 ## Does Shapewall send anything anywhere?

@@ -34,32 +34,32 @@ const project = (name) => {
 }
 
 test('the removed and deprecated lines: one sentence each, with the replacement', () => {
-  assert.equal(REMOVED_IN, '3.0')
+  assert.equal(REMOVED_IN, '2.0')
   const error = removed('variant rm', 'use variant remove')
   assert.equal(error.code, 'removed')
-  assert.equal(error.message, 'variant rm was removed in Shapewall 2.0; use variant remove.')
+  assert.equal(error.message, 'variant rm was removed in Shapewall 1.2; use variant remove.')
   const lines = []
   setDeprecationSink((line) => lines.push(line))
   deprecated('serve --lan', 'use --tailscale')
   deprecated('serve --lan', 'use --tailscale')
-  assert.deepEqual(lines, ['Warning: serve --lan is deprecated and will be removed in Shapewall 3.0; use --tailscale.'])
+  assert.deepEqual(lines, ['Warning: serve --lan is deprecated and will be removed in Shapewall 2.0; use --tailscale.'])
   setDeprecationSink(() => {})
 })
 
 test('removed CLI spellings stop with the replacement, before anything runs', async () => {
   const file = project('r7-cli')
   const cases = [
-    [['hosted', '--setup'], 'hosted --setup was removed in Shapewall 2.0; use hosted setup.'],
-    [['variant', 'rm', 'v1', '--config', file], 'variant rm was removed in Shapewall 2.0; use variant remove.'],
-    [['export', '--noindex', '--config', file], 'export --noindex was removed in Shapewall 2.0; use --no-index.'],
-    [['capture', '--yes', '--config', file], 'capture --yes was removed in Shapewall 2.0; leave it out: capture never prompts.'],
-    [['capture', '-y', '--config', file], 'capture --yes was removed in Shapewall 2.0; leave it out: capture never prompts.'],
-    [['audit', '--config', file], 'audit was removed in Shapewall 2.0; use checks lighthouse.'],
+    [['hosted', '--setup'], 'hosted --setup was removed in Shapewall 1.2; use hosted setup.'],
+    [['variant', 'rm', 'v1', '--config', file], 'variant rm was removed in Shapewall 1.2; use variant remove.'],
+    [['export', '--noindex', '--config', file], 'export --noindex was removed in Shapewall 1.2; use --no-index.'],
+    [['capture', '--yes', '--config', file], 'capture --yes was removed in Shapewall 1.2; leave it out: capture never prompts.'],
+    [['capture', '-y', '--config', file], 'capture --yes was removed in Shapewall 1.2; leave it out: capture never prompts.'],
+    [['audit', '--config', file], 'audit was removed in Shapewall 1.2; use checks lighthouse.'],
     [
       ['checks', 'lighthouse', '--production', 'development', '--config', file],
-      'checks lighthouse --production was removed in Shapewall 2.0; use --build-mode.',
+      'checks lighthouse --production was removed in Shapewall 1.2; use --build-mode.',
     ],
-    [['agent', 'doctor'], 'agent doctor was removed in Shapewall 2.0; use agent sandbox doctor.'],
+    [['agent', 'doctor'], 'agent doctor was removed in Shapewall 1.2; use agent sandbox doctor.'],
   ]
   for (const [argv, message] of cases) {
     const result = await run(argv)
@@ -72,8 +72,8 @@ test('removed CLI spellings stop with the replacement, before anything runs', as
 
 test('removed config keys: the config names each one and its replacement', async () => {
   const cases = [
-    [{ versions: 3 }, 'the config key "versions" was removed in Shapewall 2.0; rename it to "keepVersions".'],
-    [{ agent: { localSession: 'own' } }, /^agent\.localSession "own" was removed in Shapewall 2\.0; leave it out/],
+    [{ versions: 3 }, 'the config key "versions" was removed in Shapewall 1.2; rename it to "keepVersions".'],
+    [{ agent: { localSession: 'own' } }, /^agent\.localSession "own" was removed in Shapewall 1\.2; leave it out/],
   ]
   for (const [extra, expected] of cases) {
     const dir = tempDir('r7-config')
@@ -92,7 +92,7 @@ test('SHAPEWALL_USERCONTENT_ORIGIN alone stops the hosted server with the new na
     () => usercontentOriginFromEnv({ SHAPEWALL_USERCONTENT_ORIGIN: 'https://u.example.com' }),
     (error) =>
       error.code === 'removed' &&
-      error.message === 'SHAPEWALL_USERCONTENT_ORIGIN was removed in Shapewall 2.0; rename it to SHAPEWALL_HOSTED_USERCONTENT_ORIGIN.',
+      error.message === 'SHAPEWALL_USERCONTENT_ORIGIN was removed in Shapewall 1.2; rename it to SHAPEWALL_HOSTED_USERCONTENT_ORIGIN.',
   )
   assert.equal(
     usercontentOriginFromEnv({ SHAPEWALL_HOSTED_USERCONTENT_ORIGIN: 'https://new.example.com', SHAPEWALL_USERCONTENT_ORIGIN: 'x' }),
@@ -101,7 +101,7 @@ test('SHAPEWALL_USERCONTENT_ORIGIN alone stops the hosted server with the new na
   assert.equal(usercontentOriginFromEnv({}), null)
 })
 
-test('kept through 2.x with a warning: serve --lan, serve --accounts (and SHAPEWALL_ACCOUNTS=1), devices', () => {
+test('kept through 1.x with a warning: serve --lan, serve --accounts (and SHAPEWALL_ACCOUNTS=1), devices', () => {
   const lines = []
   setDeprecationSink((line) => lines.push(line))
   warnServeDeprecations({}, {})
@@ -112,8 +112,8 @@ test('kept through 2.x with a warning: serve --lan, serve --accounts (and SHAPEW
   warnServeDeprecations({}, { SHAPEWALL_ACCOUNTS: '1' })
   warnDevicesDeprecated()
   assert.equal(lines.length, 4, lines.join('\n'))
-  assert.match(lines[0], /^Warning: serve --lan is deprecated and will be removed in Shapewall 3\.0; .*shapewall serve --team\.$/)
-  assert.match(lines[1], /^Warning: serve --accounts is deprecated and will be removed in Shapewall 3\.0; leave it out/)
+  assert.match(lines[0], /^Warning: serve --lan is deprecated and will be removed in Shapewall 2\.0; .*shapewall serve --team\.$/)
+  assert.match(lines[1], /^Warning: serve --accounts is deprecated and will be removed in Shapewall 2\.0; leave it out/)
   assert.match(lines[2], /^Warning: SHAPEWALL_ACCOUNTS=1 is deprecated/)
   assert.match(lines[3], /^Warning: the devices command is deprecated.*serve --team/)
   setDeprecationSink(() => {})
@@ -125,7 +125,7 @@ test('serve and devices go through the warnings (the CLI wiring)', () => {
   assert.match(source, /devices: \(\{ positional, flags, out \}\) => \{\n {4}warnDevicesDeprecated\(\)/)
 })
 
-test('starterAgent.testCommand still works through 2.x, with a warning to set commands.test', () => {
+test('starterAgent.testCommand still works through 1.x, with a warning to set commands.test', () => {
   const lines = []
   setDeprecationSink((line) => lines.push(line))
   const problems = []
@@ -133,7 +133,7 @@ test('starterAgent.testCommand still works through 2.x, with a warning to set co
   assert.deepEqual(problems, [])
   assert.deepEqual(settings.testCommand, ['npm', 'test'])
   assert.equal(lines.length, 1)
-  assert.match(lines[0], /^Warning: starterAgent\.testCommand is deprecated and will be removed in Shapewall 3\.0; set "commands"/)
+  assert.match(lines[0], /^Warning: starterAgent\.testCommand is deprecated and will be removed in Shapewall 2\.0; set "commands"/)
   validateStarterAgent({ trusted: ['robin'] }, [])
   assert.equal(lines.length, 1)
   setDeprecationSink(() => {})

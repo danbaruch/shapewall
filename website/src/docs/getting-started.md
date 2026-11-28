@@ -209,9 +209,11 @@ several repositories, serve one project per checkout and switch between them in 
 2. Pin a comment to the element that should change, on the desktop or phone frame where you see the problem.
 3. Open the board as its owner: the tab `serve --open` opened (`shapewall serve --open` again, while it runs, opens a fresh
    one-time sign-in; `--print-owner-link` prints it instead).
-4. Connect your agent: click **Connect** next to the agent CLI the board found, or set up an endpoint in Settings.
+4. Connect your agent: if Claude Code (`claude-agent-acp`) is installed on your machine, `shapewall serve` connects it to the board
+   automatically (shown in the **Agents** panel). To connect an agent manually or with edit approvals enabled, run
+   `SHAPEWALL_REMOTE=<your board origin> shapewall agent connect --approvals owner` (printed on the `serve` startup line).
 5. Press **Fix with** on the comment and review each edit card. On the solo engine, the board's own agent runs as a restricted
-   connected agent (`shapewall agent connect --as local`): read and answer by default, and with Work on a branch on, each file edit
+   connected agent (`shapewall agent connect --as local`): read and answer by default, and with approvals enabled, each file edit
    is proposed on a new branch and shown as a diff card with **Allow** and **Deny** before Shapewall applies it (its own shell stays
    off; named commands and the sandboxed shell run through Shapewall). The board recaptures the pages it changed.
 6. Check before and after in the comment's thread, then resolve it. If the agent's sign-in or model fails, the turn says so and waits.
@@ -238,9 +240,9 @@ invite people when you are ready:
 at the bottom of the board opens **About & Updates**. Updates are manual: see [manual updates](/docs/updates).
 
 The board has one owner account, yours, made on the first start with your name (`SHAPEWALL_USER_NAME`, else `git config user.name`):
-there is nothing to sign up for and no passkey to set up. Coming from 1.x? The first `shapewall serve` of 2.0 moves the project's
-board into the engine, with a backup and a rollback, and a `serve --accounts` owner comes along with their passkeys: see
-[upgrading from 1.x](/docs/upgrading).
+there is nothing to sign up for and no passkey to set up. Upgrading from 1.0 or 1.1? The first `shapewall serve` of 1.2 moves the project's
+board into the solo engine, with a backup and a rollback, and a `serve --accounts` owner comes along with their passkeys: see
+[upgrading to 1.2](/docs/upgrading).
 
 ## Other ways to install
 

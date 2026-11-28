@@ -225,7 +225,7 @@ test('agent.localSession: "restricted" only; "own" was removed in 2.0 and the co
   const own = []
   validateAgent({ localSession: 'own' }, own)
   assert.equal(own.length, 1)
-  assert.match(own[0], /^agent\.localSession "own" was removed in Shapewall 2\.0; leave it out/)
+  assert.match(own[0], /^agent\.localSession "own" was removed in Shapewall 1\.2; leave it out/)
   const bad = []
   validateAgent({ localSession: 'yolo' }, bad)
   assert.ok(bad.some((line) => line.includes('agent.localSession')))

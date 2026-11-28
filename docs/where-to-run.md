@@ -64,7 +64,7 @@ server. Once the engine holds the project (after the move, or in a project whose
   token, and records the issue and pull request links through the engine's token API. `migrate` carries a 1.x board's links
   over. The webhook is the 1.x server's only (`sync` does the same by polling).
 - `share --remote` refuses an engine board. To bring people to it, run `shapewall serve --team`: the same board on your tailnet,
-  nothing copied. Moving an engine board to a team server is not in 2.0.
+  nothing copied. Moving an engine board to a team server is not in 1.2.
 - `comments add --selector` and `comments selectors` read the engine's latest captures.
 
 `SHAPEWALL_ENGINE=legacy` puts every command back on the 1.x files (deprecated).
@@ -73,7 +73,7 @@ The stable surfaces keep their 1.x shapes on the engine: the comment JSON of `co
 tools and their arguments (the `author` of `reply_to_comment` and `add_comment`, and `comments reply --author`, label the agent's
 text, which stays marked as an agent's), and the lines of `.shapewall/events.jsonl`.
 
-**The 1.x board server** stays through 2.x as a deprecated escape hatch, removed in 3.0: `shapewall serve --engine legacy`, or
+**The 1.x board server** stays through 1.x as a deprecated escape hatch, removed in 2.0: `shapewall serve --engine legacy`, or
 `SHAPEWALL_ENGINE=legacy` for a service or a script. A flag only the 1.x server has (`--host`, `--lan`, `--tailscale`, `--tls-cert`,
 `--accounts`, `--agent-acp`, `--allowed-host`, `--buzz-bridge` and the device flags) also runs it, with the same warning, so
 `serve --host 0.0.0.0` in a container keeps working. With `SHAPEWALL_ENGINE=legacy`, `capture` writes the 1.x board folders again.
@@ -97,7 +97,7 @@ data in `.shapewall/.engine/`. The board is the hosted board, and the work that 
 engine itself: "Capture now", page checks, journeys made on the board, environments and compare, batch fixes and installation
 updates. The project's agent runs as a connected agent (`shapewall agent connect --as local`) on the same link a team server's
 agents use, so the chat, Fix with and Send to agent go through one protocol whether the board is on your machine or a server. While
-it runs, `shapewall comments`, `watch` and `mcp` in the project folder go to it. It has been the default since 2.0 (opt-in in 1.5.0).
+it runs, `shapewall comments`, `watch` and `mcp` in the project folder go to it. It is the default in 1.2.
 
 `shapewall migrate` moves an existing project's `.shapewall/` (captures, versions, environments, journeys,
 comments, chat threads, a `serve --accounts` owner) into the engine, after a hard-link backup; `shapewall migrate --rollback` puts

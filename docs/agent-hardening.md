@@ -142,7 +142,7 @@ command to run, and cannot send your key to a host you did not confirm; a config
 
 > **Warning: an ACP agent other than Claude Code brings its own tools and extensions, and Shapewall does not sandbox them.**
 > Claude Code on a local board always gets the restricted session (read and edit tools plus Shapewall's own tools, no shell of its own,
-> no settings files, no MCP servers of its own; `agent.localSession: "own"` was removed in 2.0). Codex, goose and Gemini CLI
+> no settings files, no MCP servers of its own; `agent.localSession: "own"` was removed in 1.2). Codex, goose and Gemini CLI
 > come with a shell, file edits and whatever their own config loads: MCP servers, goose extensions such as browser control. The
 > approval cards below cover only what the agent asks Shapewall to do. Use restricted profiles:
 >

@@ -154,9 +154,9 @@ http://127.0.0.1:4600/?board=site&c=12&filter=all&vp=phone
 
 ## shapewall serve
 
-From 2.0, `shapewall serve` runs the solo engine ([below](#shapewall-serve-engine-hosted)): start alone on this machine, and
-invite people when you are ready with `serve --team`. Coming from 1.x, read [upgrading from 1.x](/docs/upgrading). The rest of
-this section is the 1.x board server, `shapewall serve --engine legacy` (deprecated, removed in 3.0), which any flag only it
+From 1.2, `shapewall serve` runs the solo engine ([below](#shapewall-serve-engine-hosted)): start alone on this machine, and
+invite people when you are ready with `serve --team`. Coming from 1.1, read [upgrading from 1.x](/docs/upgrading). The rest of
+this section is the 1.x board server, `shapewall serve --engine legacy` (deprecated, removed in 2.0), which any flag only it
 takes also runs:
 
 ```text
@@ -201,9 +201,9 @@ host-only agent settings on this computer ([local accounts](/docs/local-accounts
 
 ### shapewall serve --engine hosted
 
-From 2.0 this is what `shapewall serve` runs by default; the first start in a project with 1.x board data runs
+From 1.2 this is what `shapewall serve` runs by default; the first start in a project with 1.x board data runs
 `shapewall migrate` first, with a backup ([upgrading a 1.x project](/docs/where-to-run#upgrading-a-1x-project)).
-`shapewall serve --engine legacy` (or `SHAPEWALL_ENGINE=legacy`) runs the 1.x board server, deprecated and removed in 3.0, and
+`shapewall serve --engine legacy` (or `SHAPEWALL_ENGINE=legacy`) runs the 1.x board server, deprecated and removed in 2.0, and
 so does any flag only it takes (`--host`, `--lan`, `--tailscale`, `--accounts`, `--agent-acp`, ...).
 
 ```sh
@@ -703,14 +703,14 @@ Every command exits with one of these. A command that has its own meaning for on
 
 ## Deprecated spellings
 
-These still work through 2.x, each with a one-line warning on stderr, and go away in 3.0: the 1.x board server
+These still work through 1.x, each with a one-line warning on stderr, and go away in 2.0: the 1.x board server
 (`serve --engine legacy` or `SHAPEWALL_ENGINE=legacy`, and any 1.x-only flag such as `--host`, `--tailscale`, `--lan`,
 `--accounts` or `--agent-acp`), `serve --lan` and `serve --accounts` (also `SHAPEWALL_ACCOUNTS=1`), the `devices` command
 (reach the board over your tailnet with `serve --team`), and `starterAgent.testCommand` in the config (set `commands.test`).
 
-## Removed in 2.0
+## Removed in 1.2
 
-These 0.x and 1.x spellings were deprecated through 1.x and are gone in 2.0. Using one stops with a one-line error that names
+These earlier spellings are removed in 1.2. Using one stops with a one-line error that names
 the replacement: `hosted --setup` (use `hosted setup`), `variant rm` (`variant remove`), `export --noindex` (`--no-index`), `audit`
 (`checks lighthouse`), `--production` (`--build-mode`), the board argument of `checks lighthouse BOARD` (`--board BOARD`),
 `agent run|watch|doctor|build-image` (`agent sandbox run|watch|doctor|build-image`), `capture --yes` (capture never prompts; leave
@@ -726,6 +726,8 @@ Commands and options marked `(experimental)` in the help, and the pages of these
 What `shapewall --help all` prints:
 
 ```text
+shapewall 1.2.0 -- every screen of your app on one wall; steer your coding agents from it
+
 Usage: shapewall <command> [options]
 
 Commands
@@ -813,9 +815,9 @@ Commands
       --agent-acp "CMD"     chat with an agent CLI over ACP, e.g. "claude-agent-acp" (installed globally)
                             (also $SHAPEWALL_AGENT_ACP; never read from the config; https://shapewall.com/docs/chat)
       --allow-remote-agent  with --chat on a shared board, let an ACP agent run anyway (anyone reaching it acts as you)
-      --engine hosted       the default from 2.0: the hosted engine for this project, on this machine only: one
+      --engine hosted       the default: the hosted engine for this project, on this machine only: one
                             owner, signed in by a one-time page (--open), data in .shapewall/.engine/; the first
-                            start in a 1.x project runs shapewall migrate (backup first); takes --port, --open,
+                            start in an earlier 1.x project runs shapewall migrate (backup first); takes --port, --open,
                             --print-owner-link, --read-only, --no-chat, --no-capture, --skip-git-check
                             (start even when git cannot say whether it tracks .engine/); while it runs,
                             comments, watch and mcp in this folder go to it, and it runs this project's
@@ -826,8 +828,8 @@ Commands
                             was left; each start prints who can reach it. While the engine runs it switches
                             there. Invite people in the console does the same
       --team-port N         with --team: the HTTPS port on your tailnet (default 443)
-      --engine legacy       the 1.x board server (deprecated, removed in 3.0; also $SHAPEWALL_ENGINE=legacy);
-                            --host, --lan, --tailscale, --accounts, --agent-acp and the other 1.x-only flags pick it too
+      --engine legacy       the legacy 1.x board server (deprecated, removed in 2.0; also $SHAPEWALL_ENGINE=legacy);
+                            --host, --lan, --tailscale, --accounts, --agent-acp and the other legacy flags pick it too
   devices list              paired devices and pending requests for this project [--json]
                             (deprecated: invite people with serve's team mode on your tailnet instead)
   devices approve CODE      approve after matching the code on your device
@@ -1060,7 +1062,7 @@ Commands
   migrate                   move this project's .shapewall/ into the solo engine (.shapewall/.engine/)
                             captures, comments, chat and the local account; a backup goes to
                             .shapewall/backup-1x-<time>/ first; the solo engine serves it after (the first
-                            serve of 2.x runs it; https://shapewall.com/docs/upgrading). Refuses while
+                            serve of 1.2 runs it; https://shapewall.com/docs/upgrading). Refuses while
                             serve (either engine), capture, watch or an agent runs
       --dry-run             counts, and every item that would not come along; writes nothing
       --board ID            only this board (default: every board)
