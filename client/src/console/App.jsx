@@ -19,7 +19,7 @@ import { DEMO, useDemo } from '../lib/demo'
 
 // A board page the server answered with the console: no access to it (any more).
 const BOARD_RE = /^\/w\/[^/]+\/p\/[^/]+\/?$/
-const WS_RE = /^\/w\/(ws_[a-f0-9]{24})(?:\/([a-z]+))?(?:\/((?:pr|us|ag)_[a-f0-9]{24}))?\/?$/
+const WS_RE = /^\/w\/(ws_[a-f0-9]{24})(?:\/([a-z]+))?(?:\/((?:pr|us|ag)_[a-f0-9]{24}))?(?:\/(ag_[a-f0-9]{24}))?\/?$/
 
 export default function App() {
   return (
@@ -93,6 +93,7 @@ function Routes() {
         section={match[2] || 'projects'}
         projectId={match[3]?.startsWith('pr_') ? match[3] : null}
         subjectId={match[3] && !match[3].startsWith('pr_') ? match[3] : null}
+        agentId={match[4] || null}
       />
     )
   else page = <Home />

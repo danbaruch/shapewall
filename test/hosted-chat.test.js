@@ -13,6 +13,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { runAgentLink } from '../src/remote/agent-link.js'
 import { createRemote, pushDefinition, pushFiles } from '../src/remote/remote.js'
 import { createRemoteMcpServer } from '../src/remote/remote-mcp.js'
 import { watchRemote } from '../src/remote/remote-watch.js'
@@ -283,12 +284,19 @@ test('read and answer only: the machine refuses writes, commands and permission 
   const fix = await chat(ada, chatUrl(thread, '/messages'), { ask: true, text: 'x', fix: true })
   assert.equal(fix.status, 400)
   assert.equal(fix.json.error.code, 'fix_needs_comment')
-  const image = await chat(ada, chatUrl(thread, '/messages'), {
+  const badImage = await chat(ada, chatUrl(thread, '/messages'), {
     text: 'x',
     attachments: [{ name: 'a.png', mediaType: 'image/png', data: 'AAAA' }],
   })
-  assert.equal(image.status, 400)
-  assert.equal(image.json.error.code, 'no_images')
+  assert.equal(badImage.status, 400)
+  assert.equal(badImage.json.error.code, 'bad_attachment')
+  const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8X8AAAAASUVORK5CYII='
+  const noVision = await chat(ada, chatUrl(thread, '/messages'), {
+    text: 'x',
+    attachments: [{ name: 'a.png', mediaType: 'image/png', data: TINY_PNG }],
+  })
+  assert.equal(noVision.status, 400)
+  assert.equal(noVision.json.error.code, 'no_images')
 })
 
 test('one turn at a time in a thread; Stop ends it; a second viewer replays it from the start and follows on', async () => {
@@ -956,4 +964,111 @@ test('watch --remote and MCP are unchanged beside a connected agent: a watcher s
   assert.ok(Array.isArray(JSON.parse(listing.content[0].text).comments))
   await client.close()
   await server.close()
+})
+
+test('connected agent vision & model/thinking options: images stored privately, safe choices forwarded, unsafe mode stripped', async () => {
+  const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8X8AAAAASUVORK5CYII='
+  const visionAgentConn = await connectAgent(hosted, ada, {
+    workspaceId: ws,
+    projectId: project.id,
+    name: 'VisionAgent',
+    audience: 'owner',
+  })
+  let seenTurn = null
+  const customBackend = {
+    vision: true,
+    async *stream({ messages, choices }) {
+      seenTurn = { conversation: messages, choices }
+      yield { type: 'text', text: 'saw image and options' }
+    },
+    stop() {},
+    close() {},
+  }
+  const ac = new AbortController()
+  let ready = false
+  const running = runAgentLink({
+    origin: hosted.origin,
+    token: visionAgentConn.token,
+    backend: customBackend,
+    hello: {
+      kind: 'claude',
+      machine: 'vision-box',
+      version: '1.2.0',
+      maxTurns: 2,
+      images: true,
+      options: [
+        {
+          id: 'model',
+          name: 'Model',
+          category: 'model',
+          currentValue: 'sonnet',
+          values: [
+            { value: 'sonnet', name: 'Sonnet' },
+            { value: 'opus', name: 'Opus' },
+          ],
+        },
+        {
+          id: 'effort',
+          name: 'Thinking',
+          category: 'thought_level',
+          currentValue: 'medium',
+          values: [
+            { value: 'low', name: 'Low' },
+            { value: 'high', name: 'High' },
+          ],
+        },
+        // Unsafe mode option must be stripped by server cleanSessionOptions AND ignored by link!
+        {
+          id: 'mode',
+          name: 'Mode',
+          category: 'mode',
+          currentValue: 'default',
+          values: [{ value: 'bypassPermissions', name: 'Bypass' }],
+        },
+      ],
+    },
+    signal: ac.signal,
+    onReady: () => {
+      ready = true
+    },
+  })
+  try {
+    await until(() => ready, 'vision agent ready')
+    const agents = (await ada.browser.get(boardUrl('/agents'))).json.agents
+    const visionAgent = agents.find((item) => item.name === 'VisionAgent')
+    assert.ok(visionAgent)
+    const thread = newChat()
+    await ada.browser.post(chatUrl(thread, '/profile'), { profileId: visionAgent.id })
+    const view = (await ada.browser.get(chatUrl(thread))).json
+    assert.equal(view.agent.vision, true)
+    assert.deepEqual(
+      view.agent.options.map((opt) => opt.category),
+      ['model', 'thought_level'],
+    )
+    const turn = await chat(ada, chatUrl(thread, '/messages'), {
+      text: 'Check this screenshot',
+      attachments: [{ name: 'shot.png', mediaType: 'image/png', data: TINY_PNG }],
+      options: { model: 'opus', effort: 'high', mode: 'bypassPermissions' },
+    })
+    assert.equal(turn.status, 200)
+    assert.equal(turn.final.text, 'saw image and options')
+    // Only safe model + effort choices reached the backend; unsafe mode was dropped.
+    assert.deepEqual(seenTurn.choices, { model: 'opus', effort: 'high' })
+    const lastContent = seenTurn.conversation.at(-1).content
+    assert.ok(lastContent.some((part) => part.type === 'image' && part.mediaType === 'image/png' && part.data === TINY_PNG))
+    // Thread JSON strips _attachmentData, includes safe attachment metadata, and serves the image only to the private chat owner.
+    const after = (await ada.browser.get(chatUrl(thread))).json
+    const userMsg = after.messages.find((m) => m.role === 'user')
+    assert.equal(userMsg._attachmentData, undefined)
+    assert.equal(userMsg.attachments.length, 1)
+    const file = userMsg.attachments[0].file
+    const filePath = `/w/${ws}/p/${project.id}/api/agent/boards/sample/files/${file}`
+    const adaImg = await ada.browser.get(filePath)
+    assert.equal(adaImg.status, 200)
+    const cydImg = await cyd.browser.get(filePath)
+    assert.equal(cydImg.status, 404)
+  } finally {
+    ac.abort()
+    await running.catch(() => {})
+  }
 })

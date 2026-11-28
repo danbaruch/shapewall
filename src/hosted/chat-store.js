@@ -249,7 +249,30 @@ export function createChatStore(t, { now = () => new Date() } = {}) {
 
   // ---- Messages ----
 
-  const view = (row) => ({ ...parse(row.body), id: row.id, role: row.role, createdAt: row.created_at })
+  const view = (row) => {
+    const body = parse(row.body)
+    if (body._attachmentData) delete body._attachmentData
+    return { ...body, id: row.id, role: row.role, createdAt: row.created_at }
+  }
+  // Looks up a stored chat image attachment by filename, checking private-chat visibility.
+  const FILE_RE = /^[a-f0-9]{24}\.(png|jpg|webp|gif)$/
+  function findAttachment(projectId, boardId, file, userId) {
+    if (typeof file !== 'string' || !FILE_RE.test(file)) return null
+    const all = t.all(
+      'SELECT thread_id, body FROM chat_messages WHERE workspace_id = :ws AND project_id = :project AND board_id = :board AND body LIKE :needle ORDER BY created_at DESC LIMIT 5',
+      { project: projectId, board: boardId, needle: `%${file}%` },
+    )
+    for (const row of all) {
+      const th = thread(projectId, boardId, row.thread_id)
+      if (!visible(th, row.thread_id, userId)) continue
+      const body = parse(row.body)
+      const meta = Array.isArray(body.attachments) ? body.attachments.find((item) => item?.file === file) : null
+      const b64 = body._attachmentData?.[file]
+      if (meta && typeof b64 === 'string')
+        return { mediaType: meta.mediaType || 'application/octet-stream', buffer: Buffer.from(b64, 'base64') }
+    }
+    return null
+  }
   const rows = (projectId, boardId, threadId) =>
     t.all(`SELECT * FROM chat_messages WHERE ${KEY} ORDER BY created_at, rowid`, { project: projectId, board: boardId, thread: threadId })
   const messages = (projectId, boardId, threadId) => rows(projectId, boardId, threadId).map(view)
@@ -306,7 +329,9 @@ export function createChatStore(t, { now = () => new Date() } = {}) {
     t.run(`UPDATE chat_threads SET updated_at = :at WHERE ${KEY}`, { project: projectId, board: boardId, thread: threadId, at })
     // This build's own message: the state judged above, with the new stamp.
     keepTrust(projectId, boardId, threadId, judged)
-    return { ...body, id, role, createdAt: at }
+    const out = { ...body, id, role, createdAt: at }
+    delete out._attachmentData
+    return out
   }
 
   // Every thread of the board this person may read, newest first, as the
@@ -565,6 +590,7 @@ export function createChatStore(t, { now = () => new Date() } = {}) {
     change,
     remove,
     messages,
+    findAttachment,
     append,
     list,
     turn,

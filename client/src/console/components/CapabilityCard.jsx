@@ -10,7 +10,7 @@
 // instructions print the same lines. Nothing here decides a state.
 
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, ListChecks } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Copy, ListChecks, Terminal } from 'lucide-react'
 import { Badge, Button, ToggleGroup } from '../../components/ui'
 import { cn } from '../../lib/utils'
 
@@ -71,6 +71,7 @@ function CopyCommand({ command }) {
 }
 
 function Line({ line, settingsLink }) {
+  const [showFix, setShowFix] = useState(false)
   return (
     <li
       className="grid gap-x-3 gap-y-1 px-3 py-2.5 sm:grid-cols-[10rem_5.5rem_minmax(0,1fr)] sm:items-start"
@@ -90,24 +91,45 @@ function Line({ line, settingsLink }) {
             Limited by this project's setting.{settingsLink ? <> {settingsLink}</> : null}
           </p>
         ) : null}
-        {line.fix ? <CopyCommand command={line.fix} /> : null}
+        {line.fix ? (
+          <div className="mt-1">
+            <button
+              type="button"
+              onClick={() => setShowFix((open) => !open)}
+              className="inline-flex min-h-11 items-center gap-1 text-[11.5px] font-medium text-accent underline-offset-2 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-accent lg:min-h-0"
+              aria-expanded={showFix}
+              data-sw-cap-fix-toggle
+            >
+              <Terminal size={12} aria-hidden="true" />
+              {showFix ? 'Hide command' : 'Change on its machine'}
+              {showFix ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
+            </button>
+            {showFix ? <CopyCommand command={line.fix} /> : null}
+          </div>
+        ) : null}
       </div>
     </li>
   )
 }
 
+const PATH_DESCRIPTIONS = {
+  chat: 'Conversational Q&A on the board (reads the project and answers; does not edit files).',
+  fix: 'Branch edits and commands triggered when someone clicks Fix on a comment.',
+}
+
 // `card`: { paths: [{ id, label, tiers: [{ tier, label, limitedTo, lines }] }] }, or null.
 // `settingsLink`: a link to the project setting (for admins), shown on limited lines.
 // `note`: a line under the card (how to name the connection, for example).
-export function CapabilityCard({ card, settingsLink = null, note = null, empty = null, testId = null }) {
+export function CapabilityCard({ card, settingsLink = null, note = null, empty = null, testId = null, id = undefined }) {
   const paths = card?.paths || []
   const [pathId, setPathId] = useState(paths.find((item) => item.id === 'fix')?.id || paths[0]?.id || null)
   const path = paths.find((item) => item.id === pathId) || paths[0] || null
   const tiers = (path?.tiers || []).filter((item) => item.lines || item.limitedTo)
   const [tierId, setTierId] = useState('solo')
   const tier = tiers.find((item) => item.tier === tierId) || tiers[0] || null
+  const hasMachineFixes = (tier?.lines || []).some((line) => Boolean(line.fix))
   return (
-    <section className="rounded-lg border border-line bg-surface-2/50" data-sw-capability-card={testId || true}>
+    <section id={id} className="rounded-lg border border-line bg-surface-2/50" data-sw-capability-card={testId || true}>
       <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
         <h3 className="flex flex-1 items-center gap-1.5 text-xs font-semibold text-fg">
           <ListChecks size={13} aria-hidden="true" /> What it can do
@@ -123,6 +145,11 @@ export function CapabilityCard({ card, settingsLink = null, note = null, empty =
           />
         ) : null}
       </div>
+      {path?.id && PATH_DESCRIPTIONS[path.id] ? (
+        <p className="px-3 pt-1.5 text-xs text-muted" data-sw-cap-path-desc={path.id}>
+          {PATH_DESCRIPTIONS[path.id]}
+        </p>
+      ) : null}
       {!card ? (
         <p className="px-3 py-3 text-xs text-muted" data-sw-cap-none>
           {empty ||
@@ -130,16 +157,21 @@ export function CapabilityCard({ card, settingsLink = null, note = null, empty =
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2 px-3 pt-2">
-            <span className="text-xs text-muted">Turns written by</span>
-            <ToggleGroup
-              label="Trust tier"
-              value={tier?.tier}
-              onChange={setTierId}
-              options={tiers.map((item) => ({ id: item.tier, label: TIER_WHO[item.tier] || item.label }))}
-              className="max-w-full"
-              itemClassName="min-h-11 lg:min-h-8"
-            />
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted">Turns written by</span>
+              <ToggleGroup
+                label="Trust tier"
+                value={tier?.tier}
+                onChange={setTierId}
+                options={tiers.map((item) => ({ id: item.tier, label: TIER_WHO[item.tier] || item.label }))}
+                className="max-w-full"
+                itemClassName="min-h-11 lg:min-h-8"
+              />
+            </div>
+            {hasMachineFixes ? (
+              <p className="text-[11px] text-muted">Only the agent's machine can grant new powers; the board can only restrict them.</p>
+            ) : null}
           </div>
           {tier?.limitedTo ? (
             <p className="px-3 py-3 text-xs text-muted" data-sw-cap-tier-limited={tier.limitedTo}>

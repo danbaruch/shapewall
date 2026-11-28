@@ -419,7 +419,7 @@ export function cleanHello(body) {
       chat: input.capabilities?.chat === true,
       edits,
       commands: commands.length > 0,
-      images: false,
+      images: input.capabilities?.images === true,
       version: input.version || null,
       maxTurns,
       policy: {
@@ -436,9 +436,49 @@ export function cleanHello(body) {
     },
     // Kept in memory beside the agent's presence (agent-presence.js), never in the database.
     instructions: cleanInstructions(input.instructions),
+    sessionOptions: cleanSessionOptions(input.sessionOptions),
     // Which hello of this link it is: an older one arriving late does not replace a newer list.
     seq: Number.isSafeInteger(input.seq) && input.seq >= 0 ? input.seq : null,
   }
+}
+
+// Execution options advertised by a connected agent: model and thinking level only, never permission modes.
+// Shape matches src/agent/backends/acp.js sessionOptions(): { id, name, category, currentValue, values }.
+const SAFE_OPTION_CATEGORIES = ['model', 'thought_level']
+export function cleanSessionOptions(list) {
+  if (!Array.isArray(list)) return []
+  const out = []
+  const seen = new Set()
+  for (const item of list.slice(0, 6)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    if (!SAFE_OPTION_CATEGORIES.includes(item.category) || seen.has(item.category)) continue
+    const id = typeof item.id === 'string' ? item.id.trim().slice(0, 100) : ''
+    const rawCurrent = item.currentValue ?? item.current
+    const currentValue = typeof rawCurrent === 'string' ? rawCurrent.slice(0, 200) : ''
+    const rawValues = Array.isArray(item.values) ? item.values : Array.isArray(item.options) ? item.options : null
+    if (!id || !currentValue || !rawValues) continue
+    const values = []
+    for (const choice of rawValues.slice(0, 40)) {
+      if (!choice || typeof choice !== 'object' || Array.isArray(choice)) continue
+      const value = typeof choice.value === 'string' ? choice.value.slice(0, 200) : ''
+      if (!value) continue
+      const name = typeof choice.name === 'string' && choice.name.trim() ? choice.name.trim().slice(0, 120) : value
+      const description =
+        typeof choice.description === 'string' && choice.description.trim() ? choice.description.trim().slice(0, 200) : undefined
+      values.push({ value, name, ...(description ? { description } : {}) })
+    }
+    if (!values.length) continue
+    seen.add(item.category)
+    out.push({
+      id,
+      name: typeof item.name === 'string' && item.name.trim() ? item.name.trim().slice(0, 80) : item.category,
+      category: item.category,
+      currentValue,
+      values,
+    })
+    if (out.length >= 2) break
+  }
+  return out
 }
 
 // The instruction files a machine says its sessions read: at most 12, each
@@ -504,7 +544,7 @@ export function mountAgentLink(
   router.use(scope('agent'), (req, res, next) =>
     req.agent ? next() : fail(res, 403, 'not_an_agent', 'This token is not an agent. Run "shapewall agent connect".'),
   )
-  const small = express.json({ limit: '16kb' })
+  const small = express.json({ limit: '64kb' })
   const batch = express.json({ limit: FRAME_LIMITS.batchBytes + 4096 })
   const final = express.json({ limit: 1024 * 1024 })
   const said = (req) => (action, target, detail) => auditOf(req, action, target, detail)
@@ -579,6 +619,12 @@ export function mountAgentLink(
       const row = transaction(db, () => agents.helloPolicy(req.agent, agents.hello(req.agent, hello), said(req)))
       // Which instruction files its sessions read (names and hashes): in memory, per link.
       agentPresence?.setInstructions(req.t.workspaceId, req.agent.id, hello.instructions, { link: linkId, seq: hello.seq })
+      agentPresence?.setSessionInfo(
+        req.t.workspaceId,
+        req.agent.id,
+        { vision: hello.capabilities.images, options: hello.sessionOptions },
+        { link: linkId, seq: hello.seq },
+      )
       res.json({
         agent: {
           id: row.id,
@@ -908,6 +954,7 @@ export function mountAgentLink(
           // The approval rule in effect, per kind ("auto" only where this
           // agent's machine said so itself; the machine checks again).
           approvals: agents.approvalRules(req.agent),
+          choices: live.choices || null,
           // A comment reaches this agent only when the person asking wrote it,
           // or the agent holds it, or its author is in the agent's audience
           // and the token API would show it to this agent's token (sent to an

@@ -47,12 +47,15 @@
 //     The answer must carry the hash of the card as it was shown, before the
 //     card expires (2 minutes), once.
 
+import { randomBytes } from 'node:crypto'
 import express from 'express'
 import { listJourneys } from '../journeys.js'
 import { MENTION_HANDLE_RE } from '../mentions.js'
 import { RESPOND_MODES, effectiveRespond, isPrivateThread, respondLine, shouldRespond } from '../agent/triggers.js'
 import { FIXABLE_FROM, commentText } from '../comment-fields.js'
 import { validateFiles } from '../agent/composer.js'
+import { validateUserMessage } from '../agent/threads.js'
+import { cleanChoices } from '../agent/backends/acp.js'
 import { QUERY_MAX, THREAD_RE, CHAT_RE, threadKind } from '../agent/thread-history.js'
 import { agentPolicy, dispatchHash } from './agent-policy.js'
 import { LINK_LIMITS } from './agent-link.js'
@@ -60,7 +63,7 @@ import { LINK_TURNS_MAX } from './agents.js'
 import { CARD_HASH_RE, CARD_ID_RE, cardSubjectHash } from '../agent/card-hash.js'
 import { permissionView } from './chat-permissions.js'
 import { BatchError, createBatchQueue } from '../agent/batch-queue.js'
-import { CHAT_LIMITS, threadRespond } from './chat-store.js'
+import { threadRespond } from './chat-store.js'
 import { checkStorageQuota } from './comment-files.js'
 import { transaction } from './db.js'
 import { HttpError, fail } from './http.js'
@@ -181,8 +184,10 @@ export function mountChatRoutes(
     local: false,
     host: null,
     sendsKey: false,
-    // Images are not sent to a connected agent yet.
-    vision: false,
+    // Images are enabled when the connected agent's session advertises image support.
+    vision: Boolean(agent?.link?.vision || agent?.link?.capabilities?.images),
+    // Execution options (model, thought_level) advertised by the connected agent.
+    options: Array.isArray(agent?.link?.sessionOptions) ? agent.link.sessionOptions : [],
     // Nothing on a hosted board changes the agent's machine directly: a fix
     // is made on a branch there, each edit allowed on a card.
     ownerWrites: false,
@@ -646,6 +651,7 @@ export function mountChatRoutes(
       })
       return { message, turn }
     })
+    const choices = cleanChoices(body.options || body.choices)
     const live = hub.open({
       id: made.turn.id,
       workspaceId: req.t.workspaceId,
@@ -655,6 +661,7 @@ export function mountChatRoutes(
       agentId: agent.id,
       kind: 'fix',
       startedBy: req.user.id,
+      ...(Object.keys(choices).length ? { choices } : {}),
       seed: [
         { name: 'user', data: { message: made.message } },
         { name: 'status', data: { text: `Waiting for ${agent.name}` } },
@@ -765,7 +772,14 @@ export function mountChatRoutes(
   // shown to everyone in the thread, and nothing else. No turn, no agent
   // budget, and the agent does not have to be online: people can talk.
   // Answers like a turn that ended at once: `user`, then `posted` with why.
-  function postOnly(req, res, { ctx, threadId, store, row }, { text, mentions, files, author }, decision, agent) {
+  function postOnly(
+    req,
+    res,
+    { ctx, threadId, store, row },
+    { text, mentions, files, attachments = [], attachmentData = null, author },
+    decision,
+    agent,
+  ) {
     const sends = rateLimiter.hit('chatSend', req.user.id, LIMITS.chatSend)
     if (!sends.ok) {
       res.setHeader('Retry-After', String(sends.retryAfter))
@@ -777,6 +791,7 @@ export function mountChatRoutes(
       text,
       ...(mentions.length ? { mentions } : {}),
       ...(files.length ? { files } : {}),
+      ...(attachments.length ? { attachments, _attachmentData: attachmentData } : {}),
       author,
       posted: decision.reason,
     }
@@ -801,7 +816,24 @@ export function mountChatRoutes(
     res.end()
   }
 
-  router.post('/boards/:bid/threads/:thread/messages', express.json({ limit: '512kb' }), (req, res) => {
+  const ATTACHMENT_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }
+  const ATTACHMENTS_TOTAL_MAX = 5 * 1024 * 1024
+
+  router.get(
+    '/boards/:bid/files/:file',
+    handle((req, res) => {
+      const ctx = boardContext(req.t, req.project, req.params.bid)
+      const store = chatFor(req.t)
+      const found = store.findAttachment(req.project.id, ctx.board.id, req.params.file, req.user.id)
+      if (!found) throw new HttpError(404, 'not_found', 'Image not found.')
+      res.setHeader('Content-Type', found.mediaType)
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      res.setHeader('Cache-Control', 'private, max-age=3600')
+      res.end(found.buffer)
+    }),
+  )
+
+  router.post('/boards/:bid/threads/:thread/messages', express.json({ limit: '10mb' }), (req, res) => {
     let live
     try {
       const at = open(req)
@@ -817,14 +849,6 @@ export function mountChatRoutes(
           'not_supported',
           'Editing a sent message and asking again are not on hosted boards yet. Send a new message.',
         )
-      if (Array.isArray(body.attachments) && body.attachments.length)
-        throw new HttpError(
-          400,
-          'no_images',
-          'Images are not sent to a connected agent yet. Describe what you see, or mention the page with @.',
-        )
-      const text = typeof body.text === 'string' ? body.text.replace(/\r\n/g, '\n').trim() : ''
-      if (text.length > CHAT_LIMITS.text) throw new HttpError(400, 'text_too_long', `A message is at most ${CHAT_LIMITS.text} characters.`)
       const mentions = cleanMentions(ctx, body.mentions)
       let files
       try {
@@ -832,7 +856,25 @@ export function mountChatRoutes(
       } catch (error) {
         throw new HttpError(error.status || 400, error.code || 'bad_file', error.message)
       }
-      if (!text && !mentions.length && !files.length) throw new HttpError(400, 'empty_message', 'Write a message first.')
+      let validated
+      try {
+        validated = validateUserMessage(ctx.board, body, { extras: mentions.length + files.length })
+      } catch (error) {
+        throw new HttpError(error.status || 400, error.code || 'bad_attachment', error.message)
+      }
+      const { text } = validated
+      const totalAttachBytes = validated.attachments.reduce((sum, item) => sum + item.buffer.length, 0)
+      if (totalAttachBytes > ATTACHMENTS_TOTAL_MAX)
+        throw new HttpError(413, 'attachment_too_big', 'Attached images together are at most 5 MB.')
+      const attachmentData = {}
+      const attachments = validated.attachments.map(({ name, mediaType, buffer, source }) => {
+        const ext = ATTACHMENT_EXT[mediaType] || 'png'
+        const id = randomBytes(12).toString('hex')
+        const file = `${id}.${ext}`
+        attachmentData[file] = buffer.toString('base64')
+        return { id, name, mediaType, file, bytes: buffer.length, ...(source ? { source } : {}) }
+      })
+      const choices = cleanChoices(body.options || body.choices)
 
       // Which agent, and whether this message is for it at all.
       const agents = agentsFor(req.t)
@@ -853,14 +895,15 @@ export function mountChatRoutes(
       // People talking in a shared thread: the message is kept and shown,
       // and no agent turn starts (src/agent/triggers.js). The agent reads it
       // with the next message that is for it, when its author is in its audience.
-      if (!decision.ok) return postOnly(req, res, at, { text, mentions, files, author }, decision, named)
+      if (!decision.ok) return postOnly(req, res, at, { text, mentions, files, attachments, attachmentData, author }, decision, named)
       // A message in a shared thread that would wake the agent by its words
       // alone (an @mention, or a thread that answers every message) but
       // cannot start a turn now is still kept for the people there, with the
       // reason; nothing is lost. Send to agent and private chats are refused
       // as before, so the panel can say why or queue it.
       const implicit = !isPrivateThread(threadId) && ['mention', 'always'].includes(decision.reason)
-      const keep = (reason, line) => postOnly(req, res, at, { text, mentions, files, author }, { ok: false, reason, line }, named)
+      const keep = (reason, line) =>
+        postOnly(req, res, at, { text, mentions, files, attachments, attachmentData, author }, { ok: false, reason, line }, named)
       const label = named?.name || 'The agent'
       if (gone) {
         if (implicit) return keep(GONE.code, `${GONE.reason} Your message is kept here.`)
@@ -870,6 +913,8 @@ export function mountChatRoutes(
         if (implicit) return keep('no_agent', 'No agent that chats is connected to this project. Your message is kept here.')
         throw new HttpError(409, 'no_agent', 'No agent that chats is connected to this project.')
       }
+      if (attachments.length && !agent.link?.vision && !agent.link?.capabilities?.images)
+        throw new HttpError(400, 'no_images', 'This agent does not take images. Describe what you see, or mention the page with @.')
       if (!agent.chat.ok) {
         // Someone outside the agent's audience talking in a thread that
         // answers every message: people talking. An @mention by them is
@@ -905,6 +950,7 @@ export function mountChatRoutes(
         text,
         ...(mentions.length ? { mentions } : {}),
         ...(files.length ? { files } : {}),
+        ...(attachments.length ? { attachments, _attachmentData: attachmentData } : {}),
         author,
         ...(explicit ? { ask: true } : {}),
         trigger: decision.reason,
@@ -939,6 +985,7 @@ export function mountChatRoutes(
         threadId,
         agentId: agent.id,
         startedBy: req.user.id,
+        ...(Object.keys(choices).length ? { choices } : {}),
         seed: [
           { name: 'user', data: { message: made.message } },
           { name: 'status', data: { text: `Waiting for ${agent.name}` } },

@@ -19,8 +19,8 @@ export const FRAME_LIMITS = {
   reasoning: 20_000,
   // One streamed piece of text.
   chunk: 20_000,
-  // The whole job the machine fetches for a turn.
-  jobBytes: 2 * 1024 * 1024,
+  // The whole job the machine fetches for a turn (includes up to 4 validated images).
+  jobBytes: 8 * 1024 * 1024,
 }
 
 const str = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '')

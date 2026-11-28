@@ -160,6 +160,7 @@ export function buildJob({
   respond = 'mention',
   narrowing = null,
   trust = null,
+  choices = null,
 }) {
   // The conversation up to the message that started this turn, never past
   // it: a message written while the turn waited for the machine is not the
@@ -222,6 +223,15 @@ export function buildJob({
         mediaType: String(file.mediaType || 'text/plain').slice(0, 40),
         ...(full.has(row.id) && typeof file.text === 'string' ? { text: file.text.slice(0, 100_000) } : {}),
       })),
+      attachments: (Array.isArray(body.attachments) ? body.attachments : []).slice(0, 4).map((att) => {
+        const data =
+          full.has(row.id) && att?.file && typeof body._attachmentData?.[att.file] === 'string' ? body._attachmentData[att.file] : null
+        return {
+          name: String(att?.name || 'image.png').slice(0, 120),
+          mediaType: String(att?.mediaType || 'image/png').slice(0, 40),
+          ...(data ? { data } : {}),
+        }
+      }),
     }
   })
   const commentNumber = /^comment-(\d+)$/.exec(turn.thread_id)?.[1]
@@ -254,6 +264,7 @@ export function buildJob({
     // Who asked. `owner`: the person who connected this agent.
     asker,
     ...(trust ? { trust } : {}),
+    ...(choices && typeof choices === 'object' && Object.keys(choices).length ? { choices } : {}),
     ...(turn.kind === 'fix'
       ? {
           approvals: {

@@ -79,7 +79,10 @@ function startCli(extra = []) {
   const bin = tempDir('hosted-chat-e2e-bin')
   const adapter = path.join(bin, 'claude-agent-acp')
   // --system-prompt: it takes the instruction files as an appended system prompt, as claude-agent-acp does.
-  fs.writeFileSync(adapter, `#!/bin/sh\nexec "${process.execPath}" "${ACP_STUB}" --ro-modes --system-prompt "$@"\n`, { mode: 0o755 })
+  // --options: advertises model, thought_level, and mode (mode must be filtered out on hosted boards).
+  fs.writeFileSync(adapter, `#!/bin/sh\nexec "${process.execPath}" "${ACP_STUB}" --ro-modes --options --system-prompt "$@"\n`, {
+    mode: 0o755,
+  })
   const child = spawn(process.execPath, [CLI, 'agent', 'connect', '--remote', hosted.origin, '--agent', 'claude', ...extra], {
     cwd: projectDir,
     env: {
@@ -238,6 +241,8 @@ test('connect: the command shows a code, an admin names the agent and approves i
 
   // The console shows what it is.
   await page.goto(`${hosted.origin}/w/${ws}/agents/${project.id}`)
+  await page.waitForSelector('[data-sw-agent-manage="Builder"]')
+  await page.click('[data-sw-agent-manage="Builder"]')
   await page.waitForSelector('[data-sw-agent-row="Builder"] [data-sw-agent-link="open"]')
   const row = await page.textContent('[data-sw-agent-row="Builder"]')
   assert.match(row, /Claude Code/)
@@ -627,6 +632,52 @@ test("triggers: a shared thread keeps a plain message and answers an @mention or
   await page.click('[data-sw-chat-send]')
   await answered(page, /Hello from the stream/)
   await idle(page)
+  assert.deepEqual(realErrors(errors), [])
+})
+
+test('options and pasted images: model and thinking pickers work (never mode), and pasted screenshots reach the agent', async () => {
+  const { page, errors } = await open(ada)
+  await openAgents(page)
+  await page.locator('[data-sw-hosted-agent-name="Builder"] [data-sw-hosted-agent-chat]').click()
+  await page.waitForSelector('[data-sw-chat-input]')
+  await page.click('[data-sw-chat-new="header"]')
+  await page.waitForSelector('[data-sw-chat-options]')
+  assert.equal(
+    await page.getAttribute('[data-sw-chat-options]', 'data-sw-chat-options'),
+    'model thought_level',
+    'only safe model and thought_level options appear, never mode',
+  )
+  // Pick a thinking level and ask "config" so the connected agent reports what its session actually used.
+  await page.locator('[data-sw-chat-options-trigger="thought_level"], [data-sw-chat-options-trigger="all"]').first().click()
+  await page.waitForSelector('[data-sw-chat-option="thought_level:high"]')
+  await page.click('[data-sw-chat-option="thought_level:high"]')
+  await say(page, 'config')
+  await answered(page, /"effort"\s*:\s*"high"/)
+  await idle(page)
+
+  // Paste a 1x1 PNG via clipboardData.items (the Chromium/Wayland screenshot paste path) and send "echo".
+  const pngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+  await page.evaluate((b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    const file = new File([bytes], 'screenshot.png', { type: 'image/png' })
+    const dt = new DataTransfer()
+    dt.items.add(file)
+    const event = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })
+    // Simulate browsers where clipboardData.files is empty and only items carries the pasted image.
+    Object.defineProperty(event, 'clipboardData', {
+      value: { files: [], items: [{ kind: 'file', type: 'image/png', getAsFile: () => file }] },
+    })
+    document.querySelector('[data-sw-chat-input]').dispatchEvent(event)
+  }, pngB64)
+  await page.waitForSelector('[data-sw-chat-pending="true"] img')
+  await say(page, 'echo')
+  await answered(page, /"type"\s*:\s*"image"/)
+  await idle(page)
+  const loaded = await page.evaluate(() => {
+    const img = document.querySelector('[data-sw-chat-message="user"] img[src*="/files/"]')
+    return Boolean(img && img.complete && img.naturalWidth > 0)
+  })
+  assert.equal(loaded, true, 'uploaded chat image loads via /boards/:bid/files/:file')
   assert.deepEqual(realErrors(errors), [])
 })
 

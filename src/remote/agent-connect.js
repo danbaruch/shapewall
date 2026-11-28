@@ -552,7 +552,7 @@ export async function agentConnect(
   }
   // ---- The agent this machine runs: a coding agent over ACP, or a model endpoint ----
   const made = endpoint ? endpointLink() : await codingAgentLink()
-  const { backend, editBackend, extensions, instructionsNote, instructions } = made
+  const { backend, editBackend, extensions, instructionsNote, instructions, vision = false, sessionOptions = [] } = made
 
   // A model endpoint: no session to open, no instruction files (it reads no files), no extensions, no edit backend.
   function endpointLink() {
@@ -564,6 +564,8 @@ export async function agentConnect(
       extensions: { found: null },
       instructionsNote: createInstructionsNote([]),
       instructions: null,
+      vision: settings.vision !== false,
+      sessionOptions: [],
     }
   }
 
@@ -613,6 +615,8 @@ export async function agentConnect(
       )
     }
     const opened = await opens('a read-only session', { readOnly: true, instructions })
+    const vision = Boolean(opened.image)
+    const sessionOptions = Array.isArray(opened.options) ? opened.options : []
     if (edits)
       await opens('a session for edits', {
         readOnly: false,
@@ -626,12 +630,12 @@ export async function agentConnect(
 
     const backend = createBackend(
       // Read and answer only (src/agent/backends/acp.js readOnly), with the
-      // connected agent's own first words. Images are not sent to it yet.
+      // connected agent's own first words.
       {
         ...settings,
         readOnly: true,
         preamble: remotePreamble(askedOf(policy, kind)),
-        vision: false,
+        vision,
         // Each chat session reads the files afresh; a different set is told to the board (hello).
         instructions: { ...instructions, onLoad: (read) => instructionsNote.update(instructionsSummary(read)) },
       },
@@ -656,7 +660,7 @@ export async function agentConnect(
             readOnly: false,
             remoteEdit: { commands: policy.commands, allowPaths: policy.allowPaths },
             preamble: REMOTE_FIX_PREAMBLE,
-            vision: false,
+            vision,
             // Read from the fix's own copy (the base commit) when its session starts.
             instructions,
           },
@@ -672,7 +676,7 @@ export async function agentConnect(
           },
         )
       : null
-    return { backend, editBackend, extensions, instructionsNote, instructions }
+    return { backend, editBackend, extensions, instructionsNote, instructions, vision, sessionOptions }
   }
 
   const controller = new AbortController()
@@ -705,7 +709,14 @@ export async function agentConnect(
         if (source === 'agent' && pinAgentOwner(origin, slug, handle, env, token))
           log(`saved ${handle} as the account that connected this agent`)
       },
-      hello: { kind, machine: os.hostname().split('.')[0] || 'this computer', version: VERSION, maxTurns: concurrency },
+      hello: {
+        kind,
+        machine: os.hostname().split('.')[0] || 'this computer',
+        version: VERSION,
+        maxTurns: concurrency,
+        images: Boolean(vision),
+        options: sessionOptions,
+      },
       policy,
       // `agent set` while this runs: read again before each turn, and only
       // a narrower value applies before the next connect (agent-link.js).

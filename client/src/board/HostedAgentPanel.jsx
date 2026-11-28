@@ -75,12 +75,15 @@ function Chips({ label, ids, nameOf, onOpen, hook, tone }) {
 // (the server works it out: src/agent/capability-views.js compactCard).
 // The console's agent page has every line, per tier.
 const COMPACT_LINES = ['edits', 'commands', 'shell', 'browser', 'extensions', 'push']
-function CanDo({ can }) {
+function CanDo({ can, manageHref = null }) {
   if (!can) return null
   const lines = can.lines.filter((line) => COMPACT_LINES.includes(line.id))
-  return (
-    <div className="space-y-1" data-sw-hosted-agent-can={can.tier}>
-      <p className="text-[11px] text-muted">On a fix you ask for ({can.tierLabel.toLowerCase()} turn):</p>
+  const content = (
+    <>
+      <p className="flex items-center justify-between gap-2 text-[11px] text-muted">
+        <span>On a fix you ask for ({can.tierLabel.toLowerCase()} turn):</span>
+        {manageHref ? <span className="font-medium text-accent">Configure</span> : null}
+      </p>
       <ul className="flex flex-wrap gap-1">
         {lines.map((line) => (
           <li
@@ -95,11 +98,30 @@ function CanDo({ can }) {
           </li>
         ))}
       </ul>
+    </>
+  )
+  if (manageHref) {
+    return (
+      <a
+        href={`${manageHref}#capabilities`}
+        className="block min-h-11 space-y-1 rounded-md p-1 -m-1 outline-none transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent lg:min-h-0"
+        data-sw-hosted-agent-can={can.tier}
+        data-sw-hosted-agent-can-link="true"
+      >
+        {content}
+      </a>
+    )
+  }
+  return (
+    <div className="space-y-1" data-sw-hosted-agent-can={can.tier}>
+      {content}
     </div>
   )
 }
 
-function AgentRow({ agent, nameOf, onOpen, onChat }) {
+const isInteractive = (agent) => Boolean(agent?.link?.chats || (agent?.kind && agent.kind !== 'watcher'))
+
+function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null }) {
   const waiting = agent.state === 'offline' && agent.queued.length > 0
   // Connected with `shapewall agent connect`: it chats.
   const chats = Boolean(onChat && agent.link?.connected && agent.link.chats)
@@ -110,6 +132,51 @@ function AgentRow({ agent, nameOf, onOpen, onChat }) {
   // Its instruction files, as its machine said (names only here; hashes in the console).
   const rules = instructionsLine(agent)
   const elsewhere = (agent.elsewhere?.working || 0) + (agent.elsewhere?.queued || 0)
+  const identityContent = (
+    <>
+      <AgentMark
+        label={agent.name}
+        state={STATE_MARK[agent.state]}
+        icon={agent.icon}
+        tint={agent.tint}
+        logo={agent.logo}
+        className="mt-0.5"
+      />
+      <div className="min-w-0 flex-1">
+        <p className="flex min-w-0 items-center gap-1.5 text-sm">
+          <span
+            className={cn('truncate font-medium text-fg', manageHref && 'group-hover:text-accent group-hover:underline underline-offset-2')}
+          >
+            {agent.name}
+          </span>
+          {agent.isDefault ? (
+            <span
+              className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-4 font-medium text-muted"
+              data-sw-agent-default="true"
+            >
+              Default
+            </span>
+          ) : null}
+        </p>
+        <p className={cn('text-xs', waiting ? 'text-fg' : 'text-muted')} data-sw-hosted-agent-state>
+          {stateWords(agent)}
+          {agent.machine ? ` · ${agent.machine}` : ''}
+        </p>
+        {modeLine ? (
+          <p className="flex min-w-0 items-start gap-1 text-xs text-muted" data-sw-hosted-agent-mode={mode}>
+            <ModeIcon mode={mode} />
+            <span className="min-w-0">{mode === 'none' ? `${modeLine}. No edits, no commands.` : modeLine}</span>
+          </p>
+        ) : null}
+        {rules ? (
+          <p className="flex min-w-0 items-start gap-1 text-xs text-muted" data-sw-hosted-agent-instructions>
+            <FileText size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 break-words">Instructions: {rules}</span>
+          </p>
+        ) : null}
+      </div>
+    </>
+  )
   return (
     <li
       className="space-y-1.5 rounded-lg border border-line bg-surface p-2.5"
@@ -118,65 +185,52 @@ function AgentRow({ agent, nameOf, onOpen, onChat }) {
       data-sw-agent-state={agent.state}
     >
       <div className="flex min-w-0 items-start gap-2.5">
-        <AgentMark
-          label={agent.name}
-          state={STATE_MARK[agent.state]}
-          icon={agent.icon}
-          tint={agent.tint}
-          logo={agent.logo}
-          className="mt-0.5"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="flex min-w-0 items-center gap-1.5 text-sm">
-            <span className="truncate font-medium text-fg">{agent.name}</span>
-            {agent.isDefault ? (
-              <span
-                className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-4 font-medium text-muted"
-                data-sw-agent-default="true"
-              >
-                Default
-              </span>
-            ) : null}
-          </p>
-          <p className={cn('text-xs', waiting ? 'text-fg' : 'text-muted')} data-sw-hosted-agent-state>
-            {stateWords(agent)}
-            {agent.machine ? ` · ${agent.machine}` : ''}
-          </p>
-          {modeLine ? (
-            <p className="flex min-w-0 items-start gap-1 text-xs text-muted" data-sw-hosted-agent-mode={mode}>
-              <ModeIcon mode={mode} />
-              <span className="min-w-0">{mode === 'none' ? `${modeLine}. No edits, no commands.` : modeLine}</span>
-            </p>
+        {manageHref ? (
+          <a
+            href={manageHref}
+            className="group flex min-h-11 min-w-0 flex-1 items-start gap-2.5 rounded-md -m-1 p-1 outline-none transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent lg:min-h-0"
+            data-sw-hosted-agent-manage-link={agent.id}
+          >
+            {identityContent}
+          </a>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">{identityContent}</div>
+        )}
+        <div className="flex shrink-0 items-center gap-1">
+          {manageHref ? (
+            <a
+              href={manageHref}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-line bg-surface text-muted outline-none hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent lg:min-h-8 lg:min-w-8"
+              aria-label={`Manage ${agent.name}`}
+              title={`Manage ${agent.name}`}
+              data-sw-hosted-agent-settings={agent.id}
+            >
+              <Settings2 size={14} aria-hidden="true" />
+            </a>
           ) : null}
-          {rules ? (
-            <p className="flex min-w-0 items-start gap-1 text-xs text-muted" data-sw-hosted-agent-instructions>
-              <FileText size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 break-words">Instructions: {rules}</span>
-            </p>
+          {chats ? (
+            <Button
+              size="sm"
+              variant={agent.chat?.ok ? 'default' : 'secondary'}
+              className="min-h-11 shrink-0 lg:min-h-8"
+              disabled={!agent.chat?.ok || opening}
+              onClick={async () => {
+                setOpening(true)
+                try {
+                  await onChat(agent)
+                } finally {
+                  setOpening(false)
+                }
+              }}
+              aria-label={`Chat with ${agent.name}`}
+              data-sw-hosted-agent-chat={agent.id}
+            >
+              <MessageSquare size={14} aria-hidden="true" /> Chat
+            </Button>
           ) : null}
         </div>
-        {chats ? (
-          <Button
-            size="sm"
-            variant={agent.chat?.ok ? 'default' : 'secondary'}
-            className="min-h-11 shrink-0 lg:min-h-8"
-            disabled={!agent.chat?.ok || opening}
-            onClick={async () => {
-              setOpening(true)
-              try {
-                await onChat(agent)
-              } finally {
-                setOpening(false)
-              }
-            }}
-            aria-label={`Chat with ${agent.name}`}
-            data-sw-hosted-agent-chat={agent.id}
-          >
-            <MessageSquare size={14} aria-hidden="true" /> Chat
-          </Button>
-        ) : null}
       </div>
-      <CanDo can={agent.can} />
+      <CanDo can={agent.can} manageHref={manageHref} />
       {/* Not theirs to use: the line about who it takes work from says so, once. */}
       {chats && (agent.chat?.ok ? mode !== 'none' : agent.canSend) ? (
         <p className="text-[11px] text-muted" data-sw-hosted-agent-chat-note={agent.chat?.ok ? 'ok' : agent.chat?.code || 'no'}>
@@ -281,11 +335,39 @@ export function HostedAgentPanel({
               ) : null}
             </div>
             {online ? null : <p className="text-xs text-muted">Comments sent to an agent wait until it is back. Nothing is lost.</p>}
-            <ul className="space-y-1.5" data-sw-hosted-agent-rows>
-              {list.map((agent) => (
-                <AgentRow key={agent.id} agent={agent} nameOf={nameOf} onOpen={onOpenComment} onChat={onChat} />
-              ))}
-            </ul>
+            {(() => {
+              const interactive = list.filter(isInteractive)
+              const watchers = list.filter((agent) => !isInteractive(agent))
+              const rowOf = (agent) => (
+                <AgentRow
+                  key={agent.id}
+                  agent={agent}
+                  nameOf={nameOf}
+                  onOpen={onOpenComment}
+                  onChat={onChat}
+                  manageHref={manageUrl ? `${manageUrl}/${agent.id}` : null}
+                />
+              )
+              if (interactive.length && watchers.length) {
+                return (
+                  <div className="space-y-3" data-sw-hosted-agent-rows>
+                    <div className="space-y-1.5" data-sw-hosted-agent-group="interactive">
+                      <p className="text-[11px] font-semibold text-muted">Interactive (chat &amp; fixes)</p>
+                      <ul className="space-y-1.5">{interactive.map(rowOf)}</ul>
+                    </div>
+                    <div className="space-y-1.5" data-sw-hosted-agent-group="watchers">
+                      <p className="text-[11px] font-semibold text-muted">Background watchers (queued comments)</p>
+                      <ul className="space-y-1.5">{watchers.map(rowOf)}</ul>
+                    </div>
+                  </div>
+                )
+              }
+              return (
+                <ul className="space-y-1.5" data-sw-hosted-agent-rows>
+                  {list.map(rowOf)}
+                </ul>
+              )
+            })()}
             {onBoardChat && list.some((agent) => agent.link?.connected && agent.link.chats) ? (
               <button
                 type="button"

@@ -66,7 +66,7 @@ const SECTIONS = [
   ['settings', 'Settings', Settings, 'viewer'],
 ]
 
-export function WorkspacePage({ workspaceId, section, projectId, subjectId = null }) {
+export function WorkspacePage({ workspaceId, section, projectId, subjectId = null, agentId = null }) {
   const detail = useLoad(wsUrl(workspaceId))
   // A desktop has the app sidebar, which lists the sections (shell.jsx).
   const wide = useMediaQuery(DESKTOP_LAYOUT_QUERY)
@@ -122,7 +122,7 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
   const active = projectAgents ? 'agents' : projectId ? 'projects' : current
   let body
   if (needs) body = <NeedsRole section={needs[1]} least={needs[3]} role={role} workspaceId={workspaceId} />
-  else if (projectAgents) body = <ProjectAgentsPage key={projectId} projectId={projectId} />
+  else if (projectAgents) body = <ProjectAgentsPage key={projectId} projectId={projectId} agentId={agentId} />
   else if (projectId) body = <ProjectPage projectId={projectId} />
   else if (current === 'members') body = <MembersSection />
   else if (current === 'invites') body = <InvitesSection />

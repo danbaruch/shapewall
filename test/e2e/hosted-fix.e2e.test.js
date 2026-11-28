@@ -509,7 +509,7 @@ test('two agents that can fix: the picker chooses one; "only the person who conn
   const consoles = await views(bea)
   const desk = consoles[0]
   await each(consoles, async (page, view) => {
-    await page.goto(`${hosted.origin}/w/${ws}/agents/${project.id}`)
+    await page.goto(`${hosted.origin}/w/${ws}/agents/${project.id}/${fixer.agentId}`)
     await page.waitForSelector('[data-sw-agent-row="Fixer"] [data-sw-agent-mode="ask"]')
     await press(view, '[data-sw-agent-approval-edit="Fixer"]')
     await page.waitForSelector('[data-sw-agent-approval-dialog]')
@@ -573,17 +573,23 @@ test('the Agents panel and the console say which mode each agent is in, and why 
   assert.match(await page.textContent('[data-sw-hosted-agent-name="Scout"]'), /Reads and answers\. No edits, no commands\./)
   await shots(list, 'board-agents-modes')
 
-  await each(list, async (view) => {
+  await each(list, async (view, entry) => {
     await view.goto(`${hosted.origin}/w/${ws}/agents/${project.id}`)
+    await view.waitForSelector('[data-sw-agent-manage="Scout"]')
+    await press(entry, '[data-sw-agent-manage="Scout"]')
+    await view.waitForSelector('[data-sw-agent-row="Scout"] [data-sw-agent-mode="none"]')
+  })
+  assert.match(
+    await page.locator('[data-sw-agent-row="Scout"] [data-sw-agent-mode="none"]').textContent(),
+    /Reads and answers\. Nothing to approve/,
+  )
+  await each(list, async (view) => {
+    await view.goto(`${hosted.origin}/w/${ws}/agents/${project.id}/${builder.agentId}`)
     await view.waitForSelector('[data-sw-agent-row="Builder"] [data-sw-agent-mode="ask"]')
   })
   const row = page.locator('[data-sw-agent-row="Builder"]')
   assert.match(await row.textContent(), /makes fixes on a branch, each edit allowed by a person/)
   assert.match(await row.locator('[data-sw-agent-mode]').textContent(), /Edits on a branch, asking every time\. Admins and up answer/)
-  assert.match(
-    await page.locator('[data-sw-agent-row="Scout"] [data-sw-agent-mode="none"]').textContent(),
-    /Reads and answers\. Nothing to approve/,
-  )
   await shots(list, 'console-agents-modes')
   await each(list, async (view, entry) => {
     await press(entry, '[data-sw-agent-approval-edit="Builder"]')

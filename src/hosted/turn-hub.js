@@ -40,7 +40,7 @@ export function createTurnHub({ now = () => Date.now(), limits = {} } = {}) {
 
   // A new turn. `seed`: events every subscriber sees first (the stored
   // person's message). Returns the live turn.
-  function open({ id, workspaceId, projectId, boardId, threadId, agentId, kind = 'chat', startedBy = null, seed = [] }) {
+  function open({ id, workspaceId, projectId, boardId, threadId, agentId, kind = 'chat', startedBy = null, choices = null, seed = [] }) {
     const turn = {
       id,
       workspaceId,
@@ -50,6 +50,7 @@ export function createTurnHub({ now = () => Date.now(), limits = {} } = {}) {
       agentId,
       kind,
       startedBy,
+      choices,
       state: 'queued',
       cancel: false,
       events: [],

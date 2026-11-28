@@ -801,6 +801,9 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       maxTurns: Number.isInteger(caps.maxTurns) ? caps.maxTurns : null,
       // The instruction files its sessions read, as its last hello said (names and hashes, no content).
       instructions: presence?.instructionsOf(t.workspaceId, row.id) || [],
+      // Safe execution options (model, thought_level) and vision support from the live link's hello.
+      vision: Boolean(caps.images || presence?.sessionInfoOf?.(t.workspaceId, row.id)?.vision),
+      sessionOptions: presence?.sessionInfoOf?.(t.workspaceId, row.id)?.options || [],
     }
   }
   // Edits from the board, as the board says it about this agent: whether

@@ -210,15 +210,19 @@ for (const width of [1440, 390])
   test(`console ${width}: each fixture agent's card lists what agent status and its prompt list; the project's setting says so`, async () => {
     const { page, errors } = await open({ width, height: width > 500 ? 900 : 844, phone: width < 500 })
     await page.goto(`${hosted.origin}/w/${ws}/agents/${project.id}`)
-    await page.waitForSelector('[data-sw-capability-card="Solo"] [data-sw-cap-line]')
+    await page.waitForSelector('[data-sw-agent-row="Solo"]')
     assert.ok(!(await page.locator('[data-sw-agent-row="Old watcher"]').count()), 'the older watcher is not listed')
     assert.equal(await page.getAttribute('[data-sw-agents-claim-tokens]', 'data-sw-agents-claim-tokens'), '1')
     for (const [name, tier] of Object.entries(TIER_OF)) {
+      await page.goto(`${hosted.origin}/w/${ws}/agents/${project.id}`)
+      await page.waitForSelector(`[data-sw-agent-manage="${name}"]`)
+      await page.click(`[data-sw-agent-manage="${name}"]`)
+      await page.waitForSelector(`[data-sw-capability-card="${name}"] [data-sw-cap-line]`)
       const { env, policy, extensions } = policies[name]
       const status = await agentStatusData({ remote: hosted.origin }, { env, cwd: config.dir, platform: PLATFORM })
       for (const [key, where] of [
-        ['fix', 'hosted-fix', 'In Fix with'],
-        ['chat', 'hosted-chat', 'In chat'],
+        ['fix', 'hosted-fix', 'Fixing a comment'],
+        ['chat', 'hosted-chat', 'Board chat'],
       ]) {
         await choose(page, name, 'Where', key)
         await choose(page, name, 'Trust tier', tier)
@@ -252,25 +256,29 @@ for (const width of [1440, 390])
         assert.deepEqual({ ...fromStatus, commands: 'off', shell: 'off' }, narrowed, `${name} ${key} status`)
         assert.deepEqual(promptStates(prompt), expected, `${name} ${key} prompt`)
       }
+      if (name === 'Solo') {
+        const limited = page.locator('[data-sw-capability-card="Solo"] [data-sw-cap-line="shell"]')
+        await choose(page, 'Solo', 'Where', 'fix')
+        await choose(page, 'Solo', 'Trust tier', 'solo')
+        assert.equal(await limited.getAttribute('data-narrowed'), 'true')
+        assert.match(await limited.textContent(), /Limited by this project's setting/)
+        assert.equal(await page.locator('[data-sw-capability-card="Solo"] [data-sw-cap-line="browser"]').getAttribute('data-state'), 'on')
+      }
+      if (name === 'Team') {
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll')
+        if (width < 500) {
+          const small = await page.evaluate(() =>
+            [...document.querySelectorAll('[data-sw-capability-card] button')]
+              .filter((el) => el.offsetParent !== null)
+              .filter((el) => el.getBoundingClientRect().height < 43.99)
+              .map((el) => el.textContent.trim().slice(0, 30)),
+          )
+          assert.deepEqual(small, [], 'touch targets under 44 px')
+        }
+        await page.locator('[data-sw-capability-card="Team"]').scrollIntoViewIfNeeded()
+        await shot(page, `console-capabilities-${width}`)
+      }
     }
-    const limited = page.locator('[data-sw-capability-card="Solo"] [data-sw-cap-line="shell"]')
-    await choose(page, 'Solo', 'Where', 'fix')
-    await choose(page, 'Solo', 'Trust tier', 'solo')
-    assert.equal(await limited.getAttribute('data-narrowed'), 'true')
-    assert.match(await limited.textContent(), /Limited by this project's setting/)
-    assert.equal(await page.locator('[data-sw-capability-card="Solo"] [data-sw-cap-line="browser"]').getAttribute('data-state'), 'on')
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll')
-    if (width < 500) {
-      const small = await page.evaluate(() =>
-        [...document.querySelectorAll('[data-sw-capability-card] button')]
-          .filter((el) => el.offsetParent !== null)
-          .filter((el) => el.getBoundingClientRect().height < 43.99)
-          .map((el) => el.textContent.trim().slice(0, 30)),
-      )
-      assert.deepEqual(small, [], 'touch targets under 44 px')
-    }
-    await page.locator('[data-sw-capability-card="Team"]').scrollIntoViewIfNeeded()
-    await shot(page, `console-capabilities-${width}`)
     assert.deepEqual(errors, [])
   })
 
@@ -299,6 +307,10 @@ test('board 1440: the agent panel shows the compact lines for a fix you ask for'
   assert.equal(await page.getAttribute('[data-sw-hosted-agent-name="Solo"] [data-sw-hosted-agent-can-line="shell"]', 'data-state'), 'off')
   // Open's machine reads and answers only: no edits for anyone.
   assert.equal(await page.getAttribute('[data-sw-hosted-agent-name="Open"] [data-sw-hosted-agent-can-line="edits"]', 'data-state'), 'off')
+  assert.match(
+    await page.getAttribute('[data-sw-hosted-agent-name="Solo"] [data-sw-hosted-agent-can-link="true"]', 'href'),
+    new RegExp(`/w/${ws}/agents/${project.id}/ag_[a-f0-9]{24}#capabilities$`),
+  )
   await shot(page, 'board-panel-capabilities-1440')
   assert.deepEqual(errors, [])
 })
@@ -356,6 +368,7 @@ test('local board 1440 and 390: the owner sees the card; it lists what agent sta
     }
     await choose(page, 'local', 'Trust tier', 'solo')
     assert.equal(await page.getAttribute('[data-sw-capability-card="local"] [data-sw-cap-line="browser"]', 'data-state'), 'off')
+    await page.click('[data-sw-capability-card="local"] [data-sw-cap-line="browser"] [data-sw-cap-fix-toggle]')
     assert.equal(
       (await page.textContent('[data-sw-capability-card="local"] [data-sw-cap-line="browser"] [data-sw-cap-fix]')).trim(),
       'shapewall agent set browser on',

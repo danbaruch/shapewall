@@ -22,7 +22,7 @@ import {
   resolveCeiling,
 } from '../agent/capabilities.js'
 import { toCli, toPanel } from '../agent/capability-render.js'
-import { TIER_LABELS } from '../agent/capability-views.js'
+import { PATH_LABELS, TIER_LABELS } from '../agent/capability-views.js'
 import { localMachinePolicy, updateUserAgentEntry, userAgentEntry } from '../agent/user-settings.js'
 import { findConfigFile, loadConfig } from '../config.js'
 import { AGENT_SLUG_RE, readAgentCredential } from '../remote/credentials.js'
@@ -32,8 +32,8 @@ import { localAgent, localCardConfig, localExtensions } from '../agent/local-too
 import { createRemote, remoteOrigin } from '../remote/remote.js'
 
 const CONNECTED_PATHS = [
-  ['fix', 'hosted-fix', 'In Fix with'],
-  ['chat', 'hosted-chat', 'In chat'],
+  ['fix', 'hosted-fix', PATH_LABELS.fix],
+  ['chat', 'hosted-chat', PATH_LABELS.chat],
 ]
 const LIVE_TIMEOUT_MS = 5000
 

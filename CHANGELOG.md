@@ -5,6 +5,19 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.2.1 - 2026-11-28
+
+### Added
+
+- **Board Chat image attachments & clipboard paste for connected agents:** Connected agents that advertise image support can now receive pasted screenshots (including Chromium/Wayland `clipboardData.items` paste) and uploaded images on hosted and solo-engine boards, with magic-byte verification, quota checks, and private-chat access enforcement.
+- **Model & thinking-level pickers on hosted and solo-engine boards:** Connected ACP agents advertise safe execution options (`model` and `thought_level` only -- never permission modes) so you can choose model and thinking effort per chat without weakening the machine's approval ceiling.
+
+### Changed
+
+- **Dedicated Manage Agent screen (`/w/:ws/agents/:pid/:aid`):** Split the Console's project Agents list (now a compact, scannable overview grouped into Interactive agents vs Background watchers) from each agent's focused Manage screen, with clear Owner vs Admin role boundaries and disabled/explained approval-role controls when the agent's machine locks approvals to its connector.
+- **Board Agent panel organization & deep links:** Grouped connected agents into **Interactive (chat & fixes)** vs **Background watchers (queued comments)** and made agent rows, settings buttons, and capability strips link straight to that agent's Manage screen and `#capabilities` section.
+- **Clearer capability cards:** Renamed capability modes to **Board chat** and **Fixing a comment** with plain-language descriptions, added a one-line explanation of why widening happens on the agent's machine, and tucked copyable CLI commands behind a collapsible **Change on its machine** toggle.
+
 ## 1.2.0 - 2026-11-28
 
 ### The solo engine (start alone, invite when ready)

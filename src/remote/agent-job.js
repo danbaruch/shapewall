@@ -14,13 +14,17 @@
 import { quoteData } from '../agent/context.js'
 import { cleanNarrowing, cleanTrust } from '../agent/capabilities.js'
 import { THREAD_RE } from '../agent/thread-history.js'
+import { cleanChoices } from '../agent/backends/acp.js'
+import { sniffImage } from '../image-sniff.js'
 import { ID_RE } from '../config.js'
 
 export const TURN_ID_RE = /^turn_[a-f0-9]{24}$/
 const MESSAGE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/
 const messageId = (value) => (MESSAGE_ID_RE.test(String(value || '')) ? String(value) : null)
 const COMMIT_RE = /^[0-9a-f]{40}([0-9a-f]{24})?$/
-export const JOB_BYTES_MAX = 2 * 1024 * 1024
+export const JOB_BYTES_MAX = 8 * 1024 * 1024
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
+const IMAGE_BYTES_MAX = 5 * 1024 * 1024
 const HISTORY_MAX = 40
 const COMMENTS_MAX = 30
 const COMMENTS_BYTES_MAX = 24 * 1024
@@ -94,6 +98,23 @@ export function cleanJob(raw) {
               mediaType: text(file?.mediaType, 40) || 'text/plain',
               text: typeof file?.text === 'string' ? file.text.slice(0, 100000) : null,
             })),
+            ...(() => {
+              const attachments = (Array.isArray(message.attachments) ? message.attachments : [])
+                .slice(0, 4)
+                .map((att) => {
+                  const mediaType = IMAGE_TYPES.includes(att?.mediaType) ? att.mediaType : null
+                  if (!mediaType) return null
+                  const name = text(att?.name, 120) || 'image'
+                  let data = null
+                  if (typeof att?.data === 'string' && att.data.length <= 7_000_000 && /^[A-Za-z0-9+/]+={0,2}$/.test(att.data)) {
+                    const buf = Buffer.from(att.data, 'base64')
+                    if (buf.length <= IMAGE_BYTES_MAX && sniffImage(buf) === mediaType) data = att.data
+                  }
+                  return { name, mediaType, data }
+                })
+                .filter(Boolean)
+              return attachments.length ? { attachments } : {}
+            })(),
           },
     )
   if (!messages.length || messages.at(-1).role !== 'user') throw new JobError('The server sent a turn with no question.')
@@ -134,6 +155,7 @@ export function cleanJob(raw) {
     asker: { name: text(raw.asker?.name, 80) || null, handle: text(raw.asker?.handle, 40) || null, owner: raw.asker?.owner === true },
     // `byOwner`: the server says the person who connected this agent set the rule themself.
     approvals: { edits: rule(raw.approvals?.edits), commands: rule(raw.approvals?.commands), byOwner: raw.approvals?.byOwner === true },
+    ...(Object.keys(cleanChoices(raw.choices)).length ? { choices: cleanChoices(raw.choices) } : {}),
     messages,
     context: {
       board: {
@@ -312,11 +334,16 @@ export function jobConversation(job) {
             : quoteData('file', { board: board.id, earlier: 'true' }, { name: file.name, note: 'attached earlier' }),
       })
     }
+    for (const att of message.attachments || []) {
+      if (att.data) content.push({ type: 'image', mediaType: att.mediaType, data: att.data })
+      else content.push({ type: 'text', text: `[Attached image earlier: ${att.name}]` })
+    }
     // A comment that was sent to the agent: this machine's own request.
     if (last && job.turn.kind === 'fix') content.push({ type: 'text', text: FIX_PROMPT })
     else if (last && job.turn.kind === 'comment') content.push({ type: 'text', text: COMMENT_PROMPT })
     else if (message.text) content.push({ type: 'text', text: message.text })
-    else if (!message.mentions.length && !message.files.length) content.push({ type: 'text', text: '(empty message)' })
+    else if (!message.mentions.length && !message.files.length && !(message.attachments || []).length)
+      content.push({ type: 'text', text: '(empty message)' })
     // `asked`: whether it started a turn (acp.js promptBlocks hands a going
     // session the messages since the last one that did).
     return { role: 'user', asked: message.asked !== false, content }

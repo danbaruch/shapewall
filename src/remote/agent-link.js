@@ -163,7 +163,7 @@ export function createLinkClient({ origin, token, source = null, fetchImpl = fet
   return {
     hello: (body, signal) => call('POST', '/api/v1/agent/hello', { json: body, signal }),
     work: (signal) => call('GET', '/api/v1/agent/work', { signal }),
-    job: (id, signal) => call('GET', turn(id), { signal }),
+    job: (id, signal) => call('GET', turn(id), { signal, limit: 8 * 1024 * 1024 }),
     events: (id, body, signal) => call('POST', `${turn(id)}/events`, { json: body, signal }),
     finish: (id, body, signal) => call('POST', `${turn(id)}/finish`, { json: body, signal }),
     // The project's and the board's ceiling for a running turn, as it is now.
@@ -952,6 +952,18 @@ export async function runAgentLink({
         // The prompt says what the tool host offers, not what was asked for.
         fixTurn.capabilities = toPrompt(offeredCapabilities(caps, exec))
       }
+      // Only execution options this machine advertised (model and thought_level, never permission mode).
+      const allowedOptionIds = new Set(
+        (Array.isArray(hello?.options) ? hello.options : [])
+          .filter((opt) => ['model', 'thought_level'].includes(opt?.category) && typeof opt.id === 'string')
+          .map((opt) => opt.id),
+      )
+      const safeChoices = {}
+      if (job.choices && typeof job.choices === 'object') {
+        for (const [key, value] of Object.entries(job.choices)) {
+          if (allowedOptionIds.has(key) && typeof value === 'string') safeChoices[key] = value
+        }
+      }
       const reply = await runTurn({
         config: null,
         // The board's own store is not on this machine: the conversation is
@@ -965,6 +977,7 @@ export async function runAgentLink({
         signal: controller.signal,
         allowCapture: false,
         agentName: job.agent.name,
+        ...(Object.keys(safeChoices).length ? { choices: safeChoices } : {}),
         ...fixTurn,
       })
       // What the chat is told went wrong is in this machine's log too.
@@ -1289,7 +1302,10 @@ export async function runAgentLink({
         chat: true,
         edits: policy.approvals !== 'none',
         commands: policy.approvals !== 'none' && policy.commands.length > 0,
+        images: Boolean(hello?.images),
       },
+      // Safe execution options advertised by the agent (model, thought_level).
+      sessionOptions: Array.isArray(hello?.options) ? hello.options : [],
       // What this machine allows, for the board to show. The server can only narrow it.
       policy: {
         audience: policy.audience,

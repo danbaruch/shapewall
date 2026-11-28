@@ -202,7 +202,14 @@ export function Composer({
           commands={commands}
           onCommand={onCommand}
           onPaste={(event) => {
-            if (addFiles(event.clipboardData?.files)) event.preventDefault()
+            const data = event.clipboardData
+            const fromFiles = [...(data?.files || [])]
+            const fromItems = [...(data?.items || [])]
+              .filter((item) => item.kind === 'file')
+              .map((item) => item.getAsFile())
+              .filter(Boolean)
+            const pasted = fromFiles.length ? fromFiles : fromItems
+            if (pasted.length && addFiles(pasted)) event.preventDefault()
           }}
           aria-label="Message the agent"
           data-sw-chat-input="true"

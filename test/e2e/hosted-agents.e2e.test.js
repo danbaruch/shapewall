@@ -184,13 +184,19 @@ test('the console: a project with no agent says how to connect one; then each ag
   scout = await makeAgent('Fixer')
   await page.reload()
   await page.waitForSelector('[data-sw-agent-row="Builder"]')
+  const listRow = page.locator('[data-sw-agent-row="Fixer"]')
+  assert.equal(await listRow.locator('[data-sw-agent-state]').first().getAttribute('data-sw-agent-state'), 'offline')
+  assert.match(await listRow.textContent(), /Never connected/)
+  assert.match(await listRow.textContent(), /Only Ada/)
+  // A watcher whose command is unknown wears its initials.
+  assert.equal(await listRow.locator('[data-sw-agent-avatar]').first().getAttribute('data-sw-agent-avatar'), 'initials')
+
+  // Open Fixer's focused Manage screen.
+  await page.click('[data-sw-agent-manage="Fixer"]')
+  await page.waitForSelector('[data-sw-agent-detail]')
   const row = page.locator('[data-sw-agent-row="Fixer"]')
-  assert.equal(await row.locator('[data-sw-agent-state]').first().getAttribute('data-sw-agent-state'), 'offline')
-  assert.match(await row.textContent(), /Never connected/)
   assert.match(await row.locator('[data-sw-agent-audience]').textContent(), /Only Ada/)
   assert.match(await row.locator('[data-sw-agent-approval]').textContent(), /Ask every time/)
-  // A watcher whose command is unknown wears its initials.
-  assert.equal(await row.locator('[data-sw-agent-avatar]').first().getAttribute('data-sw-agent-avatar'), 'initials')
 
   // Rename it and give it a face, with the editor the local Agents page uses.
   await page.click('[data-sw-agent-edit="Fixer"]')
@@ -201,6 +207,12 @@ test('the console: a project with no agent says how to connect one; then each ag
   await page.click('[data-sw-agent-edit-save]')
   await page.waitForSelector('[data-sw-agent-row="Scout"]')
   assert.equal(await page.locator('[data-sw-agent-row="Scout"] [data-sw-agent-avatar]').first().getAttribute('data-sw-agent-avatar'), 'owl')
+
+  // Return to the list and open Builder's Manage screen.
+  await page.click('[data-sw-agents-back]')
+  await page.waitForSelector('[data-sw-agent-manage="Builder"]')
+  await page.click('[data-sw-agent-manage="Builder"]')
+  await page.waitForSelector('[data-sw-agent-detail]')
 
   // Builder is for the team: everyone the agent policy trusts. Saving asks
   // for a passkey check in the last ten minutes (the session is fresh).
@@ -226,6 +238,8 @@ test('the console: a project with no agent says how to connect one; then each ag
 
   // The default agent.
   await page.click('[data-sw-agent-make-default="Builder"]')
+  await page.waitForSelector('[data-sw-agent-row="Builder"] [data-sw-agent-default]')
+  await page.click('[data-sw-agents-back]')
   await page.waitForSelector('[data-sw-agent-row="Builder"] [data-sw-agent-default]')
   assert.equal(await page.locator('[data-sw-agent-row="Scout"] [data-sw-agent-default]').count(), 0)
   await shot(page, 'console-agents-5-list-1440-light')
@@ -253,8 +267,8 @@ test('the workspace overview: every agent, the project it serves, its state and 
   assert.equal(await page.locator('[data-sw-agents-without] [data-sw-overview-connect="Docs"]').count(), 1)
   await shot(page, 'console-overview-1440-light')
   await page.click('[data-sw-overview-manage="Scout"]')
-  await page.waitForSelector('[data-sw-agent-row="Scout"]')
-  assert.ok(page.url().endsWith(`/w/${ws}/agents/${project.id}`))
+  await page.waitForSelector('[data-sw-agent-detail] [data-sw-agent-row="Scout"]')
+  assert.ok(page.url().endsWith(`/w/${ws}/agents/${project.id}/${scout.agentId}`))
   // A member has no Agents page.
   const member = await open(cyd)
   await member.page.goto(`${hosted.origin}/w/${ws}`)

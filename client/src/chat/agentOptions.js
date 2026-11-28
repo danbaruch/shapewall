@@ -28,7 +28,7 @@ const threadUrl = (boardId, threadId, tail) =>
 // `fresh`: the chat has no message yet. `live`: the running session's
 // options from the thread, which win once there are any.
 // `profileId`: the agent this chat runs, by its own id (not its name, which its owner may change).
-export function useAgentOptions({ boardId, threadId, profileId, enabled, fresh, live, onLive, onNotice }) {
+export function useAgentOptions({ boardId, threadId, profileId, enabled, fresh, live, staticOptions = null, onLive, onNotice }) {
   const [prefs, setPrefs] = useState(loadOptionPrefs)
   const chat = chatOptionKey(boardId, threadId)
   const agent = agentOptionKey(profileId)
@@ -39,6 +39,7 @@ export function useAgentOptions({ boardId, threadId, profileId, enabled, fresh, 
   const [prepared, setPrepared] = useState({ key: null, options: null, error: null, loading: false })
   const key = `${chat}|${agent}`
   const hasLive = Boolean(live?.length)
+  const hasStatic = Boolean(staticOptions?.length)
 
   const load = useCallback(
     async (force = false) => {
@@ -62,20 +63,31 @@ export function useAgentOptions({ boardId, threadId, profileId, enabled, fresh, 
 
   // Once per chat and agent while the panel shows it; never for a hidden
   // panel or a viewer who cannot chat; not again while a session answers.
+  // Hosted/solo agents advertise options from hello (`staticOptions`), so no /prepare POST is needed.
   const loadedFor = useRef(null)
   useEffect(() => {
-    if (!enabled || hasLive || loadedFor.current === key) return
+    if (!enabled || hasLive || hasStatic || loadedFor.current === key) return
     loadedFor.current = key
     load()
-  }, [enabled, hasLive, key, load])
+  }, [enabled, hasLive, hasStatic, key, load])
 
   const shownPrepared = prepared.key === key ? prepared : null
-  const options = hasLive ? live : shownPrepared?.options ? withChoices(shownPrepared.options, choices) : null
-  const loading = Boolean(enabled && !hasLive && (!shownPrepared || shownPrepared.loading) && !shownPrepared?.options)
+  const options = hasLive
+    ? live
+    : hasStatic
+      ? withChoices(staticOptions, choices)
+      : shownPrepared?.options
+        ? withChoices(shownPrepared.options, choices)
+        : null
+  const loading = Boolean(enabled && !hasLive && !hasStatic && (!shownPrepared || shownPrepared.loading) && !shownPrepared?.options)
 
   // A pick, from the next message on: the running session switches now;
   // without one the server checks it against what the agent offers.
   const choose = async (configId, value) => {
+    if (hasStatic) {
+      setPrefs((current) => saveOptionPrefs(rememberChoice(current, { chat, agent, configId, value, base: choicesRef.current })))
+      return
+    }
     try {
       const result = await api.post(threadUrl(boardId, threadId, 'options'), { configId, value, choices: choicesRef.current })
       setPrefs((current) => saveOptionPrefs(rememberChoice(current, { chat, agent, configId, value, base: choicesRef.current })))

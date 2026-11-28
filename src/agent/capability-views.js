@@ -17,7 +17,7 @@ import { TIERS, cleanNarrowing, hostPlatform, resolveCeiling, tierOf, tierRank }
 import { LINE_IDS, LINE_LABELS, SUMMARY_PATHS, toPanel } from './capability-render.js'
 
 export const TIER_LABELS = { solo: 'Solo', team: 'Team', open: 'Open' }
-export const PATH_LABELS = { chat: 'In chat', fix: 'In Fix with', local: 'On this board' }
+export const PATH_LABELS = { chat: 'Board chat', fix: 'Fixing a comment', local: 'On this board' }
 // Solo first: what the person who connected it gets.
 const TIER_ORDER = [...TIERS].reverse()
 export const LIMITED = "limited by this project's setting"

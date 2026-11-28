@@ -29,6 +29,8 @@ export function createAgentPresence({ now = () => new Date(), ttlMs = AGENT_PRES
   const agentKey = (workspaceId, agentId) => `${workspaceId}:${agentId}`
   // agent key -> [{ scope, path, bytes, sha }], oldest first.
   const instructions = new Map()
+  // agent key -> { vision, options, link, seq }, oldest first.
+  const sessionInfo = new Map()
   const fresh = (entry) => Boolean(entry) && !entry.gone && now().getTime() - entry.at <= ttlMs
   return {
     // A claim-scoped token of this project was just heard from. Returns
@@ -85,10 +87,31 @@ export function createAgentPresence({ now = () => new Date(), ttlMs = AGENT_PRES
     instructionsOf(workspaceId, agentId) {
       return instructions.get(agentKey(workspaceId, agentId))?.list || []
     },
+    // Safe execution options (model, thought_level) and vision capability from hello.
+    setSessionInfo(workspaceId, agentId, info, { link = null, seq = null } = {}) {
+      if (!workspaceId || !agentId) return
+      const id = agentKey(workspaceId, agentId)
+      const before = sessionInfo.get(id)
+      if (before && link && before.link === link && Number.isSafeInteger(seq) && Number.isSafeInteger(before.seq) && seq < before.seq)
+        return
+      sessionInfo.delete(id)
+      sessionInfo.set(id, {
+        vision: Boolean(info?.vision),
+        options: Array.isArray(info?.options) ? info.options : [],
+        link,
+        seq,
+      })
+      if (sessionInfo.size > AGENTS_MAX) sessionInfo.delete(sessionInfo.keys().next().value)
+    },
+    sessionInfoOf(workspaceId, agentId) {
+      const entry = sessionInfo.get(agentKey(workspaceId, agentId))
+      return entry ? { vision: entry.vision, options: entry.options } : { vision: false, options: [] }
+    },
     // A revoked agent is not listening any more.
     forgetAgent(workspaceId, agentId) {
       const id = agentKey(workspaceId, agentId)
       instructions.delete(id)
+      sessionInfo.delete(id)
       const entry = seenAt.get(id)
       seenAt.delete(id)
       if (!entry || latest.get(projectKey(entry.workspaceId, entry.projectId)) !== id) return
@@ -102,6 +125,7 @@ export function createAgentPresence({ now = () => new Date(), ttlMs = AGENT_PRES
         if (entry.workspaceId === workspaceId && entry.projectId === projectId) {
           seenAt.delete(id)
           instructions.delete(id)
+          sessionInfo.delete(id)
         }
       latest.delete(projectKey(workspaceId, projectId))
     },

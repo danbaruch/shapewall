@@ -133,7 +133,7 @@ export function useChatTurn({
     const body = push
       ? { push: true, ...(typeof push === 'string' ? { commit: push } : {}) }
       : remoteFix
-        ? { fix: true, ...(remoteFix.agentId ? { agentId: remoteFix.agentId } : {}), dispatchHash: remoteFix.dispatchHash }
+        ? withOptions({ fix: true, ...(remoteFix.agentId ? { agentId: remoteFix.agentId } : {}), dispatchHash: remoteFix.dispatchHash })
         : regenerate
           ? withOptions({ regenerate: regenerate.message.id })
           : withOptions({

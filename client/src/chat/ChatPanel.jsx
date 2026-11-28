@@ -730,9 +730,12 @@ export default function ChatPanel({
     threadId,
     // The agent itself: a chat on the default counts as the profile the default runs.
     profileId: profileChoice.value || 'default',
-    enabled: Boolean(onScreen && configured && selectedThread && ownerWrites && !needsOwner && !thread.loading),
+    enabled: Boolean(
+      onScreen && configured && selectedThread && !needsOwner && !thread.loading && (ownerWrites || (hosted && agent?.options?.length)),
+    ),
     fresh: !messages.length,
     live: selectedThread?.options || null,
+    staticOptions: hosted ? agent?.options || null : null,
     onLive: (options) => thread.setData((current) => (current?.id === threadId ? { ...current, options } : current)),
     onNotice: setNotice,
   })

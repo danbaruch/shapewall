@@ -66,8 +66,9 @@ export function mountPages(app, { db, dataDir, consoleDir, clientDir, turnstile,
     '/w/:ws',
     '/w/:ws/:section',
     '/w/:ws/projects/:pid',
-    // A project's Agents page.
+    // A project's Agents page and a single agent's Manage page.
     '/w/:ws/agents/:pid',
+    '/w/:ws/agents/:pid/:aid',
     // A person's page and an agent's page, under Activity.
     '/w/:ws/activity/:subject',
   ])

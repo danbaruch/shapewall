@@ -2564,7 +2564,15 @@ export async function acpHandshake(settings, { env = process.env, root, timeoutM
       await agent.lastWords()
       throw gone ? agent.exitError({ starting: true }) : agent.stoppedError(why)
     }
-    return { ok: true, agentInfo: agent.agentInfo, image: agent.image, choices: agent.choices, mode: agent.modeState()?.current ?? null }
+    const options = agent.options().filter((option) => ['model', 'thought_level'].includes(option.category))
+    return {
+      ok: true,
+      agentInfo: agent.agentInfo,
+      image: agent.image,
+      choices: agent.choices,
+      options,
+      mode: agent.modeState()?.current ?? null,
+    }
   } catch (error) {
     return { ok: false, code: error.code, message: error.message, agentInfo: agent.agentInfo || null, stderr: agent.stderrTail(1500, 12) }
   } finally {
