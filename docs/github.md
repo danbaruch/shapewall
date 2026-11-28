@@ -30,13 +30,13 @@ no GitHub App and no Shapewall account. Calls go straight to the GitHub REST API
 The token and the webhook secret are read from the environment only. A `token` or `webhookSecret` key in the config is an error, they are
 never written to `.shapewall/`, never exported, never sent to the board, and error messages name the variable, not its value.
 
-| Key               | What it does                                                                                                                                                                                                                                                                                                              |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `github.repo`     | `owner/name`. Also `$SHAPEWALL_GITHUB_REPO`, which wins over the config.                                                                                                                                                                                                                                                  |
-| `github.boardUrl` | Deprecated (it still works, with a warning): set the top-level `boardUrl`. Where people open the board, for the link back from an issue and the screenshot link. Default: the top-level `boardUrl`, else a running `shapewall serve` for this config, else `http://127.0.0.1:4600/`; `$SHAPEWALL_BOARD_URL` overrides it. |
-| `github.labels`   | Labels put on new issues (up to 10). They should exist in the repo.                                                                                                                                                                                                                                                       |
-| `github.board`    | The board that bare `shapewall:<id>` markers mean (default: the first board).                                                                                                                                                                                                                                             |
-| `github.apiUrl`   | GitHub Enterprise Server: `https://HOST/api/v3`. Your token is only sent there once `$SHAPEWALL_GITHUB_API_URL` is set to the same URL in your environment, so a cloned config cannot redirect it. Must be https (plain http only on 127.0.0.1 or localhost).                                                             |
+| Key               | What it does                                                                                                                                                                                                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `github.repo`     | `owner/name`. Also `$SHAPEWALL_GITHUB_REPO`, which wins over the config.                                                                                                                                                                                                                          |
+| `github.boardUrl` | Removed in 1.2 (the config refuses it): set the top-level `boardUrl`, which is where people open the board, for the link back from an issue and the screenshot link. Without it: a running `shapewall serve` for this config, else `http://127.0.0.1:4600/`; `$SHAPEWALL_BOARD_URL` overrides it. |
+| `github.labels`   | Labels put on new issues (up to 10). They should exist in the repo.                                                                                                                                                                                                                               |
+| `github.board`    | The board that bare `shapewall:<id>` markers mean (default: the first board).                                                                                                                                                                                                                     |
+| `github.apiUrl`   | GitHub Enterprise Server: `https://HOST/api/v3`. Your token is only sent there once `$SHAPEWALL_GITHUB_API_URL` is set to the same URL in your environment, so a cloned config cannot redirect it. Must be https (plain http only on 127.0.0.1 or localhost).                                     |
 
 ## Issues from comments
 
@@ -78,6 +78,19 @@ shapewall github sync
 Reads the repo's pull requests, most recently updated first, links the ones that name a comment, records merges, and refreshes linked PRs
 that are still open. It remembers when it last ran (`.shapewall/github-sync.json`) and next time only reads what changed since (up to 250
 pull requests per run). Run it by hand, after a merge in CI, or on whatever schedule you like; Shapewall does not schedule it for you.
+
+## On the solo engine
+
+Once the solo engine holds the project (1.2.0: `shapewall serve`, or `shapewall migrate`), `issue`, `link` and `sync` work on its
+comments, whether `serve` runs or not (with none running, the command starts the engine for itself and stops it at the end). The
+command still asks GitHub itself, with the token from this machine's environment; the engine never sees that token, it only keeps
+the issue and pull request links (through its token API) and resolves a comment once when its pull request merges. The sync state is
+in the engine's project folder (`.shapewall/.engine/files/<workspace>/<project>/github-sync.json`). `shapewall migrate` carries a 1.x
+comment's links over. The link back from an issue goes to the engine's board on the address `serve` uses, unless `boardUrl` or
+`$SHAPEWALL_BOARD_URL` names another; the issue points at the comment on the board for its screenshot, since the engine's capture files
+need its sign-in. `shapewall mcp` in the project folder has the `create_github_issue` and `link_pull_request` tools on the engine
+too, asking GitHub the same way (its token needs the `reply` scope for issues and `resolve` for pull requests); the engine's own
+`/mcp` endpoint does not list them. The webhook below is the 1.x server's only: on the engine, use `sync`.
 
 ## Webhook
 

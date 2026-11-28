@@ -1,18 +1,23 @@
 // The board client's API (src/hosted/app.js), for members
 // (/w/:ws/p/:pid/api), share link guests (/s/:sid/api) and public projects
 // (/p/:pubid/api). mountBoardRoutes(app, options) mounts all three and
-// returns { approvalApi }, the router src/hosted/agent-approvals.js adds
-// the board's approval routes to.
+// returns { approvalApi, soloBoardApi }: the router src/hosted/agent-approvals.js
+// adds the board's approval routes to, and on a solo server the router
+// mountSolo (src/hosted/solo/index.js) adds its board routes to (null otherwise).
+// Checks, journeys, capture and compare have their own files (board-*.js).
 
 import express from 'express'
 import { boardSummary } from '../server/app.js'
-import { listJourneys } from '../journeys.js'
 import { MENTION_HANDLE_RE } from '../mentions.js'
 import { resolveFile, validateCommentInput, validateCommentMedia } from '../store.js'
 import { avatarUrl } from '../accounts/avatar.js'
-import { checksView, readReport } from '../checks/store.js'
 import { requireNoRunningFix } from './agent-link.js'
-import { agentPolicy } from './agent-policy.js'
+import { mountCaptureRoutes } from './board-capture.js'
+import { mountCheckRoutes } from './board-checks.js'
+import { mountCompareRoutes } from './board-compare.js'
+import { mountJourneyRoutes } from './board-journeys.js'
+import { agentPolicy, dispatchHash } from './agent-policy.js'
+import { sendImported, waitingImported } from './imported-ok.js'
 import { hostedBoardView, sendPng } from './board-context.js'
 import { mountChatRoutes } from './chat-routes.js'
 import { guestView, rowToComment } from './comments.js'
@@ -66,6 +71,11 @@ export function mountBoardRoutes(
     hub = null,
     links = null,
     chat = null,
+    // The solo profile (src/hosted/solo/index.js): its members-only board
+    // routes answer before this API's catch-all.
+    solo = false,
+    // Live config sync shared from the owner's solo app to its team listener (F19).
+    syncBoards = null,
   },
 ) {
   // ---- Usercontent: live HTML through signed URLs ----
@@ -93,11 +103,17 @@ export function mountBoardRoutes(
   boardApi.use(skipMedia(express.json({ limit: '64kb' })))
   // Per account: API calls in one bucket, a board's files in a larger one.
   const sessionLimits = { api: limit('session', (req) => req.user.id), files: limit('sessionFiles', (req) => req.user.id) }
-  const BOARD_FILE_RE = /^\/boards\/[^/]+\/(?:captures|variants|versions|live|variant-live|elements|variant-elements|comment-files)\//
+  const BOARD_FILE_RE =
+    /^\/boards\/[^/]+\/(?:captures|variants|versions|live|variant-live|elements|variant-elements|comment-files|envs|diffs|env-elements)\//
   boardApi.use(needSession, (req, res, next) =>
     (req.method === 'GET' && BOARD_FILE_RE.test(req.path) ? sessionLimits.files : sessionLimits.api)(req, res, next),
   )
   boardApi.use(inWorkspace('viewer'), inProject)
+  if (syncBoards)
+    boardApi.use((req, res, next) => {
+      syncBoards(req.project?.id)
+      next()
+    })
 
   boardApi.get(
     '/boards/:bid/agent-budget',
@@ -193,6 +209,58 @@ export function mountBoardRoutes(
         return current
       })
       res.json({ comment: dispatchView(req.t, req.project.id, ctx.board.id, rowToComment(ctx.comments.get(row.number))) })
+    }),
+  )
+
+  // B-20: "Send to agents" on the board's banner for the comments brought in
+  // from 1.x that wait for the owner's OK. The body lists each comment the
+  // board showed with its dispatchHash; each is vouched for and approved to
+  // run as "Send to agent" with an admin's approval is, so only admins (on the
+  // solo engine, its owner), with the same step-up. One edited since stays.
+  // What the banner lists: each waiting comment in full, with the hash the
+  // send must carry back. Admins only (the people who may send them); others
+  // see no banner.
+  boardApi.get(
+    '/boards/:bid/waiting-ok',
+    handle((req, res) => {
+      const ctx = boardContext(req.t, req.project, req.params.bid)
+      if (!roleAtLeast(req.role, 'admin')) return res.json({ comments: [] })
+      const rows = waitingImported(req.t, req.project.id, ctx.board.id)
+      res.set('Cache-Control', 'no-store').json({
+        comments: rows.map((row) => {
+          const comment = rowToComment(row)
+          return {
+            id: comment.id,
+            author: comment.author || null,
+            body: comment.body,
+            pageId: comment.pageId,
+            dispatchHash: dispatchHash(row),
+          }
+        }),
+      })
+    }),
+  )
+  boardApi.post(
+    '/boards/:bid/waiting-ok/send',
+    handle((req, res) => {
+      const ctx = boardContext(req.t, req.project, req.params.bid)
+      if (!roleAtLeast(req.role, 'admin')) throw new HttpError(403, 'forbidden', 'Only trusted admins send imported comments to agents.')
+      stepUpOrThrow(req, 'cards')
+      const result = transaction(db, () =>
+        sendImported({
+          t: req.t,
+          policy: policyFor(req.t),
+          agents: agentsFor(req.t),
+          project: req.project.id,
+          board: ctx.board.id,
+          user: req.user.id,
+          role: req.role,
+          items: req.body?.comments,
+        }),
+      )
+      for (const number of result.sent)
+        auditOf(req, 'comment_vouched', `${ctx.board.id}#${number}`, { project: req.project.id, approve: true, via: 'imported' })
+      res.json(result)
     }),
   )
 
@@ -384,31 +452,13 @@ export function mountBoardRoutes(
   )
   const approvalApi = express.Router({ mergeParams: true })
   boardApi.use(approvalApi)
-  function checkRoutes(router, guest = false) {
-    router.get(
-      '/boards/:bid/checks',
-      handle((req, res) => {
-        if (guest && !req.guest.includeChecks) return fail(res, 404, 'not_found', 'Check report not found.')
-        const ctx = boardContext(req.t, req.project, req.params.bid)
-        const requested = typeof req.query.env === 'string' ? req.query.env : null
-        if (requested && !(ctx.config.checksEnvironments || ctx.board.environments).some((env) => env.id === requested))
-          return fail(res, 404, 'not_found', 'No checks for this environment.')
-        res.json(checksView(ctx.config, ctx.board.id, requested, { imported: true }))
-      }),
-    )
-    router.get(
-      '/boards/:bid/checks/:id',
-      handle((req, res) => {
-        if (guest && !req.guest.includeChecks) return fail(res, 404, 'not_found', 'Check report not found.')
-        const ctx = boardContext(req.t, req.project, req.params.bid)
-        const report = readReport(ctx.config, ctx.board.id, req.params.id)
-        if (!report) return fail(res, 404, 'not_found', 'Check report not found.')
-        res.json({ report })
-      }),
-    )
-  }
-  checkRoutes(boardApi)
-  checkRoutes(shareApi, true)
+  // Filled by mountSolo (src/hosted/solo/index.js); only on a solo server.
+  const soloBoardApi = solo ? express.Router({ mergeParams: true }) : null
+  if (soloBoardApi) boardApi.use(soloBoardApi)
+  // Batch fixes on the chat (G14a): off until the solo engine turns them on (src/hosted/solo/batch.js).
+  if (soloBoardApi && chatApi) soloBoardApi.chatBatch = chatApi.batchFixes
+  mountCheckRoutes(boardApi, { handle, boardContext })
+  mountCheckRoutes(shareApi, { handle, boardContext, guest: true })
   boardRoutes(boardApi)
   boardRoutes(shareApi)
   publicApi.get('/info', (req, res) =>
@@ -531,14 +581,8 @@ export function mountBoardRoutes(
       )
     }
     usercontent.elementRoutes(router, withBoard, fail)
-    router.get(
-      '/boards/:bid/journeys',
-      withBoard((req, res, ctx) => res.json({ journeys: listJourneys(ctx.config, ctx.board) })),
-    )
-    router.all('/boards/:bid/journeys{/*rest}', (req, res) =>
-      fail(res, 403, 'hosted_journeys', 'Journeys come from your config on a hosted board; edit them there and push again.'),
-    )
-    router.all('/boards/:bid/capture', (req, res) => fail(res, 403, 'capture_disabled', 'Hosted boards are updated with shapewall push.'))
+    mountJourneyRoutes(router, { withBoard })
+    mountCaptureRoutes(router)
 
     // An image on a comment or reply of this board: only a file that comment
     // lists, as its stored image type, behind the same rule as the comment
@@ -585,9 +629,26 @@ export function mountBoardRoutes(
             policyFor(req.t).autoVouch(req.project.id, ctx.board.id, ctx.comments.get(made.id), req.user.id, req.role)
             // Vouched for as it was written: it goes to the project's default
             // agent when its author may use that agent, to any agent otherwise.
+            // On the solo engine, as on a 1.x board, a comment goes to the
+            // board's own agent (the default) only when its text asks for an
+            // agent (@agent, or an agent's own handle): otherwise to "any
+            // agent", which only a `watch` takes; a connected agent takes
+            // only what was sent to it by name (agent-link.js), so it never
+            // answers every comment unasked. Fix with and Send to agent name it.
             const vouched = ctx.comments.get(made.id)
-            if (vouched.dispatch_hash)
-              agentsFor(req.t).address(req.project.id, ctx.board.id, vouched, { userId: req.user.id, role: req.role }, undefined)
+            if (vouched.dispatch_hash) {
+              const agents = agentsFor(req.t)
+              const asked = solo ? agents.mentionedAgent(req.project.id, made.body) : null
+              const wanted = !asked ? undefined : asked.asked ? asked.agentId : null
+              const who = { userId: req.user.id, role: req.role }
+              try {
+                agents.address(req.project.id, ctx.board.id, vouched, who, wanted)
+              } catch (error) {
+                // An agent the author may not use, named in the text: it goes where an unnamed comment goes.
+                if (!wanted || !(error instanceof HttpError)) throw error
+                agents.address(req.project.id, ctx.board.id, vouched, who, null)
+              }
+            }
           }
           if (req.guest) auditOf(req, 'guest_commented', `${ctx.board.id}#${made.id}`, { project: req.project.id, guest: req.guest.name })
           return made
@@ -699,9 +760,9 @@ export function mountBoardRoutes(
         res.json({ ok: true })
       }),
     )
-    router.get('/boards/:bid/compare', (req, res) => fail(res, 404, 'not_found', 'Compare is not on hosted boards yet.'))
+    mountCompareRoutes(router, { withBoard })
     router.use((req, res) => fail(res, 404, 'not_found', 'No such API route.'))
   }
 
-  return { approvalApi }
+  return { approvalApi, soloBoardApi, stopTurnsOf: chatApi?.stopTurnsOf || null }
 }

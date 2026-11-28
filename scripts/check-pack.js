@@ -14,6 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const USER_GUIDES = [
   // The index of the guides below, so a reader of the package can find them.
   'docs/README.md',
+  'docs/agent-capabilities.md',
   'docs/agent-hardening.md',
   'docs/agent-recipes.md',
   'docs/agent-workflow.md',
@@ -32,11 +33,13 @@ export const USER_GUIDES = [
   'docs/monitoring.md',
   'docs/notifications.md',
   'docs/page-checks.md',
+  'docs/plugins.md',
   'docs/pull-requests.md',
   'docs/performance.md',
   'docs/stability.md',
   'docs/starter-agent.md',
   'docs/updates.md',
+  'docs/upgrading.md',
   'docs/where-to-run.md',
 ]
 

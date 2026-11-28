@@ -1,17 +1,21 @@
 # Where to run Shapewall
 
-Shapewall has two shapes. Pick by who needs the board and when, not by how big the app is.
+Shapewall has one engine in two shapes: on your machine for one project, or on a server for a team. Start alone, and invite
+people when you are ready. Pick by who needs the board and when, not by how big the app is.
 
 | You are                                         | Run                                                          | Who can open it                      | Always on?                 |
 | ----------------------------------------------- | ------------------------------------------------------------ | ------------------------------------ | -------------------------- |
 | One person, building with an agent              | `npx shapewall serve` in the project, next to its dev server | You, on this machine                 | No: start it when you work |
-| One person, also on your phone or second laptop | `npx shapewall serve --tailscale`                            | Your own devices on your tailnet     | No                         |
+| The same, with a few people invited             | `npx shapewall serve --team` (or Invite people)              | You, and tailnet users you invite    | No: while it runs          |
 | A team, or you and your agents around the clock | `shapewall hosted --tailscale` on a machine that stays on    | Everyone you invite, on your tailnet | Yes                        |
 | The same, with no passkeys to set up            | `shapewall hosted --tailscale --tailnet-sign-in`             | Tailnet users you invite by login    | Yes                        |
 | A team with people outside your tailnet         | `shapewall hosted` behind your own domain                    | Everyone you invite, from anywhere   | Yes                        |
 
-The first two are the same local board. The others are the same hosted server, reached in different ways. Nothing about a project changes
-when you move between them: the config, the captures and the comments are the same files.
+The first two are the local board: the solo engine, the hosted server's engine run for one project on your own machine, alone
+or with the people you invite. The last three are the same hosted server, reached in different ways. Moving between the local
+board and a hosted server changes nothing about the project's config: `shapewall push` sends captures to a server. Coming from
+1.x? The first `shapewall serve` of 2.0 moves the project's board into the engine, with a backup first
+([upgrading from 1.x](upgrading.md)).
 
 ## The local board
 
@@ -23,13 +27,98 @@ npx shapewall serve --open
 ```
 
 It lives in the project folder, runs while you work and stops when you close it, like a dev server. Captures, comments and agent fixes
-all happen on this machine. There is no account and nothing to host. Details: [Running and sharing a board](deployment.md).
+all happen on this machine. There is no account to make and nothing to host. Details: [Running and sharing a board](deployment.md).
 
-To use the same board from your phone, add `--tailscale`: Shapewall asks Tailscale to serve it at this machine's private HTTPS name,
-and your other devices pair once. See [Your own other devices](deployment.md#your-own-other-devices-local-mode).
+`serve` runs the solo engine: the same engine as the hosted server, for one project and one owner, on this machine only, with its
+data in `.shapewall/.engine/` ([the solo engine](#the-solo-engine-experimental)). `serve --open` signs the browser in from the terminal.
+`shapewall capture` writes into the engine's board folder, and `comments`, `watch` and `mcp` in the project folder go to the engine
+(and start it for themselves when it is not running). When you want other people on the board, turn on
+[team mode](#inviting-people-to-the-engine): the same board, nothing copied.
+
+### Upgrading a 1.x project
+
+The first `shapewall serve` of 2.x in a project that has 1.x board data in `.shapewall/` moves that data into the engine, then starts:
+
+1. It says which boards move and where the backup goes.
+2. It runs `shapewall migrate`: a full backup in `.shapewall/backup-1x-<time>/` (hard links where it can), then the comments, replies,
+   reactions, images, drawings and chat threads become engine rows, and the captures, history, variants, journeys and checks move as
+   they are. `.shapewall/MIGRATED-TO-2` records the run. A run that fails puts the folder back as it was.
+3. It starts the engine. Later starts find nothing to move.
+
+`shapewall migrate --dry-run` shows the same plan without changing anything, and `shapewall migrate --rollback` puts the folder back
+from the backup (run the old version pinned afterwards: `npx shapewall@1 serve`). Paired devices are not moved: they sign in again.
+Anything that would stop the move (a 1.x `serve` or `watch` still running for the project, a migration that was stopped midway, a board
+the engine cannot take yet) stops `serve` with the reason, and nothing changes.
+
+Once a board has moved, the 1.x writers refuse it: a `shapewall mcp`, `watch` or starter agent started before the move, and the 1.x
+server. Once the engine holds the project (after the move, or in a project whose first board was the engine's):
+
+- `comments`, `watch`, `mcp` and `export` go to the engine. When no `shapewall serve` runs, they start the engine for
+  themselves, on this machine only and without the project's agent, and stop it when they end, so an agent's `shapewall mcp`
+  works with or without `serve` running. A running engine is used, never a second one on the same data.
+- `capture`, `links`, `push`, `journeys`, `variant` and `checks` work on the engine's board folders
+  (`.shapewall/.engine/files/`), running or not.
+- `export` writes the engine's comments and their images (through its token API) next to its captures; `--no-comments` exports
+  the captures only.
+- `github` (`issue`, `link`, `sync`) works on the engine's comments, running or not: it asks GitHub itself, with this machine's
+  token, and records the issue and pull request links through the engine's token API. `migrate` carries a 1.x board's links
+  over. The webhook is the 1.x server's only (`sync` does the same by polling).
+- `share --remote` refuses an engine board. To bring people to it, run `shapewall serve --team`: the same board on your tailnet,
+  nothing copied. Moving an engine board to a team server is not in 1.2.
+- `comments add --selector` and `comments selectors` read the engine's latest captures.
+
+`SHAPEWALL_ENGINE=legacy` puts every command back on the 1.x files (deprecated).
+
+The stable surfaces keep their 1.x shapes on the engine: the comment JSON of `comments --json`, `watch` and `watch --exec`, the MCP
+tools and their arguments (the `author` of `reply_to_comment` and `add_comment`, and `comments reply --author`, label the agent's
+text, which stays marked as an agent's), and the lines of `.shapewall/events.jsonl`.
+
+**The 1.x board server** stays through 1.x as a deprecated escape hatch, removed in 2.0: `shapewall serve --engine legacy`, or
+`SHAPEWALL_ENGINE=legacy` for a service or a script. A flag only the 1.x server has (`--host`, `--lan`, `--tailscale`, `--tls-cert`,
+`--accounts`, `--agent-acp`, `--allowed-host`, `--buzz-bridge` and the device flags) also runs it, with the same warning, so
+`serve --host 0.0.0.0` in a container keeps working. With `SHAPEWALL_ENGINE=legacy`, `capture` writes the 1.x board folders again.
+
+`serve --tailscale` (your own other devices, paired once) is one of those 1.x-only flags: it runs the deprecated 1.x server. See
+[Your own other devices](deployment.md#your-own-other-devices-local-mode). On the engine, the tailnet way in is team mode.
 
 Working on several projects? Each one has its own board on its own port, and the board switcher switches between the ones that are
 running. See [Several local projects](deployment.md#several-local-projects).
+
+## The solo engine <a id="the-solo-engine-experimental"></a>
+
+```sh
+npx shapewall migrate --dry-run         # optional: what an existing 1.x .shapewall/ would bring along
+npx shapewall serve --open              # the engine; a 1.x project moves in on the first start
+```
+
+`serve` (also `serve --engine hosted`) runs the hosted server's engine for this one project, on this machine, for you alone: one owner with no
+passkey (a one-time sign-in page from the terminal), on 127.0.0.1 at `http://<project>-<random>.shapewall.localhost:<port>`, with its
+data in `.shapewall/.engine/`. The board is the hosted board, and the work that a team server leaves to your machine happens in the
+engine itself: "Capture now", page checks, journeys made on the board, environments and compare, batch fixes and installation
+updates. The project's agent runs as a connected agent (`shapewall agent connect --as local`) on the same link a team server's
+agents use, so the chat, Fix with and Send to agent go through one protocol whether the board is on your machine or a server. While
+it runs, `shapewall comments`, `watch` and `mcp` in the project folder go to it. It is the default in 1.2.
+
+`shapewall migrate` moves an existing project's `.shapewall/` (captures, versions, environments, journeys,
+comments, chat threads, a `serve --accounts` owner) into the engine, after a hard-link backup; `shapewall migrate --rollback` puts
+it back. The first `serve` runs it for you. After a migration the 1.x server and the 1.x writers refuse the boards that moved. A
+project with no `.shapewall/` yet needs no migration: start the engine and capture.
+
+The engine is the hosted server's code (`src/hosted`), so it is under the hosted server's license, not the core's: the
+[Functional Source License 1.1, ALv2 future license](../src/hosted/LICENSE.md). Anyone may use, change and run it, at work too;
+what it does not allow is offering it as a competing hosted service, and each release becomes Apache 2.0 two years after it ships.
+The CLI, capture, the MCP server, the deprecated 1.x board server and the migration planner, backup and rollback stay Apache 2.0.
+
+### Inviting people to the engine
+
+`shapewall serve --team`, or **Invite people** on the console's Members page, puts the same engine on your tailnet for the people
+you invite: `tailscale serve` with tailnet sign-in, the same data, nothing copied, and you stay the owner. `shapewall serve --team
+off` (or **Stop sharing**) puts it back on this machine only. Every start prints exactly who can reach the board. It is never on
+the public internet: for that, run a team server on your own domain. The board is there only while the engine runs, so a team
+that needs it around the clock wants a team server on a machine that stays on.
+Details: [team mode](hosted.md#inviting-people-team-mode).
+
+Every detail (sign-in, tokens, the board's own agent, capturing, what it refuses): [the solo engine](hosted.md#the-solo-engine-experimental).
 
 ## The hosted server
 
@@ -51,8 +140,8 @@ and sign-in stay private. When people outside your tailnet need accounts, put th
 
 | How you reach it             | Sign-in                                                                                    |
 | ---------------------------- | ------------------------------------------------------------------------------------------ |
-| Local board                  | None. It is yours, on your machine                                                         |
-| Over an SSH tunnel           | A local board: none, as if you sat at that machine. A hosted server: a passkey each        |
+| Local board                  | From the terminal (`serve --open`), no account to make; team mode: tailnet sign-in         |
+| Over an SSH tunnel           | A local board: as if you sat at that machine. A hosted server: a passkey each              |
 | Tailnet, `--tailnet-sign-in` | Your Tailscale account, on every tailnet device of yours. No passkey. An admin invites you |
 | Own domain                   | A passkey each                                                                             |
 
@@ -142,6 +231,7 @@ The hosted server never captures a page and never edits code. Those happen on a 
   the answer, as it is written  ->               everyone with the thread open sees it
   agent edits a fresh copy  <-  agent connect --approvals  <-  "Fix with Builder" on a comment
   each edit, as a diff  ->                       a person allows or denies it on the board
+  tests, builds, its own browser  ->             a card where the turn needs one
   a new branch, a pull request  ->               the thread shows where the fix is
 ```
 
@@ -166,9 +256,16 @@ The hosted server never captures a page and never edits code. Those happen on a 
    there. The work happens on that machine, never on the server and never in the checked-out tree: the agent edits a fresh copy
    of the base commit in a folder outside the project, each edit shows on the board as a card with the full diff that you allow
    or deny, and Shapewall commits what was allowed on a new branch (`shapewall/comment-<n>-...`). The branch is pushed and a pull
-   request is opened when that machine has the remote and GitHub connect; otherwise the thread names the branch. A connected
-   Claude Code runs no commands from the board, so a fix is not built, tested or recaptured for you: `watch --exec` stays the way
-   for that. [Edits from the board](hosted.md#edits-from-the-board-the-trust-decision) has the details.
+   request is opened when that machine has the remote and GitHub connect; otherwise the thread names the branch.
+   [Edits from the board](hosted.md#edits-from-the-board-the-trust-decision) has the details.
+
+6. **Let it test its fixes (optional).** The project's named commands (config [`commands`](config.md#commands): `test`,
+   `build`, `dev`, `lint`), a sandboxed shell and a throwaway browser are lines the same machine switches on
+   (`shapewall agent set shell sandboxed --remote https://your-server`, and `browser on`). They run on that machine through
+   Shapewall's own tools, never the agent's shell, in an OS sandbox where there is one (bubblewrap on Linux, Seatbelt on macOS).
+   Each command waits for a card on the board; on your own fixes (an agent only you use) they can run without one
+   (`agent set command-approval tier`). The server can take
+   them away, never add them. [What an agent can do](agent-capabilities.md) has every line.
 
 Each machine that watches or connects is an **agent** of the project, with a name. The board lists them in its Agent panel ("Builder: online",
 "Fixer: offline, last seen 2 hours ago") and **Send to agent** on a comment names the one it goes to: the project's default agent on
@@ -195,11 +292,14 @@ One process holds an agent's link: a second `agent connect` on the same token is
 
 ## Which one should I start with?
 
-Start local. It takes four commands and nothing to maintain. Move to the hosted server when one of these is true:
+Start local. It takes four commands and nothing to maintain. Coming from 1.x, keep the migration's backup until you are sure
+(`shapewall migrate --rollback` puts the 1.x board back; [upgrading from 1.x](upgrading.md)). When a few people should see the
+board while you work, turn on team mode (`shapewall serve --team`). Move to the hosted server when one of these is true:
 
-- someone else needs to comment, and a share link or a screenshot is not enough;
-- you want to leave comments from anywhere and have an agent on another machine act on them;
-- the board should be there when your laptop is closed.
+- people need the board when your laptop is closed;
+- someone outside your tailnet needs an account;
+- you want agents on other machines to act on comments around the clock.
 
-`shapewall share --remote https://your-server` moves a local project's captures, history and comments to a hosted project in one go
-([Move a local project to your team](hosted.md#move-a-local-project-to-your-team)).
+`shapewall share --remote https://your-server` moves a 1.x local project's captures, history and comments to a hosted project in
+one go ([Move a local project to your team](hosted.md#move-a-local-project-to-your-team)). It refuses a board the solo engine
+holds.

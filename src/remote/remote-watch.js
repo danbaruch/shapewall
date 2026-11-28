@@ -16,6 +16,9 @@
 // untrusted comment text) unless `passToken` (--pass-token) says so. Ids from
 // the server are checked before they become file names.
 
+import { NO_ENGINE_VAR } from '../engine-target.js'
+import { isAgentAuthored } from '../agent/triggers.js'
+import { watchCapabilities, writeCapabilitiesFile } from '../agent/watch-capabilities.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { runWatchCommand } from '../watch-command.js'
@@ -61,12 +64,20 @@ export async function watchRemote({
   heartbeatMs = REMOTE_HEARTBEAT_MS,
   // The local project's output folder (its config's outputDir), else .shapewall here.
   outputDir = null,
+  // false (`watch --no-claim`, on this project's solo engine): only looks, as the local watch does. Every open
+  // comment agents may get (dispatchable: what a claiming watch would take) is printed or run once per process
+  // (again when reopened), and no agent status or reply is written.
+  claim = true,
 }) {
   if (!ID_PATTERNS.project.test(String(projectId || ''))) throw new Error('the server sent an invalid project id')
   if (!ID_RE.test(String(boardId || ''))) throw new Error('the server sent an invalid board id')
   if (signal?.aborted) return
   const childEnv = { ...env }
-  if (!passToken) delete childEnv.SHAPEWALL_TOKEN
+  if (!passToken) {
+    delete childEnv.SHAPEWALL_TOKEN
+    // Nor the solo engine's own tokens, through a `shapewall` command in the project folder (engine-mode.js).
+    childEnv[NO_ENGINE_VAR] = '1'
+  }
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 4) throw new Error('--concurrency must be 1 to 4')
   let argv = null
   if (exec) {
@@ -83,7 +94,8 @@ export async function watchRemote({
   const list = async () => {
     const report = await remote.comments(boardId, { status: 'open', mention, guests: includeGuests, signal })
     board = remoteBoardRef(boardId, report)
-    return report.comments.filter((item) => includeGuests || !item.authorGuest)
+    // Never an agent's own comment (src/agent/triggers.js), --guests or not.
+    return report.comments.filter((item) => (includeGuests || !item.authorGuest) && !isAgentAuthored(item))
   }
   const handOut = (item) => untrustedJson({ board, comment: item })
   let baseline = 0
@@ -123,6 +135,15 @@ export async function watchRemote({
     }
   }
 
+  // A hosted comment's authors are the server's word: never the owner's own here.
+  const capabilitiesFile = (item) => {
+    try {
+      return writeCapabilitiesFile(agentDir, item.id, watchCapabilities({ config: null, env, owner: false, machine: null }))
+    } catch (error) {
+      log('#' + item.id + ': capabilities file not written (' + error.message + ')')
+      return ''
+    }
+  }
   const runCommand = async (item) => {
     if (!validCommentId(item.id)) throw new Error('the server sent an invalid comment id')
     const commentFile = path.join(agentDir, `comment-${item.id}.json`)
@@ -136,19 +157,23 @@ export async function watchRemote({
     const repliesBefore = Array.isArray(item.replies) ? item.replies.length : 0
     const logFd = fs.openSync(logFile, WRITE_FLAGS, 0o600)
     let result
-    // Keeps the claim alive while the command runs (every mode: --once too).
-    const heartbeat = setInterval(() => {
-      remote.comment(boardId, item.id, reportOptions).catch((error) => log(`#${item.id}: heartbeat failed (${error.message})`))
-    }, heartbeatMs)
-    heartbeat.unref?.()
+    // Keeps the claim alive while the command runs (every mode: --once too). --no-claim holds no claim.
+    const heartbeat = claim
+      ? setInterval(() => {
+          remote.comment(boardId, item.id, reportOptions).catch((error) => log(`#${item.id}: heartbeat failed (${error.message})`))
+        }, heartbeatMs)
+      : null
+    heartbeat?.unref?.()
     try {
-      await remote.setAgentStatus(boardId, item.id, 'working', reportOptions)
+      if (claim) await remote.setAgentStatus(boardId, item.id, 'working', reportOptions)
       log(`#${item.id} working: ${path.basename(argv[0])} (log ${path.relative(cwd, logFile) || logFile})`)
       result = await runWatchCommand(argv, {
         cwd,
         env: {
           ...childEnv,
           SHAPEWALL_COMMENT_ID: String(item.id),
+          // An agent's process (src/agent-run.js).
+          SHAPEWALL_AGENT_RUN: '1',
           SHAPEWALL_BOARD: boardId,
           SHAPEWALL_PAGE_ID: item.page?.id || item.variant?.pageId || '',
           SHAPEWALL_VARIANT_ID: item.variant?.id || '',
@@ -158,6 +183,8 @@ export async function watchRemote({
           SHAPEWALL_LIVE_HTML: liveHtml,
           SHAPEWALL_COMMENT_FILE: commentFile,
           SHAPEWALL_REMOTE: remote.origin,
+          // What this machine's rules allow for it (watch-capabilities.js; not enforced by Shapewall).
+          SHAPEWALL_CAPABILITIES_FILE: capabilitiesFile(item),
         },
         logFd,
         input: json,
@@ -169,6 +196,11 @@ export async function watchRemote({
       fs.closeSync(logFd)
     }
     const seconds = Math.round((Date.now() - began) / 1000)
+    if (!claim) {
+      const how = result.code === 0 ? 'exit 0' : result.error ? 'could not start' : `exit ${result.code ?? result.signal}`
+      log(`#${item.id} finished (${how}, ${seconds}s); --no-claim leaves its agent status alone`)
+      return
+    }
     let comment = null
     try {
       comment = (await remote.comment(boardId, item.id, reportOptions)).comment
@@ -248,6 +280,32 @@ export async function watchRemote({
     }
   }
 
+  // --no-claim: every open comment agents may get, once per process (again when reopened), as id:reopenCount,
+  // claiming nothing. Only a dispatchable one, as a claiming watch: never a 1.x comment that waits for the owner's
+  // OK (B-20), a guest's or a member's that nobody sent, or one the owner has not approved to run. One that becomes
+  // dispatchable later (the owner sent it) is handed out then.
+  const handed = new Set()
+  const handedKey = (item) => `${item.id}:${item.reopenCount || 0}`
+  const look = async () => {
+    const candidates = (await list())
+      .filter((item) => item.dispatchable === true)
+      .filter((item) => validCommentId(item.id) && item.id > baseline && !running.has(item.id) && !handed.has(handedKey(item)))
+      .sort((a, b) => a.id - b.id)
+    for (const item of candidates) {
+      if (stopped || (argv && running.size >= concurrency)) break
+      handed.add(handedKey(item))
+      if (!argv) {
+        out(JSON.stringify(handOut(item)))
+        continue
+      }
+      const entry = { done: null }
+      running.set(item.id, entry)
+      entry.done = runCommand(item)
+        .catch((error) => log(`#${item.id} error: ${error.message}`))
+        .finally(() => running.delete(item.id))
+    }
+  }
+
   const onAbort = () => {
     if (stopped) return
     stopped = true
@@ -275,7 +333,7 @@ export async function watchRemote({
     if (!once) log(`Watching hosted board "${boardId}" for new comments (every ${Math.round(pollMs / 1000)}s). Ctrl+C stops.`)
     for (;;) {
       try {
-        await scan()
+        await (claim ? scan() : look())
         failures = 0
         scanError = null
       } catch (error) {

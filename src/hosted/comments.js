@@ -13,6 +13,10 @@ import {
   COMMENT_BODY_MAX,
   CommentError,
   cleanFixRef,
+  cleanGithub,
+  githubIssueOf,
+  githubWithPull,
+  commentOnOtherEnvironment,
   currentVersion,
   validateCommentInput,
   withMedia,
@@ -25,6 +29,9 @@ export { GUEST_SHARE, guestView } from './guest-view.js'
 // Which account or token wrote a reply ({ user, token }), stored with it but
 // kept off the JSON (a symbol key): agent views use it to decide trust.
 export const REPLY_AUTHOR = Symbol('replyAuthor')
+// The account that wrote a comment (author_user_id), never serialized: the solo engine's token API reads it for
+// the 1.x `byOwner` flag (src/hosted/token-api.js).
+export const COMMENT_AUTHOR = Symbol('commentAuthor')
 
 const COMMENTS_MAX = 5000
 const REPLIES_MAX = 200
@@ -85,6 +92,9 @@ export function rowToComment(row) {
       : {}),
     pageId: row.page_id,
     viewport: row.viewport,
+    // The environment it was left on (migration 24; every team board's is
+    // `default`). A variant has none, as on a local board.
+    ...(row.environment && !String(row.page_id).startsWith('variant:') ? { environment: row.environment } : {}),
     x: row.x,
     y: row.y,
     body: row.body,
@@ -112,6 +122,8 @@ export function rowToComment(row) {
     reactions: combinedReactions(parseList(row.reactions), row.imported_reactions),
     images: parseList(row.images),
     drawing: parseJson(row.drawing),
+    // Its GitHub issue and pull requests (migration 25, the solo engine only), as the local store keeps them.
+    ...(row.github ? { github: cleanGithub(parseJson(row.github)) } : {}),
   })
   // Guests never @mention anyone: their text must not wake a watcher
   // ("watch --mention agent") or page a person.
@@ -120,6 +132,7 @@ export function rowToComment(row) {
     replies: replies.filter((reply) => !reply.guest),
   })
   comment[GUEST_SHARE] = { comment: row.author_share_id || null, replies: stored.map((reply) => reply.share || null) }
+  comment[COMMENT_AUTHOR] = { user: row.author_user_id || null }
   return comment
 }
 
@@ -148,11 +161,21 @@ export function createCommentStore(t, projectId, boardId) {
 
   function list({ status = null, mention = null } = {}) {
     const wanted = mention ? String(mention).replace(/^@/, '').toLowerCase() : null
-    return t
-      .all(`SELECT * FROM comments WHERE ${SCOPE} ORDER BY created_at DESC, number DESC`, key)
-      .map(rowToComment)
-      .filter((comment) => !status || comment.status === status)
-      .filter((comment) => !wanted || comment.mentions.includes(wanted))
+    return (
+      t
+        .all(`SELECT * FROM comments WHERE ${SCOPE} ORDER BY created_at DESC, number DESC`, key)
+        .map(rowToComment)
+        .filter((comment) => !status || comment.status === status)
+        // As people wrote them: an agent's comment or reply never counts (watch --mention wakes agents).
+        .filter(
+          (comment) =>
+            !wanted ||
+            commentMentions(
+              { ...comment, body: comment.authorGuest ? '' : comment.body, replies: comment.replies.filter((reply) => !reply.guest) },
+              { people: true },
+            ).includes(wanted),
+        )
+    )
   }
 
   function counts() {
@@ -171,7 +194,9 @@ export function createCommentStore(t, projectId, boardId) {
   }
 
   // `author` is { name, userId, handle } for a person, { name, tokenId } for
-  // a token, or { name, shareId } for a share link's guest. `media`: {
+  // a token, or { name, shareId } for a share link's guest. The comment is on
+  // the environment it names (compare mode), else on the board's first one,
+  // which on a team board is `default`. `media`: {
   // images (cleaned, src/hosted/comment-files.js cleanImages), drawing
   // (validateDrawing) }; inside the caller's transaction.
   function create(config, board, input, author, now = new Date(), media = null) {
@@ -189,9 +214,9 @@ export function createCommentStore(t, projectId, boardId) {
     const at = now.toISOString()
     t.run(
       `INSERT INTO comments (workspace_id, project_id, board_id, number, page_id, viewport, x, y, body, author, author_handle,
-         author_user_id, author_token_id, author_share_id, anchor, capture_version, status, created_at, updated_at)
+         author_user_id, author_token_id, author_share_id, anchor, capture_version, environment, status, created_at, updated_at)
        VALUES (:ws, :project, :board, :number, :page, :viewport, :x, :y, :body, :author, :handle, :user, :token, :share, :anchor, :version,
-         'open', :at, :at)`,
+         :environment, 'open', :at, :at)`,
       {
         ...key,
         number,
@@ -206,7 +231,13 @@ export function createCommentStore(t, projectId, boardId) {
         token: author.tokenId || null,
         share: author.shareId || null,
         anchor: clean.anchor ? JSON.stringify(clean.anchor) : null,
-        version: clean.pageId.startsWith('variant:') ? null : currentVersion(config, board.id, clean.pageId, clean.viewport),
+        // Only the default environment keeps old captures (versions/), so a
+        // comment on another one records none (as store.js createComment).
+        version:
+          clean.pageId.startsWith('variant:') || commentOnOtherEnvironment(board, clean)
+            ? null
+            : currentVersion(config, board.id, clean.pageId, clean.viewport),
+        environment: clean.environment || board.environments?.[0]?.id || 'default',
         at,
       },
     )
@@ -325,9 +356,11 @@ export function createCommentStore(t, projectId, boardId) {
     const drawing = media?.drawing
       ? {
           ...media.drawing,
-          captureVersion: String(row.page_id).startsWith('variant:')
-            ? null
-            : currentVersion(media.config, boardId, row.page_id, row.viewport) || null,
+          captureVersion:
+            String(row.page_id).startsWith('variant:') ||
+            commentOnOtherEnvironment(media.config?.boards?.[0], { environment: row.environment })
+              ? null
+              : currentVersion(media.config, boardId, row.page_id, row.viewport) || null,
         }
       : null
     const entry = {
@@ -338,7 +371,7 @@ export function createCommentStore(t, projectId, boardId) {
       ...(author.guest ? { guest: true } : {}),
       ...(author.guest && author.shareId ? { share: author.shareId } : {}),
       ...(!author.guest && author.userId ? { user: author.userId } : {}),
-      ...(author.agent && author.tokenId ? { token: author.tokenId } : {}),
+      ...((author.agent || author.viaToken) && author.tokenId ? { token: author.tokenId } : {}),
       body,
       createdAt: now.toISOString(),
       ...(images.length ? { images } : {}),
@@ -418,11 +451,62 @@ export function createCommentStore(t, projectId, boardId) {
   }
 
   // The comment, its images and its replies' images.
+  // GitHub links (migration 25, the solo engine's token routes): the same
+  // semantics as store.setGithubIssue and store.recordGithubPull, through
+  // the same steps (store.js githubIssueOf, githubWithPull).
+  const writeGithub = (row, github, now) =>
+    t.run(`UPDATE comments SET github = :github, updated_at = :at WHERE ${SCOPE} AND number = :number`, {
+      ...key,
+      number: row.number,
+      github: JSON.stringify(cleanGithub(github)),
+      at: now.toISOString(),
+    })
+
+  function setGithubIssue(number, issue, now = new Date()) {
+    const clean = githubIssueOf(issue, now)
+    const row = get(number)
+    writeGithub(row, { ...cleanGithub(parseJson(row.github)), issue: clean }, now)
+    return rowToComment(rowOf(row.number))
+  }
+
+  // Links a pull request, or updates the link. A merge not noted yet
+  // resolves an open comment (the pull request becomes its fix reference,
+  // resolution "Merged in pull request #N (title).") and adds a reply from
+  // "github", as on a local board. -> { comment, changed, merged }.
+  // `beforeResolve(row)`: runs when this merge would resolve the comment, before anything is written (the token
+  // API's claim and running-fix checks; a throw changes nothing). `tokenId`: the token that said so, kept on the
+  // "github" reply (stored only, never shown).
+  function recordGithubPull(number, pull, { via = 'manual', tokenId = null, beforeResolve = null } = {}, now = new Date()) {
+    githubWithPull(null, pull, { via, now })
+    const row = get(number)
+    const step = githubWithPull(parseJson(row.github), pull, { via, now })
+    if (!step) return { comment: rowToComment(row), changed: false, merged: false }
+    if (step.merging && row.status === 'open') beforeResolve?.(row)
+    writeGithub(row, step.github, now)
+    if (!step.merging) return { comment: rowToComment(rowOf(row.number)), changed: true, merged: false }
+    if (row.status === 'open')
+      update(
+        row.number,
+        { status: 'resolved', resolution: `Merged in ${step.label}.`.slice(0, COMMENT_BODY_MAX), fixRef: step.pull.url },
+        now,
+      )
+    else if (!row.fix_ref) update(row.number, { fixRef: step.pull.url }, now)
+    let comment = rowToComment(rowOf(row.number))
+    if (comment.replies.length < REPLIES_MAX)
+      comment = reply(
+        row.number,
+        { body: `Merged ${step.label}: ${step.pull.url}`.slice(0, COMMENT_BODY_MAX) },
+        { name: 'github', ...(tokenId ? { tokenId, viaToken: true } : {}) },
+        now,
+      ).comment
+    return { comment, changed: true, merged: true }
+  }
+
   function remove(number) {
     const row = get(number)
     removeCommentFiles(t, projectId, boardId, row.number)
     t.run(`DELETE FROM comments WHERE ${SCOPE} AND number = :number`, { ...key, number: row.number })
   }
 
-  return { list, counts, get, create, update, reply, react, setAgentStatus, remove }
+  return { list, counts, get, create, update, reply, react, setAgentStatus, setGithubIssue, recordGithubPull, remove }
 }

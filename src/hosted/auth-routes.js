@@ -14,6 +14,7 @@ import { transaction } from './db.js'
 import { HttpError, fail, cleanWorkspaceName } from './http.js'
 import { LIMITS } from './ratelimit.js'
 import { moveInfo } from './rebind.js'
+import { SOLO_BOUND_DELETE_MESSAGE, deletesSoloBinding } from './solo/binding.js'
 import { consumeSetupCode, removeSetupLink, userCount } from './setup-link.js'
 import { mountTailnetAuth } from './tailnet-routes.js'
 import {
@@ -319,6 +320,8 @@ export function mountAuthRoutes(authRouter, deps) {
             ...tailnet.anonInfo(req),
             // Tailscale is the only sign-in here: no passkey is asked for or offered.
             ...(passkeys.on() ? {} : { passkeysOff: true }),
+            // The solo engine: the owner signs in from the terminal (src/hosted/solo/signin.js).
+            ...(passkeys.solo ? { soloSignIn: true } : {}),
           }),
     needSession,
     handle(async (req, res) => {
@@ -333,11 +336,12 @@ export function mountAuthRoutes(authRouter, deps) {
         recoveryCodesLeft: auth.recoveryRemaining(req.user.id),
         fresh: auth.isFresh(req.auth.session),
         viaRecovery: req.auth.session.via === 'recovery',
-        // How this session came in: passkey, recovery or tailnet.
+        // How this session came in: passkey, recovery, tailnet or local (src/hosted/session-via.js).
         via: req.auth.session.via,
         ...tailnet.memberInfo(req),
         securityNotice: securityNoticeFor(req),
         ...(passkeys.on() ? {} : { passkeysOff: true }),
+        ...(passkeys.solo ? { soloSignIn: true } : {}),
         // Passkeys a tailnet session added that are still on hold: shown on every page ("Not you? Remove it").
         heldPasskeys: auth
           .heldPasskeys(req.user.id, passkeys.holdsAt?.() || null)
@@ -417,6 +421,8 @@ export function mountAuthRoutes(authRouter, deps) {
       // member joining or an owner leaving in between cannot change it.
       const { plan, removeFiles } = transaction(db, () => {
         const plan = accountDeletionPlan(user.id)
+        // The solo engine's owner stays (rev63 R1-L1), with the workspace the engine serves.
+        if (deletesSoloBinding(db, { userId: user.id })) throw new HttpError(409, 'solo_owner', SOLO_BOUND_DELETE_MESSAGE.account)
         if (plan.blocked.length)
           throw new HttpError(
             409,
@@ -443,6 +449,8 @@ export function mountAuthRoutes(authRouter, deps) {
         return { plan, removeFiles }
       })
       for (const remove of removeFiles) remove()
+      // The account is gone: its running turns end, in every workspace it was in (C R1-4).
+      for (const item of [...plan.deleted, ...plan.left]) req.app.locals.chat?.stopTurnsOf?.(item.id, (id) => id === user.id)
       setCookie(res, SESSION_COOKIE, '', 0)
       res.json({ ok: true, deleted: plan.deleted.length, left: plan.left.length })
     }),
@@ -494,6 +502,18 @@ export function mountAuthRoutes(authRouter, deps) {
           'passkey_on_hold',
           'This passkey was added with a recovery code; it can confirm this 24 hours after it was added. Use another passkey.',
         )
+      }
+      if (req.auth.session.via === 'local') {
+        // A local session (the solo owner's terminal link, migration 24) may
+        // never carry a passkey check (a CHECK keeps its verified_at at the
+        // never-verified mark), so a passkey that confirms it turns it into a
+        // passkey session in the same statement: the row is never invalid.
+        const at = iso()
+        q.run("UPDATE sessions SET via = 'passkey', verified_at = :at, admin_seen_at = :at WHERE token_hash = :hash AND via = 'local'", {
+          at,
+          hash: req.auth.session.hash,
+        })
+        return res.json({ ok: true })
       }
       if (req.auth.session.via === 'recovery') {
         // A recovery session becomes a passkey session once a trusted passkey confirms it.

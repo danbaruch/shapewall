@@ -1,11 +1,14 @@
 // The commands whose handling used to sit inline in main(): buzz-bridge,
 // settings, journeys, events, mcp and export.
 
+import fs from 'node:fs'
 import path from 'node:path'
-import { getBoard, loadConfig } from '../config.js'
+import { findConfigFile, getBoard, loadConfig } from '../config.js'
 import { formatJourneys, listJourneys } from '../journeys.js'
 import { openBrowser } from './open.js'
 import { withNotifications } from './notify.js'
+import { assertNotEngineBoard, boardHome, projectConfig } from './board-home.js'
+import { agentRunEnv } from '../agent-run.js'
 
 export async function buzzBridge(flags, out) {
   if (typeof flags['bridge-config'] !== 'string') throw new Error('Use --bridge-config FILE for the private operator map.')
@@ -28,11 +31,18 @@ export async function settings(flags, out, err) {
   // still starting is remembered and acted on as soon as it is up.
   let management = null
   let stopping = false
+  // Once cleanup is done the process exits itself. Left to end on its own,
+  // Node first drops its signal handlers and then takes a few milliseconds to
+  // tear down, and a second Ctrl-C (or a SIGTERM right after a SIGINT) that
+  // lands in that gap kills it by signal instead of exiting 0.
   const close = () =>
-    management.close().catch((error) => {
-      err(`Agent settings cleanup failed: ${error.message}`)
-      process.exitCode = 1
-    })
+    management
+      .close()
+      .catch((error) => {
+        err(`Agent settings cleanup failed: ${error.message}`)
+        process.exitCode = 1
+      })
+      .finally(() => process.exit())
   const stop = () => {
     if (stopping) return
     stopping = true
@@ -48,14 +58,15 @@ export async function settings(flags, out, err) {
     throw error
   }
   if (stopping) close()
-  else if (flags.open) openBrowser(`${management.url}${management.app.locals.openLink()}`, out)
+  else if (flags.open) openBrowser(management.app.locals.openLink(management.url), out)
   return null
 }
 
-export function journeys(positional, flags, out) {
+export async function journeys(positional, flags, out) {
   const action = positional[0] || 'list'
   if (action !== 'list') throw new Error(`unknown journeys action "${action}" (list)`)
-  const config = loadConfig(flags.config)
+  // The board's own journeys (journeys.json) live in the engine's folder once it holds the project.
+  const config = await projectConfig(flags)
   const board = getBoard(config, flags.board)
   const journeys = listJourneys(config, board)
   out(flags.json ? JSON.stringify({ board: board.id, journeys }, null, 2) : formatJourneys(board, journeys))
@@ -79,13 +90,31 @@ export async function events(flags, out, err) {
 }
 
 export async function mcp(flags, err) {
-  if (flags.remote !== undefined) {
+  // An MCP server runs for an agent: it and what it starts are an agent's
+  // process (src/agent-run.js), whichever app started it.
+  Object.assign(process.env, agentRunEnv())
+  if (flags.remote !== undefined || Boolean(process.env.SHAPEWALL_REMOTE)) {
     const { createRemote, remoteSettings } = await import('../remote/remote.js')
     const { runRemoteMcp } = await import('../remote/remote-mcp.js')
-    await runRemoteMcp({ remote: createRemote(remoteSettings(flags)), readOnly: Boolean(flags['read-only']) })
+    const readOnly = Boolean(flags['read-only'])
+    const allowCapture = !readOnly && !flags['no-capture']
+    const board = typeof flags.board === 'string' ? flags.board : null
+    // On this project's solo engine (src/cli/engine-mode.js) the tools keep the 1.x `author` argument.
+    const settings = remoteSettings(flags)
+    await runRemoteMcp({
+      remote: createRemote(settings),
+      readOnly,
+      board,
+      allowCapture,
+      // recapture_pages writes captures: into the engine's folders once it holds the project (board-home.js).
+      config: allowCapture ? await homeOf(remoteMcpConfig(flags, err)) : null,
+      localAuthor: settings.source === 'engine',
+    })
     return 0
   }
+  if (flags.board !== undefined) throw new Error('mcp --board picks a hosted board: use it with --remote URL.')
   const config = loadConfig(flags.config)
+  await assertNotEngineBoard(config, 'shapewall mcp', 'Start shapewall serve, or run mcp without SHAPEWALL_NO_ENGINE.')
   const { runMcp } = await import('../mcp.js')
   const readOnly = Boolean(flags['read-only'])
   // stdout is the MCP protocol, so notification log lines go to stderr.
@@ -93,14 +122,46 @@ export async function mcp(flags, err) {
   return 0
 }
 
+// The project config `mcp --remote` captures with (recapture_pages): found
+// as every command finds it (--config FILE, $SHAPEWALL_CONFIG, else
+// ./shapewall.config.json). Without one the server runs as before, with no
+// recapture_pages; a config that was named but cannot load is an error, and
+// one found but broken turns recapture off with a line on stderr.
+export function remoteMcpConfig(flags, err = () => {}, { env = process.env, cwd = process.cwd() } = {}) {
+  const named = typeof flags.config === 'string' || Boolean(env.SHAPEWALL_CONFIG)
+  if (!named && !fs.existsSync(findConfigFile(null, cwd))) return null
+  try {
+    return loadConfig(flags.config, { cwd })
+  } catch (error) {
+    if (named) throw error
+    err(`recapture_pages is off: ${error.message}`)
+    return null
+  }
+}
+
+const homeOf = async (config) => (config ? (await boardHome(config)).config : null)
+
 export async function exportCommand(flags, out) {
-  const config = loadConfig(flags.config)
+  // Once the engine holds the project: its captures from its folders, and its comments through its token API
+  // (engine-mode.js points flags at it, started for this command when it does not run).
+  const config = await projectConfig(flags)
   const { exportStatic } = await import('../export.js')
+  let commentSource = null
+  if (flags.remote !== undefined && !flags['no-comments']) {
+    const { createRemote, remoteSettings } = await import('../remote/remote.js')
+    const remote = createRemote(remoteSettings(flags))
+    const guests = Boolean(flags['include-guests'])
+    commentSource = {
+      list: async (boardId) => (await remote.exportComments(boardId, { guests })).comments,
+      file: (boardId, name) => remote.commentFile(boardId, name, { guests }),
+    }
+  }
   const result = await exportStatic(config, {
     out: flags.out || 'shapewall-export',
     includeComments: !flags['no-comments'],
     includeChecks: Boolean(flags['include-checks']),
     browserComments: Boolean(flags['browser-comments']),
+    commentSource,
     noindex: Boolean(flags['no-index']),
   })
   out(`Exported ${result.boards} board${result.boards === 1 ? '' : 's'} (${result.files} files) to ${result.out}`)

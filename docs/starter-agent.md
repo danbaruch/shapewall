@@ -3,7 +3,7 @@
 **Experimental.** The sandboxed starter agent (`shapewall agent sandbox ...`, the `starterAgent` config key, `Dockerfile.agent`
 and its `SHAPEWALL_AGENT_*` and `SHAPEWALL_SANDBOX`/`SHAPEWALL_EGRESS_*` settings) is not covered by the
 [stability promise](stability.md): it can change in a minor release, with a note in the changelog. The older spellings
-`shapewall agent run|watch|doctor|build-image` still work and print a deprecation warning.
+`shapewall agent run|watch|doctor|build-image` were removed in 1.2; each stops with an error that names `agent sandbox ...`.
 
 A comment on the board is an instruction to an agent. `shapewall agent sandbox` takes one comment at a time and carries it out inside a
 container: it reads the request, edits files in a fresh
@@ -34,10 +34,10 @@ chat: `agent.baseUrl` and `agent.model`, or `SHAPEWALL_AGENT_BASE_URL` and `SHAP
 2. Say who may dispatch work, and how to test, in `shapewall.config.json`:
 
    ```json
+   "commands": { "test": "npm test" },
    "starterAgent": {
      "trusted": ["robin", "sam"],
-     "setupCommand": "npm ci",
-     "testCommand": "npm test"
+     "setupCommand": "npm ci"
    }
    ```
 
@@ -94,14 +94,20 @@ status is `done` or `needs-human`.
 
 A fixed set of tools, nothing else:
 
-| Tool                                | What it does                                                                                                                |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `list_files`, `read_file`, `search` | Read the checkout. `.git` is refused.                                                                                       |
-| `write_file`, `edit_file`           | Change files in the checkout. Paths are resolved after symlinks; anything outside the checkout, or in `.git`, is refused.   |
-| `run_tests`                         | Runs `starterAgent.testCommand` (no shell), only when one is set. Needs your approval after the agent changed what it runs. |
-| `capture`                           | `shapewall capture --only <page>` in the checkout. Offered only when the app is reachable from the sandbox (see below).     |
-| `reply`, `set_status`               | Up to 3 replies on the comment (2,000 characters each), and its agent status.                                               |
-| `run_shell`                         | Any command, but only after you approve that exact command on the board (local boards only, see below).                     |
+| Tool                                   | What it does                                                                                                                                                                                                  |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_files`, `read_file`, `search`    | Read the checkout. `.git` is refused.                                                                                                                                                                         |
+| `write_file`, `edit_file`              | Change files in the checkout. Paths are resolved after symlinks; anything outside the checkout, or in `.git`, is refused.                                                                                     |
+| `run_tests`                            | Runs `commands.test`, else `starterAgent.testCommand` (no shell), only when one is set. Asks first as below.                                                                                                  |
+| `run_named_command`, `stop_dev_server` | Runs another named command from your checkout's `commands` (`build`, `lint`, ...; never from the agent's checkout), no shell. `dev` starts in the background on a port in the container. Asks first as below. |
+| `browser_*`                            | A throwaway headless browser in the container that opens the run's own `dev` server. App origins on the egress allow list are on its list too, but it does not reach them through the container's proxy yet.  |
+| `capture`                              | `shapewall capture --only <page>` in the checkout. Offered only when the app is reachable from the sandbox (see below).                                                                                       |
+| `reply`, `set_status`                  | Up to 3 replies on the comment (2,000 characters each), and its agent status.                                                                                                                                 |
+| `run_shell`                            | Any command, but only after you approve that exact command on the board (local boards only, see below).                                                                                                       |
+
+Each run is decided like every other agent turn ([what an agent can do](agent-capabilities.md)), on this machine: **team** when
+every author whose text reaches the model is on the board's trusted list, otherwise **open**. The container stays the boundary
+for both. The agent's prompt ends with a block that lists what it may do on this run.
 
 `starterAgent.setupCommand` (for example `npm ci`) runs once before the agent starts, in the container, with the package registry
 reachable.
@@ -123,9 +129,12 @@ and it runs with everything the sandbox allows. The walls around the container a
 `run_shell` happens inside the agent's own process (the host shows the card and waits for you; the container asks), so it limits what the
 model can do through the tools, not what code already running in the sandbox can do.
 
-One rule narrows it: once the agent changed a file that decides what the test command runs (a manifest or lockfile, `.npmrc`, a test,
-build or TypeScript config, `Makefile`, `justfile`, `pyproject.toml` and the like, or a file the test command names), or ran an approved
-shell command, `run_tests` asks for your approval on the board like `run_shell` does, and is not run where there are no approvals.
+One rule narrows it: once the agent changed a file that decides what a named command runs (a manifest or lockfile, `.npmrc`, a test,
+build or TypeScript config, `Makefile`, `justfile`, `pyproject.toml` and the like, a file the command names, or one its `inputs` list),
+or such a file changed since the run started, or the agent ran an approved shell command, `run_tests` and `run_named_command` ask for
+your approval on the board like `run_shell` does, and do not run where there are no approvals. When someone outside the trusted list
+wrote in the comment (a reply by anyone else, or by an agent), every named command asks first, and the browser does not start without
+Chromium's own sandbox (in most containers it cannot start with it).
 
 ### Approving shell commands
 
@@ -206,7 +215,7 @@ is logged.
 | --------------------- | -------------------------------------------------- | -------------------------------------------------------- |
 | `trusted`             | `[]`                                               | Who may dispatch work, on every board.                   |
 | `boards.<id>.trusted` |                                                    | Replaces `trusted` for one board.                        |
-| `testCommand`         | none                                               | One program and its arguments, no shell.                 |
+| `testCommand`         | none                                               | Deprecated (warns; goes in 2.0): set `commands.test`.    |
 | `setupCommand`        | none                                               | Runs once before the agent, with the registry reachable. |
 | `budget`              | `{ turns: 20, tokens: 200000, minutes: 15 }`       |                                                          |
 | `modelTimeoutSeconds` | 180 for the first call, then 60                    | Time for a model call to start answering, 1 to 900.      |

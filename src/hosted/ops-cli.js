@@ -5,7 +5,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { deprecated } from '../deprecation.js'
+import { removed } from '../deprecation.js'
 
 const DEFAULT_DATA = 'shapewall-hosted-data'
 // eslint-disable-next-line no-control-regex
@@ -23,13 +23,42 @@ function intFlag(flags, name, { min, max, fallback }) {
 
 const mb = (bytes) => `${(bytes / 1048576).toFixed(1)} MB`
 
+// `shapewall serve` (the solo engine, the default from 2.0): the engine for
+// this project (src/hosted/solo/serve.js). Kept running until stopped.
+export async function serveEngine(flags, out, options = {}) {
+  const { serveEngine: run } = await import('./solo/serve.js')
+  return run(flags, out, options)
+}
+
+// What `serve` checks before it migrates (src/hosted/solo/serve.js preflightEngine).
+export async function preflightEngine(flags) {
+  const { preflightEngine: check } = await import('./solo/serve.js')
+  return check(flags)
+}
+
+// The solo engine for one command (2.0.0, R5c: `comments`, `watch` and
+// `mcp` in a project the engine holds while no `serve` runs): the same
+// start as `serve`, on a free loopback port, without the project's agent,
+// and without exiting this process when it stops. -> the handle (stop()).
+// Never team mode (2.0 final review A-3): an engine started for a command (an agent app's `mcp` among them) does
+// not put the board on the tailnet, runs no tailscale command, and leaves the saved team setting as it is.
+// `team` (tests): the fake tailscale of test/tailnet-helpers.js; headless always wins.
+export async function startEngineHeadless(config, { env = process.env, team = {}, ephemeral = false } = {}) {
+  const { startHosted } = await import('./server.js')
+  return serveEngine({ engine: 'hosted', config: config.file, port: 0, 'no-chat': true }, () => {}, {
+    // A copy: `mcp` marks its own process.env as an agent's afterwards, which is not the engine's.
+    env: { ...env },
+    headless: true,
+    ephemeral: Boolean(ephemeral),
+    start: (options) => startHosted({ ...options, exitOnStop: false, handleSignals: false, retentionHours: 0 }),
+    team: { ...team, headless: true },
+  })
+}
+
 export async function hostedCommand(positional, flags, out, err = out) {
   const [sub, ...rest] = positional
   if (sub === 'setup') return setup(flags, out)
-  if (!sub && flags.setup) {
-    deprecated('hosted --setup', 'use hosted setup')
-    return setup(flags, out)
-  }
+  if (!sub && flags.setup) throw removed('hosted --setup', 'use hosted setup')
   if (!sub) return serve(flags, out)
   if (sub === 'setup-link' || sub === 'move-origin') {
     const { operatorCommand } = await import('./access-cli.js')
@@ -114,15 +143,13 @@ async function serve(flags, out) {
   return null
 }
 
-// SHAPEWALL_HOSTED_USERCONTENT_ORIGIN, like the other hosted settings; the
-// older SHAPEWALL_USERCONTENT_ORIGIN (written by 0.x setup) still works, with
-// a warning.
+// SHAPEWALL_HOSTED_USERCONTENT_ORIGIN, like the other hosted settings. The
+// older SHAPEWALL_USERCONTENT_ORIGIN (written by 0.x setup) was removed in
+// 2.0: set alone, it stops the server with the new name rather than being
+// silently ignored.
 export function usercontentOriginFromEnv(env = process.env) {
   if (env.SHAPEWALL_HOSTED_USERCONTENT_ORIGIN) return env.SHAPEWALL_HOSTED_USERCONTENT_ORIGIN
-  if (env.SHAPEWALL_USERCONTENT_ORIGIN) {
-    deprecated('SHAPEWALL_USERCONTENT_ORIGIN', 'rename it to SHAPEWALL_HOSTED_USERCONTENT_ORIGIN')
-    return env.SHAPEWALL_USERCONTENT_ORIGIN
-  }
+  if (env.SHAPEWALL_USERCONTENT_ORIGIN) throw removed('SHAPEWALL_USERCONTENT_ORIGIN', 'rename it to SHAPEWALL_HOSTED_USERCONTENT_ORIGIN')
   return null
 }
 
@@ -186,7 +213,13 @@ async function openExisting(flags) {
   if (!fs.existsSync(file)) throw new Error(`no hosted database at ${file} (pass --data, the server's data folder)`)
   const { openDatabase, quietSqliteWarning } = await import('./db.js')
   quietSqliteWarning()
-  return { dir, db: await openDatabase(file) }
+  const db = await openDatabase(file)
+  const { SOLO_FOLDER_OPERATOR_MESSAGE, isSoloFolder } = await import('./solo/binding.js')
+  if (isSoloFolder(db)) {
+    db.close()
+    throw new Error(SOLO_FOLDER_OPERATOR_MESSAGE(dir))
+  }
+  return { dir, db }
 }
 
 const ADMIN_HELP = `shapewall hosted admin <command> --data DIR   (on the server's machine)

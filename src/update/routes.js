@@ -1,6 +1,7 @@
 // Installation updates are an explicit operator capability. Shapewall never
 // downloads or executes an updater unless its installer provides a helper.
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
@@ -33,6 +34,76 @@ export function runningVersion(env = process.env) {
     }
   }
   return { version: PACKAGE.version, revision: revision(env.SHAPEWALL_BUILD_REVISION) || revision(metadata?.revision) }
+}
+
+const ANSWER_PREFIX = 'shapewall-update-'
+const STALE_ANSWER_MS = 24 * 3_600_000
+
+// Answer folders an earlier process left behind (it stopped or crashed
+// before removing its own): this user's, more than a day old (no apply runs
+// that long), plain folders only. Never follows a link. Best effort.
+export function removeStaleAnswerFolders({ tmp = os.tmpdir(), now = Date.now(), uid = process.getuid?.() } = {}) {
+  let names = []
+  try {
+    names = fs.readdirSync(tmp)
+  } catch {
+    return 0
+  }
+  let removed = 0
+  for (const name of names) {
+    if (!name.startsWith(ANSWER_PREFIX)) continue
+    const dir = path.join(tmp, name)
+    try {
+      const stat = fs.lstatSync(dir)
+      if (!stat.isDirectory() || (Number.isInteger(uid) && stat.uid !== uid) || now - stat.mtimeMs < STALE_ANSWER_MS) continue
+      fs.rmSync(dir, { recursive: true, force: true })
+      removed += 1
+    } catch {
+      /* gone, or not ours */
+    }
+  }
+  return removed
+}
+
+// A private file for an apply helper's answer (0600, in a 0700 folder):
+// fd for the child, release() closes this process's write copy, read(max)
+// returns the text or null when it is longer than max bytes, remove()
+// deletes it. The answer is read through a descriptor opened on the file
+// this process made, never by its name again: whatever stands at that path
+// later (replaced, a link) is never read.
+function answerFile() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), ANSWER_PREFIX))
+  const file = path.join(dir, 'answer')
+  let fd = fs.openSync(file, 'wx', 0o600)
+  let readFd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0))
+  if (!fs.fstatSync(readFd).isFile() || fs.fstatSync(readFd).ino !== fs.fstatSync(fd).ino) {
+    fs.closeSync(readFd)
+    fs.closeSync(fd)
+    fs.rmSync(dir, { recursive: true, force: true })
+    throw new Error('The update answer file could not be made safely.')
+  }
+  return {
+    fd,
+    release() {
+      if (fd === null) return
+      fs.closeSync(fd)
+      fd = null
+    },
+    read(max) {
+      if (readFd === null || !fs.fstatSync(readFd).isFile()) return null
+      const buffer = Buffer.alloc(max + 1)
+      const length = fs.readSync(readFd, buffer, 0, max + 1, 0)
+      return length > max ? null : buffer.toString('utf8', 0, length)
+    },
+    remove() {
+      this.release()
+      if (readFd !== null) {
+        fs.closeSync(readFd)
+        readFd = null
+      }
+      fs.rmSync(dir, { recursive: true, force: true })
+    },
+  }
 }
 
 function tokenOk(req, token) {
@@ -71,7 +142,26 @@ function result(value) {
 // reach it), server shutdown waits for it (router.lifecycle), and its time
 // limit reports it as stuck instead of killing it. A `check` is harmless to
 // stop and is stopped on shutdown or when it runs too long.
-export function appUpdateRouter({ env = process.env, settingsToken = null, shared = false, readOnly = false, appUpdate = {} } = {}) {
+// `owner` (optional): who is the installation owner, for a server whose
+// owner proves it another way than the local settings token (the solo engine,
+// src/hosted/solo/update.js: its signed-in owner on this machine). Without it,
+// the owner is the local settings token holder on this machine, as before.
+// The fixed update token passes either way.
+
+// What a managed installer's service manager restarts (SHAPEWALL_UPDATE_RESTART=1): the exit code after an apply that needs a restart.
+export const UPDATE_RESTART_EXIT = 75
+
+export function appUpdateRouter({
+  env = process.env,
+  settingsToken = null,
+  shared = false,
+  readOnly = false,
+  appUpdate = {},
+  owner = null,
+  // The solo engine only: (req) => null, or the refusal { status, code, message, extra } an owner's
+  // session gets before an apply runs (the fixed core's typed confirmation; PR #53 F4).
+  confirmApply = null,
+} = {}) {
   // The proxy capability can replace app code: a guessable one is refused at startup.
   const updateToken = env.SHAPEWALL_UPDATE_TOKEN || null
   if (updateToken !== null && updateToken.length < UPDATE_TOKEN_MIN) {
@@ -79,6 +169,8 @@ export function appUpdateRouter({ env = process.env, settingsToken = null, share
       `SHAPEWALL_UPDATE_TOKEN must be at least ${UPDATE_TOKEN_MIN} characters (it has ${updateToken.length}). Generate one with "openssl rand -base64 32".`,
     )
   }
+  // Answer folders a stopped or crashed earlier server left in the temp folder.
+  removeStaleAnswerFolders()
   const router = express.Router()
   // Wrong update tokens are counted per address; past the limit, requests
   // carrying a wrong one are refused before any check (GET status says too,
@@ -108,7 +200,11 @@ export function appUpdateRouter({ env = process.env, settingsToken = null, share
   let restartPending = false
   // The running helper: { action, child, closed } (closed: a promise).
   let helperRun = null
-  const authorized = (req) => tokenOk(req, updateToken) || (settingsTokenOk(req, settingsToken) && !settingsRefusal(req, { shared }))
+  const isOwner =
+    typeof owner === 'function'
+      ? (req) => owner(req) === true
+      : (req) => settingsTokenOk(req, settingsToken) && !settingsRefusal(req, { shared })
+  const authorized = (req) => tokenOk(req, updateToken) || isOwner(req)
   const status = (req) => ({
     current,
     latest,
@@ -125,7 +221,7 @@ export function appUpdateRouter({ env = process.env, settingsToken = null, share
     checkedAt,
     job,
   })
-  const fail = (res, code, name, message) => res.status(code).json({ error: { code: name, message } })
+  const fail = (res, code, name, message, extra = {}) => res.status(code).json({ error: { ...extra, code: name, message } })
 
   function run(action) {
     if (action === 'check') {
@@ -135,6 +231,7 @@ export function appUpdateRouter({ env = process.env, settingsToken = null, share
     const active = { action, state: 'running', startedAt: new Date().toISOString(), finishedAt: null, error: null }
     job = active
     let child
+    let answer = null
     let timer
     let output = ''
     let bytes = 0
@@ -188,15 +285,22 @@ export function appUpdateRouter({ env = process.env, settingsToken = null, share
       // No shell or request-derived arguments/environment. The helper needs
       // the actual running artifact, since a previous attempt may already
       // have switched its pointer without completing the process restart.
+      // An apply writes its answer to a private file, not a pipe: if this
+      // server goes away mid-apply (stopped, crashed), the helper's own
+      // output must never kill it (EPIPE on a closed pipe) and leave the
+      // installation half replaced. A check stays on a pipe (it is stopped
+      // with the server, and its output is capped as it arrives).
+      if (action === 'apply') answer = answerFile()
       child = spawn(helper, [action], {
         shell: false,
-        stdio: ['ignore', 'pipe', 'ignore'],
+        stdio: ['ignore', answer ? answer.fd : 'pipe', 'ignore'],
         env: { ...env, SHAPEWALL_RUNNING_REVISION: current.revision || '' },
         // Its own process group: a terminal's Ctrl-C (sent to the whole
         // foreground group) must not interrupt an installation mid-replace.
         detached: action === 'apply' && process.platform !== 'win32',
       })
       entry.child = child
+      if (answer) answer.release()
       const timeout = action === 'check' ? 30000 : 900000
       const configured = appUpdate[`${action}TimeoutMs`]
       timer = setTimeout(
@@ -209,7 +313,7 @@ export function appUpdateRouter({ env = process.env, settingsToken = null, share
         Number.isFinite(configured) && configured > 0 ? Math.min(configured, timeout) : timeout,
       )
       timer.unref?.()
-      child.stdout.on('data', (chunk) => {
+      child.stdout?.on('data', (chunk) => {
         if (aborted) return
         bytes += chunk.length
         if (bytes > MAX_OUTPUT) giveUp('The update helper returned too much output.')
@@ -217,10 +321,22 @@ export function appUpdateRouter({ env = process.env, settingsToken = null, share
       })
       child.once('error', () => {
         closed()
+        answer?.remove()
         finish('The update helper could not start. Contact the installer.')
       })
       child.once('close', (code) => {
         closed()
+        if (answer) {
+          let read = ''
+          try {
+            read = answer.read(MAX_OUTPUT)
+          } catch {
+            aborted ||= 'The update helper returned an invalid response.'
+          }
+          answer.remove()
+          if (read === null) aborted ||= 'The update helper returned too much output.'
+          else output = read
+        }
         if (settled) return
         if (aborted) return finish(aborted)
         if (code !== 0) return finish('The update helper failed. Check the installation before trying again.')
@@ -231,6 +347,8 @@ export function appUpdateRouter({ env = process.env, settingsToken = null, share
         }
       })
     } catch {
+      answer?.release()
+      answer?.remove()
       closed()
       finish('The update helper could not start. Contact the installer.')
     }
@@ -263,6 +381,9 @@ export function appUpdateRouter({ env = process.env, settingsToken = null, share
       if (action === 'apply' && (!checkedAt || !updateAvailable))
         return fail(res, 409, 'update_not_available', 'Check for an available update first.')
       if (stopping) return fail(res, 503, 'update_stopping', 'Shapewall is stopping.')
+      // Last, so the person confirms only an apply that will run. The fixed update token is the installer's own.
+      const refusal = action === 'apply' && confirmApply && !tokenOk(req, updateToken) ? confirmApply(req) : null
+      if (refusal) return fail(res, refusal.status, refusal.code, refusal.message, refusal.extra || {})
       run(action)
       res.status(202).json(status(req))
     })
@@ -272,6 +393,8 @@ export function appUpdateRouter({ env = process.env, settingsToken = null, share
   // and reports an apply, which shutdown waits for.
   router.lifecycle = {
     applying: () => helperRun?.action === 'apply',
+    // An apply finished that needs a restart, and the installer opted in (onRestart).
+    restartPending: () => restartPending,
     stop() {
       stopping = true
       if (helperRun?.action === 'check') {

@@ -73,6 +73,10 @@ import { createPasskeyPolicy } from './passkey-policy.js'
 import { createTailnetAccounts } from './tailnet.js'
 import { mountTailnetAdmin } from './tailnet-routes.js'
 import { cspWithErrors, reportServerError } from '../error-tracking.js'
+import { mountSolo } from './solo/index.js'
+import { soloLocalGate } from './solo/signin.js'
+import { soloFlagGate } from './solo/flags.js'
+import { soloTeamView } from './solo/team-view.js'
 
 export { changeEventType, publicBoardView, TOKEN_SCOPES, INVITE_DAYS }
 
@@ -150,13 +154,41 @@ export function createHostedApp({
   // (src/hosted/passkey-policy.js). Without tailnet sign-in passkeys are
   // always the sign-in.
   tailnetPasskeys = false,
+  // The solo profile (shapewall serve --engine hosted, experimental): an
+  // object turns it on and mountSolo (src/hosted/solo/index.js) mounts its
+  // surfaces once; null, the default, is a team server and mounts nothing.
+  solo = null,
+  // The solo engine's team listener (shapewall serve --team, src/hosted/solo/team.js): a second app on the
+  // engine's database for the people the owner invites, reached through tailscale serve. It shares the
+  // owner's app's live state (`shared`: { turnHub, links, agentPresence, chat }), and the owner's app runs the
+  // background jobs (sweeps, turn and claim timers), so this one runs none. Never with `solo`.
+  secondary = false,
+  shared = null,
+  // The team listener's own refusals (src/hosted/solo/team.js teamGuard): an Express router mounted before every
+  // other route, so it matches as they do. Secondary apps only.
+  teamGuard = null,
+  // The solo engine's serve flags for its team listener ({ readOnly, chat }, src/hosted/solo/flags.js): members get
+  // the board the owner started (A-2). Secondary apps only; the owner's app reads them from `solo`.
+  soloFlags: teamSoloFlags = null,
 }) {
   if (guestOnly) tailnet = null
-  const passkeys = createPasskeyPolicy({ db, tailnet, flag: tailnetPasskeys })
+  if (secondary && (solo || guestOnly)) throw new Error('secondary: a team listener is neither the solo app nor a share listener')
+  if (shared && !secondary) throw new Error('shared: only a secondary app shares the live state of another')
+  if ((teamGuard || teamSoloFlags) && !secondary) throw new Error('teamGuard, soloFlags: for a team listener only')
+  // No background jobs here: the app whose state this one shares runs them.
+  const background = !guestOnly && !secondary
   const base = new URL(origin)
   if (!['http:', 'https:'].includes(base.protocol) || base.pathname !== '/' || base.search)
     throw new Error('origin: an http(s) origin without a path')
   const publicOrigin = base.origin
+  // The solo engine's local sign-in (src/hosted/solo/signin.js): the owner
+  // signs in by the terminal's one-time link, passkeys are off, and a local
+  // session counts only on a request this gate admits. Never with a tailnet
+  // gate, a share listener or a proxy in front.
+  const soloLocal = solo?.signIn === 'local' ? soloLocalGate(publicOrigin) : null
+  if (soloLocal && (tailnet || guestOnly || trustProxy))
+    throw new Error('solo: local sign-in runs with no tailnet sign-in, share listener or proxy')
+  const passkeys = createPasskeyPolicy({ db, tailnet, flag: tailnetPasskeys, soloLocal: Boolean(soloLocal) })
   const secure = base.protocol === 'https:'
   if (!secret || Buffer.byteLength(secret) < 32) throw new Error('secret: at least 32 bytes')
   if (reportEmail !== null && !cleanEmail(reportEmail)) throw new Error('report email: an email address')
@@ -165,12 +197,12 @@ export function createHostedApp({
   const ownsEvents = !eventBus
   const events = eventBus || createEventBus()
   // Which agents are listening right now (in memory only).
-  const agentPresence = createAgentPresence({ now })
+  const agentPresence = shared?.agentPresence || createAgentPresence({ now })
   const streams = new Set()
   // Connected agents (`shapewall agent connect`): the chat turns in flight
   // and the open links, in memory (src/hosted/turn-hub.js, agent-link.js).
-  const turnHub = createTurnHub({ now: () => now().getTime() })
-  const links = createAgentLinks({ hub: turnHub })
+  const turnHub = shared?.turnHub || createTurnHub({ now: () => now().getTime() })
+  const links = shared?.links || createAgentLinks({ hub: turnHub })
   const chatFor = (t) => createChatStore(t, { now })
   const policyFor = (t) =>
     createAgentPolicy(t, { now, handleFor: (user) => q.get('SELECT handle FROM users WHERE id = :id', { id: user })?.handle || null })
@@ -180,7 +212,8 @@ export function createHostedApp({
   // a request is not read again.
   const agentStores = new WeakMap()
   const agentsFor = (t) => {
-    if (!agentStores.has(t)) agentStores.set(t, createAgentStore(t, { now, presence: agentPresence, handleFor, links }))
+    if (!agentStores.has(t))
+      agentStores.set(t, createAgentStore(t, { now, presence: agentPresence, handleFor, links, origin: publicOrigin }))
     return agentStores.get(t)
   }
   const dispatchView = (t, project, board, comment) => {
@@ -214,7 +247,10 @@ export function createHostedApp({
   // (primary) and the old one (previous; sign-in and the move only). Each has
   // its own passkey checks; `related` checks old passkeys on the new origin
   // (WebAuthn Related Origin Requests). The site of a request is its Host.
-  const previous = guestOnly ? null : prepareOrigins({ db, origin: publicOrigin, rpId: base.hostname, previousOrigin, now, log })
+  const previous =
+    guestOnly || secondary
+      ? null
+      : prepareOrigins({ db, origin: publicOrigin, rpId: base.hostname, previousOrigin, solo: Boolean(solo), now, log })
   const sites = {
     primary: { origin: publicOrigin, host: base.host, auth },
     previous: previous
@@ -241,7 +277,7 @@ export function createHostedApp({
 
   // What ends a chat turn from the server's side (the machine went away, a
   // revoked agent, a restart).
-  const chat = createChatService({ db, hub: turnHub, links, events, chatFor, now })
+  const chat = shared?.chat || createChatService({ db, hub: turnHub, links, events, chatFor, now })
 
   const app = express()
   app.disable('x-powered-by')
@@ -312,6 +348,7 @@ export function createHostedApp({
     log,
     tailnet,
     passkeys,
+    local: soloLocal,
   })
   const tailnetAccounts = createTailnetAccounts({ db, iso, now })
 
@@ -325,6 +362,8 @@ export function createHostedApp({
     if (secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000')
     next()
   })
+  // The team listener: what it refuses, before anything else answers.
+  if (teamGuard) app.use(teamGuard)
   app.use(usercontent.gate)
   // While moving: which origin a request is for; the old one serves only the move.
   app.use(previousHostGate(sites))
@@ -332,6 +371,9 @@ export function createHostedApp({
   app.use(passkeysGate)
   // The fixed core: what always asks for a fresh passkey check (one table, src/hosted/step-up.js).
   app.use(fixedCore)
+  // The solo engine's serve flags (--read-only, --no-chat: src/hosted/solo/flags.js), before every board route.
+  const soloFlags = solo ? soloFlagGate(solo) : teamSoloFlags ? soloFlagGate(teamSoloFlags) : null
+  if (soloFlags) app.use(soloFlags)
 
   const { publicUser, createWorkspace, acceptInvite, revokeGrantsOf, ownerCount } = createMembership({
     db,
@@ -494,6 +536,11 @@ export function createHostedApp({
     ownersSeeSignIns: ownersSeeSignIns === true,
     tailnet,
     tailnetAccounts,
+    // The solo engine's team mode (src/hosted/solo/team.js), read per request: invites for tailnet logins and
+    // the team address in invite links while it is on. null on every other server.
+    team: solo ? soloTeamView(() => app.locals.soloTeam) : null,
+    // The solo engine's team listener: invites are reserved for the owner on their machine.
+    ownerOnlyInvites: Boolean(teamGuard),
   }
   mountInviteLinks(consoleApi, consoleDeps)
   // Share link preview and opening: no session, the link is the secret.
@@ -511,7 +558,7 @@ export function createHostedApp({
   mountShareAdmin(consoleApi, deps)
   mountPublicAdmin(consoleApi, deps)
 
-  const { approvalApi } = mountBoardRoutes(app, {
+  const { approvalApi, soloBoardApi, stopTurnsOf } = mountBoardRoutes(app, {
     agentPresence,
     db,
     dataDir,
@@ -543,7 +590,44 @@ export function createHostedApp({
     hub: turnHub,
     links,
     chat,
+    solo: Boolean(solo),
+    syncBoards: shared?.syncBoards || null,
   })
+
+  // Solo-only surfaces (src/hosted/solo/): mounted once, here, before the
+  // device, token and console APIs and the pages.
+  const soloSurfaces = solo
+    ? mountSolo(app, {
+        solo,
+        db,
+        dataDir,
+        auth,
+        publicOrigin,
+        secure,
+        events,
+        now,
+        iso,
+        log,
+        q,
+        fail,
+        handle,
+        auditOf,
+        guardWrites,
+        needSession,
+        inWorkspace,
+        inProject,
+        // The fixed core's check (a typed confirmation for the engine's local session): before an update apply.
+        coreFreshOrThrow,
+        setCookie,
+        SESSION_COOKIE,
+        boardContext,
+        agentsFor,
+        localGate: soloLocal,
+        boardApi: soloBoardApi,
+        // The workspace's storage quota (the engine's capture counts toward it).
+        quotaOf: (workspaceId) => workspaceQuota ?? quotas.of(workspaceId).storageBytes,
+      })
+    : null
 
   mountDeviceApi(app, consoleDeps)
 
@@ -575,9 +659,22 @@ export function createHostedApp({
     hub: turnHub,
     links,
     chat,
+    solo: Boolean(soloLocal),
+    syncBoards: shared?.syncBoards || null,
   })
+  // On the solo engine the token API and the MCP endpoint answer this machine's own OS user only (soloLocalGate
+  // admitsMachine: a loopback peer, no proxy headers, the engine's name or a loopback address on its port, and on
+  // Linux the peer's uid): every client of a solo engine runs here as its owner, so a token copied by another user
+  // gets nothing (rev57 R57-2).
+  if (soloLocal)
+    for (const prefix of ['/api/v1', '/mcp'])
+      app.use(prefix, (req, res, next) =>
+        soloLocal.admitsMachine(req)
+          ? next()
+          : fail(res, 403, 'not_this_user', 'The solo engine answers its own user on this machine only.'),
+      )
   // The token API first: it never falls through to the cookie-based console API.
-  mountMcpHttp(app, { tokenAuth, origin: publicOrigin, dataDir, db })
+  mountMcpHttp(app, { tokenAuth, origin: publicOrigin, dataDir, db, cleaner, now: () => now().getTime() })
   app.use('/api/v1', v1)
   app.use('/api', consoleApi)
 
@@ -618,7 +715,7 @@ export function createHostedApp({
   // The one-time link that lets the first person sign up on an invite-only
   // server. Returns the secret URL for the operator file, or null when users exist.
   app.locals.setupLink = () => {
-    if (guestOnly || auth.userCount() > 0) return null
+    if (guestOnly || secondary || soloLocal || auth.userCount() > 0) return null
     return mintSetupLink(db, publicOrigin, now())
   }
   app.locals.deviceLogins = deviceLogins
@@ -635,11 +732,11 @@ export function createHostedApp({
       log(`staging sweep: ${error.message}`)
     }
   }
-  if (!guestOnly) sweep()
-  const sweepTimer = !guestOnly && sweepEveryMs ? setInterval(sweep, sweepEveryMs) : null
+  if (background) sweep()
+  const sweepTimer = background && sweepEveryMs ? setInterval(sweep, sweepEveryMs) : null
   sweepTimer?.unref()
   // No turn survives a restart: what the database still calls running ends here.
-  if (!guestOnly) {
+  if (background) {
     try {
       chat.sweepStale()
     } catch (error) {
@@ -647,7 +744,7 @@ export function createHostedApp({
     }
   }
   // Chat turns whose machine went away end as interrupted (unref'd too).
-  const turnTimer = guestOnly
+  const turnTimer = !background
     ? null
     : setInterval(() => {
         try {
@@ -658,8 +755,8 @@ export function createHostedApp({
       }, 5000)
   turnTimer?.unref()
   // Claims held by an agent that went silent go to a person (unref'd too).
-  const sweepClaims = guestOnly ? () => [] : createClaimSweep({ db, agentsFor, hub: turnHub, events, now, log, limits: claimHeartbeat })
-  const claimTimer = guestOnly || !claimHeartbeat.sweepEveryMs ? null : setInterval(sweepClaims, claimHeartbeat.sweepEveryMs)
+  const sweepClaims = !background ? () => [] : createClaimSweep({ db, agentsFor, hub: turnHub, events, now, log, limits: claimHeartbeat })
+  const claimTimer = !background || !claimHeartbeat.sweepEveryMs ? null : setInterval(sweepClaims, claimHeartbeat.sweepEveryMs)
   claimTimer?.unref()
   app.locals.sweepClaims = sweepClaims
   const ownsPresence = !presenceHub
@@ -680,26 +777,45 @@ export function createHostedApp({
     while (i < hops.length - 1 && hops[i + 1] && trusted(hops[i], i)) i += 1
     return hops[i] || 'unknown'
   }
-  const presence = hub.listener(presenceAuthorizer({ db, dataDir, origin: publicOrigin, auth, now, guestOnly, tailnet, passkeys }), {
-    clientIp: upgradeIp,
-  })
+  const presence = hub.listener(
+    presenceAuthorizer({ db, dataDir, origin: publicOrigin, auth, now, guestOnly, tailnet, passkeys, local: soloLocal }),
+    {
+      clientIp: upgradeIp,
+    },
+  )
   app.locals.presence = { attach: presence.attach, close: presence.close, hub }
   app.locals.events = events
   app.locals.agentPresence = agentPresence
   app.locals.agentsFor = agentsFor
-  app.locals.chat = { hub: turnHub, links, service: chat, storeFor: chatFor }
+  // stopTurnsOf(workspaceId, shouldStop(userId)): ends the running turns of people who lost access (C-5).
+  app.locals.chat = { hub: turnHub, links, service: chat, storeFor: chatFor, stopTurnsOf }
   app.locals.sweep = sweep
+  // The solo profile's board router (src/hosted/solo/index.js); null on a team server.
+  app.locals.soloBoardApi = soloBoardApi
   app.locals.close = async () => {
-    presence.close()
-    if (ownsPresence) hub.close()
-    if (ownsEvents) events.close()
-    for (const check of [...streams]) check(true)
-    if (sweepTimer) clearInterval(sweepTimer)
-    if (turnTimer) clearInterval(turnTimer)
-    if (claimTimer) clearInterval(claimTimer)
-    chat.close()
-    links.closeAll()
-    await cleaner.close()
+    const steps = [
+      () => presence.close(),
+      () => ownsPresence && hub.close(),
+      () => ownsEvents && events.close(),
+      () => {
+        for (const check of [...streams]) check(true)
+      },
+      () => sweepTimer && clearInterval(sweepTimer),
+      () => turnTimer && clearInterval(turnTimer),
+      () => claimTimer && clearInterval(claimTimer),
+      // A shared turn hub, links and chat service belong to the app they came from.
+      () => !shared && chat.close(),
+      () => !shared && links.closeAll(),
+      () => soloSurfaces?.close?.(),
+      () => cleaner.close(),
+    ]
+    for (const step of steps) {
+      try {
+        await step()
+      } catch (error) {
+        log(`shutdown cleanup failed: ${error?.message || error}`)
+      }
+    }
   }
   return app
 }

@@ -16,6 +16,8 @@
 //   DELETE agent/boards/:bid/threads/:thread
 //   POST   agent/boards/:bid/threads/:thread/permissions/:id   { optionId, hash }
 //   GET    agent/boards/:bid/permissions      the cards that wait for this person
+//   GET|POST|DELETE agent/boards/:bid/batch, POST .../batch/cancel
+//          batch fixes, on the solo engine only (see "Batch fixes" below)
 //
 // "Fix with <agent>" is POST .../threads/comment-<n>/messages { fix: true }:
 // the server takes the comment in the agent's name (the vouch, the claim and
@@ -48,6 +50,7 @@
 import express from 'express'
 import { listJourneys } from '../journeys.js'
 import { MENTION_HANDLE_RE } from '../mentions.js'
+import { RESPOND_MODES, effectiveRespond, isPrivateThread, respondLine, shouldRespond } from '../agent/triggers.js'
 import { FIXABLE_FROM, commentText } from '../comment-fields.js'
 import { validateFiles } from '../agent/composer.js'
 import { QUERY_MAX, THREAD_RE, CHAT_RE, threadKind } from '../agent/thread-history.js'
@@ -56,7 +59,8 @@ import { LINK_LIMITS } from './agent-link.js'
 import { LINK_TURNS_MAX } from './agents.js'
 import { CARD_HASH_RE, CARD_ID_RE, cardSubjectHash } from '../agent/card-hash.js'
 import { permissionView } from './chat-permissions.js'
-import { CHAT_LIMITS } from './chat-store.js'
+import { BatchError, createBatchQueue } from '../agent/batch-queue.js'
+import { CHAT_LIMITS, threadRespond } from './chat-store.js'
 import { checkStorageQuota } from './comment-files.js'
 import { transaction } from './db.js'
 import { HttpError, fail } from './http.js'
@@ -82,6 +86,21 @@ const cut = (value, max) => {
     .replace(/\s+/g, ' ')
     .trim()
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
+}
+
+// What a batch keeps of the request that started it, for the audit log of
+// each fix (guards.js auditOf, clientIp): the peer address and the
+// user-agent. Never the Cookie or any other header: the session is read
+// again from the database before each fix.
+export function batchRequestBase(req) {
+  const agent = req.headers?.['user-agent']
+  return {
+    headers: agent ? { 'user-agent': String(agent) } : {},
+    socket: { remoteAddress: req.socket?.remoteAddress },
+    ip: req.ip,
+    token: null,
+    guest: null,
+  }
 }
 
 export function mountChatRoutes(
@@ -246,6 +265,37 @@ export function mountChatRoutes(
     }),
   )
 
+  // When a thread's agent answers, as the panel shows it. `always`: only the
+  // person who connected the thread's agent may switch it on, and only while
+  // that agent's machine honors it (agent connect --respond thread). Back to
+  // mentions only: that person or an admin (a narrowing anyone in charge may make).
+  function respondView(req, threadId, row, agent) {
+    const shared = threadKind(threadId) !== 'chat'
+    const stored = agent ? agentsFor(req.t).get(req.project.id, agent.id) : null
+    const machine = stored ? agentsFor(req.t).machinePolicy(stored).respond : 'mention'
+    const mode = shared ? effectiveRespond(threadRespond(row), machine) : 'always'
+    const owner = Boolean(stored?.created_by) && stored.created_by === req.user.id
+    return {
+      mode,
+      shared,
+      stored: shared ? threadRespond(row) : null,
+      machine,
+      handles: agent ? agentsFor(req.t).triggerHandles(agent) : ['agent'],
+      line: respondLine({ threadId, respond: threadRespond(row), machine, name: agent?.name || 'The agent' }),
+      note: !shared
+        ? null
+        : machine !== 'thread'
+          ? `${agent?.name ? `${agent.name}'s` : "The agent's"} machine answers mentions only (agent connect --respond mention), whatever this thread says.`
+          : owner
+            ? null
+            : 'Only the person who connected this agent can make it answer every message here.',
+      canSet: {
+        always: shared && owner && machine === 'thread',
+        mention: shared && (owner || roleAtLeast(req.role, 'admin')),
+      },
+    }
+  }
+
   router.get(
     '/boards/:bid/threads/:thread',
     handle((req, res) => {
@@ -275,6 +325,11 @@ export function mountChatRoutes(
         profiles: profilesOf(found),
         // A thread whose agent is gone says so; it does not show another agent's name.
         agent: gone ? { ...agentInfo(null), configured: true, label: 'Agent', composer: GONE } : agentInfo(agent),
+        // When its agent answers (src/agent/triggers.js): a private chat every
+        // message; a shared thread an @mention or Send to agent, or every
+        // message when the person who connected the agent set it so and the
+        // agent's machine allows it. `canSet`: who may change it here.
+        respond: respondView(req, threadId, row, agent),
         running: Boolean(live),
         // A turn to join (GET .../events): its id and who may stop it.
         turn: live
@@ -336,15 +391,14 @@ export function mountChatRoutes(
   // ---- Who reads what an agent asked to change ----
 
   // The diff on a card is a piece of the project's code. It goes to the
-  // people the agent works for: someone in its audience whom the project
-  // trusts, whoever may answer its cards, and whoever asked for this turn.
-  // Everyone else who can open the thread reads that the agent asked to
-  // edit a file, which file, and how that ended. Live and stored alike.
-  function seesDiffs(req, boardId, agentId, startedBy = null) {
+  // people the agent works for now: someone in its audience whom the project
+  // trusts, or whoever may answer its cards. Everyone else who can open the
+  // thread reads that the agent asked to edit a file, which file, and how
+  // that ended. Live and stored alike.
+  function seesDiffs(req, boardId, agentId) {
     const agents = agentsFor(req.t)
     const agent = agentId ? agents.get(req.project.id, agentId) : null
     if (!agents.live(agent)) return false
-    if (startedBy && startedBy === req.user.id) return true
     if (agents.inAudience(agent, req.user.id) && agents.trusted(req.project.id, boardId, req.user.id)) return true
     return agents.answerCheck(agent, viewerOf(req, boardId)).ok
   }
@@ -398,7 +452,7 @@ export function mountChatRoutes(
       // Agent stores memoize reads for one request. A stream must recheck the current policy at each write.
       return { user: req.user, t: tenant(db, req.t.workspaceId), project: req.project, role }
     }
-    const canSeeDiffs = (viewer) => seesDiffs(viewer, live.boardId, live.agentId, live.startedBy)
+    const canSeeDiffs = (viewer) => seesDiffs(viewer, live.boardId, live.agentId)
     const pump = () => {
       // One check per pass: everything written in it goes out at one moment.
       let access = null
@@ -706,6 +760,47 @@ export function mountChatRoutes(
     return store.append(req.project.id, ctx.board.id, threadId, { role: 'user', userId: req.user.id, body })
   }
 
+  // A message in a shared thread that is not for its agent (no @mention, no
+  // Send to agent, the thread not set to answer every message): stored and
+  // shown to everyone in the thread, and nothing else. No turn, no agent
+  // budget, and the agent does not have to be online: people can talk.
+  // Answers like a turn that ended at once: `user`, then `posted` with why.
+  function postOnly(req, res, { ctx, threadId, store, row }, { text, mentions, files, author }, decision, agent) {
+    const sends = rateLimiter.hit('chatSend', req.user.id, LIMITS.chatSend)
+    if (!sends.ok) {
+      res.setHeader('Retry-After', String(sends.retryAfter))
+      throw new HttpError(429, 'rate_limited', 'That is a lot of messages. Wait a moment and try again.')
+    }
+    // `posted`: why it started no turn. The agent's machine reads it as a
+    // message that did not ask (acp.js promptBlocks).
+    const body = {
+      text,
+      ...(mentions.length ? { mentions } : {}),
+      ...(files.length ? { files } : {}),
+      author,
+      posted: decision.reason,
+    }
+    const message = transaction(db, () => {
+      checkStorageQuota(req.t, Buffer.byteLength(JSON.stringify(body)), quotaOf(req))
+      const { created } = store.ensure(req.project.id, ctx.board.id, threadId, {
+        userId: req.user.id,
+        agentId: row?.agent_id || agent?.id || null,
+      })
+      if (created) said(req)('chat_thread_created', `${ctx.board.id}/${threadId}`, { project: req.project.id })
+      return store.append(req.project.id, ctx.board.id, threadId, { role: 'user', userId: req.user.id, body })
+    })
+    chat.notify(req.t.workspaceId, req.project.id, ctx.board.id, threadId)
+    res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' })
+    res.write(`event: user\ndata: ${JSON.stringify({ message })}\n\n`)
+    res.write(
+      `event: posted\ndata: ${JSON.stringify({
+        reason: decision.reason,
+        line: decision.line || respondLine({ threadId, respond: threadRespond(row), name: agent?.name || 'The agent' }),
+      })}\n\n`,
+    )
+    res.end()
+  }
+
   router.post('/boards/:bid/threads/:thread/messages', express.json({ limit: '512kb' }), (req, res) => {
     let live
     try {
@@ -739,18 +834,63 @@ export function mountChatRoutes(
       }
       if (!text && !mentions.length && !files.length) throw new HttpError(400, 'empty_message', 'Write a message first.')
 
-      // Which agent, and whether this person may use it now.
+      // Which agent, and whether this message is for it at all.
       const agents = agentsFor(req.t)
       const found = chatAgents(req, ctx.board.id)
       const { agent, gone } = agentOfThread(found, at.row)
-      if (gone) throw new HttpError(409, GONE.code, GONE.reason)
-      if (!agent) throw new HttpError(409, 'no_agent', 'No agent that chats is connected to this project.')
-      if (!agent.chat.ok)
+      const author = { name: req.user.display_name, handle: req.user.handle }
+      const explicit = body.ask === true
+      const named = agent || (at.row?.agent_id ? agents.get(req.project.id, at.row.agent_id) : null)
+      const decision = shouldRespond({
+        threadId,
+        message: { text, mentions },
+        // A member's handle is a person mention, never this agent's trigger.
+        handles: agents.triggerHandles(named),
+        respond: threadRespond(at.row),
+        explicit,
+        machine: named ? agents.machinePolicy(agents.get(req.project.id, named.id) || named).respond : 'mention',
+      })
+      // People talking in a shared thread: the message is kept and shown,
+      // and no agent turn starts (src/agent/triggers.js). The agent reads it
+      // with the next message that is for it, when its author is in its audience.
+      if (!decision.ok) return postOnly(req, res, at, { text, mentions, files, author }, decision, named)
+      // A message in a shared thread that would wake the agent by its words
+      // alone (an @mention, or a thread that answers every message) but
+      // cannot start a turn now is still kept for the people there, with the
+      // reason; nothing is lost. Send to agent and private chats are refused
+      // as before, so the panel can say why or queue it.
+      const implicit = !isPrivateThread(threadId) && ['mention', 'always'].includes(decision.reason)
+      const keep = (reason, line) => postOnly(req, res, at, { text, mentions, files, author }, { ok: false, reason, line }, named)
+      const label = named?.name || 'The agent'
+      if (gone) {
+        if (implicit) return keep(GONE.code, `${GONE.reason} Your message is kept here.`)
+        throw new HttpError(409, GONE.code, GONE.reason)
+      }
+      if (!agent) {
+        if (implicit) return keep('no_agent', 'No agent that chats is connected to this project. Your message is kept here.')
+        throw new HttpError(409, 'no_agent', 'No agent that chats is connected to this project.')
+      }
+      if (!agent.chat.ok) {
+        // Someone outside the agent's audience talking in a thread that
+        // answers every message: people talking. An @mention by them is
+        // still refused, so they learn they cannot use this agent.
+        if (implicit && (agent.chat.code !== 'agent_audience' || decision.reason === 'always'))
+          return keep(
+            agent.chat.code || 'agent_unavailable',
+            agent.chat.code === 'agent_offline'
+              ? `${label} is offline. Your message is kept here; @mention it again when it is back.`
+              : `${agent.chat.reason} Your message is kept here.`,
+          )
         throw new HttpError(agent.chat.code === 'agent_audience' ? 403 : 409, agent.chat.code || 'agent_unavailable', agent.chat.reason)
+      }
       const row = agents.get(req.project.id, agent.id)
 
       // One answer at a time in a thread; an agent takes only so many.
-      if (runningOf(req, at)) throw new HttpError(409, 'agent_running', 'Wait for the answer in this chat, or stop it.')
+      if (runningOf(req, at)) {
+        if (implicit)
+          return keep('agent_running', `${label} is answering another message here. Yours is kept; @mention it again when it is done.`)
+        throw new HttpError(409, 'agent_running', 'Wait for the answer in this chat, or stop it.')
+      }
       const maxTurns = agent.link.maxTurns || LINK_TURNS_MAX
       if (hub.ofAgent(req.t.workspaceId, agent.id).length >= maxTurns + LINK_LIMITS.queued)
         throw new HttpError(429, 'agent_busy', `${agent.name} is busy with other chats. Try again in a moment.`)
@@ -759,8 +899,16 @@ export function mountChatRoutes(
         res.setHeader('Retry-After', String(sends.retryAfter))
         throw new HttpError(429, 'rate_limited', 'That is a lot of messages. Wait a moment and try again.')
       }
-      const author = { name: req.user.display_name, handle: req.user.handle }
-      const stored = { text, ...(mentions.length ? { mentions } : {}), ...(files.length ? { files } : {}), author }
+      // What started the turn ("private", "mention", "action", "always"):
+      // the agent's machine checks the same rule again (agent-link.js).
+      const stored = {
+        text,
+        ...(mentions.length ? { mentions } : {}),
+        ...(files.length ? { files } : {}),
+        author,
+        ...(explicit ? { ask: true } : {}),
+        trigger: decision.reason,
+      }
       const made = transaction(db, () => {
         const message = appendTurnRequest(req, at, agent, stored)
         const turn = store.createTurn({
@@ -844,30 +992,55 @@ export function mountChatRoutes(
       if (!live) return res.json({ ok: true, running: false })
       if (!mayStop(req, live))
         throw new HttpError(403, 'forbidden', 'Only the person who asked, the person who connected the agent, or an admin stops an answer.')
-      const row = at.store.turn(live.id)
-      const agent = agentsFor(req.t).get(req.project.id, live.agentId)
-      if (!live.cancel) {
-        live.cancel = true
-        said(req)('agent_turn_stopped', live.id, {
-          project: req.project.id,
-          agent: live.agentId,
-          agentName: agent?.name || null,
-          board: at.ctx.board.id,
-          thread: CHAT_RE.test(at.threadId) ? 'chat' : at.threadId,
-        })
-        live.cancelAt = Date.now()
-        hub.push(live, 'status', { text: 'Stopping' })
-        // Stop cancels what waits for an answer: no card of a stopped turn is answered.
-        if (row) transaction(db, () => chat.cancelCards(req.t, row, live))
-        // With no machine to hear it, the turn ends here. A machine that
-        // does not let go in time is not waited for either (the sweep in
-        // agent-link.js ends it as stopped).
-        if (!links.send(req.t.workspaceId, live.agentId, 'cancel', { turn: live.id }) && row)
-          chat.interrupt(req.t, row, { state: 'stopped', agentName: agent?.name || null })
-      }
+      const row = stopTurn(req, at, live)
       res.json({ ok: true, running: Boolean(hub.get(live.id)), turn: row?.id || live.id })
     }),
   )
+  // Stop a running turn (the Stop button, a cancelled batch): -> its row.
+  function stopTurn(req, at, live) {
+    const row = at.store.turn(live.id)
+    const agent = agentsFor(req.t).get(req.project.id, live.agentId)
+    if (live.cancel) return row
+    live.cancel = true
+    said(req)('agent_turn_stopped', live.id, {
+      project: req.project.id,
+      agent: live.agentId,
+      agentName: agent?.name || null,
+      board: at.ctx.board.id,
+      thread: CHAT_RE.test(at.threadId) ? 'chat' : at.threadId,
+    })
+    live.cancelAt = Date.now()
+    hub.push(live, 'status', { text: 'Stopping' })
+    // Stop cancels what waits for an answer: no card of a stopped turn is answered.
+    if (row) transaction(db, () => chat.cancelCards(req.t, row, live))
+    // With no machine to hear it, the turn ends here. A machine that
+    // does not let go in time is not waited for either (the sweep in
+    // agent-link.js ends it as stopped).
+    if (!links.send(req.t.workspaceId, live.agentId, 'cancel', { turn: live.id }) && row)
+      chat.interrupt(req.t, row, { state: 'stopped', agentName: agent?.name || null })
+    return row
+  }
+
+  // Stops every running turn of a workspace whose asker `shouldStop(userId, live)` names (C-5: a member removed,
+  // demoted out of agent trust, or team mode off on the solo engine): the same stop as the Stop button, with no
+  // request. -> how many were stopped.
+  function stopTurnsOf(workspaceId, shouldStop) {
+    const t = tenant(db, workspaceId)
+    let stopped = 0
+    for (const live of hub.list()) {
+      if (live.workspaceId !== workspaceId || live.cancel || !live.startedBy || !shouldStop(live.startedBy, live)) continue
+      const row = chatFor(t).turn(live.id)
+      const agent = agentsFor(t).get(live.projectId, live.agentId)
+      live.cancel = true
+      live.cancelAt = Date.now()
+      hub.push(live, 'status', { text: 'Stopping' })
+      if (row) transaction(db, () => chat.cancelCards(t, row, live))
+      if (!links.send(workspaceId, live.agentId, 'cancel', { turn: live.id }) && row)
+        chat.interrupt(t, row, { state: 'stopped', agentName: agent?.name || null })
+      stopped += 1
+    }
+    return stopped
+  }
 
   // ---- A thread's agent, name and removal ----
 
@@ -933,8 +1106,39 @@ export function mountChatRoutes(
     '/boards/:bid/threads/:thread',
     handle((req, res) => {
       const { ctx, threadId, store, row } = open(req)
+      const { title, archived, respond } = req.body || {}
+      if (respond !== undefined) {
+        if (title !== undefined || archived !== undefined)
+          throw new HttpError(400, 'invalid_change', 'Change when the agent answers on its own, apart from the title.')
+        // When the agent answers (respondView above): checked against who
+        // asks now, the thread's agent now, and what its machine allows now.
+        if (!RESPOND_MODES.includes(respond)) throw new HttpError(400, 'invalid_respond', 'respond: "mention" or "always".')
+        if (threadKind(threadId) === 'chat')
+          throw new HttpError(400, 'private_chat', 'A private chat answers every message already. This is for shared threads.')
+        const found = chatAgents(req, ctx.board.id)
+        const { agent } = agentOfThread(found, row)
+        const allowed = respondView(req, threadId, row, agent).canSet
+        if (respond === 'always' && !allowed.always)
+          throw new HttpError(
+            403,
+            'respond_owner',
+            agent && agentsFor(req.t).machinePolicy(agentsFor(req.t).get(req.project.id, agent.id)).respond !== 'thread'
+              ? `${agent.name}'s machine answers mentions only (shapewall agent connect --respond mention). Change it there first.`
+              : 'Only the person who connected this agent can make it answer every message here.',
+          )
+        if (respond === 'mention' && !allowed.mention)
+          throw new HttpError(403, 'respond_owner', 'The person who connected this agent, or an admin, sets when it answers here.')
+        const next = transaction(db, () => {
+          store.ensure(req.project.id, ctx.board.id, threadId, { userId: req.user.id, agentId: agent?.id || null })
+          if (agent && row && row.agent_id !== agent.id) store.setAgent(req.project.id, ctx.board.id, threadId, agent.id)
+          const changed = store.setRespond(req.project.id, ctx.board.id, threadId, respond)
+          said(req)('chat_thread_respond', `${ctx.board.id}/${threadId}`, { project: req.project.id, respond, agent: agent?.id || null })
+          return changed
+        })
+        chat.notify(req.t.workspaceId, req.project.id, ctx.board.id, threadId)
+        return res.json({ thread: { id: threadId, respond: respondView(req, threadId, next, agent) } })
+      }
       if (!row) throw new HttpError(404, 'unknown_thread', 'No such chat.')
-      const { title, archived } = req.body || {}
       if (title !== undefined && typeof title !== 'string') throw new HttpError(400, 'invalid_title', 'title: text.')
       if (archived !== undefined && typeof archived !== 'boolean') throw new HttpError(400, 'invalid_archived', 'archived: true or false.')
       const next = transaction(db, () => store.change(req.project.id, ctx.board.id, threadId, { title, archived }))
@@ -1025,7 +1229,8 @@ export function mountChatRoutes(
         card: id,
         decision: allow ? 'allow' : 'deny',
         hash: outcome.card.card_hash,
-        by: { owner: outcome.owner === true },
+        // Who answered: a machine set to "owner" takes an allow only from the handle it pinned.
+        by: { owner: outcome.owner === true, handle: typeof req.user.handle === 'string' ? req.user.handle : null },
       })
       if (row) chat.notify(req.t.workspaceId, req.project.id, at.ctx.board.id, at.threadId)
       res.json({ ok: true, state: allow ? 'approved' : 'denied' })
@@ -1057,8 +1262,292 @@ export function mountChatRoutes(
       res.json({ permissions: waiting })
     }),
   )
+  // ---- Batch fixes (the solo engine only, G14a) ----
+  //
+  // "Fix these N comments" in one go, as on a local board (src/agent/
+  // batch-fixes.js): one ordinary Fix with <agent> after the other, each its
+  // own fix turn through startFix above. So each turn's trust block is that
+  // comment's own (agent-link.js turnAuthorship: its author, its replies),
+  // each edit is a card answered as any other, and each fix ends on its own
+  // branch. A batch never widens a turn: a comment someone else wrote (an
+  // imported comment, one made with a token) runs at the tier its author
+  // gives it, whoever pressed the button, and only its own turn does.
+  //
+  // Off on every server until batchFixes.enable(gate), which only
+  // src/hosted/solo/batch.js calls: on a team server these routes do not
+  // exist (the 404 below). `gate`: { owner(req): the solo owner in a local
+  // session on this machine, settings(): batchFixSettings of the project,
+  // refresh(userId, sessionKey): { user, session } as stored now, or null }.
+  //
+  //   GET    agent/boards/:bid/batch          { settings, batch }
+  //   POST   agent/boards/:bid/batch          { commentIds }  -> { batch }
+  //   POST   agent/boards/:bid/batch/cancel   -> { batch }
+  //   DELETE agent/boards/:bid/batch          -> { batch: null }
+  //
+  // The batch keeps the owner's ids and session key, not the request: before
+  // each fix the session must still be there and local, and the person still
+  // the solo owner (gate.owner again), or the batch stops. The card a fix
+  // waits on carries its hash, and is answered on the thread's permissions
+  // route like any other (answerCheck, the hash, once).
+  let batchGate = null
+  const batchKey = (workspaceId, projectId, boardId) => [workspaceId, projectId, boardId].join('\n')
+  const batchQueue = createBatchQueue({ log: () => {} })
+  const batchView = (view, boardId) => (view ? { ...view, boardId } : null)
+  const BATCH_BUSY = new Set(['agent_running', 'agent_busy', 'rate_limited'])
+  const BATCH_SKIP = new Set(['comment_busy', 'comment_changed', 'unknown_thread', 'unknown_comment'])
+  const OWNER_ONLY = 'Batch fixes are for the owner of this engine, on this machine.'
+  const AGENT_GONE = 'The agent disconnected, so the batch stopped.'
+  // Is an agent that can fix still connected to the board this fix ran on?
+  const agentStillThere = ({ req, at }) => {
+    try {
+      const agent = defaultOf(chatAgents(req, at.ctx.board.id))
+      return Boolean(agent && agent.edits.mode !== 'none' && agent.edits.fix.ok)
+    } catch {
+      return false
+    }
+  }
+  const batchOwnerOnly = (req) => {
+    if (!batchGate) throw new HttpError(404, 'not_found', 'Not on a hosted board.')
+    if (!batchGate.owner(req, { request: true })) throw new HttpError(403, 'batch_owner', OWNER_ONLY)
+  }
+  const batchError = (error) => (error instanceof BatchError ? new HttpError(error.status, error.code, error.message) : error)
+  // The owner as a request of its own for one fix, from what the batch kept:
+  // the person, the session, the role and the project read again now.
+  // null when any of it no longer holds.
+  function batchRequest(owner, commentId) {
+    // The person and the session as the database has them now (the gate reads them: src/hosted/solo/batch.js).
+    const fresh = batchGate?.refresh(owner.userId, owner.session)
+    if (!fresh) return null
+    const { user, session } = fresh
+    const project = owner.projects.get(owner.projectId)
+    if (!project) return null
+    const person = { ...owner.user, ...user }
+    const req = {
+      ...owner.base,
+      user: person,
+      role: roleIn(db, owner.userId, owner.workspaceId),
+      t: tenant(db, owner.workspaceId),
+      project,
+      projects: owner.projects,
+      auth: { ...owner.auth, session: { ...owner.auth.session, ...session }, user: person },
+      params: { bid: owner.boardId, thread: 'comment-' + commentId },
+      // Pinned to the agent the owner confirmed (C-2): a default changed meanwhile never takes the rest of the batch.
+      body: { fix: true, ...(owner.agentId ? { agentId: owner.agentId } : {}) },
+      query: {},
+    }
+    return batchGate?.owner(req, { request: false }) ? req : null
+  }
+  // One fix of the batch: { done, cancel } for the queue (batch-queue.js).
+  const runBatchItem =
+    (owner) =>
+    (key, commentId, { onApproval }) => {
+      let cancelled = false
+      let stop = () => {}
+      const cancel = () => {
+        cancelled = true
+        stop()
+      }
+      const startOne = () => {
+        const req = batchRequest(owner, commentId)
+        if (!req) return { error: { code: 'owner_inactive', message: 'The owner session is no longer active.' }, inactive: true }
+        try {
+          const at = open(req)
+          return { started: { req, at, live: startFix(req, at) } }
+        } catch (error) {
+          return { error: { code: error.code || 'server_error', message: error.message || 'The fix did not start.' } }
+        }
+      }
+      // Until the turn ends; the card it waits on goes to the batch's view.
+      const untilEnd = ({ req, at, live }) =>
+        new Promise((resolve) => {
+          const cards = new Map()
+          stop = () => {
+            if (hub.get(live.id)) stopTurn(req, at, live)
+          }
+          if (cancelled) stop()
+          // The item lets go of the turn when it ends (C-6), even when it ends while the subscription replays.
+          let ended = false
+          let unsubscribe = null
+          const finish = () => {
+            ended = true
+            unsubscribe?.()
+            resolve()
+          }
+          unsubscribe = hub.subscribe(live, 0, (event) => {
+            if (event.name === 'end') return finish()
+            if (event.name !== 'tool' || event.data?.kind !== 'permission' || !event.data.id) return
+            cards.set(event.data.id, event.data)
+            const pending = [...cards.values()].find((card) => card.state === 'pending' && card.answerable)
+            onApproval(
+              pending
+                ? {
+                    id: pending.id,
+                    label: pending.label,
+                    name: pending.name,
+                    detail: pending.detail || null,
+                    diff: pending.diff || null,
+                    options: pending.options || [],
+                    expiresAt: pending.expiresAt || null,
+                    hash: pending.hash,
+                  }
+                : null,
+            )
+          })
+          // Too many listeners on it: the batch still waits for the turn's end.
+          if (!unsubscribe) {
+            const timer = setInterval(() => {
+              if (hub.get(live.id)) return
+              clearInterval(timer)
+              resolve()
+            }, 500)
+            timer.unref?.()
+          } else if (ended) unsubscribe()
+          else if (!hub.get(live.id)) finish()
+        })
+      const done = (async () => {
+        for (let attempt = 0; ; attempt++) {
+          if (cancelled) return { skipped: true, message: 'Stopped when the batch was cancelled.' }
+          const result = startOne()
+          if (result.inactive) {
+            // Nobody to act for any more: the rest of the batch is skipped too.
+            batchQueue.cancel(key)
+            return { skipped: true, message: result.error.message }
+          }
+          if (result.error) {
+            if (BATCH_BUSY.has(result.error.code) && attempt < 30 && !cancelled) {
+              await new Promise((resolve) => setTimeout(resolve, 2000).unref?.())
+              continue
+            }
+            // The agent went away: the rest of the batch cannot run either.
+            if (result.error.code === 'no_agent') return { fixed: false, stop: 'agent_gone', message: AGENT_GONE }
+            return { fixed: false, skipped: BATCH_SKIP.has(result.error.code), message: result.error.message }
+          }
+          await untilEnd(result.started)
+          let comment
+          try {
+            comment = result.started.at.ctx.comments.get(commentId)
+          } catch {
+            return { skipped: true, message: 'The comment was deleted.' }
+          }
+          const fixed = ['done', 'branch-ready'].includes(comment.agent_status)
+          if (!fixed && !cancelled && !agentStillThere(result.started)) return { fixed: false, stop: 'agent_gone', message: AGENT_GONE }
+          return {
+            fixed,
+            message: fixed
+              ? null
+              : cancelled
+                ? 'Stopped when the batch was cancelled.'
+                : 'The agent did not finish a fix for this comment.',
+          }
+        }
+      })()
+      return { done, cancel }
+    }
+
+  router.get(
+    '/boards/:bid/batch',
+    handle((req, res) => {
+      batchOwnerOnly(req)
+      const ctx = boardContext(req.t, req.project, req.params.bid)
+      const view = batchQueue.state(batchKey(req.t.workspaceId, req.project.id, ctx.board.id))
+      res.json({ settings: batchGate.settings(), batch: batchView(view, ctx.board.id) })
+    }),
+  )
+  router.post(
+    '/boards/:bid/batch',
+    handle((req, res) => {
+      batchOwnerOnly(req)
+      const ctx = boardContext(req.t, req.project, req.params.bid)
+      const key = batchKey(req.t.workspaceId, req.project.id, ctx.board.id)
+      const options = batchGate.settings()
+      if (!options.enabled) throw new HttpError(403, 'batch_off', 'Batch fixes are off. Turn them on in the agent settings first.')
+      if (batchQueue.running(key))
+        throw new HttpError(409, 'batch_running', 'A batch of fixes is already running on this board. Wait for it or cancel it first.')
+      const given = req.body?.commentIds
+      if (!Array.isArray(given) || !given.length || given.length > 500)
+        throw new HttpError(400, 'bad_batch', 'commentIds: the ids of the open comments to fix, in order.')
+      if (given.some((id) => !Number.isSafeInteger(id) || id < 1)) throw new HttpError(400, 'bad_batch', 'commentIds: whole numbers.')
+      const comments = new Map(ctx.comments.list({}).map((comment) => [comment.id, comment]))
+      const ids = [...new Set(given)]
+      for (const id of ids) {
+        const comment = comments.get(id)
+        if (!comment) throw new HttpError(404, 'unknown_comment', 'No comment #' + id + ' on this board.')
+        // A share link guest's text never reaches an agent (cleanMentions above).
+        if (comment.authorGuest)
+          throw new HttpError(400, 'guest_comment', 'Comment #' + id + " is a share link guest's: it is not sent to an agent.")
+        if (comment.status !== 'open') throw new HttpError(409, 'comment_busy', 'Comment #' + id + ' is resolved.')
+        if (['queued', 'working', 'branch-ready'].includes(comment.agentStatus))
+          throw new HttpError(409, 'comment_busy', 'Comment #' + id + ' is already with an agent.')
+      }
+      // The agent the fixes go to must take fixes from this person now, or nothing starts.
+      const agent = defaultOf(chatAgents(req, ctx.board.id))
+      if (!agent || agent.edits.mode === 'none' || !agent.edits.fix.ok)
+        throw new HttpError(409, 'fix_needs_agent', agent?.edits?.fix?.reason || 'No connected agent of this project can make a fix.')
+      const session = req.auth?.session?.token_hash
+      if (!session || req.auth.session.via !== 'local') throw new HttpError(403, 'batch_owner', OWNER_ONLY)
+      const owner = {
+        workspaceId: req.t.workspaceId,
+        projectId: req.project.id,
+        boardId: ctx.board.id,
+        userId: req.user.id,
+        user: req.user,
+        projects: req.projects,
+        session,
+        auth: { session: req.auth.session, user: req.user },
+        base: batchRequestBase(req),
+        agentId: agent.id,
+      }
+      let batch
+      try {
+        batch = batchQueue.start({ run: runBatchItem(owner), boardId: key, commentIds: ids, max: options.max, agent: agent.name })
+      } catch (error) {
+        throw batchError(error)
+      }
+      said(req)('agent_batch_started', ctx.board.id, { project: req.project.id, agent: agent.id, comments: batch.items.length })
+      res.json({ batch: batchView(batch, ctx.board.id) })
+    }),
+  )
+  router.post(
+    '/boards/:bid/batch/cancel',
+    handle((req, res) => {
+      batchOwnerOnly(req)
+      const ctx = boardContext(req.t, req.project, req.params.bid)
+      try {
+        res.json({ batch: batchView(batchQueue.cancel(batchKey(req.t.workspaceId, req.project.id, ctx.board.id)), ctx.board.id) })
+      } catch (error) {
+        throw batchError(error)
+      }
+    }),
+  )
+  router.delete(
+    '/boards/:bid/batch',
+    handle((req, res) => {
+      batchOwnerOnly(req)
+      const ctx = boardContext(req.t, req.project, req.params.bid)
+      try {
+        batchQueue.clear(batchKey(req.t.workspaceId, req.project.id, ctx.board.id))
+      } catch (error) {
+        throw batchError(error)
+      }
+      res.json({ batch: null })
+    }),
+  )
+  const batchFixes = {
+    // The solo engine turns them on (src/hosted/solo/batch.js); nothing else does.
+    enable(gate) {
+      if (['owner', 'settings', 'refresh'].some((name) => typeof gate?.[name] !== 'function'))
+        throw new Error('batch fixes: enable({ owner, settings, refresh })')
+      batchGate = gate
+    },
+    enabled: () => Boolean(batchGate),
+    // Shutdown: running batches are cancelled, their running fix stopped the normal way.
+    close: () => batchQueue.close(),
+    settled: (workspaceId, projectId, boardId) => batchQueue.settled(batchKey(workspaceId, projectId, boardId)),
+    state: (workspaceId, projectId, boardId) => batchView(batchQueue.state(batchKey(workspaceId, projectId, boardId)), boardId),
+  }
+
   router.use((req, res) => fail(res, 404, 'not_found', 'Not on a hosted board.'))
 
   boardApi.use('/agent', router)
-  return { chatAgents, defaultOf, agentInfo }
+  return { chatAgents, defaultOf, agentInfo, batchFixes, stopTurnsOf }
 }

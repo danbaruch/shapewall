@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { pinPoint } from '../layout'
-import { FIT_OPTIONS } from '../camera'
+import { FIT_OPTIONS, START_TOP_BASE } from '../camera'
 import { focusViewport, focusZoom, settled } from '../commentFocus'
 import { motionDuration } from '../../lib/motion'
 
@@ -134,15 +134,27 @@ export function useFlyToPending({
 }
 
 // The first view on a phone: two cards of the first group across, not the
-// whole board drawn tiny.
-export function usePhoneStartView({ wide, nodesReady, initialCamera, selectedCommentId, canvasRef, nodes, flow, setSettledZoom }) {
+// whole board drawn tiny. `linkedTarget`: a link names a page the board has
+// (`p`), and the board's start flies there instead.
+export function usePhoneStartView({
+  wide,
+  nodesReady,
+  initialCamera,
+  selectedCommentId,
+  linkedTarget = false,
+  top = 0,
+  canvasRef,
+  nodes,
+  flow,
+  setSettledZoom,
+}) {
   const phoneStart = useRef(false)
   useEffect(() => {
     if (wide || phoneStart.current || !nodesReady) return
     // Only the first view: not after a link to a thread or a camera, and
     // never again later in the visit.
     phoneStart.current = true
-    if (initialCamera.current || selectedCommentId) return
+    if (initialCamera.current || selectedCommentId || linkedTarget) return
     const box = canvasRef.current?.getBoundingClientRect()
     const group = nodes.find((node) => node.type === 'groupFrame')
     const first = group && nodes.find((node) => node.type === 'page' && node.data?.page?.group === group.data.group)
@@ -153,10 +165,10 @@ export function usePhoneStartView({ wide, nodesReady, initialCamera, selectedCom
     // Two cards across, or the whole group when it is narrower.
     const span = Math.min(group.width, first.width * 2 + 72 + 2 * (first.position.x - group.position.x))
     const zoom = Math.min(1.5, Math.max(0.05, (box.width - 16) / span))
-    const label = 12 + 44 * Math.max(zoom, 0.45)
+    const label = Math.max(12 + 44 * Math.max(zoom, 0.45), top > 0 ? START_TOP_BASE + top : 0)
     setSettledZoom(null)
     flow.setViewport({ x: 8 - group.position.x * zoom, y: label - group.position.y * zoom, zoom })
-  }, [canvasRef, flow, initialCamera, nodes, nodesReady, selectedCommentId, setSettledZoom, wide])
+  }, [canvasRef, flow, initialCamera, linkedTarget, nodes, nodesReady, selectedCommentId, setSettledZoom, top, wide])
 }
 
 // Refit the board when its shape changes: switching viewport mode changes

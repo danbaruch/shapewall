@@ -1,6 +1,9 @@
 # Architecture
 
-Shapewall is three parts that share one folder of plain files.
+Shapewall is three parts that share one project folder: capture, the board server and the React client. From 2.0 the board
+server is the solo engine (the hosted server's code, `src/hosted`, run for one project), which keeps comments and chat in SQLite
+and the captures as files ([Storage](#storage)). The diagram shows the files capture writes, which both engines read; the 1.x
+board server (`serve --engine legacy`, deprecated) keeps everything as the plain files below.
 
 ```
 shapewall.config.json ──► capture (Playwright) ──► .shapewall/<board>/captures/*.png|*.thumb.png|*.html + manifest.json
@@ -11,36 +14,36 @@ shapewall.config.json ──► capture (Playwright) ──► .shapewall/<board
                      React Flow client (dist/client)
 ```
 
-| Path                        | Role                                                                                            |
-| --------------------------- | ----------------------------------------------------------------------------------------------- |
-| `src/config.js`             | Loads and validates the config, collecting every problem with its JSON path.                    |
-| `src/capture/capture.js`    | Runs captures: browser contexts per viewport, waits, actions, screenshots, live HTML.           |
-| `src/capture/actions.js`    | Runs page and setup actions (captures and page checks); step-named failures.                    |
-| `src/capture/requests.js`   | The private-host guard, the `block` list and `localStorage` seeds of a capture context.         |
-| `src/capture/live.js`       | The in-page DOM snapshot and the Node-side build of one self-contained HTML document.           |
-| `src/capture/sanitize.js`   | The allowlist HTML and CSS sanitizer every snapshot goes through.                               |
-| `src/lock.js`               | The board-job lock (pid + process start time) and a short file lock for JSON writes.            |
-| `src/store.js`              | File layout, atomic JSON writes, comments, variants, capture versions, capture state.           |
-| `src/links.js`              | Matches the links read from a captured page to configured pages.                                |
-| `src/journeys.js`           | Journeys from the config and the board (journeys.json).                                         |
-| `src/journey-paths.js`      | Branching journeys: fork validation, the step graph, paths. Shared with the client.             |
-| `src/diff.js`               | Pixel diffs between environments (pixelmatch), cached per pair.                                 |
-| `src/server/app.js`         | The Express app: API, capture and live files with their headers, the built client.              |
-| `src/feedback.js`           | Comments as a work list (`shapewall comments`), for people and agents.                          |
-| `src/watch.js`              | `shapewall watch`: claims new comments and hands them to an agent command.                      |
-| `src/mcp.js`                | `shapewall mcp`: the stdio MCP server (comments, replies, status, recapture).                   |
-| `src/png.js`                | A minimal PNG decoder/encoder, to crop a capture around a pin for the MCP server.               |
-| `src/agent/`                | The board chat: config, `/api/agent/*` routes, threads, prompt and quoted data, backends.       |
-| `client/src/chat/`          | The chat panel: threads, streaming Markdown, attachments and crops, voice in, read aloud.       |
-| `src/accounts/`             | Local account storage, shared WebAuthn, recovery, sessions and account activity.                |
-| `src/shared/`               | Shared role and reporting helpers, SQLite utilities and account token primitives.               |
-| `src/hosted/`               | The hosted server (FSL): accounts, workspaces, tenancy, tokens, push, share links, audit.       |
-| `client/src/console/`       | Console (second Vite entry, `dist/console`): hosted accounts, or local Projects and Settings.   |
-| `src/doctor.js`             | `shapewall doctor`: environment checks and the matching browser download.                       |
-| `src/export.js`             | Static, read-only export.                                                                       |
-| `client/src/board/`         | Canvas, layout, nodes, arrows, journeys, compare, before/after, the comments panel.             |
-| `client/src/components/ui/` | The UI kit (Radix + Tailwind): buttons, selects, menus, dialogs, ... (`docs/design-system.md`). |
-| `client/sw.js`              | The board's service worker (app shell only), built into `dist/client/sw.js`.                    |
+| Path                        | Role                                                                                                           |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `src/config.js`             | Loads and validates the config, collecting every problem with its JSON path.                                   |
+| `src/capture/capture.js`    | Runs captures: browser contexts per viewport, waits, actions, screenshots, live HTML.                          |
+| `src/capture/actions.js`    | Runs page and setup actions (captures and page checks); step-named failures.                                   |
+| `src/capture/requests.js`   | The private-host guard, the `block` list and `localStorage` seeds of a capture context.                        |
+| `src/capture/live.js`       | The in-page DOM snapshot and the Node-side build of one self-contained HTML document.                          |
+| `src/capture/sanitize.js`   | The allowlist HTML and CSS sanitizer every snapshot goes through.                                              |
+| `src/lock.js`               | The board-job lock (pid + process start time) and a short file lock for JSON writes.                           |
+| `src/store.js`              | File layout, atomic JSON writes, comments, variants, capture versions, capture state.                          |
+| `src/links.js`              | Matches the links read from a captured page to configured pages.                                               |
+| `src/journeys.js`           | Journeys from the config and the board (journeys.json).                                                        |
+| `src/journey-paths.js`      | Branching journeys: fork validation, the step graph, paths. Shared with the client.                            |
+| `src/diff.js`               | Pixel diffs between environments (pixelmatch), cached per pair.                                                |
+| `src/server/app.js`         | The Express app: API, capture and live files with their headers, the built client.                             |
+| `src/feedback.js`           | Comments as a work list (`shapewall comments`), for people and agents.                                         |
+| `src/watch.js`              | `shapewall watch`: claims new comments and hands them to an agent command.                                     |
+| `src/mcp.js`                | `shapewall mcp`: the stdio MCP server (comments, replies, status, recapture).                                  |
+| `src/png.js`                | A minimal PNG decoder/encoder, to crop a capture around a pin for the MCP server.                              |
+| `src/agent/`                | The board chat: config, `/api/agent/*` routes, threads, prompt and quoted data, backends.                      |
+| `client/src/chat/`          | The chat panel: threads, streaming Markdown, attachments and crops, voice in, read aloud.                      |
+| `src/accounts/`             | Local account storage, shared WebAuthn, recovery, sessions and account activity.                               |
+| `src/shared/`               | Shared role and reporting helpers, SQLite utilities and account token primitives.                              |
+| `src/hosted/`               | The solo engine and hosted team server (FSL): accounts, workspaces, tenancy, tokens, push, share links, audit. |
+| `client/src/console/`       | Console (second Vite entry, `dist/console`): hosted accounts, or local Projects and Settings.                  |
+| `src/doctor.js`             | `shapewall doctor`: environment checks and the matching browser download.                                      |
+| `src/export.js`             | Static, read-only export.                                                                                      |
+| `client/src/board/`         | Canvas, layout, nodes, arrows, journeys, compare, before/after, the comments panel.                            |
+| `client/src/components/ui/` | The UI kit (Radix + Tailwind): buttons, selects, menus, dialogs, ... (`docs/design-system.md`).                |
+| `client/sw.js`              | The board's service worker (app shell only), built into `dist/client/sw.js`.                                   |
 
 ## Capture
 
@@ -276,6 +279,23 @@ and the other way round, and threads with activity since you last opened them ca
 (`localStorage`, `client/src/lib/unread.js`), not stored on the server.
 
 ## Storage
+
+**The solo engine (the default from 2.0).** Its data lives in `.shapewall/.engine/` (0700, with a `.gitignore` of `*`; the
+engine refuses to start while git tracks anything there):
+
+| Path in `.shapewall/.engine/`                    | What                                                                                                                 |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `shapewall.db`                                   | `node:sqlite`, the hosted server's schema and migrations: comments, replies, chat, the owner, members, tokens, audit |
+| `files/<workspace>/<project>/<board>/`           | Captures, versions, variants, environments, diffs, journeys and checks, in the layout below (`src/store.js`)         |
+| `host.key`, `serve.json`, `*.token`, `team.json` | The host name's random part, the running engine's address, this start's machine tokens (0600), the team mode setting |
+
+`shapewall capture`, `links`, `push`, `journeys`, `variant` and `checks` write and read `files/` directly; comments, chat and
+everything people do on the board go through the engine's API, so `comments`, `watch` and `mcp` talk to the running engine (and
+start it for themselves when none runs). `shapewall migrate` moves a 1.x `.shapewall/<board>/` into this layout, after a backup
+in `.shapewall/backup-1x-<time>/`, and `.shapewall/MIGRATED-TO-2` records each run ([upgrading from 1.x](upgrading.md)).
+`.shapewall/events.jsonl` stays beside it, and the engine writes it as the 1.x board did.
+
+**The 1.x files** (`serve --engine legacy`, and the board folders capture writes):
 
 All JSON is written to a temporary file, fsynced and renamed over the old one. Comment and variant changes run under
 `<file>.lock` (exclusive create, with stale-lock takeover), so concurrent writers never lose an update and never see a partial file.

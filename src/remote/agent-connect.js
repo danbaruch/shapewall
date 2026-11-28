@@ -20,16 +20,24 @@ import { KNOWN_AGENTS, detectAgents } from '../agent/acp/detect.js'
 import { acpAgentKind } from '../agent/acp/command.js'
 import { ACP_DEFAULTS, acpHandshake, adapterName, adapterWarning } from '../agent/backends/acp.js'
 import { createBackend } from '../agent/backends/index.js'
+import { inside } from '../agent/acp/sandbox.js'
 import { agentSettings } from '../agent/config.js'
-import { REMOTE_FIX_PREAMBLE, REMOTE_PREAMBLE } from '../agent/context.js'
-import { DEFAULT_OUTPUT_DIR, authFiles, findConfigFile, loadConfig } from '../config.js'
-import { AGENT_SLUG_RE, forgetAgentCredential, readAgentCredential, saveAgentCredential } from './credentials.js'
+import { agentConfigDir, createInstructionsNote, instructionsLines, instructionsSummary, loadInstructions } from '../agent/instructions.js'
+import { REMOTE_FIX_PREAMBLE, remotePreamble } from '../agent/context.js'
+import { DEFAULT_OUTPUT_DIR, authFiles, findConfigFile, loadConfig, storageStateFiles } from '../config.js'
+import { closeSandbox } from '../agent/sandbox-exec.js'
+import { AGENT_SLUG_RE, forgetAgentCredential, pinAgentOwner, readAgentCredential, saveAgentCredential } from './credentials.js'
 import { fixRoot, sweepFixes } from './agent-fix.js'
+import { branchModeSettings } from '../agent/branch-mode.js'
 import { fatalLinkError, runAgentLink } from './agent-link.js'
+import { createEndpointBackend, endpointHost, endpointSettings } from './endpoint-backend.js'
 import {
   POLICY_APPROVALS,
   POLICY_AUDIENCES,
   POLICY_AUTO_KINDS,
+  POLICY_INSTRUCTIONS,
+  POLICY_RESPOND,
+  cleanAgentConfig,
   cleanAllowPath,
   cleanBase,
   cleanCommand,
@@ -40,7 +48,10 @@ import {
   saveMachinePolicy,
 } from './agent-policy-file.js'
 import { createRemote, remoteOrigin } from './remote.js'
+import { NO_ENGINE_VAR } from '../engine-target.js'
 import { safeOut, terminalSafe } from './terminal.js'
+import { CAPABILITY_NARROWEST, hostPlatform, machineView, markBrowserProfile } from '../agent/capabilities.js'
+import { policyExtensions } from '../agent/agent-config-folder.js'
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version
 const TOKEN_RE = /^swp_[A-Za-z0-9_-]{43}$/
@@ -171,10 +182,76 @@ export function profileProblems(kind, root, env = process.env, { managedFile = '
 // the only commands they run. None yet: Claude Code, started with its shell
 // tool, runs commands it takes to be read-only without asking (acp.js).
 export const COMMANDS_PROVEN = []
-const NO_COMMANDS =
+export const NO_COMMANDS =
   'Commands cannot be allowed for Claude Code in this release: started with its shell tool it runs commands it takes to be read-only (ls, cat) without asking, and those can read outside the project. Edits work without it.'
 
-export function policyChanges(flags, saved, kind = null) {
+const isDir = (dir) => {
+  try {
+    return fs.statSync(dir).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+// The agent config folder in effect for a connection, checked: { dir, note }.
+// The saved setting (null: the default folder, read only when it exists;
+// "none"; or a path). Never the person's own Claude Code folder, never
+// inside the project (a fix copy would carry it), never created here.
+export function agentConfigFor(policy, slug, { env = process.env, projectDir }) {
+  const fallback = path.join(path.dirname(policyFile(env)), 'agent-config', slug)
+  const dir = agentConfigDir(policy.instructions === 'all' ? policy.agentConfig : 'none', fallback)
+  if (!dir) return { dir: null }
+  if (!isDir(dir)) throw new Error(`The agent config folder ${dir} is not there. Make it, or run again with --agent-config none.`)
+  const real = (file) => {
+    try {
+      return fs.realpathSync(file)
+    } catch {
+      return path.resolve(file)
+    }
+  }
+  const within = (outer, inner) => inside(real(outer), real(inner))
+  const home = env.HOME || os.homedir()
+  const claudeDirs = [path.join(home, '.claude'), env.CLAUDE_CONFIG_DIR].filter(Boolean)
+  if (claudeDirs.some((claude) => within(claude, dir) || within(dir, claude)))
+    throw new Error(
+      `The agent config folder ${dir} is (or holds) Claude Code's own settings folder. A connected agent never reads that: pick a folder of its own (--agent-config DIR).`,
+    )
+  if (within(projectDir, dir) || within(dir, projectDir))
+    throw new Error(
+      `The agent config folder ${dir} is inside the project (or holds it): a fix's copy of the project could change it. Pick a folder outside the project (--agent-config DIR).`,
+    )
+  return { dir: real(dir) }
+}
+
+// What `agent connect` says about the agent config folder's extensions.
+export function extensionLines({ found, names, error }, policy, kind = 'claude') {
+  if (error) return [`Extensions: none. ${error}`]
+  if (!found) return []
+  if (kind !== 'claude') return [`Extensions: off. Only Claude Code takes them, so nothing from ${found.dir} reaches this agent.`]
+  const lines = []
+  if (!names.skills.length && !names.servers.length)
+    lines.push(`Extensions: none in ${found.dir} (skills/NAME/SKILL.md, MCP servers in .claude.json).`)
+  else {
+    const what = [
+      names.skills.length ? `skills ${names.skills.join(', ')}` : null,
+      names.servers.length ? `MCP servers ${names.servers.join(', ')}` : null,
+    ].filter(Boolean)
+    lines.push(`Extensions from ${found.dir}: ${what.join('; ')}. Only on trusted turns of threads that never carried outside text.`)
+    const m = machineView(policy)
+    const allowed = m.allowTool.filter((tool) => names.servers.some((server) => tool.startsWith(`mcp__${server}__`)))
+    if (names.servers.length)
+      lines.push(
+        allowed.length
+          ? `Tools it may call: ${allowed.join(', ')}. Every other tool of those servers is refused.`
+          : 'None of their tools is allowed yet: shapewall agent set allow-tool mcp__SERVER__TOOL (exact names).',
+      )
+    if (!m.extensionsFor.length) lines.push('Extensions are off for every turn: shapewall agent set extensions-for owner')
+  }
+  for (const item of found.skipped) lines.push(`Not loaded: ${item.what} (${item.why}).`)
+  return lines
+}
+
+export function policyChanges(flags, saved, kind = null, { cwd = process.cwd(), env = process.env } = {}) {
   const changes = {}
   const commandsOk = kind === null || COMMANDS_PROVEN.includes(kind)
   if (flags.audience !== undefined) {
@@ -231,11 +308,45 @@ export function policyChanges(flags, saved, kind = null) {
       throw new Error('--base: a branch name, such as main ("head": the commit the checkout is on)')
     changes.base = flags.base === 'head' ? null : flags.base
   }
+  if (flags.instructions !== undefined) {
+    if (!POLICY_INSTRUCTIONS.includes(flags.instructions))
+      throw new Error(
+        '--instructions: "all" (the project\'s CLAUDE.md or AGENTS.md and the agent config folder\'s, the default), "project" or "none"',
+      )
+    changes.instructions = flags.instructions
+  }
+  if (flags['agent-config'] !== undefined) {
+    const given = flags['agent-config']
+    const dir = cleanAgentConfig(given === 'none' ? 'none' : typeof given === 'string' && given ? path.resolve(cwd, given) : null)
+    if (!dir) throw new Error('--agent-config: a folder on this machine for this agent\'s own CLAUDE.md ("none": no such folder)')
+    if (dir !== 'none' && !isDir(dir))
+      throw new Error(`--agent-config: ${dir} is not a folder. Make it first: Shapewall does not create it.`)
+    changes.agentConfig = dir
+  }
+  if (flags.respond !== undefined) {
+    if (!POLICY_RESPOND.includes(flags.respond))
+      throw new Error(
+        '--respond: "thread" (in a shared thread, an @mention or Send to agent, or every message where the person who connected it set that; the default) or "mention" (an @mention or Send to agent only)',
+      )
+    changes.respond = flags.respond
+  }
   if (flags['git-remote'] !== undefined) {
     if (flags['git-remote'] !== 'none' && !cleanRemote(flags['git-remote']))
       throw new Error('--git-remote: a remote name, such as origin ("none": never push)')
     changes.remote = flags['git-remote'] === 'none' ? null : flags['git-remote']
   }
+  // The agent browser. A profile is a NAME in Shapewall's own profile folder
+  // ($XDG_STATE_HOME/shapewall/agent-browser-profiles), made here new or
+  // empty; never a browser's own profile or a folder elsewhere.
+  if (flags['browser-profile'] !== undefined) {
+    const given = flags['browser-profile']
+    if (given === 'none') changes.browserProfile = null
+    else if (typeof given !== 'string' || !given)
+      throw new Error('--browser-profile: a name such as staging-login for the agent browser\'s own saved profile ("none": no profile)')
+    else changes.browserProfile = markBrowserProfile(given, { env })
+  }
+  // Chromium's own sandbox may be skipped where it cannot start (solo and team turns only).
+  if (flags['browser-no-sandbox'] !== undefined) changes.browserNoSandbox = flags['browser-no-sandbox'] === true
   return changes
 }
 
@@ -249,11 +360,60 @@ export function askedOf(policy, kind = null) {
   return { approvals, auto: approvals !== 'none' && auto.includes('edits'), base: approvals !== 'none' ? policy?.base || null : null }
 }
 
+// Set by the solo engine in its own agent's environment (local-agent.js): the engine's pid. A child that sees it
+// (with --as local) stops when that process goes, even when it was killed and never stopped the child (rev57 R57-1).
+export const ENGINE_PARENT_VAR = 'SHAPEWALL_ENGINE_PARENT'
+const isEngineChild = (slug, env) => slug === 'local' && /^[1-9]\d*$/.test(String(env[ENGINE_PARENT_VAR] || ''))
+
+// The solo engine's own coding agent with branch mode on (G13): approvals "owner" for as long as nothing is saved
+// for that key, read in memory each time and never written, so turning branch mode off in the config takes it away
+// (rev57 R57-5). `shapewall agent set --as local --approvals none` (a saved key) always wins. -> defaults or null.
+//
+// And always (2.0 final review C-2): audience "owner", so the engine's own agent, which runs on the owner's machine,
+// takes work from its owner only, whatever a workspace admin sets on the server, until the owner saves another
+// (shapewall agent set --as local --audience server).
+export function localAgentDefaults(config, env = process.env) {
+  const owner = { audience: 'owner' }
+  if (!branchModeSettings(config, env).enabled) return owner
+  try {
+    fixRoot(config.dir, env)
+  } catch {
+    return owner
+  }
+  return { ...owner, approvals: 'owner' }
+}
+
+// Stops `stop` when the engine that started this child goes: its stdin (a pipe the engine holds) ends, or this
+// process is given another parent. -> a function that ends the watch.
+function watchEngineParent(env, stop, { stdin = process.stdin, ppid = () => process.ppid, everyMs = 1000 } = {}) {
+  const parent = Number(env[ENGINE_PARENT_VAR])
+  if (ppid() !== parent) {
+    stop()
+    return () => {}
+  }
+  const gone = () => stop()
+  stdin.on('end', gone)
+  stdin.on('close', gone)
+  stdin.on('error', gone)
+  stdin.resume()
+  const timer = setInterval(() => {
+    if (ppid() !== parent) stop()
+  }, everyMs)
+  timer.unref?.()
+  return () => {
+    clearInterval(timer)
+    stdin.off('end', gone)
+    stdin.off('close', gone)
+    stdin.off('error', gone)
+    stdin.pause()
+  }
+}
+
 export async function agentConnect(
   flags,
   print,
   err,
-  { env = process.env, cwd = process.cwd(), fetchImpl = fetch, signal = null, sleep } = {},
+  { env = process.env, cwd = process.cwd(), fetchImpl = fetch, signal = null, sleep, parentWatch = null } = {},
 ) {
   const out = safeOut(print)
   const log = safeOut(err)
@@ -263,19 +423,33 @@ export async function agentConnect(
   const concurrency = flags.concurrency === undefined ? 2 : Number(flags.concurrency)
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 4) throw new Error('--concurrency must be 1 to 4')
   const config = projectFor(flags, cwd)
-  const settings = connectSettings(config, flags, env)
-  const kind = acpAgentKind(settings.acp.argv) || 'custom'
-  const label = terminalSafe(settings.label)
+  // --endpoint: a model endpoint behind the same link (endpoint-backend.js), read and answer only.
+  const endpoint = Boolean(flags.endpoint)
+  if (endpoint && flags.agent !== undefined) throw new Error('--endpoint and --agent: pick one (a model endpoint, or a coding agent).')
+  if (endpoint && flags.approvals !== undefined && flags.approvals !== 'none')
+    throw new Error('--endpoint answers only: a model endpoint cannot make edits this machine checks first (--approvals none).')
+  if (endpoint && (flags.auto !== undefined || flags['allow-path'] !== undefined || flags['allow-command'] !== undefined))
+    throw new Error('--endpoint answers only: --auto, --allow-path and --allow-command are for a coding agent.')
+  const settings = endpoint ? endpointSettings(config, env) : connectSettings(config, flags, env)
+  const kind = endpoint ? 'custom' : acpAgentKind(settings.acp.argv) || 'custom'
+  const label = terminalSafe(settings.label || (endpoint ? 'Model endpoint' : 'Agent'))
   // Checked before anything is asked of anyone: a wrong flag changes nothing.
   // A value in the file that is not understood reads as the narrowest setting, and is said.
+  const defaults = isEngineChild(slug, env) ? (endpoint ? { audience: 'owner' } : localAgentDefaults(config, env)) : null
   const policyNow = readMachinePolicy(origin, slug, env, {
     warn: (text) => log(`Not understood, so read as the narrowest setting: ${text}`),
+    defaults,
   })
-  const changes = policyChanges(flags, policyNow, kind)
+  const changes = policyChanges(flags, policyNow, kind, { cwd, env })
+  // The agent config folder is checked before the policy file is written: a refused folder is never saved.
+  if (changes.agentConfig !== undefined || changes.instructions !== undefined)
+    agentConfigFor({ ...policyNow, ...changes }, slug, { env, projectDir: config.dir })
 
   // ---- The agent's token: its own, never the saved login's ----
   let token = env.SHAPEWALL_TOKEN || ''
   let source = token ? 'env' : null
+  // The handle of the account that approved this connection, when it was saved with the token.
+  let ownerHandle = null
   if (typeof flags['token-file'] === 'string') {
     token = fs.readFileSync(flags['token-file'], 'utf8').trim()
     source = 'file'
@@ -285,6 +459,7 @@ export async function agentConnect(
     if (saved) {
       token = saved.token
       source = 'agent'
+      ownerHandle = typeof saved.owner === 'string' ? saved.owner : null
     }
   }
   if (!token) {
@@ -312,6 +487,8 @@ export async function agentConnect(
             workspace: result.workspace || null,
             project: result.project || null,
             agent: result.agent || null,
+            // The approving account's handle: what "the owner" is pinned to on this machine.
+            owner: typeof result.agent?.owner?.handle === 'string' ? result.agent.owner.handle : null,
             scopes: Array.isArray(result.scopes) ? result.scopes : [],
             expiresAt: result.expiresAt || null,
             savedAt: new Date().toISOString(),
@@ -322,6 +499,7 @@ export async function agentConnect(
           `Approved as "${result.agent?.name || result.tokenName}" for ${result.workspace?.name || 'the workspace'} / ${result.project?.name || 'the project'}.`,
         )
         out(`Its token is saved in ${file} (only you can read it). Run the same command to connect again.`)
+        ownerHandle = typeof result.agent?.owner?.handle === 'string' ? result.agent.owner.handle : null
         return result.token
       },
     })
@@ -330,10 +508,35 @@ export async function agentConnect(
   if (!TOKEN_RE.test(token))
     throw new Error('That is not a project token (swp_...). Run "shapewall agent connect" without it to get one approved.')
 
+  // What the agent runs never reaches the solo engine with this machine's tokens (engine-mode.js, rev57 R57-4).
+  const agentEnv = { ...env, [NO_ENGINE_VAR]: '1' }
+
   // ---- This machine's own rules ----
-  const saved = Object.keys(changes).length ? saveMachinePolicy(origin, slug, changes, env) : policyNow
+  const saved = Object.keys(changes).length
+    ? defaults
+      ? (saveMachinePolicy(origin, slug, changes, env), readMachinePolicy(origin, slug, env, { defaults }))
+      : saveMachinePolicy(origin, slug, changes, env)
+    : policyNow
   // Commands in the file (written by hand, or for another agent) are not in effect for an agent they were not proven with.
-  const policy = COMMANDS_PROVEN.includes(kind) ? saved : { ...saved, commands: [], auto: saved.auto.filter((item) => item !== 'commands') }
+  // A model endpoint answers only, whatever the file says (written by hand, or for this name's coding agent before).
+  // Its capability keys go to the narrowest too: it gets no tool host, so the board is never told it may run or browse.
+  const answerOnly = (read) =>
+    endpoint
+      ? {
+          ...read,
+          ...CAPABILITY_NARROWEST,
+          approvals: 'none',
+          commands: [],
+          auto: [],
+          allowPaths: [],
+          agentConfig: null,
+          extensionsFor: [],
+          allowTool: [],
+        }
+      : read
+  const policy = answerOnly(
+    COMMANDS_PROVEN.includes(kind) ? saved : { ...saved, commands: [], auto: saved.auto.filter((item) => item !== 'commands') },
+  )
   if (saved.commands.length && !policy.commands.length) log(`Not in effect: the commands in ${policyFile(env)}. ${NO_COMMANDS}`)
   const edits = policy.approvals !== 'none'
   if (edits) {
@@ -347,79 +550,140 @@ export async function agentConnect(
     const swept = sweepFixes(config.dir, env)
     if (swept.length) log(`Removed ${swept.length} unfinished fix cop${swept.length === 1 ? 'y' : 'ies'} an earlier run left behind.`)
   }
-  const profile = profileProblems(kind, config.dir, env)
-  if (profile.refuse.length)
-    throw new Error(
-      `${label} is not started read-only on this machine. ${profile.refuse.join(' ')} See https://shapewall.com/docs/agent-hardening.`,
-    )
-  for (const line of profile.notes) log(line)
+  // ---- The agent this machine runs: a coding agent over ACP, or a model endpoint ----
+  const made = endpoint ? endpointLink() : await codingAgentLink()
+  const { backend, editBackend, extensions, instructionsNote, instructions } = made
 
-  // ---- Can a session be opened at all? ----
-  // Asked of the agent now, the way a question from the board would start it
-  // (no prompt is sent, so nothing is spent): an adapter that cannot open the
-  // session, or that this release was not tested with, is said here and not
-  // at somebody's first question.
-  const opens = async (what, how) => {
-    const result = await acpHandshake({ ...settings, ...how }, { env, root: config.dir, timeoutMs: ACP_DEFAULTS.startMs })
-    if (result.ok) return result
-    const said = adapterName(result.agentInfo)
-    if (result.stderr) log(`${label} last output: ${terminalSafe(result.stderr)}`)
-    throw new Error(
-      `${label} could not open ${what} on this machine, so it is not connected${said && !result.message.includes(said) ? ` (adapter: ${terminalSafe(said)})` : ''}. ${terminalSafe(result.message)}`,
-    )
+  // A model endpoint: no session to open, no instruction files (it reads no files), no extensions, no edit backend.
+  function endpointLink() {
+    log(`${label} answers through the model endpoint at ${terminalSafe(endpointHost(settings.baseUrl))} (read and answer only).`)
+    log('Instructions and extensions: not for a model endpoint (it reads no files and runs no tools).')
+    return {
+      backend: createEndpointBackend(settings, { env, fetchImpl }),
+      editBackend: null,
+      extensions: { found: null },
+      instructionsNote: createInstructionsNote([]),
+      instructions: null,
+    }
   }
-  const opened = await opens('a read-only session', { readOnly: true })
-  if (edits)
-    await opens('a session for edits', { readOnly: false, remoteEdit: { commands: policy.commands, allowPaths: policy.allowPaths } })
-  const adapter = terminalSafe(adapterName(opened.agentInfo) || 'an adapter that does not say its version')
-  const untested = adapterWarning(kind, opened.agentInfo, label)
-  if (untested) log(`Warning: ${terminalSafe(untested)}`)
-  else log(`${label} answers through ${adapter}, a version this release was tested with.`)
 
-  const backend = createBackend(
-    // Read and answer only (src/agent/backends/acp.js readOnly), with the
-    // connected agent's own first words. Images are not sent to it yet.
-    { ...settings, readOnly: true, preamble: REMOTE_PREAMBLE, vision: false },
-    {
-      env,
-      root: config.dir,
-      protect: [config.outputDir],
-      sensitivePaths: () => authFiles(config),
-      limits: { processesMax: Math.max(concurrency, 2) },
-      log: (line) => log(line),
-    },
-  )
-  if (!backend) throw new Error('That agent could not be set up on this machine.')
-  // The same agent, started for fixes: it may ask to edit files of the
-  // project (and to run the listed commands), each request checked here and
-  // answered on the board (acp.js remoteEdit). Only when this machine said so.
-  const editBackend = edits
-    ? createBackend(
-        {
-          ...settings,
-          readOnly: false,
-          remoteEdit: { commands: policy.commands, allowPaths: policy.allowPaths },
-          preamble: REMOTE_FIX_PREAMBLE,
-          vision: false,
-        },
-        {
-          env,
-          // Each fix gives its own folder (a worktree) as the turn's workdir; this root is never written.
-          root: config.dir,
-          protect: [config.outputDir],
-          sensitivePaths: () => authFiles(config),
-          limits: { processesMax: Math.max(concurrency, 2) },
-          log: (line) => log(line),
-        },
+  async function codingAgentLink() {
+    const profile = profileProblems(kind, config.dir, env)
+    if (profile.refuse.length)
+      throw new Error(
+        `${label} is not started read-only on this machine. ${profile.refuse.join(' ')} See https://shapewall.com/docs/agent-hardening.`,
       )
-    : null
+    for (const line of profile.notes) log(line)
+
+    // ---- Instruction files (src/agent/instructions.js) ----
+    // Read here for the list the board is shown; each session reads them again
+    // when it starts (a fix from its own copy of the project).
+    const configDir = agentConfigFor(policy, slug, { env, projectDir: config.dir }).dir
+    const instructions = { mode: policy.instructions, configDir }
+    const loaded = loadInstructions({ root: config.dir, ...instructions })
+    for (const line of instructionsLines(loaded)) log(terminalSafe(line))
+    if (!loaded.files.length)
+      log(
+        policy.instructions === 'none'
+          ? 'Instructions: off on this machine (--instructions none).'
+          : 'Instructions: none found (CLAUDE.md or AGENTS.md in the project, or in the agent config folder).',
+      )
+    const instructionsNote = createInstructionsNote(instructionsSummary(loaded))
+
+    // ---- Extensions (src/agent/agent-config-folder.js) ----
+    // Skills and MCP servers, only from a folder this machine names itself
+    // (--agent-config DIR), never the default one, ~/.claude or the checkout.
+    // Read once here; each turn gets them only when its capabilities say so
+    // (a trusted turn on a thread that never carried outside text).
+    const extensions = policyExtensions(policy.agentConfig, { projectDir: config.dir, outputDir: config.outputDir, env })
+    for (const line of extensionLines(extensions, policy, kind)) log(terminalSafe(line))
+
+    // ---- Can a session be opened at all? ----
+    // Asked of the agent now, the way a question from the board would start it
+    // (no prompt is sent, so nothing is spent): an adapter that cannot open the
+    // session, or that this release was not tested with, is said here and not
+    // at somebody's first question.
+    const opens = async (what, how) => {
+      const result = await acpHandshake({ ...settings, ...how }, { env: agentEnv, root: config.dir, timeoutMs: ACP_DEFAULTS.startMs })
+      if (result.ok) return result
+      const said = adapterName(result.agentInfo)
+      if (result.stderr) log(`${label} last output: ${terminalSafe(result.stderr)}`)
+      throw new Error(
+        `${label} could not open ${what} on this machine, so it is not connected${said && !result.message.includes(said) ? ` (adapter: ${terminalSafe(said)})` : ''}. ${terminalSafe(result.message)}`,
+      )
+    }
+    const opened = await opens('a read-only session', { readOnly: true, instructions })
+    if (edits)
+      await opens('a session for edits', {
+        readOnly: false,
+        remoteEdit: { commands: policy.commands, allowPaths: policy.allowPaths },
+        instructions,
+      })
+    const adapter = terminalSafe(adapterName(opened.agentInfo) || 'an adapter that does not say its version')
+    const untested = adapterWarning(kind, opened.agentInfo, label)
+    if (untested) log(`Warning: ${terminalSafe(untested)}`)
+    else log(`${label} answers through ${adapter}, a version this release was tested with.`)
+
+    const backend = createBackend(
+      // Read and answer only (src/agent/backends/acp.js readOnly), with the
+      // connected agent's own first words. Images are not sent to it yet.
+      {
+        ...settings,
+        readOnly: true,
+        preamble: remotePreamble(askedOf(policy, kind)),
+        vision: false,
+        // Each chat session reads the files afresh; a different set is told to the board (hello).
+        instructions: { ...instructions, onLoad: (read) => instructionsNote.update(instructionsSummary(read)) },
+      },
+      {
+        env: agentEnv,
+        root: config.dir,
+        protect: [config.outputDir],
+        sensitivePaths: () => authFiles(config),
+        denyRead: storageStateFiles(config),
+        limits: { processesMax: Math.max(concurrency, 2) },
+        log: (line) => log(line),
+      },
+    )
+    if (!backend) throw new Error('That agent could not be set up on this machine.')
+    // The same agent, started for fixes: it may ask to edit files of the
+    // project (and to run the listed commands), each request checked here and
+    // answered on the board (acp.js remoteEdit). Only when this machine said so.
+    const editBackend = edits
+      ? createBackend(
+          {
+            ...settings,
+            readOnly: false,
+            remoteEdit: { commands: policy.commands, allowPaths: policy.allowPaths },
+            preamble: REMOTE_FIX_PREAMBLE,
+            vision: false,
+            // Read from the fix's own copy (the base commit) when its session starts.
+            instructions,
+          },
+          {
+            env: agentEnv,
+            // Each fix gives its own folder (a worktree) as the turn's workdir; this root is never written.
+            root: config.dir,
+            protect: [config.outputDir],
+            sensitivePaths: () => authFiles(config),
+            denyRead: storageStateFiles(config),
+            limits: { processesMax: Math.max(concurrency, 2) },
+            log: (line) => log(line),
+          },
+        )
+      : null
+    return { backend, editBackend, extensions, instructionsNote, instructions }
+  }
 
   const controller = new AbortController()
   const stop = () => controller.abort()
   signal?.addEventListener('abort', stop, { once: true })
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
+  const unwatchParent = isEngineChild(slug, env) ? watchEngineParent(env, stop, parentWatch || {}) : () => {}
   const remote = createRemote({ origin, token, source, fetchImpl })
+  // What the policy file said that was not understood, said once while this runs.
+  const warnedAgain = new Set()
   let ended = null
   try {
     ended = await runAgentLink({
@@ -428,9 +692,36 @@ export async function agentConnect(
       source,
       backend,
       editBackend,
-      fix: edits ? { config, env, fetchImpl } : null,
+      fix: edits ? { config, env, fetchImpl, instructions } : null,
+      instructions: instructionsNote,
+      // One platform answer (the sandbox probe) for the hello and every turn.
+      capabilities: { config, platform: hostPlatform() },
+      extensions: extensions.found ? extensions : null,
+      // Who "the owner" is on this machine: the approving account (saved with the token),
+      // else the first handle the server names at hello (agent-link.js pins it).
+      owner: ownerHandle,
+      // A saved token without an owner keeps the first one the server names.
+      onOwner: (handle) => {
+        if (source === 'agent' && pinAgentOwner(origin, slug, handle, env, token))
+          log(`saved ${handle} as the account that connected this agent`)
+      },
       hello: { kind, machine: os.hostname().split('.')[0] || 'this computer', version: VERSION, maxTurns: concurrency },
       policy,
+      // `agent set` while this runs: read again before each turn, and only
+      // a narrower value applies before the next connect (agent-link.js).
+      reloadPolicy: () => {
+        const read = readMachinePolicy(origin, slug, env, {
+          defaults,
+          warn: (text) => {
+            if (warnedAgain.has(text)) return
+            warnedAgain.add(text)
+            log(`Not understood, so read as the narrowest setting: ${text}`)
+          },
+        })
+        return answerOnly(
+          COMMANDS_PROVEN.includes(kind) ? read : { ...read, commands: [], auto: read.auto.filter((item) => item !== 'commands') },
+        )
+      },
       remote,
       takeover: Boolean(flags.takeover),
       signal: controller.signal,
@@ -463,9 +754,12 @@ export async function agentConnect(
   } finally {
     process.removeListener('SIGINT', stop)
     process.removeListener('SIGTERM', stop)
+    unwatchParent()
     signal?.removeEventListener('abort', stop)
     backend.close?.()
     editBackend?.close?.()
+    // The sandbox runtime's proxies, if a fix started them.
+    await closeSandbox()
   }
   log(ended?.takenOver ? 'Another "shapewall agent connect" took over this agent (--takeover). This one stopped.' : 'Disconnected.')
   return 0

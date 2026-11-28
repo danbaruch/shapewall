@@ -1,5 +1,5 @@
-import { contentExtent } from './contentExtent'
-import { motionDuration } from '../lib/motion'
+import { contentExtent } from './contentExtent.js'
+import { motionDuration } from '../lib/motion.js'
 
 // Camera constants and bounds math for the board canvas.
 
@@ -29,13 +29,15 @@ export function parseCamera(value) {
 // frame, measured from its screenshots), with room above for the frame bar.
 // Compare on a phone: the pair is wide and short, so it fills the screen
 // width, its frames just below the room the frame bar needs.
-export function flyToPage(flow, target, box, { phoneCompare, shotUrls }) {
+// `instant`: no animation (the board's first view, from a link's `p`).
+// Settles once the camera is placed.
+export function flyToPage(flow, target, box, { phoneCompare, shotUrls, instant = false }) {
   const frame = target.frames[0]
+  const duration = instant ? 0 : motionDuration(450)
   if (phoneCompare && frame && box?.width) {
     const zoom = Math.min(4, (box.width - 16) / target.w)
     const top = 54 + 16
-    flow.setViewport({ x: 8 - target.x * zoom, y: top - (target.y + frame.y) * zoom, zoom }, { duration: motionDuration(450) })
-    return
+    return Promise.resolve(flow.setViewport({ x: 8 - target.x * zoom, y: top - (target.y + frame.y) * zoom, zoom }, { duration }))
   }
   const fit = (share) =>
     flow.fitBounds(
@@ -44,13 +46,12 @@ export function flyToPage(flow, target, box, { phoneCompare, shotUrls }) {
         box,
         0.12,
       ),
-      { padding: 0.12, duration: motionDuration(450) },
+      { padding: 0.12, duration },
     )
-  if (!frame || !shotUrls.length) fit(1)
-  else
-    Promise.all(shotUrls.map((url) => contentExtent(url)))
-      .then((shares) => fit(Math.max(0.2, ...shares)))
-      .catch(() => fit(1))
+  if (!frame || !shotUrls.length) return Promise.resolve(fit(1))
+  return Promise.all(shotUrls.map((url) => contentExtent(url)))
+    .then((shares) => fit(Math.max(0.2, ...shares)))
+    .catch(() => fit(1))
 }
 
 // The box around a cluster of pins on one frame, with `pad` around them.
@@ -73,12 +74,22 @@ export const READABLE_ZOOM = 0.34
 const SMALL_BOARD = 12
 const START_MAX_ZOOM = 0.75
 // Screen room above the first group for its label and the canvas notes.
-const START_TOP_BASE = 72
+export const START_TOP_BASE = 72
 const START_LEFT = 40
 
-// While the first-run tip sits at the top of the canvas (CanvasNotes.jsx), the first view leaves this much more room
-// above the board, so the tip never covers the first section's name.
+// While the first-run tip or ImportedOk banner sits at the top of the canvas (CanvasNotes.jsx), the first view leaves
+// this much more room above the board, so it never covers the first section's name.
 export const TIP_ROOM = 48
+// While the Follow bar (FollowBar.jsx, top-14 at the left, under CanvasNotes) and PresenceBar (top-14 at the right)
+// share the row under CanvasNotes, leave enough extra room above START_TOP_BASE (72 + 60 = 132px; label top 104px)
+// so neither bar covers the first section's name (IC4).
+export const FOLLOW_ROOM = 60
+// On phones (390x844), CanvasNotes sits at top-3 (~12..68px), PresenceBar at top-14 (~56..110px),
+// and FollowBar below PresenceBar at top-28 (~112..156px).
+export const PHONE_TIP_ROOM = 28
+export const PHONE_FOLLOW_ROOM = 120
+// A group's label sits above its frame (nodes.jsx GroupFrameNode): a centred fit keeps this much above the frames.
+const LABEL_ROOM = 28
 
 // Fit options for the whole board with `top` extra screen pixels above it (the tip's room), for a canvas `height` high.
 // React Flow's number padding is a share of the canvas; the top becomes that share in pixels plus the room.
@@ -111,17 +122,21 @@ export function startViewport(nodes, box, padding = FIT_OPTIONS.padding, { top: 
 // `padding`, at most `maxZoom`), centred across, and from the top when the
 // fit leaves room above and below: a wide, short wall (a few pages in a row)
 // sits under the toolbar, not in the middle of an empty canvas. `top`: screen
-// pixels kept clear above it (the first-run tip). Null when nothing is laid out.
+// pixels kept clear above it (the first-run tip, the Follow bar), plus the
+// first group's label, which sits above the frames. Null when nothing is laid out.
 export function fitWholeViewport(nodes, box, { padding = FIT_OPTIONS.padding, top = 0, maxZoom = MAX_ZOOM } = {}) {
   if (!box?.width || !box?.height || !nodes?.length) return null
   const bounds = boundsOf(nodes)
   if (!bounds?.width || !bounds?.height) return null
-  const zoom = Math.max(
-    MIN_ZOOM,
-    Math.min(maxZoom, box.width / (bounds.width * (1 + 2 * padding)), (box.height - top) / (bounds.height * (1 + 2 * padding))),
-  )
+  // When top > 0 (CanvasNotes, FollowBar, PresenceBar), reserve START_TOP_BASE + top as the top clearance so
+  // height-constrained boards never push the first group label behind the top bars; only apply `padding` at the
+  // bottom (1 + padding) instead of double-charging top padding on top of `above`.
+  const above = top > 0 ? START_TOP_BASE + top : LABEL_ROOM
+  const availH = Math.max(1, box.height - above)
+  const heightSpan = bounds.height * (1 + (top > 0 ? padding : 2 * padding))
+  const zoom = Math.max(MIN_ZOOM, Math.min(maxZoom, box.width / (bounds.width * (1 + 2 * padding)), availH / heightSpan))
   const x = (box.width - bounds.width * zoom) / 2 - bounds.x * zoom
-  const centred = top + (box.height - top - bounds.height * zoom) / 2 - bounds.y * zoom
+  const centred = above + Math.max(0, availH - bounds.height * zoom) / 2 - bounds.y * zoom
   const fromTop = START_TOP_BASE + top - bounds.y * zoom
   return { x, y: Math.min(centred, fromTop), zoom }
 }

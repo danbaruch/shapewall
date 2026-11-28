@@ -1,5 +1,16 @@
 # Local accounts and profile images
 
+**Superseded in 1.2.** The local board is the solo engine now, and it has an owner account of its own: `shapewall serve --open`
+signs you in from the terminal, with no passkey to set up, and team mode (`shapewall serve --team`) signs in the people you
+invite through the tailnet ([the solo engine](hosted.md#the-solo-engine)). This page describes `serve --accounts`
+on the legacy 1.x board server, which is deprecated: it still works through 1.x with a one-line warning (it runs the legacy server, as
+`serve --engine legacy` does) and goes in 2.0, and so does `SHAPEWALL_ACCOUNTS=1`.
+
+**Your local account moves with the project.** The first 1.2 `serve` (or `shapewall migrate`) makes the `serve --accounts`
+owner the engine's owner, with the same user id, passkeys, recovery codes and profile photo; sign-in sessions stay behind,
+so sign in again. A file with more than one account stops the move, since the engine has one owner. The account file itself
+stays where it is, so `migrate --rollback` has nothing to put back. See [upgrading to 1.2](upgrading.md).
+
 Local accounts are opt-in. Ordinary `shapewall serve` keeps its existing access model and does not create an account database.
 Use Node 22.19 or newer and start with `shapewall serve --accounts`. On a loopback listener its fixed origin uses `localhost` and
 the serving port. Passkeys require a hostname; IP origins are rejected. Existing IP bookmarks redirect to the configured account
@@ -55,8 +66,11 @@ authenticators, so phone passkeys, passkey sync and your Tailscale setup are you
 
 After enrollment, board APIs, captures, live snapshots and installation operations require the account session cookie. Public
 application shells and static interface assets can still load to explain sign-in. `/auth/*` implements the actual passkey,
-recovery, profile, session and security-log API used by Account and security. The account cookie is HttpOnly and SameSite=Lax,
-with Secure and a `__Host-` prefix on HTTPS. Hosted and local account cookies have different names.
+recovery, profile, session and security-log API used by Account and security. The account cookie is HttpOnly and SameSite=Strict
+(on every issue, so a link or form on another site never carries it), with Secure and a `__Host-` prefix on HTTPS. On a
+loopback account origin (`127.0.0.1`, `localhost`) the cookie reaches every port of that name, so on Linux a request that
+carries it is honoured only from a socket of the OS user running `serve` (read from `/proc/net/tcp`; it fails closed). A link
+from another site therefore lands on Sign in first. Hosted and local account cookies have different names.
 
 Accounts are an additional gate. They do not remove Tailscale/device pairing or grant the separate Agent Settings and managed
 update capabilities. Signing out ends account access; it does not revoke a Tailscale login or paired-device credential. The last

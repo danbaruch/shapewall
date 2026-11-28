@@ -3,6 +3,61 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+## 1.2.0 - 2026-11-28
+
+### The solo engine (start alone, invite when ready)
+
+Shapewall 1.2 makes the solo engine the default local board: `shapewall serve` runs the same engine as the team server, for
+one project and one owner, on this machine only, with its data in `.shapewall/.engine/`. Start alone with
+`npx shapewall init && npx shapewall capture && npx shapewall serve --open` (no account to make), and invite people over your
+tailnet when you are ready with `shapewall serve --team`. See [Upgrading to 1.2](docs/upgrading.md).
+
+- **Start alone, invite when ready (`shapewall serve --team`):** One command (or **Invite people** in the console) puts your
+  local board on your tailnet via `tailscale serve` with tailnet sign-in, on the same data with nothing copied; `--team-port`
+  switches the HTTPS port in place and `shapewall serve --team off` takes it back to this machine only.
+- **One model underneath for every CLI & MCP command:** `comments`, `watch`, `mcp`, `open`, `export`, `github`, `capture`,
+  `checks`, `journeys` and `variant` all talk to the solo engine once it holds the project -- starting it headless when
+  `serve` is not running and stopping it cleanly on exit or `SIGINT`.
+- **Automatic upgrade & rollback from 1.0/1.1:** In a project with earlier 1.0/1.1 comments or chat, the first `serve` backs
+  up `.shapewall/` to `.shapewall/backup-1x-<time>/` and moves captures, comments, replies, drawings, images, GitHub links,
+  chat threads and local passkey accounts into `.shapewall/.engine/`. Undo any time with `shapewall migrate --rollback`, or
+  keep the legacy 1.x board server with `serve --engine legacy` (deprecated, removed in 2.0). Imported comments wait for your
+  OK (**Send to agents** / `shapewall comments approve --imported`) before agents can pick them up.
+
+### Added
+
+- **Agent setup, discovery & plugin:** `shapewall init` adds a Shapewall section to `AGENTS.md` (and a one-line `CLAUDE.md`
+  import) so coding agents find the board automatically; `shapewall agent setup` registers the MCP server with Claude Code and
+  Codex safely with backups and `--remove`. Includes the experimental Claude Code and Codex plugin (`plugins/shapewall/`) with
+  board skills and MCP launcher.
+- **Deep links & Follow agent:** `shapewall open` (for local, solo engine, and `--remote` boards) and MCP `board_link` build
+  links to a board, page, comment, viewport, before/after compare, or follow mode (`--follow`). Turn on **Follow agent** on the
+  board to follow an agent from pin to pin and open before/after on recapture.
+- **MCP capture & compare tools:** Added `recapture_pages`, `compare_captures`, `get_page_capture`, `board_link`,
+  `add_comment`, and single-page push (`shapewall push --page`) across local, solo engine, and remote MCP servers.
+- **Board agent capabilities & OS sandbox:** Connected agents run inside a restricted session (project `CLAUDE.md` / `AGENTS.md`
+  instructions loaded safely without user allow rules or hooks), with opt-in branch edit diff cards, named project commands
+  (`commands.test`, `build`, `dev`, `lint`), bubblewrap sandboxed shell on Linux, throwaway app-only browser verification, and
+  a unified capability view in the console and `shapewall agent status`.
+- **Shared-thread triggers & loop protection:** On shared boards, agents start a turn only when `@mentioned`, via **Send to
+  agent**, or via **Fix with**; agent-authored text never triggers another agent turn.
+- **Per-comment imported approval & export guest gate:** Select individual imported comments in **Send to agents**; `shapewall
+  export` excludes share-link guest comments and images by default (opt in with `--include-guests`).
+
+### Changed & Removed
+
+- **Removed deprecated 0.x/1.x spellings** (each now prints a one-line error naming its replacement): `hosted --setup`
+  (`hosted setup`), `variant rm` (`variant remove`), `export --noindex` (`--no-index`), `audit` (`checks lighthouse`),
+  `--production` (`--build-mode`), `agent run|watch|doctor|build-image` (`agent sandbox ...`), `capture --yes`, config keys
+  `versions` (`keepVersions`), `notifications.boardUrl` / `github.boardUrl` (`boardUrl`), `agent.localSession: "own"`, and
+  `SHAPEWALL_USERCONTENT_ORIGIN` (`SHAPEWALL_HOSTED_USERCONTENT_ORIGIN`).
+- **Hardened team-mode, solo engine & client UI:** Blocked invited admins from altering owner agent policy or creating extra
+  projects on solo team listeners; gated comment export endpoints to the owner CLI token; isolated shutdown cleanup; prevented
+  headless CLI runs from pruning version history; fixed `TeamCard` suspended/error states, `InvitesSection` team-mode prompt,
+  solo loopback copy, and desktop/phone camera framing.
+
 ## 1.1.0 - 2026-11-24
 
 ### Added

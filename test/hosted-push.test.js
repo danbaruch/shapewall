@@ -352,7 +352,11 @@ test('mcp --remote lists, reads with a screenshot crop, replies and resolves; sc
   const client = await connect(token)
   const tools = (await client.listTools()).tools.map((item) => item.name).sort()
   assert.deepEqual(tools, [
+    'add_comment',
+    'board_link',
+    'compare_captures',
     'get_comment',
+    'get_page_capture',
     'list_comments',
     'list_journeys',
     'list_pages',
@@ -387,7 +391,10 @@ test('mcp --remote lists, reads with a screenshot crop, replies and resolves; sc
 
   const readOnly = await connect(await createToken(owner, owner.workspaceId, project.id, ['read']))
   assert.deepEqual((await readOnly.listTools()).tools.map((item) => item.name).sort(), [
+    'board_link',
+    'compare_captures',
     'get_comment',
+    'get_page_capture',
     'list_comments',
     'list_journeys',
     'list_pages',
@@ -449,4 +456,24 @@ test('a preexisting restored push cannot recreate its missing staging folder by 
   await assert.rejects(remote.pushFile(started.id, 'captures', 'home.desktop.png', tinyPng()), (error) => error.code === 'push_incomplete')
   await assert.rejects(remote.commitPush(started.id, { manifest: {}, variants: [] }), (error) => error.code === 'push_incomplete')
   assert.equal(fs.existsSync(staged), false)
+})
+
+test('the export comments route is the solo engine only: a team server answers 404', async () => {
+  const answer = await tokenCall(hosted, token, 'GET', '/api/v1/boards/sample/export/comments')
+  assert.equal(answer.status, 404)
+  assert.equal(answer.json?.error?.message, 'Not on this server.', 'the route itself refuses (not a missing route)')
+})
+
+test('the GitHub link routes are the solo engine only: a team server answers 404 and keeps no links', async () => {
+  const issue = { number: 3, url: 'https://github.com/acme/site/issues/3', title: 'x' }
+  const pull = { number: 4, url: 'https://github.com/acme/site/pull/4', title: 'y', state: 'merged', mergedAt: new Date().toISOString() }
+  for (const [route, body] of [
+    ['github/issue', { issue }],
+    ['github/pulls', { pull, via: 'manual' }],
+  ]) {
+    const answer = await tokenCall(hosted, token, 'POST', `/api/v1/boards/sample/comments/1/${route}`, { body })
+    assert.equal(answer.status, 404, route)
+    assert.equal(answer.json?.error?.message, 'Not on this server.', route)
+  }
+  assert.equal(hosted.db.prepare('SELECT COUNT(*) AS n FROM comments WHERE github IS NOT NULL').get().n, 0)
 })

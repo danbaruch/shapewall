@@ -71,6 +71,7 @@ import { ACP_TEST_TIMEOUT_MS } from './test-timing.js'
 const TEST_TIMEOUT_MS = 15000
 const VISION_PROBE_MS = 3000
 const LOOPBACK_NAMES = new Set(['127.0.0.1', 'localhost', '[::1]', '::1'])
+export const loopbackHostName = (name) => LOOPBACK_NAMES.has(String(name || '').toLowerCase())
 // Any of these means a proxy or tunnel stands between the person and us.
 export const PROXY_HEADERS = [
   'x-forwarded-for',
@@ -127,12 +128,15 @@ function loopbackAddress(address) {
 
 // From this machine, straight to this server: a loopback peer, a loopback
 // Host, no proxy headers (a proxy on this machine would make every visitor
-// look local), and no other site's Origin.
-export function localRequest(req) {
+// look local), and no other site's Origin. `ownHost`: the solo engine's exact
+// host and port (src/hosted/solo/signin.js gate.host), accepted besides the
+// loopback names; never any other name of that shape.
+export function localRequest(req, { ownHost = null } = {}) {
   if (!loopbackAddress(req.socket?.remoteAddress)) return false
   if (PROXY_HEADERS.some((name) => req.headers[name] !== undefined)) return false
   const host = String(req.headers.host || '')
-  if (!LOOPBACK_NAMES.has(host.replace(/:\d+$/, '').toLowerCase())) return false
+  const own = typeof ownHost === 'string' && ownHost !== '' && host.toLowerCase() === ownHost.toLowerCase()
+  if (!own && !loopbackHostName(host.replace(/:\d+$/, ''))) return false
   const origin = req.headers.origin
   if (origin !== undefined) {
     try {
@@ -671,6 +675,9 @@ export function settingsRoutes({
         vision: current.vision !== false,
         keyHosts: current.keyHosts,
         acpCommand: current.acp?.argv ? formatCommand(current.acp.argv) : null,
+        // Which session Claude Code gets on this board (agent.localSession in
+        // shapewall.config.json): "restricted" (the default) or "own".
+        localSession: repo().localSession === 'own' ? 'own' : 'restricted',
         refusedEnv: current.acp?.refusedEnv || [],
         sources: current.sources || {},
       },
@@ -764,7 +771,13 @@ export function settingsRoutes({
         .filter((key) => !Object.hasOwn(input, key) && savedEntry[key] !== undefined)
         .map((key) => [key, savedEntry[key]]),
     )
-    const { entry, problems } = validateUserEntry({ ...input, ...(preserved ? { profiles: preserved } : {}), ...branch })
+    // The agent config folder is the machine's to name, on its command line
+    // (`shapewall agent set agent-config DIR`): a save on the board keeps
+    // what is saved and never sets it.
+    const { agentConfig: ignored, ...given } = input
+    void ignored
+    const kept = savedEntry.agentConfig !== undefined ? { agentConfig: savedEntry.agentConfig } : {}
+    const { entry, problems } = validateUserEntry({ ...given, ...(preserved ? { profiles: preserved } : {}), ...branch, ...kept })
     if (!entry) return fail(res, 400, 'invalid_settings', problems.join('; '))
     // The form's name field names the agent it saves. When that is a
     // connected agent (the default command is one of the profiles), the name

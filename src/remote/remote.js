@@ -9,10 +9,12 @@ import { readOutputFile } from '../output-path.js'
 import { portablePagePath } from '../portable-path.js'
 import fs from 'node:fs'
 import path from 'node:path'
+import { soloHost, soloLoopbackPinned } from './loopback-pin.js'
 import { isLoopback } from '../net.js'
 import { boardViewports } from '../config.js'
-import { boardDir } from '../store.js'
+import { boardDir, capturesDir } from '../store.js'
 import { readCredential } from './credentials.js'
+import { ENGINE_TARGET, ENGINE_TOKEN, guardEngineFetch } from '../engine-target.js'
 import { terminalSafe } from './terminal.js'
 
 export class RemoteError extends Error {
@@ -36,9 +38,14 @@ export function remoteOrigin(flags = {}, env = process.env) {
   } catch {
     throw new Error(`--remote: not a URL (${raw})`)
   }
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLoopback(url.hostname))) {
+  // Plain http: only to this machine. That is a loopback address or name, or the solo engine's own host name
+  // (<project>-<random>.shapewall.localhost), whose connections are pinned to 127.0.0.1 (src/remote/loopback-pin.js).
+  const solo = url.protocol === 'http:' && soloHost(url.hostname)
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && (isLoopback(url.hostname) || solo))) {
     throw new Error('--remote must be https (plain http only to this machine), so the token is never sent in the clear')
   }
+  if (solo && !soloLoopbackPinned())
+    throw new Error(`--remote ${url.origin}: could not make sure the connection stays on this machine, so no token is sent.`)
   return url.origin
 }
 
@@ -47,6 +54,10 @@ export function remoteOrigin(flags = {}, env = process.env) {
 // server.
 export function remoteSettings(flags = {}, env = process.env) {
   const origin = remoteOrigin(flags, env)
+  // The solo engine of this project folder (src/engine-target.js, set by main()): its own token for this command
+  // line, whatever SHAPEWALL_TOKEN holds (that one is for another server).
+  if (typeof flags[ENGINE_TOKEN] === 'string' && TOKEN_RE.test(flags[ENGINE_TOKEN]))
+    return { origin, token: flags[ENGINE_TOKEN], source: 'engine', engine: flags[ENGINE_TARGET] || null }
   let token = env.SHAPEWALL_TOKEN || ''
   let source = token ? 'env' : null
   if (typeof flags['token-file'] === 'string') {
@@ -70,6 +81,8 @@ export function remoteSettings(flags = {}, env = process.env) {
 
 // What to tell someone whose token the server refused.
 export function badTokenMessage(origin, source) {
+  if (source === 'engine')
+    return 'The solo engine refused the token it made for this command line (it restarted, or the token was revoked in its console). Run the command again; if it keeps failing, restart shapewall serve --engine hosted.'
   const again = source === 'login' ? ` Or run "shapewall login --remote ${origin}" again.` : ` Or run "shapewall login --remote ${origin}".`
   return `This token was revoked, has expired or its maker is no longer an admin there (or it is wrong). Create a new one in the console: ${origin}/${again}`
 }
@@ -101,7 +114,18 @@ export async function readBounded(response, limit = RESPONSE_MAX) {
   }
 }
 
-export function createRemote({ origin, token, source = null, fetchImpl = fetch, maxResponseBytes = RESPONSE_MAX }) {
+// `engine`: the solo engine target this token is for (remoteSettings): its proof is asked again after a connection
+// error or a 401, before the next request (engine-target.js guardEngineFetch).
+export function createRemote({
+  origin,
+  token,
+  source = null,
+  fetchImpl: baseFetch = fetch,
+  maxResponseBytes = RESPONSE_MAX,
+  engine = null,
+  verifyEngine = undefined,
+}) {
+  const fetchImpl = engine ? guardEngineFetch(baseFetch, engine, verifyEngine ? { verify: verifyEngine } : {}) : baseFetch
   async function call(method, pathname, { json, body, contentType, signal } = {}) {
     const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json' }
     let payload
@@ -136,22 +160,36 @@ export function createRemote({ origin, token, source = null, fetchImpl = fetch, 
   const one = (boardId, id, rest, guests) => `${board(boardId)}/comments/${enc(id)}${rest}${guests ? '?guests=1' : ''}`
 
   // A file URL from a comment (files.screenshot, a comment image) as bytes.
-  // Only this origin's API; of the query only the guests opt-in is kept (a
-  // share link guest's image is served with it).
+  // Only this origin's API; of the query only the guests opt-in (a share
+  // link guest's image is served with it) and a capture version (the
+  // current capture as the history listed it, else a 409) are kept.
   async function download(url, { signal } = {}) {
     const target = new URL(url)
     if (target.origin !== origin || !target.pathname.startsWith('/api/v1/boards/')) throw new Error('not a file of this Shapewall')
-    return call('GET', `${target.pathname}${target.searchParams.get('guests') === '1' ? '?guests=1' : ''}`, { signal })
+    const query = new URLSearchParams()
+    if (target.searchParams.get('guests') === '1') query.set('guests', '1')
+    const version = target.searchParams.get('version')
+    if (version && /^[\w.-]{1,40}$/.test(version)) query.set('version', version)
+    return call('GET', `${target.pathname}${query.size ? `?${query}` : ''}`, { signal })
   }
 
   return {
     origin,
     project: () => call('GET', '/api/v1/project'),
     pages: (boardId) => call('GET', `${board(boardId)}/pages`),
+    // A page's capture history, newest first (current and kept versions).
+    pageVersions: (boardId, pageId, { viewport = null, signal } = {}) =>
+      call('GET', `${board(boardId)}/pages/${enc(pageId)}/versions${viewport ? `?viewport=${enc(viewport)}` : ''}`, { signal }),
+    // The board's comments as a static export shows them, and one of their images (shapewall export, R5c).
+    exportComments: (boardId, { guests = false, signal } = {}) =>
+      call('GET', `${board(boardId)}/export/comments${guests ? '?guests=1' : ''}`, { signal }),
+    commentFile: (boardId, name, { guests = false, signal } = {}) =>
+      call('GET', `${board(boardId)}/comment-files/${enc(name)}${guests ? '?guests=1' : ''}`, { signal }),
     // Guest comments (share links) only with `guests: true`.
-    comments: (boardId, { status = 'open', page = null, mention = null, guests = false, signal } = {}) => {
+    comments: (boardId, { status = 'open', page = null, mention = null, guests = false, environment = null, signal } = {}) => {
       const query = new URLSearchParams({ status })
       if (page) query.set('page', page)
+      if (environment) query.set('environment', environment)
       if (mention) query.set('mention', mention)
       if (guests) query.set('guests', '1')
       return call('GET', `${board(boardId)}/comments?${query}`, { signal })
@@ -159,22 +197,43 @@ export function createRemote({ origin, token, source = null, fetchImpl = fetch, 
     // Acting on one comment: a share link guest's needs `guests: true` too
     // (the server refuses it otherwise), the same opt-in as listing them.
     comment: (boardId, id, { guests = false, signal } = {}) => call('GET', one(boardId, id, '', guests), { signal }),
-    // Replies are signed with the token's name on the server (no author here).
-    reply: (boardId, id, { body, guests = false, signal }) =>
-      call('POST', one(boardId, id, '/replies', guests), { json: { body }, signal }),
+    // Replies are signed with the token's name on the server. `author`: the label of an agent's reply on the solo
+    // engine (the 1.x MCP and CLI `author`, still marked as an agent there); a team server ignores it.
+    reply: (boardId, id, { body, author, guests = false, signal }) =>
+      call('POST', one(boardId, id, '/replies', guests), { json: { body, ...(author ? { author } : {}) }, signal }),
+    // A new comment ({ page, body, viewport?, x?, y?, anchor?, author? }), signed with the token's name on the server
+    // (`author` as for reply: the solo engine only).
+    addComment: (boardId, { page, body, viewport, x, y, anchor, author }) =>
+      call('POST', `${board(boardId)}/comments`, { json: { page, body, viewport, x, y, anchor, ...(author ? { author } : {}) } }),
     setAgentStatus: (boardId, id, agentStatus, { onlyFrom = null, guests = false, signal } = {}) =>
       call('POST', one(boardId, id, '/agent-status', guests), { json: { agentStatus, onlyFrom }, signal }),
     resolve: (boardId, id, { note, fixRef, agentStatus, guests = false } = {}) =>
       call('POST', one(boardId, id, '/resolve', guests), { json: { note, fixRef, agentStatus } }),
     reopen: (boardId, id, { guests = false } = {}) => call('POST', one(boardId, id, '/reopen', guests), { json: {} }),
+    // GitHub links on the solo engine (`shapewall github`, which asks GitHub itself): the issue made from a comment
+    // ({ number, url, title, createdAt? }), and a pull request linked to it ({ number, url, title, state, mergedAt },
+    // `via` manual, body or issue; a merge resolves the comment -> { comment, changed, merged }).
+    githubIssue: (boardId, id, issue, { guests = false } = {}) =>
+      call('POST', one(boardId, id, '/github/issue', guests), { json: { issue } }),
+    githubPull: (boardId, id, pull, { via = 'manual', guests = false } = {}) =>
+      call('POST', one(boardId, id, '/github/pulls', guests), { json: { pull, via } }),
+    // B-20, the solo engine and this machine's command line only: the 1.x comments that wait for the owner's OK
+    // ({ comments: [{ id, author, body, pageId, createdAt, dispatchHash }] }), and sending those the owner was shown
+    // ([{ number, dispatchHash }] -> { sent, changed, skipped }).
+    waitingOk: (boardId, { signal } = {}) => call('GET', `${board(boardId)}/waiting-ok`, { signal }),
+    sendWaitingOk: (boardId, comments) => call('POST', `${board(boardId)}/waiting-ok/send`, { json: { comments } }),
     startPush: (definition) => call('POST', '/api/v1/pushes', { json: definition }),
+    // A push of only these pages and viewports ({ <page>: [<viewport>] }) to a board already pushed.
+    startPagePush: (boardId, pages) => call('POST', '/api/v1/pushes', { json: { mode: 'pages', board: boardId, pages } }),
     pushFile: (pushId, area, name, bytes) =>
       call('PUT', `/api/v1/pushes/${enc(pushId)}/files/${enc(area)}/${enc(name)}`, {
         body: bytes,
         contentType: name.endsWith('.html') ? 'text/html' : name.endsWith('.json') ? 'application/json' : 'image/png',
       }),
-    commitPush: (pushId, { manifest, variants, checks }) =>
-      call('POST', `/api/v1/pushes/${enc(pushId)}/commit`, { json: { manifest, variants, ...(checks !== undefined ? { checks } : {}) } }),
+    commitPush: (pushId, { manifest, variants, checks, environments }) =>
+      call('POST', `/api/v1/pushes/${enc(pushId)}/commit`, {
+        json: { manifest, variants, ...(checks !== undefined ? { checks } : {}), ...(environments ? { environments } : {}) },
+      }),
     requestApproval: (boardId, id, { command, reason, signal }) =>
       call('POST', one(boardId, id, '/approvals', false), { json: { command, reason }, signal }),
     approval: (boardId, id, { signal } = {}) => call('GET', `${board(boardId)}/approvals/${enc(id)}`, { signal }),
@@ -247,7 +306,10 @@ export function createRemote({ origin, token, source = null, fetchImpl = fetch, 
 // The board definition a push sends: what the board shows, nothing else.
 // Never auth settings, storage states, login scripts, actions (fill values
 // can be passwords), waitFor selectors, or local paths.
-export function pushDefinition(config, board) {
+// `environments`: also send the board's environments (ids, titles and their
+// addresses, cleaned the same way). Only to the solo engine of this folder:
+// a team server keeps one environment, so it never needs their addresses.
+export function pushDefinition(config, board, { environments = false } = {}) {
   const address = (raw) => {
     const url = new URL(raw)
     url.username = ''
@@ -266,6 +328,16 @@ export function pushDefinition(config, board) {
       title: board.title,
       baseUrl: address(board.baseUrl),
       ...(board.publicUrl ? { publicUrl: address(board.publicUrl) } : {}),
+      ...(environments
+        ? {
+            environments: board.environments.map((env) => ({
+              id: env.id,
+              title: env.title,
+              baseUrl: address(env.baseUrl),
+              ...(env.publicUrl ? { publicUrl: address(env.publicUrl) } : {}),
+            })),
+          }
+        : {}),
       groups: board.groups,
       pages: board.pages.map((page) => ({
         id: page.id,
@@ -303,6 +375,22 @@ export function pushFiles(config, board) {
     for (const name of names.sort()) if (wanted.test(name)) files.push([area, name, path.join(dir, area, name)])
   }
   return files
+}
+
+// The files of another environment's latest capture (envs/<id>/captures/),
+// as [area, name, absolute path] with area `env:<id>` (a push to the solo engine).
+export function pushEnvironmentFiles(config, board, envId) {
+  const dir = capturesDir(config, board.id, envId)
+  let names = []
+  try {
+    names = fs.readdirSync(dir)
+  } catch {
+    return []
+  }
+  return names
+    .sort()
+    .filter((name) => /\.(png|html|elements\.json)$/.test(name))
+    .map((name) => [`env:${envId}`, name, path.join(dir, name)])
 }
 
 // One capture file's bytes, for push and share. The file and every folder

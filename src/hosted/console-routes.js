@@ -4,6 +4,9 @@
 // (src/hosted/device-routes.js).
 
 import { listTokens } from './admin.js'
+import { boardJobBusyMessage, readBoardJob } from '../board-job.js'
+import { ID_RE } from '../config.js'
+import { projectDir } from './projects.js'
 import { AuthError } from './auth.js'
 import { agentPolicy, cleanPolicy } from './agent-policy.js'
 import { newId, randomToken, sha256 } from './crypto.js'
@@ -20,6 +23,7 @@ import { projectPublic } from './public.js'
 import { LIMITS } from './ratelimit.js'
 import { SHARE_DAYS } from './shares.js'
 import { createViews } from './usage.js'
+import { SOLO_BOUND_DELETE_MESSAGE, deletesSoloBinding } from './solo/binding.js'
 import { ROLES, findInviteByHash, inviteUsable, roleAtLeast, roleIn, tenant, workspacesForUser } from './tenancy.js'
 
 export const INVITE_DAYS = [1, 3, 7, 14, 30]
@@ -106,6 +110,11 @@ export function mountConsoleRoutes(consoleApi, deps) {
     tailnet = null,
     tailnetAccounts = null,
     passkeys = null,
+    // The solo engine's team mode (src/hosted/solo/team-view.js), or null: while it is on, invites may be for a
+    // tailnet login and their links carry the team address (the people invited never reach this app's origin).
+    team = null,
+    // The solo engine's team listener: invites are reserved for the owner on their own machine (teamGuard).
+    ownerOnlyInvites = false,
   } = deps
   // Making, changing or removing an owner always asks for the passkey; the
   // same for an admin when the workspace asks for it ("Members and roles").
@@ -201,7 +210,11 @@ export function mountConsoleRoutes(consoleApi, deps) {
           publicProjects: true,
           guestSessions: true,
           // Invites for a tailnet login, and the list of tailnet visitors.
-          tailnetSignIn: Boolean(tailnet),
+          tailnetSignIn: Boolean(tailnet) || Boolean(team?.on()),
+          // The solo engine: team mode (shapewall serve --team; the console's Invite people).
+          ...(team ? { team: team.view() } : {}),
+          // The solo engine's team listener refuses invites from invited admins (only the owner invites).
+          ownerOnlyInvites: Boolean(ownerOnlyInvites),
           // false: Tailscale is the only sign-in here (no passkeys, so nothing in "Ask for a passkey again" applies).
           passkeys: passkeys ? passkeys.on() : true,
         },
@@ -229,11 +242,14 @@ export function mountConsoleRoutes(consoleApi, deps) {
       if (!ROLES.includes(role)) throw new HttpError(400, 'invalid_role', `Role: ${ROLES.join(', ')}.`)
       roleStepUp(req, { owner: role === 'owner', admin: role === 'admin', makesAdmin: role === 'admin' })
       let revoked = { invites: 0, shares: 0, tokens: 0 }
+      let previousRole = null
+      const uid = String(req.params.uid)
       transaction(db, () => {
         const target = req.t.get('SELECT role FROM memberships WHERE workspace_id = :ws AND user_id = :user', {
-          user: String(req.params.uid),
+          user: uid,
         })
         if (!target) throw new HttpError(404, 'unknown_member', 'No such member.')
+        previousRole = target.role
         if (!canManage(req.role, target.role, role)) throw new HttpError(403, 'forbidden', 'Only an owner can change owners and admins.')
         if (leavesNoOwner({ targetRole: target.role, newRole: role, owners: ownerCount(req.t) }))
           throw new HttpError(409, 'last_owner', 'A workspace needs an owner.')
@@ -241,13 +257,23 @@ export function mountConsoleRoutes(consoleApi, deps) {
         roleStepUp(req, { owner: roleChangeTouchesOwner(target.role, role), admin: roleChangeTouchesAdmin(target.role, role) })
         req.t.run('UPDATE memberships SET role = :role WHERE workspace_id = :ws AND user_id = :user', {
           role,
-          user: String(req.params.uid),
+          user: uid,
         })
-        auditOf(req, 'member_role_changed', String(req.params.uid), { from: target.role, to: role })
+        auditOf(req, 'member_role_changed', uid, { from: target.role, to: role })
         // Below admin also revokes the API tokens they made (they can no
         // longer make or manage tokens; grantsToRevoke).
-        if (target.role !== role) revoked = revokeGrantsOf(req, String(req.params.uid), role)
+        if (target.role !== role) revoked = revokeGrantsOf(req, uid, role)
       })
+      // A viewer sends no work, and a demotion can revoke agent-policy trust on projects that trust admins/owners only:
+      // stop running turns where this person is now viewer or no longer trusted (C R1-4, F6).
+      if (role === 'viewer') req.app.locals.chat?.stopTurnsOf?.(req.t.workspaceId, (id) => id === uid)
+      else if (previousRole && previousRole !== role) {
+        const agents = agentsFor(tenant(db, req.t.workspaceId))
+        req.app.locals.chat?.stopTurnsOf?.(
+          req.t.workspaceId,
+          (id, live) => id === uid && (!live || !agents.trusted(live.projectId, live.boardId, uid)),
+        )
+      }
       res.json({ ok: true, revoked })
     }),
   )
@@ -278,6 +304,8 @@ export function mountConsoleRoutes(consoleApi, deps) {
         const keepTokens = req.body?.revokeTokens === false && roleAtLeast(req.role, NEEDS.tokens)
         revoked = revokeGrantsOf(req, userId, null, { revokeTokens: !keepTokens })
       })
+      // What they asked an agent and is still running ends now (C-5).
+      req.app.locals.chat?.stopTurnsOf?.(req.t.workspaceId, (id) => id === userId)
       res.json({ ok: true, revoked })
     }),
   )
@@ -296,7 +324,7 @@ export function mountConsoleRoutes(consoleApi, deps) {
       // (or a first visit that arrives as it) can take it.
       let tailnetLogin = null
       if (req.body?.tailnetLogin !== undefined && req.body?.tailnetLogin !== null && req.body?.tailnetLogin !== '') {
-        if (!tailnet)
+        if (!tailnet && !team?.on())
           throw new HttpError(409, 'tailnet_off', 'Tailnet sign-in is off on this server, so an invite cannot be for a tailnet login.')
         tailnetLogin = cleanTailnetLogin(req.body.tailnetLogin)
         if (!tailnetLogin)
@@ -349,7 +377,7 @@ export function mountConsoleRoutes(consoleApi, deps) {
         ...(note ? { note } : {}),
         ...(tailnetLogin ? { tailnet: tailnetLogin } : {}),
       })
-      const url = `${publicOrigin}/invite#${token}`
+      const url = `${team?.on() ? team.origin() : publicOrigin}/invite#${token}`
       let emailed = null
       if (email) {
         const workspace = req.t.get('SELECT name FROM workspaces WHERE workspace_id = :ws')
@@ -408,6 +436,11 @@ export function mountConsoleRoutes(consoleApi, deps) {
     stepUp('data'),
     inProject,
     handle(async (req, res) => {
+      // The solo engine's own project stays (2.0 final review A-6): its binding goes with it, and the engine would
+      // not start on its folder again.
+      if (deletesSoloBinding(db, { projectId: req.project.id })) throw new HttpError(409, 'solo_project', SOLO_BOUND_DELETE_MESSAGE.project)
+      await req.app.locals.soloCapture?.cancel(req.project.id)
+      await req.app.locals.soloChecks?.cancel(req.project.id)
       req.projects.remove(req.project.id)
       auditOf(req, 'project_deleted', req.project.id, { name: req.project.name })
       res.json({ ok: true })
@@ -425,6 +458,17 @@ export function mountConsoleRoutes(consoleApi, deps) {
     stepUp('data'),
     inProject,
     handle(async (req, res) => {
+      // The solo engine: a capture or a checks run of this board stops first, so nothing writes its folder after.
+      await req.app.locals.soloCapture?.cancel(req.project.id, String(req.params.bid || ''))
+      await req.app.locals.soloChecks?.cancel(req.project.id, String(req.params.bid || ''))
+      // B-3: one from the terminal (another process, under the board's job
+      // lock in the same folder) cannot be stopped from here: refused, so the
+      // folder is never removed under it.
+      const bid = String(req.params.bid || '')
+      if (deps.dataDir && ID_RE.test(bid)) {
+        const job = readBoardJob({ outputDir: projectDir(deps.dataDir, req.t.workspaceId, req.project.id) }, bid)
+        if (job) throw new HttpError(409, 'board_busy', boardJobBusyMessage(job.kind, bid))
+      }
       const gone = req.projects.removeBoard(req.project.id, req.params.bid)
       auditOf(req, 'board_removed', `${req.project.id}/${gone.board}`, { project: req.project.name, comments: gone.comments })
       res.json({ ok: true, board: gone.board, comments: gone.comments, bytes: gone.bytes })
@@ -469,15 +513,27 @@ export function mountConsoleRoutes(consoleApi, deps) {
         project: req.project.id,
         policy: JSON.stringify(policy),
       })
-      // What changed, setting by setting (names of settings and their values; the board overrides as a count).
+      // What changed, setting by setting (names of settings and their values;
+      // for the board overrides, which settings of which board changed).
       const shown = (value) =>
         Array.isArray(value) ? value.join(', ') || 'none' : value && typeof value === 'object' ? Object.keys(value).length : value
       const changed = Object.keys(policy).filter((key) => JSON.stringify(policy[key]) !== JSON.stringify(before[key]))
+      const boardKeys = {}
+      if (changed.includes('boards'))
+        for (const id of new Set([...Object.keys(before.boards || {}), ...Object.keys(policy.boards || {})])) {
+          const was = before.boards?.[id] || {}
+          const now = policy.boards?.[id] || {}
+          const keys = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter(
+            (key) => JSON.stringify(was[key]) !== JSON.stringify(now[key]),
+          )
+          if (keys.length) boardKeys[id] = keys
+        }
       auditOf(req, 'agent_policy_changed', req.project.id, {
         name: req.project.name,
         changed,
         before: Object.fromEntries(changed.map((key) => [key, shown(before[key])])),
         after: Object.fromEntries(changed.map((key) => [key, shown(policy[key])])),
+        ...(changed.includes('boards') ? { boardsChanged: boardKeys } : {}),
       })
       res.json({ policy })
     }),
@@ -527,7 +583,7 @@ export function mountConsoleRoutes(consoleApi, deps) {
       // A token that was an agent: what waited for it goes to any agent, and
       // the project loses it as its default (src/hosted/agents.js).
       const agents = agentsFor(req.t)
-      const agent = agents.forToken(req.project.id, String(req.params.tid))
+      const agent = agents.forToken(req.project.id, String(req.params.tid), { create: false })
       if (agent)
         agents.afterRevoke(
           { userId: req.user.id, role: req.role, audit: (action, target, detail) => auditOf(req, action, target, detail) },

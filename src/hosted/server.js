@@ -12,6 +12,7 @@ import path from 'node:path'
 import http from 'node:http'
 import { EventEmitter } from 'node:events'
 import { randomBytes } from 'node:crypto'
+import { UPDATE_RESTART_EXIT } from '../update/routes.js'
 import { MIN_NODE, nodeSupportsSqlite, openDatabase, quietSqliteWarning } from './db.js'
 import { dropSetupCodes, removeSetupLink, userCount, writeSetupLink } from './setup-link.js'
 
@@ -109,6 +110,19 @@ export async function startHosted({
   env = process.env,
   out = console.log,
   exitOnStop = true,
+  // Register process SIGINT/SIGTERM handlers. Headless CLI starts pass false so the owning command
+  // (`mcp`, `watch`) handles signals itself and shuts down the engine in its own finally block.
+  handleSignals = exitOnStop,
+  // How stop() ends the process, and how long it waits before forcing that
+  // once nothing is left to wait for (tests pass their own).
+  exit = (code) => process.exit(code),
+  forceExitMs = 8000,
+  // Awaited first by every stop, a SIGINT/SIGTERM's included (the solo engine stops its own agent there).
+  beforeStop = null,
+  // The solo profile, passed to createHostedApp (src/hosted/solo/index.js); null: a team server.
+  // Started here it is always the owner's engine: { signIn: 'local', configPath, config, ownerName, ... }
+  // (src/hosted/solo/serve.js), on loopback, with no proxy, tailnet or exposure of any kind.
+  solo = null,
 }) {
   if (!nodeSupportsSqlite())
     throw new Error(`shapewall hosted needs Node ${MIN_NODE.join('.')} or newer (for node:sqlite); this is ${process.versions.node}`)
@@ -131,15 +145,48 @@ export async function startHosted({
   if (tailscale && host !== '127.0.0.1')
     throw new Error('--tailscale listens on 127.0.0.1 only (tailscale serve forwards to it); drop --host')
   if (tailscale && origin) throw new Error('--tailscale sets the origin itself (https://<machine>.<tailnet>.ts.net); drop --origin')
+  if (solo) {
+    if (solo.signIn !== 'local') throw new Error('solo: the engine started here signs its owner in locally (solo.signIn: local)')
+    const exposed = [
+      [!['127.0.0.1', '::1', 'localhost'].includes(String(host)), 'a non-loopback --host'],
+      [tailscale, '--tailscale'],
+      [tailnetSignIn, '--tailnet-sign-in'],
+      [trustProxy, '--trust-proxy'],
+      [signup !== 'invite', '--signup open'],
+      [previousOrigin, '--previous-origin'],
+    ].find(([on]) => on)
+    if (exposed) throw new Error(`The solo engine runs on this machine only: ${exposed[1]} is refused (sharing it comes later).`)
+  }
   if (tailnetSignIn && !tailscale)
     throw new TailnetSignInError(
       '--tailnet-sign-in goes with --tailscale: it signs people in by the identity that tailscale serve adds, and this server would not be behind it.',
     )
   const db = await openDatabase(path.join(dir, 'shapewall.db'))
+  // A solo engine's folder (migration 24's solo_binding has its row) is not a team server's, and the reverse
+  // is refused by the solo start itself (src/hosted/solo/signin.js ensureSoloOwner).
+  if (!solo) {
+    const { readSoloBinding } = await import('./solo/binding.js')
+    let bound = null
+    try {
+      bound = readSoloBinding(db)
+    } catch {
+      bound = true
+    }
+    if (bound) {
+      db.close()
+      throw new Error(`${dir} is a solo engine's folder (shapewall serve --engine hosted); a team server uses a folder of its own.`)
+    }
+  }
   const cleanup = []
   const stopAll = async () => {
-    for (const step of cleanup.reverse()) await step()
-    cleanup.length = 0
+    const steps = cleanup.splice(0).reverse()
+    for (const step of steps) {
+      try {
+        await step()
+      } catch (error) {
+        out(`shutdown cleanup failed: ${error?.message || error}`)
+      }
+    }
   }
   try {
     const { createHostedApp } = await import('./app.js')
@@ -173,7 +220,10 @@ export async function startHosted({
     const server = await listen(entry, port, host)
     cleanup.push(() => new Promise((resolve) => server.close(() => resolve())))
     const localPort = server.address().port
-    let publicOrigin = origin || `http://${host.includes(':') ? `[${host}]` : host}:${localPort}`
+    // An origin may name the port (a function of it): the solo engine's own host name with port 0.
+    let publicOrigin =
+      (typeof origin === 'function' ? origin(localPort) : origin) || `http://${host.includes(':') ? `[${host}]` : host}:${localPort}`
+    if (typeof usercontentOrigin === 'function') usercontentOrigin = usercontentOrigin(localPort)
     let shareOrigin = null
     let shareServer = null
     // Tailnet sign-in: refuse to start when this machine cannot prove that a
@@ -296,6 +346,7 @@ export async function startHosted({
       mailer: mailer.configured ? mailer : null,
       tailnet: gate,
       tailnetPasskeys,
+      solo,
     })
     if (gate) {
       // A WebSocket upgrade does not pass through the handler above: it is
@@ -311,6 +362,71 @@ export async function startHosted({
     } else app.locals.presence.attach(server)
     holder.app = app
     cleanup.push(() => app.locals.close())
+    // The solo engine's team mode (shapewall serve --team, src/hosted/solo/team.js): a second listener for the
+    // people the owner invites, on the tailnet. Its own app, on this database, sharing the owner's live state; the
+    // owner's app above stays as it is (loopback, local sign-in). Closed before the owner's app at stop.
+    if (solo) {
+      const { createSoloTeam, readTeamSetting } = await import('./solo/team.js')
+      const options = solo.team || {}
+      const team = createSoloTeam({
+        db,
+        dataDir: dir,
+        ownerApp: app,
+        ownerOrigin: publicOrigin,
+        tailscale: { ...(options.run ? { run: options.run } : {}), ...(options.watchMs !== undefined ? { watchMs: options.watchMs } : {}) },
+        proof: options.proof || null,
+        facts: options.facts || null,
+        out,
+        // Started for one command (comments, watch, mcp): team mode never turns on, the setting stays (A-3).
+        headless: options.headless === true,
+        makeApp: ({ origin: teamOrigin, tailnet, teamGuard, eventBus, presenceHub, shared }) =>
+          createHostedApp({
+            ...common,
+            origin: teamOrigin,
+            // What the team listener refuses (team.js teamGuard), and the serve flags (--read-only, --no-chat) as on
+            // the owner's app (A-2).
+            teamGuard,
+            soloFlags: { readOnly: solo.readOnly === true, chat: solo.chat !== false },
+            // tailscale serve on this machine forwards to it; live HTML from its own path (as hosted --tailscale).
+            trustProxy: true,
+            usercontentOrigin: null,
+            signup: 'invite',
+            tailnet,
+            tailnetPasskeys: false,
+            secondary: true,
+            shared,
+            eventBus,
+            presenceHub,
+            sweepEveryMs: 0,
+          }),
+      })
+      app.locals.soloTeam = team
+      cleanup.push(() => team.close())
+      const saved = readTeamSetting(dir)
+      // An engine for one command: no tailscale call, no listener, the saved setting untouched (A-3).
+      const want = team.headless ? false : typeof options.want === 'boolean' ? options.want : saved.on
+      const httpsPort = options.httpsPort ?? saved.httpsPort
+      if (!team.headless) {
+        // A serve entry a crashed start left behind, pointing at a port nobody here holds, goes first (A-4).
+        const stale = await team.sweep()
+        if (stale) out(stale)
+        if (saved.problem) out(`Team mode: off (${saved.problem}).`)
+        if (options.want === false) await team.stop()
+      }
+      if (team.headless) {
+        // Nothing to say: this engine's output is not the owner's terminal.
+      } else if (want) {
+        try {
+          await team.start({ httpsPort })
+          for (const line of team.lines()) out(line)
+        } catch (error) {
+          // Asked for now (serve --team): the engine does not start without it. Saved from before: the owner keeps
+          // working on this machine, and is told why nobody else can reach the board.
+          if (options.want === true) throw error
+          out(`${error.message} The board is on this machine only until this is fixed (shapewall serve --team off stops trying).`)
+        }
+      } else out(team.lines()[0])
+    }
     if (shareServer) {
       const { shareOnly } = await import('./tailscale.js')
       const shareApp = createHostedApp({
@@ -331,22 +447,30 @@ export async function startHosted({
       dataDir: dir,
       hours: retentionHours,
       keepDefault: retentionKeep,
+      // The solo engine keeps each board's own keepVersions, and its first start prunes nothing (retention.js).
+      solo: Boolean(solo),
       log: (line) => out(line),
     })
     cleanup.push(() => stopRetention())
 
-    out(`Shapewall hosted is listening on ${host}:${localPort} for ${publicOrigin} (sign-up: ${signup})`)
-    out(
-      !mailer.configured
-        ? 'Invite emails: off (set RESEND_API_KEY and SHAPEWALL_EMAIL_FROM to send them)'
-        : signup === 'open'
-          ? 'Invite emails: off (not with --signup open)'
-          : 'Invite emails: on (Resend)',
-    )
-    if (!legal.terms || !legal.privacy)
-      out('Legal links: not set (SHAPEWALL_HOSTED_TERMS_URL, SHAPEWALL_HOSTED_PRIVACY_URL); set them before inviting people.')
-    const setup = app.locals.setupLink()
-    if (setup) {
+    // The solo engine invites nobody: its own lines say what matters (src/hosted/solo/serve.js).
+    if (solo) out(`Listening on ${host}:${localPort} for ${publicOrigin}`)
+    else {
+      out(`Shapewall hosted is listening on ${host}:${localPort} for ${publicOrigin} (sign-up: ${signup})`)
+      out(
+        !mailer.configured
+          ? 'Invite emails: off (set RESEND_API_KEY and SHAPEWALL_EMAIL_FROM to send them)'
+          : signup === 'open'
+            ? 'Invite emails: off (not with --signup open)'
+            : 'Invite emails: on (Resend)',
+      )
+      if (!legal.terms || !legal.privacy)
+        out('Legal links: not set (SHAPEWALL_HOSTED_TERMS_URL, SHAPEWALL_HOSTED_PRIVACY_URL); set them before inviting people.')
+    }
+    const setup = solo ? null : app.locals.setupLink()
+    if (solo) {
+      // No setup link on the owner's engine: the owner exists, and signs in from the terminal.
+    } else if (setup) {
       writeSetupLink(dir, setup)
       out(`No accounts yet. The one-time setup link is in ${path.join(dir, 'setup-link')} (0600); read it privately on this machine.`)
     } else if (userCount(db) > 0) {
@@ -356,22 +480,46 @@ export async function startHosted({
       removeSetupLink(dir)
     }
     let stopping = null
-    const stop = () => {
+    // stop(code): the exit code (0; a managed restart after an update passes
+    // its own, src/hosted/solo/serve.js). An update apply in flight
+    // (app.locals.appUpdate, the solo engine's self-update) is never cut short:
+    // a half-applied install is worse than a slow stop, so no new one starts,
+    // a check stops, and the force exit is armed only once the apply settled.
+    const stop = (code = 0, { exit: shouldExit = exitOnStop } = {}) => {
+      let exitCode = Number.isInteger(code) ? code : 0
       stopping ||= (async () => {
-        const force = setTimeout(() => exitOnStop && process.exit(0), 8000)
+        try {
+          await beforeStop?.()
+        } catch {
+          /* the stop goes on */
+        }
+        const update = app.locals.appUpdate
+        update?.stop?.()
+        if (update?.applying?.()) {
+          out('Waiting for the update in progress to finish before stopping.')
+          await update.settled?.()
+        }
+        // An apply finished that needs a restart, and the installer opted in to one (onRestart): exit so the
+        // service manager starts the new version, even when the stop came from a signal.
+        if (exitCode === 0 && update?.restartPending?.()) exitCode = UPDATE_RESTART_EXIT
+        const force = setTimeout(() => shouldExit && exit(exitCode), forceExitMs)
         force.unref()
         server.closeAllConnections?.()
         shareServer?.closeAllConnections?.()
         await stopAll()
-        process.off('SIGINT', stop)
-        process.off('SIGTERM', stop)
+        process.off('SIGINT', onSignal)
+        process.off('SIGTERM', onSignal)
         db.close()
-        if (exitOnStop) process.exit(0)
+        clearTimeout(force)
+        if (shouldExit) exit(exitCode)
       })()
       return stopping
     }
-    process.once('SIGINT', stop)
-    process.once('SIGTERM', stop)
+    const onSignal = () => stop(0)
+    if (handleSignals) {
+      process.once('SIGINT', onSignal)
+      process.once('SIGTERM', onSignal)
+    }
     return { server, shareServer, app, db, origin: publicOrigin, shareOrigin, stop, tailnet: gate, tailnetWatch }
   } catch (error) {
     await stopAll().catch(() => {})

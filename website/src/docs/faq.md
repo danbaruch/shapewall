@@ -28,10 +28,11 @@ No. Captures use Chromium, and thumbnails depend on a Chromium DevTools call. Us
 
 ## Where is my data?
 
-In `outputDir` (default `.shapewall/`): PNGs, HTML snapshots, `manifest.json`, `comments.json`, `variants.json`, `journeys.json`,
-earlier captures in `versions/`, other environments in `envs/`, cached diffs in `diffs/` and `agent/` (what `shapewall watch` ran).
-Board files use atomic writes. Optional [local accounts](/docs/local-accounts) also store account data in SQLite under
-`outputDir/.accounts`. A [self-hosted team server](/docs/hosted) keeps SQLite account/workspace data and uploaded files in its
+In `outputDir` (default `.shapewall/`), in your project. From 1.2 the board's solo engine keeps its data in `.shapewall/.engine/`:
+comments, replies, chat and your owner account in a SQLite file (`shapewall.db`), and the captures as files (PNGs, HTML snapshots,
+`manifest.json`, earlier captures, other environments, diffs, journeys and checks) under `files/`. The folder is private and
+ignored by git. An earlier 1.0/1.1 project's files (`comments.json` and the rest in `.shapewall/<board>/`) move there on the first 1.2 start,
+after a backup in `.shapewall/backup-1x-<time>/` ([upgrading to 1.2](/docs/upgrading)). A [self-hosted team server](/docs/hosted) keeps SQLite account/workspace data and uploaded files in its
 configured data directory; follow its operator backup procedure.
 
 ## Does Shapewall send anything anywhere?
@@ -49,22 +50,34 @@ website differs from the tool.
 
 Any agent that can run a shell command and read JSON, including Claude Code, Codex and goose. Agents that speak MCP can use
 `shapewall mcp` instead, and `shapewall watch` starts any command-line agent for each new comment. Shapewall includes no model of
-its own. Setups for each agent: [agent recipes](/docs/agent-recipes).
+its own. `shapewall init` adds a short section to your project's `AGENTS.md`, so an agent finds the board without a plugin, and
+`shapewall agent setup` registers the MCP server with Claude Code and Codex. There is also an experimental
+[plugin for Claude Code and Codex](/docs/plugins). Setups for each agent: [agent recipes](/docs/agent-recipes).
+
+## Does the agent answer every message in a shared chat?
+
+No. On a shared board, the board chat and each comment's thread work like a chat app: the agent starts only when someone
+@mentions it, presses **Send to agent** or **Fix with**. It then reads what people wrote since its last answer. The person who
+connected the agent can set one thread to answer every message. A private chat, and a local board only you use, answer every
+message. Text an agent wrote never starts an agent turn. See [when an agent answers](/docs/chat#when-an-agent-answers).
 
 ## Can my team use it together?
 
-Yes, on a server you run. The team server (beta), started with `shapewall hosted`, gives your team accounts (a passkey each, or on your tailnet your tailnet login), workspaces with
-roles, share links and shared boards. Teammates can also chat on the board with Claude Code, connected from the machine that
-has the code (`shapewall agent connect`): by default it reads the project and answers, and does not change files or run commands
-from the board. Other agents are not offered for chat in this release; they take comments through `shapewall watch --remote`. [The hosted guide](/docs/hosted) covers setup.
+Yes. Start alone with `shapewall serve`, then run `shapewall serve --team` to invite teammates over your tailnet to the same board
+(tailnet sign-in, roles, and nothing copied). For an always-on server on your tailnet or your own domain, run the team server (beta)
+with `shapewall hosted`, which adds passkey or tailnet accounts, workspaces with roles, share links and shared boards. Teammates can
+also chat on the board with Claude Code, connected from the machine that has the code (`shapewall agent connect`): by default it
+reads the project and answers, and does not change files or run commands from the board. Other agents are not offered for chat in
+this release; they take comments through `shapewall watch --remote`. [The hosted guide](/docs/hosted) covers setup.
 
 ## Can an agent change my code from a hosted board?
 
 Only when the machine that has the code says so. A connected agent reads and answers by default. Edits are switched on there,
 with `shapewall agent connect --approvals owner` (the person who connected it allows each edit) or `--approvals admins`. Then
 **Fix with** on a comment starts a fix, and each edit the agent asks for is shown on the board as a card with the path and the
-full diff, with Allow and Deny. The server cannot switch this on, and chat messages never edit. A connected Claude Code runs no
-commands from the board in this release. See [the hosted guide](/docs/hosted#edits-from-the-board-the-trust-decision).
+full diff, with Allow and Deny. The server cannot switch this on, and chat messages never edit. A connected Claude Code has no
+shell of its own; when enabled on its machine, it runs only the project's named commands or a sandboxed shell through Shapewall.
+See [what an agent can do](/docs/agent-capabilities) and [the hosted guide](/docs/hosted#edits-from-the-board-the-trust-decision).
 
 ## Where does a fix end up?
 
@@ -118,8 +131,10 @@ Node.js 22.19 or newer and Chromium, on Linux, macOS or Windows; Linux is the pr
 
 ## How is Shapewall licensed?
 
-The local tool is open source under Apache 2.0. The self-hosted team server is source-available under the Functional Source License
-and becomes Apache 2.0 two years after each release. See [licenses and self-hosting](/open-source).
+The core (the CLI, capture, the MCP server, the agent tools and the clients of the team server) is open source under Apache 2.0.
+The solo engine that `shapewall serve` runs and the self-hosted team server, both in `src/hosted`, are source-available under the
+Functional Source License: anyone may use, change and run them, at work too, but not offer competing hosting, and each release
+becomes Apache 2.0 two years after it ships. Not everything is Apache 2.0. See [licenses and self-hosting](/open-source).
 
 ## How do I capture many pages quickly?
 

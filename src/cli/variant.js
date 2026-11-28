@@ -1,11 +1,13 @@
 // `shapewall variant`: another version of a page, captured beside it.
 
 import { randomBytes } from 'node:crypto'
-import { ID_RE, boardViewports, getBoard, joinUrl, loadConfig } from '../config.js'
+import { ID_RE, boardViewports, getBoard, joinUrl } from '../config.js'
 import { captureVariant } from '../capture/capture.js'
 import { readVariants, removeVariant, saveVariant, variantsWithFiles } from '../store.js'
 import { suggestFlag } from './args.js'
-import { deprecated } from '../deprecation.js'
+import { removed } from '../deprecation.js'
+import { assertMigrationAllows } from '../engine-folder.js'
+import { projectConfig } from './board-home.js'
 
 function slugify(textValue) {
   return (
@@ -18,7 +20,8 @@ function slugify(textValue) {
 }
 
 export async function variant(positional, flags, out) {
-  const config = loadConfig(flags.config)
+  // Variants live in the board folder: the engine's once it holds the project (board-home.js).
+  const config = await projectConfig(flags)
   const board = getBoard(config, flags.board)
   const action = positional[0]
   if (action === 'list') {
@@ -34,15 +37,17 @@ export async function variant(positional, flags, out) {
       )
     return
   }
-  if (action === 'remove' || action === 'rm') {
-    if (action === 'rm') deprecated('variant rm', 'use variant remove')
+  if (action === 'rm') throw removed('variant rm', 'use variant remove')
+  if (action === 'remove') {
     const id = positional[1]
     if (!id) throw new Error('usage: shapewall variant remove ID')
+    assertMigrationAllows(config, { local: true, boardIds: [board.id] })
     if (!(await removeVariant(config, board.id, id))) throw new Error(`No variant "${id}"`)
     out(`Removed ${id}`)
     return
   }
   if (action === 'add') {
+    assertMigrationAllows(config, { local: true, boardIds: [board.id] })
     const pageId = positional[1]
     if (!pageId) throw new Error(`usage: shapewall variant add PAGE --url URL --title TEXT (PAGE is a page id on "${board.id}")`)
     const page = board.pages.find((item) => item.id === pageId)

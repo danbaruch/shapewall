@@ -18,7 +18,7 @@ export const FAQ = [
       },
   {
     q: 'Which coding agents does it work with?',
-    a: 'Any agent that can run a shell command and read JSON, including Claude Code, Codex and goose. Agents that speak MCP can use shapewall mcp, and shapewall watch starts a command-line agent for each new comment. Shapewall includes no model of its own: you bring the agent you already use.',
+    a: 'Any agent that can run a shell command and read JSON, including Claude Code, Codex and goose. Agents that speak MCP can use shapewall mcp, and shapewall watch starts a command-line agent for each new comment. Shapewall includes no model of its own: you bring the agent you already use. shapewall init tells the agent about the board in AGENTS.md, and shapewall agent setup registers the MCP server with Claude Code and Codex.',
   },
   {
     q: 'What does it need to run?',
@@ -42,10 +42,10 @@ export const FAQ = [
   },
   {
     q: 'Where does my data go?',
-    a: 'Nowhere, unless you connect something. Captures and comments are plain files in .shapewall/ in your project, with no account. No usage data is collected. Error reports are opt-in and off by default: you turn them on with the address of your own error tracker. An agent endpoint, notifications, GitHub connect or a team server you set up receive only what you send them.',
+    a: 'Nowhere, unless you connect something. Captures and comments stay in .shapewall/ in your project, with no account to make. No usage data is collected. Error reports are opt-in and off by default: you turn them on with the address of your own error tracker. An agent endpoint, notifications, GitHub connect or a team server you set up receive only what you send them.',
   },
   {
     q: 'Can my team use it together?',
-    a: 'Yes, on a server you host. The team server (beta), started with shapewall hosted, adds accounts (a passkey each, or on your tailnet just your tailnet login), workspaces with owner, admin, member and viewer roles, live presence, and read-only share links. Captures run on your machines and upload to your server.',
+    a: 'Yes. Start alone and run shapewall serve --team to invite teammates over your tailnet to the same board, with tailnet sign-in and nothing copied. For an always-on server, shapewall hosted (beta) adds passkey or tailnet accounts, workspaces with owner, admin, member and viewer roles, live presence, and read-only share links.',
   },
 ]

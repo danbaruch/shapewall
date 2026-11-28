@@ -11,17 +11,29 @@ import path from 'node:path'
 import express from 'express'
 import { boardRef, feedbackContext, feedbackItem, fileKind, replyOf } from '../feedback.js'
 import { listJourneys } from '../journeys.js'
-import { joinUrl } from '../config.js'
+import { boardViewports, joinUrl } from '../config.js'
 import { MENTION_HANDLE_RE } from '../mentions.js'
-import { captureFiles, listVersions, readManifest, resolveFile, variantsWithFiles } from '../store.js'
-import { agentPolicy, trustedMember } from './agent-policy.js'
+import {
+  captureFiles,
+  entryVersion,
+  listVersions,
+  readManifest,
+  resolveFile,
+  VERSION_FILE_RE,
+  variantsWithFiles,
+  versionTime,
+} from '../store.js'
+import { agentPolicy, dispatchHash as dispatchHashOf, trustedMember } from './agent-policy.js'
+import { sendImported, waitingImported } from './imported-ok.js'
+import { machineTokenId } from './solo/machine-tokens.js'
 import { COMMENT_ROUTING } from './agents.js'
 import { mountHostedApprovals } from './agent-approvals.js'
 import { mountAgentLink, requireNoRunningFix } from './agent-link.js'
 import { sendPng } from './board-context.js'
+import { publicView } from './guest-view.js'
 import { markupName } from '../comment-media.js'
 import { commentListsFile, createMarkupCache, readCommentFile, renderMarkupPng, sendImage } from './comment-files.js'
-import { REPLY_AUTHOR, cleanAuthor, rowToComment, validateOnlyFrom } from './comments.js'
+import { COMMENT_AUTHOR, REPLY_AUTHOR, cleanAuthor, rowToComment, validateOnlyFrom } from './comments.js'
 import { API_TOKEN_RE, sha256 } from './crypto.js'
 import { transaction } from './db.js'
 import { HttpError, fail } from './http.js'
@@ -31,6 +43,7 @@ import { createPushStore } from './push.js'
 import { LIMITS } from './ratelimit.js'
 import { findApiToken, tenant } from './tenancy.js'
 import { mountTokenEvents } from './token-events.js'
+import { boardLink, hostedBoardBase } from '../board-links.js'
 
 export function mountTokenApi({
   agentsFor,
@@ -62,6 +75,10 @@ export function mountTokenApi({
   hub = null,
   links = null,
   chat = null,
+  // The solo engine (src/hosted/solo): its tokens are its one owner's, on this machine.
+  solo = false,
+  // Live config sync shared from the owner's solo app to its team listener (F19).
+  syncBoards = null,
 }) {
   // ---- Token API ----
   const pushOptions = (t) => {
@@ -101,7 +118,7 @@ export function mountTokenApi({
       res.setHeader('Retry-After', String(hits.retryAfter))
       return fail(res, 429, 'rate_limited', 'Too many requests for this token.')
     }
-    req.token = { id: row.id, name: row.name, scopes }
+    req.token = { id: row.id, name: row.name, scopes, createdBy: row.created_by }
     req.tokenHash = sha256(token)
     req.authTokenHash = row.token_hash
     req.t = tenant(db, row.workspace_id)
@@ -130,9 +147,16 @@ export function mountTokenApi({
     req.token.scopes.includes(name) ? next() : fail(res, 403, 'missing_scope', `This token does not have the "${name}" scope.`)
   const v1Board = (fn) =>
     handle(async (req, res) => {
+      syncBoards?.(req.project?.id)
       req.ctx = boardContext(req.t, req.project, req.params.bid)
       await fn(req, res, req.ctx)
     })
+  const soloOnly = (req, res, next) => (solo ? next() : fail(res, 404, 'not_found', 'Not on this server.'))
+  // The solo engine only, and only this machine's command-line token (cli.token): never an agent's
+  // (watch.token, agent.token, a connected agent) or a console token, and never on the team listener.
+  const isOwnerCli = (req) => Boolean(solo && req.token.id === machineTokenId(dataDir, 'cli') && !req.token.scopes.includes('claim'))
+  const cliOnly = (req, res, next) =>
+    isOwnerCli(req) ? next() : fail(res, 403, 'owner_command_line', "Only the owner's own command line on this machine may use this route.")
   // An imported comment's image comes in its own request: 5 MB as base64
   // and its envelope. Batches of comments keep 2 MB.
   v1.use('/boards/:bid/import/images', express.json({ limit: '7mb' }))
@@ -221,8 +245,26 @@ export function mountTokenApi({
 
   // Feedback items with download URLs instead of server paths.
   function remoteItem(req, ctx, context, comment) {
+    // The 1.x `byOwner` on the solo engine: a person's comment by its one owner (who made every token there).
+    const byOwner = solo
+      ? {
+          byOwner:
+            !comment.authorAgent &&
+            !comment.authorGuest &&
+            // B-20: a 1.x comment is not the owner's text until the owner sent it (1.x never recorded who wrote it).
+            !comment.waitsForOk &&
+            Boolean(req.token.createdBy) &&
+            comment[COMMENT_AUTHOR]?.user === req.token.createdBy,
+        }
+      : {}
     const item = {
-      ...feedbackItem(context, { ...comment, replies: tokenReplies(req, ctx, comment.replies, comment.id) }),
+      ...feedbackItem(context, {
+        ...comment,
+        ...byOwner,
+        // B-20: strip attested authorHandle while an imported comment waits for the owner's OK.
+        ...(comment.waitsForOk ? { authorHandle: null } : {}),
+        replies: tokenReplies(req, ctx, comment.replies, comment.id),
+      }),
       dispatchable: Boolean(comment.dispatchable),
       needsRunApproval: Boolean(comment.needsRunApproval),
       // The agent it was sent to, for a token that may take work: its own
@@ -284,8 +326,13 @@ export function mountTokenApi({
   const MARKUP_FILE_RE = /^markup-([1-9][0-9]{0,15})(?:-r([1-9][0-9]{0,5}))?\.png$/
   // Guest comments (from share links) are untrusted: a token sees them only
   // when it asks (`guests=1`), so an agent never picks one up by default.
-  function remoteReport(req, ctx, { status = 'open', pageId = null, mention = null, guests = false } = {}) {
+  // `environment`: only comments on that environment of the board (a comment
+  // whose environment the board no longer has is on its first one, as the
+  // board draws it, client/src/board/commentSide.js).
+  function remoteReport(req, ctx, { status = 'open', pageId = null, mention = null, guests = false, environment = null } = {}) {
     const context = contextFor(ctx)
+    const envIds = ctx.board.environments.map((env) => env.id)
+    const onEnvironment = (comment) => (envIds.includes(comment.environment) ? comment.environment : envIds[0]) === environment
     const claim = req.token.scopes.includes('claim')
     let guestsHidden = 0
     // A claim token reads only the comments its agent may take: the rest are
@@ -299,6 +346,7 @@ export function mountTokenApi({
       .list({ status: status === 'all' ? null : status, mention })
       .map((comment) => dispatchView(req.t, req.project.id, ctx.board.id, comment))
       .filter((comment) => !pageId || comment.pageId === pageId || context.variants.get(comment.pageId)?.pageId === pageId)
+      .filter((comment) => !environment || (!String(comment.pageId).startsWith('variant:') && onEnvironment(comment)))
       .filter((comment) => {
         if (!claim || (comment.dispatchable && mine(req, comment[COMMENT_ROUTING]))) return true
         routedElsewhere += 1
@@ -317,9 +365,10 @@ export function mountTokenApi({
         title: ctx.board.title,
         baseUrl: ctx.board.baseUrl,
         project: req.project.id,
-        url: `${publicOrigin}/w/${req.t.workspaceId}/p/${req.project.id}/`,
+        url: hostedBoardBase(publicOrigin, req.t.workspaceId, req.project.id),
       },
       status,
+      ...(environment ? { environment } : {}),
       guestsHidden,
       routedElsewhere,
       count: comments.length,
@@ -327,8 +376,15 @@ export function mountTokenApi({
     }
   }
   // A token writes as itself: its name (set by an admin) with an agent flag.
-  // Any `author` in the request is ignored, so a token cannot pose as a person.
-  const tokenAuthor = (req) => ({ name: cleanAuthor(req.token.name, 'agent'), agent: true })
+  // On a team server any `author` in the request is ignored, so a token cannot
+  // pose as a person. On the solo engine every token is its one owner's, and
+  // `author` is the label of the agent's text, as the 1.x local MCP tools and
+  // `comments reply --author` wrote it (2.0.0, plan R5): still marked as an
+  // agent's, never as the owner's, and never vouched for.
+  const tokenAuthor = (req) => {
+    const label = solo && typeof req.body?.author === 'string' && req.body.author.trim() ? req.body.author : req.token.name
+    return { name: cleanAuthor(label, cleanAuthor(req.token.name, 'agent')), agent: true }
+  }
 
   mountTokenEvents(v1, { db, iso, events, streams, scope, agentsFor })
   if (chatFor && hub && links && chat)
@@ -366,13 +422,28 @@ export function mountTokenApi({
           id: req.project.id,
           name: req.project.name,
           slug: req.project.slug,
-          url: `${publicOrigin}/w/${req.t.workspaceId}/p/${req.project.id}/`,
+          url: hostedBoardBase(publicOrigin, req.t.workspaceId, req.project.id),
         },
-        token: { name: req.token.name, scopes: req.token.scopes },
+        // The account that made the token: the person its agent works for
+        // ("me" in the MCP list_comments filter). Handle and name only, and
+        // only to a token that may read the board (where comments show them).
+        token: {
+          name: req.token.name,
+          scopes: req.token.scopes,
+          ...(req.token.scopes.includes('read') ? { createdBy: tokenMaker(req) } : {}),
+        },
         boards: boards.map((row) => ({ id: row.board_id, pushedAt: row.pushed_at })),
+        // The agent this token is, if it is one: its name and state (online
+        // while its link is open), for `shapewall agent status`.
+        ...(req.agent ? { agent: { id: req.agent.id, name: req.agent.name, state: agentsFor(req.t).stateOf(req.agent).state } } : {}),
       })
     }),
   )
+
+  const tokenMaker = (req) => {
+    const user = req.token.createdBy ? q.get('SELECT handle, display_name FROM users WHERE id = :id', { id: req.token.createdBy }) : null
+    return user ? { handle: user.handle, name: user.display_name } : null
+  }
 
   const pushJson = express.json({ limit: '4mb' })
   // Files a token is uploading right now: the CLI sends one at a time, so a
@@ -438,11 +509,20 @@ export function mountTokenApi({
         manifest: req.body?.manifest,
         variants: req.body?.variants,
         checks: req.body?.checks,
+        environments: req.body?.environments,
         now: now(),
         credential: { id: req.token.id, hash: req.authTokenHash, now },
       })
-      auditOf(req, 'push_committed', `${req.project.id}/${result.board}`, { files: result.files })
-      res.json({ ...result, url: `${publicOrigin}/w/${req.t.workspaceId}/p/${req.project.id}/?board=${result.board}` })
+      // A page push says so, with how many pages and viewports it replaced.
+      const detail =
+        result.mode === 'pages'
+          ? { files: result.files, mode: 'pages', pages: result.pages, viewports: result.viewports }
+          : { files: result.files }
+      auditOf(req, 'push_committed', `${req.project.id}/${result.board}`, detail)
+      res.json({
+        ...result,
+        url: boardLink({ base: hostedBoardBase(publicOrigin, req.t.workspaceId, req.project.id), board: result.board }),
+      })
     }),
   )
 
@@ -465,10 +545,101 @@ export function mountTokenApi({
           url: joinUrl(ctx.board.publicUrl || ctx.board.baseUrl, page.path),
           viewports: page.viewports,
           captured: Object.keys(files[page.id] || {}),
+          // When each viewport's current capture was taken (page pushes
+          // update pages one by one, so the board's capturedAt is only the newest).
+          capturedAt: Object.fromEntries(
+            Object.keys(files[page.id] || {}).map((viewport) => [
+              viewport,
+              versionTime(entryVersion(manifest?.pages?.[page.id]?.[viewport], manifest)),
+            ]),
+          ),
         })),
         journeys: listJourneys(ctx.config, ctx.board),
         variants: variantsWithFiles(ctx.config, ctx.board).map(({ files: _files, ...variant }) => variant),
         versions: Object.keys(listVersions(ctx.config, ctx.board.id)).length,
+      })
+    }),
+  )
+  // The earlier capture versions of a page a claim token may read: the ones
+  // the comments dispatched to it were made (or drawn) on. Its agent has no
+  // business in the rest of the history. null: any other token, no limit.
+  const claimVersions = (req, ctx, pageId) => {
+    if (!req.token.scopes.includes('claim')) return null
+    const out = new Set()
+    for (const row of ctx.comments.list({ status: null })) {
+      if (row.pageId !== pageId) continue
+      const comment = dispatchView(req.t, req.project.id, ctx.board.id, row)
+      if (!comment.dispatchable || !mine(req, comment[COMMENT_ROUTING])) continue
+      if (comment.captureVersion) out.add(comment.captureVersion)
+      if (comment.drawing?.captureVersion) out.add(comment.drawing.captureVersion)
+    }
+    return out
+  }
+  // The page and viewport of a current capture's file name, if it is one.
+  const captureOf = (board, name) => {
+    for (const page of board.pages)
+      for (const viewport of page.viewports)
+        if (name === `${page.id}.${viewport}.png` || name === `${page.id}.${viewport}.html`) return { page: page.id, viewport }
+    return null
+  }
+
+  // A page's capture history, newest first: the current capture of each
+  // viewport and the earlier versions the board keeps, with token API URLs
+  // of their files (GET /files/captures|versions/<name>, same guards). The
+  // current capture's URLs carry ?version=<its version>: fetched after a
+  // push replaced it, they answer 409 instead of another capture. At most
+  // VERSIONS_MAX; ?viewport= narrows it to one viewport. Any read token sees
+  // the whole history, except a claim token (one agent's dispatched work):
+  // it sees the current captures and the versions its comments were made on.
+  const VERSIONS_MAX = 50
+  v1.get(
+    '/boards/:bid/pages/:pid/versions',
+    scope('read'),
+    v1Board((req, res, ctx) => {
+      const page = ctx.board.pages.find((item) => item.id === req.params.pid)
+      if (!page) return fail(res, 404, 'unknown_page', 'That page is not on this board.')
+      const asked = typeof req.query.viewport === 'string' ? req.query.viewport : null
+      if (asked && !page.viewports.includes(asked)) return fail(res, 404, 'unknown_viewport', 'That page has no such viewport.')
+      const files = captureFiles(ctx.config, ctx.board)[page.id] || {}
+      const manifest = readManifest(ctx.config, ctx.board.id)
+      const kept = listVersions(ctx.config, ctx.board.id)[page.id] || {}
+      const fileUrl = (kind, name, version = null) =>
+        `${publicOrigin}/api/v1/boards/${encodeURIComponent(ctx.board.id)}/files/${kind}/${encodeURIComponent(name)}${version ? `?version=${encodeURIComponent(version)}` : ''}`
+      const allowed = claimVersions(req, ctx, page.id)
+      const rows = []
+      for (const viewport of asked ? [asked] : page.viewports) {
+        const current = files[viewport] ? entryVersion(manifest?.pages?.[page.id]?.[viewport], manifest) : null
+        if (current) {
+          const html = resolveFile(ctx.config, ctx.board.id, 'captures', `${page.id}.${viewport}.html`)
+          rows.push({
+            version: current,
+            viewport,
+            current: true,
+            capturedAt: versionTime(current),
+            files: {
+              png: fileUrl('captures', `${page.id}.${viewport}.png`, current),
+              html: html ? fileUrl('captures', `${page.id}.${viewport}.html`, current) : null,
+            },
+          })
+        }
+        for (const item of kept[viewport] || []) {
+          if (item.version === current || (allowed && !allowed.has(item.version))) continue
+          rows.push({
+            version: item.version,
+            viewport,
+            current: false,
+            capturedAt: versionTime(item.version),
+            files: { png: fileUrl('versions', item.file), html: item.live ? fileUrl('versions', item.live) : null },
+          })
+        }
+      }
+      rows.sort((a, b) => (a.version < b.version ? 1 : a.version > b.version ? -1 : a.current === b.current ? 0 : a.current ? -1 : 1))
+      res.json({
+        board: boardRef(ctx.board),
+        page: page.id,
+        viewports: asked ? [asked] : page.viewports,
+        versions: rows.slice(0, VERSIONS_MAX),
+        more: Math.max(0, rows.length - VERSIONS_MAX),
       })
     }),
   )
@@ -484,7 +655,16 @@ export function mountTokenApi({
       const pageId =
         typeof req.query.page === 'string' && ctx.board.pages.some((page) => page.id === req.query.page) ? req.query.page : null
       if (req.query.page && !pageId) return fail(res, 404, 'unknown_page', 'That page is not on this board.')
-      res.json(remoteReport(req, ctx, { status, pageId, mention, guests: req.query.guests === '1' }))
+      // ?environment=<id>: one of the board's (a team board has one, `default`).
+      const environment = typeof req.query.environment === 'string' && req.query.environment ? req.query.environment : null
+      if (environment && !ctx.board.environments.some((env) => env.id === environment))
+        return fail(
+          res,
+          404,
+          'unknown_environment',
+          `No environment "${environment.slice(0, 64)}" on this board (have: ${ctx.board.environments.map((env) => env.id).join(', ')}).`,
+        )
+      res.json(remoteReport(req, ctx, { status, pageId, mention, guests: req.query.guests === '1', environment }))
     }),
   )
   v1.get(
@@ -498,12 +678,61 @@ export function mountTokenApi({
       })
     }),
   )
+  // The solo engine only. Every comment of the board as a public viewer of it sees them (guests
+  // shown as "Guest", no share or account ids), in the board's own comment
+  // shape: what `shapewall export` writes into a static board (2.0.0, R5c:
+  // export of a project the solo engine holds). Images by name, read through
+  // /comment-files/<name>?guests=1.
+  v1.get(
+    '/boards/:bid/export/comments',
+    soloOnly,
+    cliOnly,
+    scope('read'),
+    v1Board((req, res, ctx) => {
+      // Share link guests' text (untrusted, from outside) only with ?guests=1, as on /comments.
+      const guests = req.query.guests === '1'
+      const comments = ctx.comments
+        .list({})
+        .filter((comment) => guests || !comment.authorGuest)
+        .map((comment) => publicView(guests ? comment : { ...comment, replies: comment.replies.filter((reply) => !reply.guest) }))
+      res.json({ board: boardRef(ctx.board), comments })
+    }),
+  )
+  // Another environment's capture (a comment left there in compare mode):
+  // the URL feedback.js fileKind gives it, `files/envs/<id>/<file>`. The
+  // screenshot and element map, never its live HTML (local parity: compare
+  // shows screenshots).
+  v1.get(
+    '/boards/:bid/files/envs/:env/:file',
+    scope('read'),
+    v1Board((req, res, ctx) => {
+      const name = req.params.file
+      if (!name.endsWith('.png') && !name.endsWith('.elements.json')) return fail(res, 404, 'not_found', 'No such file.')
+      const file = resolveFile(ctx.config, ctx.board.id, `env:${req.params.env}`, name)
+      if (!file) return fail(res, 404, 'not_found', 'No such file.')
+      if (name.endsWith('.png')) return sendPng(res, file, false)
+      res.type('json').sendFile(file, { dotfiles: 'allow' })
+    }),
+  )
   v1.get(
     '/boards/:bid/files/:kind/:file',
     scope('read'),
     v1Board((req, res, ctx) => {
       const { kind, file: name } = req.params
       if (!['captures', 'variants', 'versions'].includes(kind)) return fail(res, 404, 'not_found', 'No such file.')
+      // A claim token reads only the earlier versions its comments were made on.
+      if (kind === 'versions' && req.token.scopes.includes('claim')) {
+        const match = VERSION_FILE_RE.exec(name)
+        if (!match || !claimVersions(req, ctx, match[1]).has(match[3])) return fail(res, 404, 'not_found', 'No such file.')
+      }
+      // ?version=: the current capture only while it is still that version
+      // (the history route's URLs), so a push in between is never mislabeled.
+      if (typeof req.query.version === 'string') {
+        const at = kind === 'captures' ? captureOf(ctx.board, name) : null
+        const manifest = at ? readManifest(ctx.config, ctx.board.id) : null
+        if (!at || entryVersion(manifest?.pages?.[at.page]?.[at.viewport], manifest) !== req.query.version)
+          return fail(res, 409, 'capture_moved', 'That capture is no longer the current one. List the versions again.')
+      }
       const file = resolveFile(ctx.config, ctx.board.id, kind, name)
       if (!file) return fail(res, 404, 'not_found', 'No such file.')
       if (name.endsWith('.png')) return sendPng(res, file, false)
@@ -577,6 +806,53 @@ export function mountTokenApi({
       res.status(201).json({ board: boardRef(ctx.board), comment: item, reply: replyOf(item, reply.id) })
     }),
   )
+  // A new comment from a token (the add_comment MCP tool): the same scope as
+  // a reply, since both put the token's text on the board, signed with the
+  // token's name and marked as an agent. Only text and a pin: no images, no
+  // drawing, no author name. It is never vouched for or sent to an agent
+  // (agent-policy.js refuses any comment a token wrote), so an agent cannot
+  // hand work to another agent this way; only a trusted person can.
+  v1.post(
+    '/boards/:bid/comments',
+    scope('reply'),
+    (req, res, next) => {
+      const result = rateLimiter.hit('tokenComment', req.token.id, LIMITS.tokenComment)
+      if (result.ok) return next()
+      res.setHeader('Retry-After', String(result.retryAfter))
+      fail(res, 429, 'rate_limited', 'That is a lot of new comments from this token. Wait a while and try again.')
+    },
+    v1Json,
+    v1Board((req, res, ctx) => {
+      const input = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
+      const pageId = typeof input.page === 'string' ? input.page.trim() : ''
+      const page = ctx.board.pages.find((item) => item.id === pageId)
+      const comment = transaction(db, () =>
+        ctx.comments.create(
+          ctx.config,
+          ctx.board,
+          {
+            pageId,
+            // Default: the page's first viewport, and the pin near the
+            // top-left corner (where `comments add` puts it).
+            viewport:
+              input.viewport !== undefined
+                ? input.viewport
+                : page
+                  ? page.viewports[0]
+                  : Object.keys(boardViewports(ctx.config, ctx.board))[0],
+            x: input.x === undefined ? 2 : input.x,
+            y: input.y === undefined ? 2 : input.y,
+            body: input.body,
+            anchor: input.anchor ?? null,
+          },
+          { ...tokenAuthor(req), tokenId: req.token.id },
+          now(),
+        ),
+      )
+      auditOf(req, 'token_commented', `${ctx.board.id}#${comment.id}`, { project: req.project.id })
+      res.status(201).json({ board: boardRef(ctx.board), comment: v1Item(req, ctx, comment) })
+    }),
+  )
   function requireClaimOwner(req, boardId, number) {
     const claim = req.t.get(
       'SELECT token_id FROM agent_claims WHERE workspace_id = :ws AND project_id = :project AND board_id = :board AND comment_number = :number AND ended_at IS NULL ORDER BY created_at DESC, rowid DESC LIMIT 1',
@@ -627,11 +903,13 @@ export function mountTokenApi({
         // the token whose claim was ended is late.
         if (!['queued', 'working'].includes(row.agent_status) && !(taking && onlyFrom))
           requireClaimNotEnded(req, ctx.board.id, row, { taking })
-        if (taking && !req.token.scopes.includes('claim')) throw new HttpError(403, 'missing_scope', 'Taking work needs the claim scope.')
+        const ownerCli = isOwnerCli(req)
+        if (taking && !ownerCli && !req.token.scopes.includes('claim'))
+          throw new HttpError(403, 'missing_scope', 'Taking work needs the claim scope.')
         // Only open comments are claimed (and counted against the budget).
         if (taking && row.status !== 'open') throw new HttpError(409, 'not_open', 'Only an open comment can be taken.')
         const agents = agentsFor(req.t)
-        if (taking && row.status === 'open' && (!onlyFrom || onlyFrom.includes(row.agent_status || null))) {
+        if (taking && !ownerCli && row.status === 'open' && (!onlyFrom || onlyFrom.includes(row.agent_status || null))) {
           // Checked again on the row this transaction reads: a comment sent
           // to another agent, or by someone outside this agent's audience,
           // is never taken.
@@ -701,6 +979,106 @@ export function mountTokenApi({
       // only the resolve: whoever put the work back was nowhere in it.
       auditOf(req, 'comment_reopened', `${ctx.board.id}#${comment.id}`, { project: req.project.id })
       res.json({ board: boardRef(ctx.board), comment: v1Item(req, ctx, comment) })
+    }),
+  )
+  // GitHub links (2.0.0, plan R5d; migration 25): what `shapewall github`
+  // records on the solo engine after it asked GitHub itself, with the
+  // owner's GitHub token, which never comes here. The solo engine only: a
+  // team server keeps no GitHub links. The issue made from a comment is a
+  // note on it (reply scope); a pull request link resolves the comment when
+  // it has merged, so it needs the resolve scope, and that merge ends any
+  // agent's claim on the comment as a resolve does.
+  v1.post(
+    '/boards/:bid/comments/:cid/github/issue',
+    soloOnly,
+    scope('reply'),
+    v1Json,
+    v1Comment((req, res, ctx) => {
+      const comment = transaction(db, () => ctx.comments.setGithubIssue(req.params.cid, req.body?.issue, now()))
+      res.json({ board: boardRef(ctx.board), comment: v1Item(req, ctx, comment) })
+    }),
+  )
+  v1.post(
+    '/boards/:bid/comments/:cid/github/pulls',
+    soloOnly,
+    scope('resolve'),
+    v1Json,
+    v1Comment((req, res, ctx) => {
+      const via = typeof req.body?.via === 'string' ? req.body.via : 'manual'
+      const result = transaction(db, () => {
+        // A merge that resolves the comment is a resolve (2.0 re-check R1-3): the same claim and running-fix checks.
+        const outcome = ctx.comments.recordGithubPull(
+          req.params.cid,
+          req.body?.pull,
+          {
+            via,
+            tokenId: req.token.id,
+            beforeResolve: (row) => {
+              requireNoRunningFix(hub, req.t.workspaceId, req.project.id, ctx.board.id, row.number)
+              requireClaimOwner(req, ctx.board.id, row.number)
+              if (!['queued', 'working'].includes(row.agent_status)) requireClaimNotEnded(req, ctx.board.id, row)
+            },
+          },
+          now(),
+        )
+        if (outcome.merged) agentsFor(req.t).closeCommentClaims(req.project.id, ctx.board.id, outcome.comment.id)
+        return outcome
+      })
+      if (result.merged)
+        auditOf(req, 'comment_resolved', `${ctx.board.id}#${result.comment.id}`, { project: req.project.id, via: 'github' })
+      res.json({ board: boardRef(ctx.board), comment: v1Item(req, ctx, result.comment), changed: result.changed, merged: result.merged })
+    }),
+  )
+  // B-20: the 1.x comments that wait for the owner's OK, and the one-step
+  // send of `shapewall comments approve --imported`. The solo engine only, and
+  // only this machine's command-line token (cli.token): never an agent's
+  // (watch.token, agent.token, a connected agent), which must not vouch for
+  // text, and never the team listener (team.js keeps machine tokens off it).
+  // Each comment is sent with the dispatch hash of the text the command
+  // showed the owner; one edited since is left waiting.
+  v1.get(
+    '/boards/:bid/waiting-ok',
+    soloOnly,
+    cliOnly,
+    v1Board((req, res, ctx) => {
+      const rows = waitingImported(req.t, req.project.id, ctx.board.id)
+      res.json({
+        board: boardRef(ctx.board),
+        comments: rows.map((row) => {
+          const comment = rowToComment(row)
+          return {
+            id: comment.id,
+            author: comment.author || null,
+            body: comment.body,
+            pageId: comment.pageId,
+            createdAt: comment.createdAt,
+            dispatchHash: dispatchHashOf(row),
+          }
+        }),
+      })
+    }),
+  )
+  v1.post(
+    '/boards/:bid/waiting-ok/send',
+    soloOnly,
+    cliOnly,
+    v1Json,
+    v1Board((req, res, ctx) => {
+      const result = transaction(db, () =>
+        sendImported({
+          t: req.t,
+          policy: policyFor(req.t),
+          agents: agentsFor(req.t),
+          project: req.project.id,
+          board: ctx.board.id,
+          user: req.token.createdBy,
+          role: 'owner',
+          items: req.body?.comments,
+        }),
+      )
+      for (const number of result.sent)
+        auditOf(req, 'comment_vouched', `${ctx.board.id}#${number}`, { project: req.project.id, approve: true, via: 'imported' })
+      res.json({ board: boardRef(ctx.board), ...result })
     }),
   )
   v1.use(v1Json)

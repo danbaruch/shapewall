@@ -38,15 +38,26 @@ hosted boards and static exports always use an opaque frame. Hosted live HTML ca
 
 ## The board server
 
-`shapewall serve` has no login, so it protects itself in other ways:
+From 2.0, `shapewall serve` runs the [solo engine](/docs/hosted#the-solo-engine) on `127.0.0.1` for one owner, with no passkey to set up:
 
-- **Loopback only by default.** It binds to 127.0.0.1. Binding elsewhere without a proxy prints a warning.
-- **Host check.** Requests whose `Host` header is not `127.0.0.1`, `localhost` or `[::1]` (or an `--allowed-host` you named) get a 421.
-  This stops DNS rebinding, where a web page points its own domain at your machine to reach local servers.
-- **JSON-only writes.** `POST` and `PATCH` must be `Content-Type: application/json`, which a cross-site form or a no-cors request cannot
-  send. `DELETE` needs a CORS preflight that Shapewall never grants.
+- **Per-project host isolation.** The engine listens on `127.0.0.1` at a random `http://<project>-<random>.shapewall.localhost:<port>`
+  name (live HTML on `uc.<that name>`), so cookies stay isolated per project and web pages cannot guess the host. Requests on any
+  other `Host` (including plain `127.0.0.1`) never get a session cookie, stopping DNS rebinding.
+- **One-owner terminal sign-in.** `serve --open` writes a private (`0600`) one-time sign-in file in `.shapewall/.engine/` that posts a
+  one-time code to the engine, so the code never appears on a command line. The session cookie is `SameSite=Strict`, and every
+  request must arrive directly on loopback with no proxy headers.
+- **OS user check on Linux.** On Linux, the engine checks the peer uid of the connecting loopback socket and refuses connections from
+  other OS users on the same machine, for browser sign-in and machine tokens alike.
+- **Team mode stays separate.** Turning on `shapewall serve --team` ([team mode](/docs/hosted#inviting-people-team-mode)) adds a
+  second listener reached through `tailscale serve` with tailnet sign-in only; owner-only controls and machine tokens stay on your
+  loopback listener.
 - **Narrow inputs.** Stored selectors must match a small grammar (ids, test ids, ARIA labels, nth-of-type steps), so a comment can never
   hold an arbitrary CSS expression. Files are served only by allowlisted names.
+
+The deprecated 1.x board server (`shapewall serve --engine legacy`, removed in 2.0) has no login by default and relies on binding to
+`127.0.0.1`, a `Host` header check (`127.0.0.1`, `localhost`, `[::1]` or `--allowed-host`, else 421), JSON-only writes (`POST` and
+`PATCH` require `Content-Type: application/json`, and `DELETE` requires a CORS preflight Shapewall never grants), and the same narrow
+input rules.
 
 ## Agents
 
@@ -172,12 +183,17 @@ What these protections do not cover:
   can only narrow it. A fix is then made on a new branch in a folder of its own, never in the checkout. Each edit is checked on
   the machine, shown on the board as a card with the full diff, and allowed by a person who may answer that agent (a workspace can ask for
   their passkey again first). The machine
-  checks every answer again, and keeps the commit only if it is exactly what was allowed. Commands are not offered for Claude
-  Code in this release: its fix session has no shell tool. The limit: Shapewall does not sandbox the agent's own tools, and with
-  approvals on, a compromised server can forge an "allow" for an edit the agent really asked. The worst case is then edits to
-  project files, on a branch, in a throwaway folder, pushed as a pull request. Not commands, and not the checkout. Give the agent a
-  restricted profile, prefer `--approvals owner`, check the pull request like any other, and do not add `--allow-path` for CI
-  files. See [agent hardening](/docs/agent-hardening#edits-from-a-hosted-board).
+  checks every answer again, and keeps the commit only if it is exactly what was allowed. The agent's own shell stays off:
+  commands run through Shapewall's own tools, the project's named commands (and, on its owner's own turns, a shell), inside an OS
+  sandbox on Linux and macOS that writes only in the fix copy, cannot read the home folder or the shared temp folders, reaches the
+  package registries only and runs under process, memory and file-size limits. An answer on a turn from outside the people you
+  trust, or on a machine without the sandbox, covers that one run only. With `--approvals owner` an "allow" counts only from the
+  account this machine pinned as its owner. The limit: Shapewall does not sandbox the agent program itself, and with approvals on, a compromised server can forge an "allow"
+  for something the agent really asked. The worst case is then edits to project files on a branch, and the project's named
+  commands run with the agent's changes: in the sandbox where there is one, as you where there is not (Windows, or Linux without
+  bubblewrap). Not the checkout. Give the agent a restricted profile, prefer `--approvals owner`, install bubblewrap on Linux,
+  check the pull request like any other, and do not add `--allow-path` for CI files. See
+  [agent hardening](/docs/agent-hardening#commands-through-shapewall).
 - **Dictation is the browser's.** The microphone in a comment field uses the browser's speech recognition, which in Chrome sends the
   audio to Google's speech service. Shapewall never sees the audio. Only the board page itself may use the microphone
   (`Permissions-Policy: microphone=(self)`); every other response, live HTML snapshots included, sends `microphone=()`, and
@@ -190,9 +206,10 @@ What these protections do not cover:
 - **Starter agent approvals cover manifests and configs.** Changing test files or installed dependencies changes what the tests run
   without a new approval. An allowed host behind a shared CDN may accept domain fronting, and hosts added with `--allow-host` or
   `--registry` may resolve to private addresses. The image base is pinned by tag, not digest.
-- **`shapewall mcp` trusts the agent that calls it.** A local MCP agent can sign replies with any author name, and @mentions in its
-  replies wake other agents. In `mcp --remote`, the agent, not the operator, chooses whether to include guest comments.
-  `list_comments` returns every matching comment with no paging, and a full-size image is the whole capture. The `files` paths in
+- **`shapewall mcp` trusts the agent that calls it.** Replies and comments sent through MCP or an agent token are marked with
+  `authorAgent` and never wake other agents (breaking agent-to-agent loops), though a local MCP agent can still choose its display
+  label. In `mcp --remote`, the agent, not the operator, chooses whether to include guest comments.
+  `list_comments` returns up to 200 comments per call (50 by default), and a full-size image is the whole capture. The `files` paths in
   results are absolute local paths the agent reads with its own file access.
 - **GitHub issues copy the comment.** With GitHub connect on, creating an issue copies the comment text and the screenshot link into
   that repository, which may be public.

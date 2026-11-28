@@ -27,8 +27,13 @@ project folder:
 npx shapewall doctor --install-browser                # downloads Chromium, checks that it starts
 npx shapewall init --base-url http://localhost:3000   # finds your screens, writes shapewall.config.json
 npx shapewall capture                                 # every screen, desktop and phone
-npx shapewall serve --open                            # the wall, on http://127.0.0.1:4600/
+npx shapewall serve --open                            # the wall, on this machine (port 4600)
 ```
+
+Start alone, invite when ready: `serve` runs the board for you on this machine, with no account to make, and
+`npx shapewall serve --team` puts the same board on your tailnet for the people you invite, with nothing copied
+([where to run](docs/where-to-run.md)). Coming from 1.x? The first `serve` of 2.0 moves the project's board into the new
+engine, with a backup and a rollback: read [upgrading from 1.x](docs/upgrading.md) first.
 
 Answer `y` when npx asks to download the package, and use your app's address instead of `http://localhost:3000`. `init` reads
 `sitemap.xml` if there is one, else follows the links from the home page. To pin the version for the project, run
@@ -53,14 +58,29 @@ system libraries: see [Linux system libraries](docs/deployment.md#linux-system-l
    the screen before and after, next to the pin; you resolve it or send it back.
 
 To close the loop without typing commands, `shapewall watch --exec "<agent command>"` hands each new comment to your agent once, and
-`shapewall mcp` is an MCP server with the same tools. The board also has a chat panel: connect an agent CLI and press **Fix with
-agent** on a comment.
+`shapewall mcp` is an MCP server with the same tools, plus links to the board and a before and after the agent can check itself. The
+board also has a chat panel: connect an agent CLI and press **Fix with agent** on a comment. In a shared thread the agent answers
+when someone @mentions it or presses **Send to agent** ([when an agent answers](docs/agents.md#when-an-agent-answers)).
 
-**Works with** Claude Code, Codex, goose, Gemini CLI and any agent that can run a shell command and read JSON, or speak MCP:
+**Works with** Claude Code, Codex, goose, Gemini CLI and any agent that can run a shell command and read JSON, or speak MCP.
+`shapewall init` adds a short Shapewall section to the project's `AGENTS.md`, so an agent opened there finds the board on its own
+([how](docs/agent-workflow.md#your-agent-finds-the-board)). To give Claude Code and Codex the board's tools:
 
 ```sh
-claude mcp add shapewall -- npx shapewall mcp
+npx shapewall agent setup    # registers the MCP server with Claude Code and Codex; shows the change and asks first
 ```
+
+Or install the [Claude Code and Codex plugin](docs/plugins.md) (experimental: the same MCP server plus skills, from the
+repository marketplace).
+
+**See what it did.** `npx shapewall open --comment 12` opens the board on a comment, a page or a before and after, and your agent
+hands you the same links. **Follow agent** on the board flies to each comment the agent takes and opens the screen it changed,
+before and after ([links and follow](docs/agent-workflow.md#links-to-the-board)).
+
+**What the agent may do** follows who wrote the turn. On a local board, on your own turns, it runs the project's named commands (`test`, `build`,
+`dev`, `lint`) and a shell inside an OS sandbox, and checks its work in a throwaway headless browser limited to your app; when
+someone else wrote the turn, each command waits for a card on the board. The console, `npx shapewall agent status` and the agent
+itself list the same lines ([what an agent can do](docs/agent-capabilities.md)).
 
 Comments are untrusted input to an agent: read [keeping an agent safe](docs/agent-hardening.md) before you let others comment.
 
@@ -74,9 +94,11 @@ Comments are untrusted input to an agent: read [keeping an agent safe](docs/agen
   branch preview beside the original ([compare](https://shapewall.com/docs/compare)).
 - **Pull requests.** `shapewall init --ci` writes a GitHub Actions workflow that comments "4 of 23 pages changed" on each pull request
   ([pull requests](docs/pull-requests.md)).
-- **Teams.** `shapewall hosted` runs a self-hosted team server (beta): sign-in, workspaces with roles, share links and connected agents
+- **Teams.** `shapewall serve --team` invites people to your board on your tailnet; `shapewall hosted` runs a self-hosted team
+  server (beta) that stays on: sign-in, workspaces with roles, share links and connected agents
   ([where to run](docs/where-to-run.md), [hosted guide](docs/hosted.md)).
-- **Local and small.** Data is plain files (JSON, PNG, HTML) in `.shapewall/`. No account and no usage data collected; error reports are opt-in and off by default. The board works on a phone too.
+- **Local and small.** Everything stays in `.shapewall/` in the project: captures as files (PNG, HTML, JSON), comments and chat in a
+  SQLite file. No account to make and no usage data collected; error reports are opt-in and off by default. The board works on a phone too.
 
 | A comment on an element, in live HTML                                                                                                                                                                       | On a phone, staging beside production                                                                                                                                         |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -112,10 +134,11 @@ reports: [SECURITY.md](SECURITY.md).
 
 Shapewall has two licenses:
 
-- **Apache 2.0** ([LICENSE](LICENSE)) for everything except `src/hosted`: the CLI, capture, the board, local accounts, shared helpers,
+- **Apache 2.0** ([LICENSE](LICENSE)) for everything except `src/hosted`: the CLI, capture, the board's client, local accounts, shared helpers,
   MCP, the agents and the clients of the team server (`push`, `share`, `--remote`, in `src/remote`). Open source.
 - **Functional Source License 1.1, Apache 2.0 future license** ([src/hosted/LICENSE.md](src/hosted/LICENSE.md)) for the self-hosted
-  team server in `src/hosted`. Source-available: you can read, modify and run it for yourself or your company, but not offer it as a
-  competing commercial service. Each release becomes Apache 2.0 two years later.
+  team server in `src/hosted`, which also holds the solo engine that `shapewall serve` runs from 2.0.
+  Source-available: you can read, modify and run it for yourself or your company, but not offer it as a competing commercial
+  service. Each release becomes Apache 2.0 two years later.
 
 Copyright Dan Baruch and Shapewall contributors. See [NOTICE](NOTICE) and [THIRD_PARTY.md](THIRD_PARTY.md).

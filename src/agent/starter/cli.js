@@ -4,18 +4,19 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { loadConfig, findConfigFile } from '../../config.js'
+import { getBoard, loadConfig, findConfigFile } from '../../config.js'
+import { EngineFolderError, assertMigrationAllows } from '../../engine-folder.js'
 import { withNotifications } from '../../cli/notify.js'
 import { githubSettings, linkPull, openPullRequest } from '../../github.js'
 import { createRuntime, detectRuntime, agentImage } from './runtime.js'
 import { starterSettings } from './settings.js'
 import { localSource, remoteSource } from './source.js'
 import { git, workRoot } from './worktree.js'
-import { deprecated } from '../../deprecation.js'
+import { removed } from '../../deprecation.js'
 
 const SANDBOX_ACTIONS = ['run', 'watch', 'doctor', 'build-image']
 const USAGE =
-  'usage: shapewall agent connect --remote URL | agent sandbox run --comment ID | agent sandbox watch | agent sandbox doctor | agent sandbox build-image'
+  'usage: shapewall agent connect --remote URL | agent status | agent set KEY VALUE | agent sandbox run --comment ID | agent sandbox watch | agent sandbox doctor | agent sandbox build-image'
 
 // The config, or (with --remote and no config here) an empty one: the
 // endpoint and trust list then come from the environment and flags.
@@ -28,7 +29,23 @@ function configFor(flags) {
 }
 
 async function sourceFor(config, flags) {
-  if (flags.remote === undefined) return localSource(config, flags.board || null)
+  if (flags.remote === undefined) {
+    // The 1.x board files: not while `shapewall migrate` runs or after one stopped midway, nor for a board it moved to
+    // the solo engine (whose comments live in the engine; the starter reaches it with --remote).
+    try {
+      assertMigrationAllows(config, { local: true, boardIds: [getBoard(config, flags.board || null).id] })
+    } catch (error) {
+      if (error instanceof EngineFolderError)
+        throw new Error(
+          `${error.message} The starter agent works on the engine's board with --remote <its address> (shapewall serve prints it).`,
+          {
+            cause: error,
+          },
+        )
+      throw error
+    }
+    return localSource(config, flags.board || null)
+  }
   const { createRemote, remoteSettings } = await import('../../remote/remote.js')
   const { remoteBoard } = await import('../../remote/cli.js')
   const remote = createRemote(remoteSettings(flags))
@@ -84,7 +101,17 @@ export async function agentCommand(positional, flags, out, err, { env = process.
     if (!SANDBOX_ACTIONS.includes(positional[1])) throw new Error(USAGE)
     action = positional[1]
   } else if (SANDBOX_ACTIONS.includes(action)) {
-    deprecated(`agent ${action}`, `use agent sandbox ${action}`)
+    throw removed(`agent ${action}`, `use agent sandbox ${action}`)
+  }
+  if (action === 'setup' || action === 'docs') {
+    // How a coding agent opened in the project finds the board (src/agent-setup.js, src/agent-docs.js).
+    const { agentDocsCommand, agentSetupCommand } = await import('../../cli/agent-setup-command.js')
+    return action === 'setup' ? agentSetupCommand(flags, out, err, { env }) : agentDocsCommand(flags, out)
+  }
+  if (action === 'status' || action === 'set') {
+    // What the agent can do here, per tier, and changing one line of it (src/cli/agent-status.js).
+    const { agentSet, agentStatus } = await import('../../cli/agent-status.js')
+    return action === 'status' ? agentStatus(flags, out, err, { env }) : agentSet(positional, flags, out, err, { env })
   }
   if (action === 'connect') {
     // A connected agent of a hosted board: this machine's coding agent, read and answer only.

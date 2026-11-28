@@ -39,8 +39,11 @@ import { TryThis, useTryThis } from './TryThis'
 
 import {
   FIT_OPTIONS,
+  FOLLOW_ROOM,
   MAX_ZOOM,
   MIN_ZOOM,
+  PHONE_FOLLOW_ROOM,
+  PHONE_TIP_ROOM,
   TIP_ROOM,
   clusterBounds,
   fitOptionsWithRoom,
@@ -50,6 +53,7 @@ import {
   startViewport,
 } from './camera'
 import { useSettledZoom } from './hooks/useSettledZoom'
+import { linkedFollow, linkedPage } from '../lib/deepLink'
 import { minimapDefault, minimapSaved, rememberMinimap, rememberPageCommentSeen, rememberTipDismissed, tipDismissed } from './prefs'
 import { CommandPalette } from './PageFinder'
 import { useSidebarExpanded } from '../components/app-rail'
@@ -74,6 +78,9 @@ import { useJourneyActions } from './hooks/useJourneyActions'
 import { useCommentActions } from './hooks/useCommentActions'
 import { useBoardData } from './hooks/useBoardData'
 import { useBoardEvents } from './hooks/useBoardEvents'
+// Only once there is someone to follow: its own chunk.
+const FollowAgent = lazy(() => import('./FollowAgent'))
+const ImportedOk = lazy(() => import('./ImportedOk'))
 import { useJourneyState } from './hooks/useJourneyState'
 import { LANDED_MS, useFlyToPending, usePhoneStartView, useRefitOnChange } from './hooks/useCameraMoves'
 import { useCommentLink } from './hooks/useCommentLink'
@@ -98,6 +105,7 @@ import { BatchConfirm, useBatchFixes } from './BatchFixes'
 import { captureBlocked } from '../lib/boardJob'
 import { motionDuration } from '../lib/motion'
 import { AnimatePresence } from '../lib/animate'
+import { hostedOrSolo } from './solo'
 
 const noop = () => {}
 const NO_IDS = new Set()
@@ -126,7 +134,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // A static export is read-only, unless it keeps comments in the browser.
   const [shareOpen, setShareOpen] = useState(false)
   const canAct = !info?.readOnly && (!STATIC || BROWSER_COMMENTS)
-  const canEditJourneys = canAct && !STATIC && !info?.hosted
+  // Local-only features: on a local board, or on the solo engine once it serves them (solo.js).
+  const canEditJourneys = canAct && !STATIC && hostedOrSolo(info, 'journeys')
   const canCapture = canAct && info?.allowCapture
   // Hosted servers say what this person may do (a share link guest comments
   // and replies but never resolves, edits or deletes); missing means allowed.
@@ -138,9 +147,19 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // once, not on the next poll (hooks/useBoardEvents.js).
   const refetchView = view.refetch
   const refetchComments = commentsQuery.refetch
+  const [importedRefresh, setImportedRefresh] = useState(0)
+  const [importedOkShown, setImportedOkShown] = useState(false)
+  const prevCommentsData = useRef(commentsQuery.data)
+  useEffect(() => {
+    if (commentsQuery.data === prevCommentsData.current) return
+    const hadPrev = prevCommentsData.current !== null && prevCommentsData.current !== undefined
+    prevCommentsData.current = commentsQuery.data
+    if (hadPrev) setImportedRefresh((count) => count + 1)
+  }, [commentsQuery.data])
   useBoardEvents(boardId, Boolean(info?.boardEvents) && !STATIC, () => {
     refetchView()
     refetchComments()
+    setImportedRefresh((count) => count + 1)
   })
   const projectQuery = useResource(info?.localProjectsEnabled ? '/api/local-projects' : null, { pollMs: 30000 })
   const localProjects = projectQuery.data?.projects || []
@@ -202,6 +221,13 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   } = useAgentParams({ boardId, info, params, updateParams })
   const updates = useRef(null)
   const initialCamera = useRef(parseCamera(params.get('v')))
+  // A deep link's page (`p`, lib/deepLink.js): the board opens flown to it,
+  // unless the link also names a comment or a camera, which win.
+  const startPage = useRef(linkedPage(params))
+  // The page images flying to a page measures (shotUrlsFor below), for the first view.
+  const shotUrlsForRef = useRef(() => [])
+  // A deep link's `follow=<agentId>` (or "any"): follow mode (hooks/useFollowAgent.js).
+  const followRequest = linkedFollow(params)
   const canvasRef = useRef(null)
 
   const [commentMode, setCommentMode] = useState(false)
@@ -335,6 +361,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     environmentList: data?.environments,
     setCommentMode,
     pageCount: data?.board?.pages?.length || 0,
+    allowed: DEMO || hostedOrSolo(info, 'compare'),
   })
 
   const layoutPages = useMemo(() => {
@@ -379,14 +406,21 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     setFocusedKey(null)
     setSelectingKey(null)
   }, [])
+  // Where the Follow bar can show for a hosted member (followEnabled below, once its agents are online).
+  const followRow = Boolean(info?.hosted && !DEMO && !STATIC && !info?.guest && info?.role && boardId)
+  // Room above the board for CanvasNotes (first-run tip or ImportedOk banner) and, on hosted/solo boards,
+  // the Follow and Presence bars.
+  const noteRow = (tipOpen && !tryOpen) || importedOkShown
+  const topRoom = wide ? (followRow ? FOLLOW_ROOM : noteRow ? TIP_ROOM : 0) : followRow ? PHONE_FOLLOW_ROOM : noteRow ? PHONE_TIP_ROOM : 0
   const fitBoard = useCallback(() => {
     clearFocus()
     setSettledZoom(null)
+    const box = canvasRef.current?.getBoundingClientRect()
     // From the top when the fit leaves room above and below (camera.js).
-    const view = fitWholeViewport(flow.getNodes(), canvasRef.current?.getBoundingClientRect())
+    const view = fitWholeViewport(flow.getNodes(), box, { top: topRoom })
     if (view) flow.setViewport(view, { duration: motionDuration(400) })
-    else flow.fitView({ ...FIT_OPTIONS, duration: motionDuration(400) })
-  }, [clearFocus, flow, setSettledZoom])
+    else flow.fitView({ ...fitOptionsWithRoom(topRoom, box?.height), duration: motionDuration(400) })
+  }, [clearFocus, flow, setSettledZoom, topRoom])
 
   // Entering or leaving compare mode, or filtering to changed pages, reshapes
   // the board: refit. Null while the board or the comparison loads (the shape is not known yet).
@@ -394,7 +428,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     !data?.board || (comparePair && changedOnly && !compareData)
       ? null
       : `${comparePair?.join('_') || ''}|${changedOnly && compareData ? layoutPages.length : 'all'}`
-  useRefitOnChange({ mode, pendingFocus, shapeKey, clearFocus, fitBoard, initialCamera })
+  // A link's page counts as the board's first view, like a link's camera.
+  useRefitOnChange({ mode, pendingFocus, shapeKey, clearFocus, fitBoard, initialCamera: initialCamera.current ? initialCamera : startPage })
 
   // Search, state and mention narrow the list (and the pins); the
   // Open/Resolved counts are of what is left.
@@ -659,7 +694,19 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     onHidden: onFocusHidden,
     onLanded: onFocusLanded,
   })
-  usePhoneStartView({ wide, nodesReady, initialCamera, selectedCommentId, canvasRef, nodes: layout.nodes, flow, setSettledZoom })
+  const startTarget = startPage.current ? layout.targets[startPage.current] || null : null
+  usePhoneStartView({
+    wide,
+    nodesReady,
+    initialCamera,
+    selectedCommentId,
+    linkedTarget: Boolean(startTarget),
+    top: topRoom,
+    canvasRef,
+    nodes: layout.nodes,
+    flow,
+    setSettledZoom,
+  })
   // The first view on a desktop: a board that fits at a readable zoom is
   // fitted whole, a big one opens on its first group (camera.js). Hidden
   // until placed, so it never flashes at 100%.
@@ -670,25 +717,40 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   useEffect(() => {
     // Not before the Comments panel is settled (open or not): it changes the canvas size.
     if (!startPending.current || !nodesReady || !layout.nodes.length || panelStart === null) return
+    // A link to a page waits for the board's shape (a compare link's pairs) before it flies.
+    if (startPage.current && shapeKey === null) return
     startPending.current = false
+    // A link to a page (`p`): straight to it, no animation, its card selected.
+    // A page this board does not have (or one the view hides) falls back to the usual first view.
+    if (startPage.current && layout.targets[startPage.current]) {
+      const pageId = startPage.current
+      const target = layout.targets[pageId]
+      setSettledZoom(null)
+      Promise.resolve(
+        flyToPage(flow, target, canvasRef.current?.getBoundingClientRect(), {
+          phoneCompare: Boolean(comparePair) && !wide,
+          shotUrls: shotUrlsForRef.current(pageId, target),
+          instant: true,
+        }),
+      ).finally(() => setStartShown(true))
+      if (target.frames[0]) setFocusedKey(`${pageId}|${target.frames[0].viewport}`)
+      return
+    }
     if (!wide) {
       setStartShown(true)
       return
     }
     const box = canvasRef.current?.getBoundingClientRect()
-    // The first-run tip shows at the top of the canvas (CanvasNotes.jsx; the demo's Try this card replaces it): room for
-    // it above the board, so it does not cover the first section's name.
-    const room = tipOpen && !tryOpen ? TIP_ROOM : 0
     // A small board: the whole of it, from the top (camera.js fitWholeViewport).
     const view =
-      startViewport(layout.nodes, box, undefined, { top: room }) ||
-      fitWholeViewport(layout.nodes, box, { top: room, padding: 0.06, maxZoom: 1 })
+      startViewport(layout.nodes, box, undefined, { top: topRoom }) ||
+      fitWholeViewport(layout.nodes, box, { top: topRoom, padding: 0.06, maxZoom: 1 })
     setSettledZoom(null)
     // React Flow runs a fitView on a later frame: show the board once it is
     // placed, or the frame in between paints it at 100%.
-    const placed = view ? flow.setViewport(view) : flow.fitView(fitOptionsWithRoom(room, box?.height))
+    const placed = view ? flow.setViewport(view) : flow.fitView(fitOptionsWithRoom(topRoom, box?.height))
     Promise.resolve(placed).finally(() => setStartShown(true))
-  }, [flow, layout.nodes, nodesReady, panelStart, setSettledZoom, tipOpen, tryOpen, wide])
+  }, [comparePair, flow, layout.nodes, layout.targets, nodesReady, panelStart, setSettledZoom, shapeKey, topRoom, wide])
 
   // After a pick from a toolbar list, focus goes back to the canvas (not the
   // trigger), so the next shortcut (C, the arrows) reaches the board.
@@ -741,6 +803,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
       .map((item) => data?.captures?.[pageId]?.[item.viewport])
       .filter((image) => image?.thumb || image?.file)
       .map((image) => fileUrl(boardId, 'captures', image.thumb || image.file, imageVersion))
+  shotUrlsForRef.current = shotUrlsFor
   const { openJourney, closeJourney, goStep, chooseJourneyBranch, startBuilder, addBuilderStep, saveBuilder, removeJourney } =
     useJourneyActions({
       onLeave: leaveForNavigation,
@@ -877,7 +940,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     commentMode,
     canComment,
     wide,
-    hosted: info?.hosted,
+    domFallback: hostedOrSolo(info, 'domFallback'),
     imageVersion,
     pinsByTarget,
     me,
@@ -940,6 +1003,11 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const agentsQuery = useResource(hostedMember ? `/api/boards/${encodeURIComponent(boardId)}/agents` : null, { pollMs: 15000 })
   const agentList = hostedMember ? agentsQuery.data || null : null
   useEffect(() => rememberHostedAgents(agentList?.agents || []), [agentList])
+  // Follow an agent (followAgent.js, FollowAgent.jsx): fly to the pin it
+  // takes, before and after of that screen when it recaptures. Local boards (any viewer of
+  // the board, owner or not) and hosted members; never a share link's guest
+  // or a public board's viewer, who get no agent list.
+  const followEnabled = Boolean(data) && !STATIC && !DEMO && (!info?.hosted || hostedMember)
   const {
     commentsUrl,
     applyComment,
@@ -971,6 +1039,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     filter,
     allowed,
   })
+  // B-20: comments a migration brought in from 1.x that wait for the owner's OK (admins only).
   const commentMedia = useMemo(
     () => ({
       attach: canComment && !STATIC && !info?.guest,
@@ -1228,6 +1297,13 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
       }),
     [agentList, approvalRows, comments, data?.agentDispatch, data?.agentListening, focusEntry, info?.hosted, titleOfPage],
   )
+  // Who the follow bar offers to follow: a hosted board's agents that are
+  // online, or on a local board "the agent" while one works.
+  const followCandidates = info?.hosted
+    ? (agentList?.agents || []).filter((agent) => agent.state !== 'offline')
+    : activity.state === 'working'
+      ? [{ id: 'any', name: 'agent' }]
+      : []
   // The hosted Agent panel, beside the canvas or as a phone's sheet.
   const hostedAgentProps = hostedAgent
     ? {
@@ -1255,12 +1331,19 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
       }
     : null
   // Batch fixes: offered only when Fix with agent is, and turned on in Agents.
+  // On the solo engine (G14a) Fix goes to the connected agent over its link:
+  // offered to the owner while that agent takes fixes from them.
   const fixAvailable = Boolean(
-    chatAvailable && !data?.migratedTo?.readOnly && info?.agent?.fixWithAgent && info?.agent?.configured && (!info?.hosted || DEMO),
+    chatAvailable &&
+    !data?.migratedTo?.readOnly &&
+    (info?.agent?.fixWithAgent || (info?.hosted && info?.agent?.edits?.fix?.ok === true)) &&
+    info?.agent?.configured &&
+    (DEMO || hostedOrSolo(info, 'batchFixes')),
   )
   const batchFixes = useBatchFixes({
     boardId,
     enabled: fixAvailable,
+    hosted: Boolean(info?.hosted),
     // Each fix moves its comment and recaptures its page: both follow.
     onProgress: () => {
       commentsQuery.refetch()
@@ -1724,7 +1807,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     onRefresh: checksQuery.refetch,
     onEnvironment: (id) => updateParams({ ce: id }),
     canComment,
-    local: !STATIC && !info?.hosted,
+    local: !STATIC && hostedOrSolo(info, 'checksRun'),
     onView: (pageId, viewport) => {
       closeChecks()
       updateParams({ vp: viewport, page: pageId })
@@ -1833,7 +1916,12 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   }
   return (
     <BoardProviders board={boardContext} view={boardView} people={people}>
-      <div className="flex h-full flex-col" data-sw-board={boardId} style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+      <div
+        className="flex h-full flex-col"
+        data-sw-board={boardId}
+        data-sw-follow-request={followRequest || undefined}
+        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+      >
         <DemoBanner />
         <AccessLostBanner />
         {info?.hosted && data?.agentApprove ? (
@@ -1919,6 +2007,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
               setSheetOpen={setSheetOpen}
               sidebarTitled={wide && sidebarOpen}
             />
+            {/* The local board's 2.0 move banner: never on a hosted board, the solo engine included (it is the 2.0 side). */}
             {!info?.hosted && data?.migratedTo ? (
               <Suspense fallback={null}>
                 <MigrationBanner
@@ -1996,6 +2085,24 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                 ) : null}
                 {drawingOn ? null : (
                   <CanvasNotes
+                    lead={
+                      hostedMember && ['admin', 'owner'].includes(info?.role) ? (
+                        <Suspense fallback={null}>
+                          <ImportedOk
+                            boardId={boardId}
+                            wide={wide}
+                            titleOf={targetTitle}
+                            refreshKey={importedRefresh}
+                            onVisibleChange={setImportedOkShown}
+                            onSent={() => {
+                              commentsQuery.refetch()
+                              agentsQuery.refetch()
+                            }}
+                          />
+                        </Suspense>
+                      ) : null
+                    }
+                    hideTip={importedOkShown}
                     wide={wide}
                     commentMode={commentMode}
                     canComment={canComment}
@@ -2169,8 +2276,35 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                       view.refetch()
                       // An agent took or finished something.
                       agentsQuery.refetch()
+                      setImportedRefresh((count) => count + 1)
                     }}
                   />
+                ) : null}
+                {followEnabled && (followRequest || followCandidates.length) ? (
+                  <Suspense fallback={null}>
+                    <FollowAgent
+                      candidates={followCandidates}
+                      touch={!wide}
+                      belowPresence={Boolean(info?.hosted) && !wide}
+                      titleOf={titleOfPage}
+                      enabled={followEnabled}
+                      hosted={Boolean(info?.hosted)}
+                      boardId={boardId}
+                      request={followRequest}
+                      comments={comments}
+                      manifest={data?.manifest}
+                      agents={agentList?.agents ?? null}
+                      focus={focusEntry}
+                      selectedCommentId={selectedCommentId}
+                      historyPageId={historyPageId}
+                      canvasRef={canvasRef}
+                      focusComment={focusComment}
+                      openHistory={openHistory}
+                      closeHistory={closeHistory}
+                      updateParams={updateParams}
+                      setToast={setToast}
+                    />
+                  </Suspense>
                 ) : null}
                 {tryOpen && data && !journey && !builder && !drawingOn && !(commentMode && !wide) && !noteSqueezed ? (
                   <TryThis
