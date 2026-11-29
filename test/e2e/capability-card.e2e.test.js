@@ -298,18 +298,15 @@ for (const width of [1440, 390])
     assert.deepEqual(errors, [])
   })
 
-test('board 1440: the agent panel shows the compact lines for a fix you ask for', async () => {
+test('board 1440: the agent panel stays minimal (no capability chips) and links directly to the Manage page', async () => {
   const { page, errors } = await open()
   await page.goto(`${hosted.origin}/w/${ws}/p/${project.id}/?board=sample&ha=1`)
-  await page.waitForSelector('[data-sw-hosted-agent-name="Solo"] [data-sw-hosted-agent-can]')
-  assert.equal(await page.getAttribute('[data-sw-hosted-agent-name="Solo"] [data-sw-hosted-agent-can]', 'data-sw-hosted-agent-can'), 'solo')
-  assert.equal(await page.getAttribute('[data-sw-hosted-agent-name="Solo"] [data-sw-hosted-agent-can-line="edits"]', 'data-state'), 'ask')
-  assert.equal(await page.getAttribute('[data-sw-hosted-agent-name="Solo"] [data-sw-hosted-agent-can-line="shell"]', 'data-state'), 'off')
-  // Open's machine reads and answers only: no edits for anyone.
-  assert.equal(await page.getAttribute('[data-sw-hosted-agent-name="Open"] [data-sw-hosted-agent-can-line="edits"]', 'data-state'), 'off')
+  await page.waitForSelector('[data-sw-hosted-agent-name="Solo"]')
+  await page.waitForSelector('[data-sw-hosted-agent-name="Open"]')
+  assert.equal(await page.locator('[data-sw-hosted-agent-can]').count(), 0, 'board panel hides capability chips')
   assert.match(
-    await page.getAttribute('[data-sw-hosted-agent-name="Solo"] [data-sw-hosted-agent-can-link="true"]', 'href'),
-    new RegExp(`/w/${ws}/agents/${project.id}/ag_[a-f0-9]{24}#capabilities$`),
+    await page.getAttribute('[data-sw-hosted-agent-name="Solo"] [data-sw-hosted-agent-manage-link]', 'href'),
+    new RegExp(`/w/${ws}/agents/${project.id}/ag_[a-f0-9]{24}$`),
   )
   await shot(page, 'board-panel-capabilities-1440')
   assert.deepEqual(errors, [])

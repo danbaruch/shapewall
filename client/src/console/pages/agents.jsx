@@ -25,6 +25,7 @@ import {
   Plus,
   ShieldCheck,
   Star,
+  UserRound,
   Users,
 } from 'lucide-react'
 import {
@@ -298,98 +299,99 @@ export function AgentsOverview() {
             <div role="table" aria-label="Agents in this workspace">
               <div
                 role="row"
-                className="hidden gap-3 border-b border-line px-5 py-2 text-xs font-medium text-muted md:grid md:grid-cols-[1.5fr_1fr_1fr_1.4fr_1fr_auto]"
+                className="hidden gap-3 border-b border-line px-5 py-2 text-xs font-medium text-muted md:grid md:grid-cols-[2fr_0.9fr_1fr_1.3fr_0.9fr_auto]"
               >
                 <span role="columnheader">Agent</span>
                 <span role="columnheader">Project</span>
                 <span role="columnheader">State</span>
                 <span role="columnheader">Who may send it work</span>
-                <span role="columnheader">Connected by</span>
+                <span role="columnheader">Owner</span>
                 <span role="columnheader" className="w-20 text-right">
                   <span className="sr-only">Manage</span>
                 </span>
               </div>
               <ul className="divide-y divide-line">
-                {live.map((agent) => (
-                  <li
-                    key={agent.id}
-                    role="row"
-                    className="grid gap-2 px-4 py-3 text-sm sm:px-5 md:grid-cols-[1.5fr_1fr_1fr_1.4fr_1fr_auto] md:items-center md:gap-3"
-                    data-sw-overview-agent={agent.name}
-                    data-sw-overview-project={agent.projectName}
-                  >
-                    <div role="cell" className="flex min-w-0 items-center gap-2.5">
-                      <Face agent={agent} size="md" />
-                      <div className="min-w-0">
-                        <p className="flex min-w-0 items-center gap-1.5">
-                          <span className="truncate font-medium text-fg">{agent.name}</span>
-                          {agent.isDefault ? (
-                            <Badge tone="neutral" className="shrink-0 px-1.5 py-0.5 text-[10.5px]">
-                              Default
+                {live.map((agent) => {
+                  const isOwn = Boolean(meUserId && agent.createdBy?.userId === meUserId)
+                  return (
+                    <li
+                      key={agent.id}
+                      role="row"
+                      className="grid gap-2 px-4 py-3 text-sm sm:px-5 md:grid-cols-[2fr_0.9fr_1fr_1.3fr_0.9fr_auto] md:items-center md:gap-3"
+                      data-sw-overview-agent={agent.name}
+                      data-sw-overview-project={agent.projectName}
+                    >
+                      <div role="cell" className="flex min-w-0 items-center gap-2.5">
+                        <Face agent={agent} size="md" />
+                        <div className="min-w-0">
+                          <p className="flex min-w-0 items-center gap-1.5">
+                            <span className="truncate font-medium text-fg">{agent.name}</span>
+                            {agent.isDefault ? (
+                              <Badge tone="neutral" className="shrink-0 px-1.5 py-0.5 text-[10.5px]">
+                                Default
+                              </Badge>
+                            ) : null}
+                            <Badge
+                              tone="neutral"
+                              className="shrink-0 px-1.5 py-0.5 text-[10.5px]"
+                              data-sw-overview-type={isInteractiveAgent(agent) ? 'interactive' : 'watcher'}
+                            >
+                              {isInteractiveAgent(agent) ? 'Chat & fix' : 'Watcher'}
                             </Badge>
-                          ) : null}
-                          <Badge
-                            tone="neutral"
-                            className="shrink-0 px-1.5 py-0.5 text-[10.5px]"
-                            data-sw-overview-type={isInteractiveAgent(agent) ? 'interactive' : 'watcher'}
-                          >
-                            {isInteractiveAgent(agent) ? 'Chat & fix' : 'Watcher'}
-                          </Badge>
-                          {isAdmin && meUserId && agent.createdBy?.userId === meUserId ? (
-                            <Badge tone="neutral" className="shrink-0 px-1.5 py-0.5 text-[10.5px]">
-                              Yours
-                            </Badge>
-                          ) : null}
-                        </p>
-                        <p className="truncate text-xs text-muted" data-sw-overview-kind={agent.kind}>
-                          {KIND_LABEL[agent.kind] || agent.kind}
-                          {agent.machine ? ` on ${agent.machine}` : ''}
+                          </p>
+                          <p className="truncate text-xs text-muted" data-sw-overview-kind={agent.kind}>
+                            {KIND_LABEL[agent.kind] || agent.kind}
+                            {agent.machine ? ` on ${agent.machine}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <div role="cell" className="min-w-0 truncate text-fg">
+                        <span className="mr-1 text-xs text-muted md:hidden">Project:</span>
+                        {agent.projectName}
+                      </div>
+                      <div role="cell" className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted md:block">
+                        <StateBadge agent={agent} />
+                        <p className="md:mt-0.5">
+                          {agent.link?.connectedAt ? (
+                            <span data-sw-overview-connected>
+                              since <time dateTime={agent.link.connectedAt}>{formatDateTime(agent.link.connectedAt)}</time>
+                            </span>
+                          ) : (
+                            <LastSeen agent={agent} />
+                          )}
                         </p>
                       </div>
-                    </div>
-                    <div role="cell" className="min-w-0 truncate text-fg">
-                      <span className="mr-1 text-xs text-muted md:hidden">Project:</span>
-                      {agent.projectName}
-                    </div>
-                    <div role="cell" className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted md:block">
-                      <StateBadge agent={agent} />
-                      <p className="md:mt-0.5">
-                        {agent.link?.connectedAt ? (
-                          <span data-sw-overview-connected>
-                            since <time dateTime={agent.link.connectedAt}>{formatDateTime(agent.link.connectedAt)}</time>
-                          </span>
-                        ) : (
-                          <LastSeen agent={agent} />
-                        )}
-                      </p>
-                    </div>
-                    <div role="cell" className="min-w-0 text-xs text-muted" data-sw-overview-audience={agent.audience.kind}>
-                      <span className="mr-1 md:hidden">Takes work from:</span>
-                      <span className="text-fg">{agent.audience.text}</span>
-                    </div>
-                    <div role="cell" className="min-w-0 truncate text-xs text-muted">
-                      <span className="mr-1 md:hidden">Connected by</span>
-                      {personName(agent.createdBy)}
-                    </div>
-                    <div role="cell" className="md:w-20 md:text-right">
-                      <Link
-                        to={`/w/${workspaceId}/agents/${agent.projectId}/${agent.id}`}
-                        className="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
-                        aria-label={`Manage ${agent.name} in ${agent.projectName}`}
-                        data-sw-overview-manage={agent.name}
-                      >
-                        Manage
-                      </Link>
-                    </div>
-                  </li>
-                ))}
+                      <div role="cell" className="min-w-0 text-xs text-muted" data-sw-overview-audience={agent.audience.kind}>
+                        <span className="mr-1 md:hidden">Takes work from:</span>
+                        <span className="text-fg">{agent.audience.text}</span>
+                      </div>
+                      <div role="cell" className="min-w-0 truncate text-xs text-muted" data-sw-overview-owner>
+                        <span className="mr-1 md:hidden">Owner:</span>
+                        <span className="font-medium text-fg">{personName(agent.createdBy)}</span>
+                        {isOwn ? <span className="ml-1 text-muted">(you)</span> : null}
+                      </div>
+                      <div role="cell" className="md:w-20 md:text-right">
+                        <Link
+                          to={`/w/${workspaceId}/agents/${agent.projectId}/${agent.id}`}
+                          className="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
+                          aria-label={`Manage ${agent.name} in ${agent.projectName}`}
+                          data-sw-overview-manage={agent.name}
+                        >
+                          Manage
+                        </Link>
+                      </div>
+                    </li>
+                  )
+                })}
               </ul>
             </div>
           ) : (
             <EmptyState icon={Bot} title="No agents yet">
               {data.projects.length
                 ? 'Open a project below to connect a machine that has its code.'
-                : 'Create a project first, then connect a machine that has its code.'}
+                : isAdmin
+                  ? 'Create a project first, then connect a machine that has its code.'
+                  : 'Wait for an admin to create a project, then connect a machine that has its code.'}
             </EmptyState>
           )
         ) : null}
@@ -473,201 +475,229 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
     })
   const base = (agent) => wsUrl(workspaceId, `/projects/${projectId}/agents/${agent.id}`)
 
-  const renderSummaryRow = (agent) => (
-    <li key={agent.id} className="px-4 py-3.5 sm:px-5" data-sw-agent-row={agent.name} data-sw-agent-id={agent.id}>
-      <div className="flex flex-wrap items-center gap-3">
-        <Face agent={agent} size="md" />
-        <div className="min-w-0 flex-[1_1_14rem]">
-          <p className="flex flex-wrap items-center gap-1.5">
-            <span className="truncate text-sm font-semibold text-fg">{agent.name}</span>
-            <StateBadge agent={agent} />
-            {agent.isDefault ? (
-              <Badge tone="accent" className="px-2 py-0.5 text-[11px]" data-sw-agent-default>
-                <Star size={10} aria-hidden="true" /> Default
-              </Badge>
-            ) : null}
-            {!splitGroups ? (
-              <Badge tone="neutral" className="px-1.5 py-0.5 text-[10.5px]">
-                {isInteractiveAgent(agent) ? 'Chat & fix' : 'Watcher'}
-              </Badge>
-            ) : null}
-          </p>
-          <p className="mt-0.5 text-xs text-muted">
-            {KIND_LABEL[agent.kind] || agent.kind}
-            {agent.machine ? ` on ${agent.machine}` : ''} · <LastSeen agent={agent} /> · connected by {personName(agent.createdBy)}
-          </p>
-          <p className="mt-1 text-xs text-muted">
-            <span className="text-fg">{agent.audience.text}</span> ·{' '}
-            {agent.link?.connected ? MODE_TITLE[modeOf(agent)] : 'Asks before each command'}
-            {agent.counts.working || agent.counts.queued
-              ? ` · ${[
-                  agent.counts.working ? `working on ${agent.counts.working}` : null,
-                  agent.counts.queued ? `${agent.counts.queued} waiting` : null,
-                ]
-                  .filter(Boolean)
-                  .join(', ')}`
-              : ''}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button asChild size="touch" variant="default" className="lg:h-8">
-            <Link to={`/w/${workspaceId}/agents/${projectId}/${agent.id}`} data-sw-agent-manage={agent.name}>
-              Manage <ChevronRight size={14} aria-hidden="true" />
-            </Link>
-          </Button>
-        </div>
-      </div>
-    </li>
-  )
-
-  const renderDetail = (agent) => (
-    <Card data-sw-project-agents data-sw-agent-detail={agent.id}>
-      <div className="space-y-4 px-4 py-4 sm:px-5" data-sw-agent-row={agent.name} data-sw-agent-id={agent.id}>
-        <div className="flex flex-wrap items-start gap-3">
-          <Face agent={agent} />
+  const renderSummaryRow = (agent) => {
+    const isOwn = Boolean(meUserId && agent.createdBy?.userId === meUserId)
+    return (
+      <li key={agent.id} className="px-4 py-3.5 sm:px-5" data-sw-agent-row={agent.name} data-sw-agent-id={agent.id}>
+        <div className="flex flex-wrap items-center gap-3">
+          <Face agent={agent} size="md" />
           <div className="min-w-0 flex-[1_1_14rem]">
-            <p className="flex flex-wrap items-center gap-2">
-              <span className="truncate text-base font-semibold text-fg">{agent.name}</span>
+            <p className="flex flex-wrap items-center gap-1.5">
+              <span className="truncate text-sm font-semibold text-fg">{agent.name}</span>
               <StateBadge agent={agent} />
-              <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
-                {isInteractiveAgent(agent) ? 'Interactive agent (chat & fix)' : 'Background watcher'}
-              </Badge>
               {agent.isDefault ? (
                 <Badge tone="accent" className="px-2 py-0.5 text-[11px]" data-sw-agent-default>
                   <Star size={10} aria-hidden="true" /> Default
                 </Badge>
               ) : null}
+              {!splitGroups ? (
+                <Badge tone="neutral" className="px-1.5 py-0.5 text-[10.5px]">
+                  {isInteractiveAgent(agent) ? 'Chat & fix' : 'Watcher'}
+                </Badge>
+              ) : null}
             </p>
             <p className="mt-0.5 text-xs text-muted">
               {KIND_LABEL[agent.kind] || agent.kind}
-              {agent.machine ? ` on ${agent.machine}` : ''} · <LastSeen agent={agent} /> · connected by {personName(agent.createdBy)}
+              {agent.machine ? ` on ${agent.machine}` : ''} · <LastSeen agent={agent} />
             </p>
-            <LinkLine agent={agent} />
-            {agent.counts.working || agent.counts.queued ? (
-              <p className="mt-0.5 text-xs text-muted" data-sw-agent-counts>
-                {[
-                  agent.counts.working ? `working on ${agent.counts.working}` : null,
-                  agent.counts.queued ? `${agent.counts.queued} waiting for it` : null,
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-              </p>
-            ) : null}
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
+              <span className="inline-flex items-center gap-1" data-sw-agent-owner>
+                <UserRound size={11} className="shrink-0" aria-hidden="true" />
+                Owner: <span className="font-medium text-fg">{personName(agent.createdBy)}</span>
+                {isOwn ? ' (you)' : ''}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="text-fg">{agent.audience.text}</span> ·{' '}
+                {agent.link?.connected ? MODE_TITLE[modeOf(agent)] : 'Asks before each command'}
+                {agent.counts.working || agent.counts.queued
+                  ? ` · ${[
+                      agent.counts.working ? `working on ${agent.counts.working}` : null,
+                      agent.counts.queued ? `${agent.counts.queued} waiting` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}`
+                  : ''}
+              </span>
+            </p>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            <Button size="touch" className="lg:h-8" onClick={() => setEditing(agent)} data-sw-agent-edit={agent.name}>
-              <Pencil size={13} aria-hidden="true" /> Edit
-            </Button>
-            {isAdmin ? (
-              agent.isDefault ? (
-                <Button
-                  size="touch"
-                  className="lg:h-8"
-                  disabled={makeDefault.busy}
-                  onClick={() => setDefault(null)}
-                  data-sw-agent-undefault={agent.name}
-                >
-                  Not the default
-                </Button>
-              ) : (
-                <Button
-                  size="touch"
-                  className="lg:h-8"
-                  disabled={makeDefault.busy}
-                  onClick={() => setDefault(agent)}
-                  data-sw-agent-make-default={agent.name}
-                >
-                  <Star size={13} aria-hidden="true" /> Make default
-                </Button>
-              )
-            ) : null}
-            <Button
-              size="touch"
-              variant="danger"
-              className="lg:h-8"
-              onClick={() => {
-                revoke.setError(null)
-                setRevoking(agent)
-              }}
-              data-sw-agent-revoke={agent.name}
-            >
-              Revoke
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button asChild size="touch" variant="default" className="lg:h-8">
+              <Link to={`/w/${workspaceId}/agents/${projectId}/${agent.id}`} data-sw-agent-manage={agent.name}>
+                Manage <ChevronRight size={14} aria-hidden="true" />
+              </Link>
             </Button>
           </div>
         </div>
-        <dl className="grid gap-3 text-xs sm:grid-cols-2">
-          <div className="rounded-lg border border-line bg-surface-2/50 p-3" data-sw-agent-audience={agent.audience.kind}>
-            <dt className="flex items-center gap-1.5 font-medium text-fg">
-              <Users size={13} aria-hidden="true" /> {agent.link?.connected ? 'Who may use it' : 'Who may send it work'}
-            </dt>
-            <dd className="mt-1 text-muted">
-              <span className="text-fg">{agent.audience.text}.</span>{' '}
-              {agent.audience.inherited
-                ? 'This agent was connected on an older version of Shapewall, when the agent policy alone decided who could use it. It keeps that setting so nothing changed when you updated. New agents start with only the person who connected them.'
-                : agent.audience.kind === 'trusted'
-                  ? ''
-                  : "They must also be trusted by this project's agent policy (on the project page)."}
-            </dd>
-            <dd className="mt-2">
-              <Button size="touch" className="lg:h-8" onClick={() => setAudience(agent)} data-sw-agent-audience-edit={agent.name}>
-                Change
-              </Button>
-            </dd>
+      </li>
+    )
+  }
+
+  const renderDetail = (agent) => {
+    const isOwn = Boolean(meUserId && agent.createdBy?.userId === meUserId)
+    const canManageThis = isAdmin || isOwn
+    return (
+      <Card data-sw-project-agents data-sw-agent-detail={agent.id}>
+        <div className="space-y-4 px-4 py-4 sm:px-5" data-sw-agent-row={agent.name} data-sw-agent-id={agent.id}>
+          <div className="flex flex-wrap items-start gap-3">
+            <Face agent={agent} />
+            <div className="min-w-0 flex-[1_1_14rem]">
+              <p className="flex flex-wrap items-center gap-2">
+                <span className="truncate text-base font-semibold text-fg">{agent.name}</span>
+                <StateBadge agent={agent} />
+                <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
+                  {isInteractiveAgent(agent) ? 'Interactive agent (chat & fix)' : 'Background watcher'}
+                </Badge>
+                {agent.isDefault ? (
+                  <Badge tone="accent" className="px-2 py-0.5 text-[11px]" data-sw-agent-default>
+                    <Star size={10} aria-hidden="true" /> Default
+                  </Badge>
+                ) : null}
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                {KIND_LABEL[agent.kind] || agent.kind}
+                {agent.machine ? ` on ${agent.machine}` : ''} · <LastSeen agent={agent} />
+              </p>
+              <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted" data-sw-agent-owner>
+                <UserRound size={11} className="shrink-0" aria-hidden="true" />
+                Owner: <span className="font-medium text-fg">{personName(agent.createdBy)}</span>
+                {isOwn ? ' (you)' : ''}
+              </p>
+              <LinkLine agent={agent} />
+              {agent.counts.working || agent.counts.queued ? (
+                <p className="mt-0.5 text-xs text-muted" data-sw-agent-counts>
+                  {[
+                    agent.counts.working ? `working on ${agent.counts.working}` : null,
+                    agent.counts.queued ? `${agent.counts.queued} waiting for it` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                </p>
+              ) : null}
+            </div>
+            {canManageThis ? (
+              <div className="flex flex-wrap gap-1.5">
+                <Button size="touch" className="lg:h-8" onClick={() => setEditing(agent)} data-sw-agent-edit={agent.name}>
+                  <Pencil size={13} aria-hidden="true" /> Edit
+                </Button>
+                {isAdmin ? (
+                  agent.isDefault ? (
+                    <Button
+                      size="touch"
+                      className="lg:h-8"
+                      disabled={makeDefault.busy}
+                      onClick={() => setDefault(null)}
+                      data-sw-agent-undefault={agent.name}
+                    >
+                      Not the default
+                    </Button>
+                  ) : (
+                    <Button
+                      size="touch"
+                      className="lg:h-8"
+                      disabled={makeDefault.busy}
+                      onClick={() => setDefault(agent)}
+                      data-sw-agent-make-default={agent.name}
+                    >
+                      <Star size={13} aria-hidden="true" /> Make default
+                    </Button>
+                  )
+                ) : null}
+                <Button
+                  size="touch"
+                  variant="danger"
+                  className="lg:h-8"
+                  onClick={() => {
+                    revoke.setError(null)
+                    setRevoking(agent)
+                  }}
+                  data-sw-agent-revoke={agent.name}
+                >
+                  Revoke
+                </Button>
+              </div>
+            ) : null}
           </div>
-          <div className="rounded-lg border border-line bg-surface-2/50 p-3" data-sw-agent-approval={agent.approval.effectiveRule}>
-            <dt className="flex items-center gap-1.5 font-medium text-fg">
-              <ShieldCheck size={13} aria-hidden="true" /> Approvals
-            </dt>
-            <dd className="mt-1 text-muted" data-sw-agent-mode={agent.link?.connected ? modeOf(agent) : 'watch'}>
-              {!agent.link?.connected ? (
-                <>
-                  <span className="text-fg">Ask every time.</span> It asks before each command it runs for a comment.{' '}
-                  {ROLE_LABEL[agent.approval.answerRole]}s and up answer; {ROLE_LABEL[agent.approval.changeRole].toLowerCase()}s and up
-                  change this rule.
-                </>
-              ) : modeOf(agent) === 'none' ? (
-                <>
-                  <span className="text-fg">{MODE_TITLE.none}.</span> Nothing to approve: its machine takes no edits or commands from the
-                  board. That is switched on on the machine itself.
-                </>
-              ) : modeOf(agent) === 'auto' ? (
-                <>
-                  <span className="text-fg">{MODE_TITLE.auto}.</span> Applies to {kindsWords(autoKinds(agent))}. Anything else waits for an
-                  answer on the board.
-                </>
-              ) : (
-                <>
-                  <span className="text-fg">{MODE_TITLE.ask}.</span> {answerers(agent)}.
-                </>
-              )}
-            </dd>
-            <dd className="mt-2">
-              <Button size="touch" className="lg:h-8" onClick={() => setApproval(agent)} data-sw-agent-approval-edit={agent.name}>
-                Change
-              </Button>
-            </dd>
-          </div>
-        </dl>
-        <CapabilityCard
-          id="capabilities"
-          card={agent.link?.connected ? agent.link.card || null : null}
-          empty={agent.link?.connected ? null : WATCHER_NOTE}
-          note={agent.link?.connected && agent.link.card ? AS_NOTE : null}
-          settingsLink={
-            <Link
-              to={`/w/${workspaceId}/projects/${projectId}`}
-              className="font-medium text-accent underline-offset-2 hover:underline"
-              data-sw-cap-settings
-            >
-              Change it on the project page
-            </Link>
-          }
-          testId={agent.name}
-        />
-        <FormError error={makeDefault.error} />
-      </div>
-    </Card>
-  )
+          <dl className="grid gap-3 text-xs sm:grid-cols-2">
+            <div className="rounded-lg border border-line bg-surface-2/50 p-3" data-sw-agent-audience={agent.audience.kind}>
+              <dt className="flex items-center gap-1.5 font-medium text-fg">
+                <Users size={13} aria-hidden="true" /> {agent.link?.connected ? 'Who may use it' : 'Who may send it work'}
+              </dt>
+              <dd className="mt-1 text-muted">
+                <span className="text-fg">{agent.audience.text}.</span>{' '}
+                {agent.audience.inherited
+                  ? 'This agent was connected on an older version of Shapewall, when the agent policy alone decided who could use it. It keeps that setting so nothing changed when you updated. New agents start with only the person who connected them.'
+                  : agent.audience.kind === 'trusted'
+                    ? ''
+                    : "They must also be trusted by this project's agent policy (on the project page)."}
+              </dd>
+              {canManageThis ? (
+                <dd className="mt-2">
+                  <Button size="touch" className="lg:h-8" onClick={() => setAudience(agent)} data-sw-agent-audience-edit={agent.name}>
+                    Change
+                  </Button>
+                </dd>
+              ) : null}
+            </div>
+            <div className="rounded-lg border border-line bg-surface-2/50 p-3" data-sw-agent-approval={agent.approval.effectiveRule}>
+              <dt className="flex items-center gap-1.5 font-medium text-fg">
+                <ShieldCheck size={13} aria-hidden="true" /> Approvals
+              </dt>
+              <dd className="mt-1 text-muted" data-sw-agent-mode={agent.link?.connected ? modeOf(agent) : 'watch'}>
+                {!agent.link?.connected ? (
+                  <>
+                    <span className="text-fg">Ask every time.</span> It asks before each command it runs for a comment.{' '}
+                    {ROLE_LABEL[agent.approval.answerRole]}s and up answer; {ROLE_LABEL[agent.approval.changeRole].toLowerCase()}s and up
+                    change this rule.
+                  </>
+                ) : modeOf(agent) === 'none' ? (
+                  <>
+                    <span className="text-fg">{MODE_TITLE.none}.</span> Nothing to approve: its machine takes no edits or commands from the
+                    board. That is switched on on the machine itself.
+                  </>
+                ) : modeOf(agent) === 'auto' ? (
+                  <>
+                    <span className="text-fg">{MODE_TITLE.auto}.</span> Applies to {kindsWords(autoKinds(agent))}. Anything else waits for
+                    an answer on the board.
+                  </>
+                ) : (
+                  <>
+                    <span className="text-fg">{MODE_TITLE.ask}.</span> {answerers(agent)}.
+                  </>
+                )}
+              </dd>
+              {canManageThis ? (
+                <dd className="mt-2">
+                  <Button size="touch" className="lg:h-8" onClick={() => setApproval(agent)} data-sw-agent-approval-edit={agent.name}>
+                    Change
+                  </Button>
+                </dd>
+              ) : null}
+            </div>
+          </dl>
+          <CapabilityCard
+            id="capabilities"
+            card={agent.link?.connected ? agent.link.card || null : null}
+            empty={agent.link?.connected ? null : WATCHER_NOTE}
+            note={agent.link?.connected && agent.link.card ? AS_NOTE : null}
+            settingsLink={
+              isAdmin ? (
+                <Link
+                  to={`/w/${workspaceId}/projects/${projectId}`}
+                  className="font-medium text-accent underline-offset-2 hover:underline"
+                  data-sw-cap-settings
+                >
+                  Change it on the project page
+                </Link>
+              ) : null
+            }
+            testId={agent.name}
+          />
+          <FormError error={makeDefault.error} />
+        </div>
+      </Card>
+    )
+  }
 
   return (
     <>
@@ -677,14 +707,15 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
           className="inline-flex h-11 items-center gap-1.5 rounded-md text-sm text-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent lg:h-8"
           data-sw-agents-back
         >
-          <ArrowLeft size={15} aria-hidden="true" /> {agentId ? `Agents of ${project.name}` : 'All agents'}
+          <ArrowLeft size={15} aria-hidden="true" />{' '}
+          {agentId ? (isAdmin ? `Agents of ${project.name}` : `My agents in ${project.name}`) : isAdmin ? 'All agents' : 'My agents'}
         </Link>
         {agentId ? (
           <Link
             to={`/w/${workspaceId}/agents`}
             className="inline-flex h-11 items-center rounded-md text-xs text-muted underline-offset-2 outline-none hover:text-fg hover:underline lg:h-8"
           >
-            All workspace agents
+            {isAdmin ? 'All workspace agents' : 'All my agents'}
           </Link>
         ) : null}
       </div>
@@ -694,9 +725,11 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
             title={selected ? `Manage ${selected.name}` : `Manage agent`}
             description={`Settings, access, approvals and capabilities for this agent in ${project.name}.`}
             actions={
-              <Button asChild size="touch" className="lg:h-9">
-                <Link to={`/w/${workspaceId}/projects/${projectId}`}>Project page</Link>
-              </Button>
+              isAdmin ? (
+                <Button asChild size="touch" className="lg:h-9">
+                  <Link to={`/w/${workspaceId}/projects/${projectId}`}>Project page</Link>
+                </Button>
+              ) : null
             }
           />
           {load.loading && !load.data ? <Loading /> : null}
@@ -716,7 +749,7 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
                   to={`/w/${workspaceId}/agents/${projectId}`}
                   className="mt-3 inline-block text-sm font-medium text-accent underline-offset-2 hover:underline"
                 >
-                  Back to agents of {project.name}
+                  Back to {isAdmin ? `agents of ${project.name}` : `my agents in ${project.name}`}
                 </Link>
               </Card>
             )
@@ -725,20 +758,30 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
       ) : (
         <>
           <PageHeader
-            title={`Agents of ${project.name}`}
-            description="Choose an agent to manage its identity, access, approvals and capabilities. Each runs where the code is; this server never runs an agent."
+            title={isAdmin ? `Agents of ${project.name}` : `My agents in ${project.name}`}
+            description={
+              isAdmin
+                ? 'Choose an agent to manage its identity, access, approvals and capabilities. Each runs where the code is; this server never runs an agent.'
+                : 'Agents you connected to this project from your own machine. Only you can widen who may use them.'
+            }
             actions={
-              <Button asChild size="touch" className="lg:h-9">
-                <Link to={`/w/${workspaceId}/projects/${projectId}`}>Project page</Link>
-              </Button>
+              isAdmin ? (
+                <Button asChild size="touch" className="lg:h-9">
+                  <Link to={`/w/${workspaceId}/projects/${projectId}`}>Project page</Link>
+                </Button>
+              ) : null
             }
           />
           <div className="grid gap-5">
             <Card data-sw-project-agents>
               <CardHeader
                 icon={Bot}
-                title="Connected agents"
-                description="The default agent is the one Send to agent names, and where a trusted member's new comment goes. Click Manage on any agent to configure it."
+                title={isAdmin ? 'Connected agents' : 'Your connected agents'}
+                description={
+                  isAdmin
+                    ? "The default agent is the one Send to agent names, and where a trusted member's new comment goes. Click Manage on any agent to configure it."
+                    : 'Agents you connected to this project. Click Manage on any agent to configure it.'
+                }
               />
               {load.loading ? <Loading /> : null}
               {load.error ? (
@@ -1463,7 +1506,9 @@ export function ProjectAgentsCard({ workspaceId, projectId }) {
                   </Badge>
                 ) : null}
                 <StateBadge agent={agent} />
-                <span className="w-full text-xs text-muted sm:w-auto">{agent.audience.text}</span>
+                <span className="w-full text-xs text-muted sm:w-auto">
+                  Owner: <span className="font-medium text-fg">{personName(agent.createdBy)}</span> · {agent.audience.text}
+                </span>
               </li>
             ))}
           </ul>

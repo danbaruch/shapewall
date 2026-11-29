@@ -232,7 +232,7 @@ test('audience at send time: an agent that is not yours to use is refused with t
   const board = await boardAgents(ada)
   const theirs = board.agents.find((agent) => agent.name === 'Fixer')
   assert.equal(theirs.canSend, false)
-  assert.equal(theirs.reason, 'Only Ben can send work to Fixer. Ask them, or an admin, to share it.')
+  assert.equal(theirs.reason, 'Only Ben can send work to Fixer. Ask them to share it.')
   assert.equal(board.agents.find((agent) => agent.name === 'Builder').canSend, true)
   const refused = await send(ada, made.id, { agentId: theirs.id })
   assert.equal(refused.status, 403)

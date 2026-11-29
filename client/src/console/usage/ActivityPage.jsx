@@ -490,7 +490,7 @@ export function ActivityLog({ fixed = {}, embedded = false }) {
 }
 
 export function ActivityPage() {
-  const { workspaceId, isAdmin } = useWorkspace()
+  const { workspaceId, role, isAdmin } = useWorkspace()
   const { get, set } = useAddress()
   const tab = isAdmin && get('tab') === 'review' ? 'review' : 'log'
   return (
@@ -503,9 +503,11 @@ export function ActivityPage() {
             : 'Your own activity in this workspace: your sign-ins, what you changed and what you exported. Admins and owners see everyone’s.'
         }
         actions={
-          <Link to={`/w/${workspaceId}/usage`} className={cn(linkClass, 'inline-flex min-h-11 items-center gap-1 text-sm lg:min-h-0')}>
-            Agent usage <ArrowUpRight size={14} aria-hidden="true" />
-          </Link>
+          role !== 'viewer' ? (
+            <Link to={`/w/${workspaceId}/usage`} className={cn(linkClass, 'inline-flex min-h-11 items-center gap-1 text-sm lg:min-h-0')}>
+              Agent usage <ArrowUpRight size={14} aria-hidden="true" />
+            </Link>
+          ) : null
         }
       />
       <DemoNote testId="activity">

@@ -260,6 +260,7 @@ test('the workspace overview: every agent, the project it serves, its state and 
   await page.waitForSelector('[data-sw-agents-overview] [data-sw-overview-agent="Builder"]')
   const row = page.locator('[data-sw-overview-agent="Scout"]')
   assert.equal(await row.getAttribute('data-sw-overview-project'), 'Site')
+  assert.match(await row.locator('[data-sw-overview-owner]').textContent(), /Ada\s*\(you\)/)
   assert.match(await row.textContent(), /Only Ada/)
   assert.match(await row.textContent(), /Offline/)
   assert.match(await page.locator('[data-sw-overview-agent="Builder"]').textContent(), /Everyone this project's agent policy trusts/)
@@ -268,16 +269,44 @@ test('the workspace overview: every agent, the project it serves, its state and 
   await shot(page, 'console-overview-1440-light')
   await page.click('[data-sw-overview-manage="Scout"]')
   await page.waitForSelector('[data-sw-agent-detail] [data-sw-agent-row="Scout"]')
+  assert.match(await page.locator('[data-sw-agent-detail] [data-sw-agent-owner]').textContent(), /Owner:\s*Ada\s*\(you\)/)
   assert.ok(page.url().endsWith(`/w/${ws}/agents/${project.id}/${scout.agentId}`))
-  // With memberAgents on (default), a member sees "My agents" with none of Ada's agents;
-  // when an owner turns memberAgents off, the Agents nav disappears and /agents requires admin.
+  // With memberAgents on (default), a member sees "My agents" with none of Ada's agents,
+  // cannot open or revoke Ada's agent by direct URL, and sees no admin nav tabs or Project page links.
   const member = await open(cyd)
   await member.page.goto(`${hosted.origin}/w/${ws}`)
   await member.page.waitForSelector('[data-sw-nav="agents"]')
   assert.match(await member.page.textContent('[data-sw-nav="agents"]'), /My agents/)
+  for (const adminNav of ['invites', 'access', 'tokens', 'audit']) {
+    assert.equal(await member.page.locator(`[data-sw-nav="${adminNav}"]`).count(), 0, `member hides ${adminNav} nav`)
+  }
+  assert.equal(await member.page.locator('[data-sw-new-project], [data-sw-manage-project]').count(), 0)
   await member.page.click('[data-sw-nav="agents"]')
   await member.page.waitForSelector('[data-sw-agents-overview]')
   assert.equal(await member.page.locator('[data-sw-overview-agent]').count(), 0, 'member never sees other people agents')
+  // Direct URL to Ada's agent shows "Agent not found" with zero edit/revoke controls or admin Project page button.
+  await member.page.goto(`${hosted.origin}/w/${ws}/agents/${project.id}/${scout.agentId}`)
+  await member.page.waitForSelector('text=Agent not found')
+  assert.equal(await member.page.locator('[data-sw-agent-revoke], [data-sw-agent-edit], [data-sw-agent-make-default]').count(), 0)
+  assert.equal(await member.page.locator('a:has-text("Project page")').count(), 0)
+  // Viewer sees no Agents, Usage, or admin tabs, no dead "Agent usage" link on Activity, and NeedsRole on /agents.
+  fresh()
+  const viewerUser = await signUp(hosted, { handle: 'val', displayName: 'Val', invite: await invite(ada, ws, 'viewer') })
+  const viewer = await open(viewerUser)
+  await viewer.page.goto(`${hosted.origin}/w/${ws}`)
+  await viewer.page.waitForSelector('[data-sw-nav="projects"]')
+  for (const hiddenNav of ['agents', 'usage', 'invites', 'access', 'tokens', 'audit']) {
+    assert.equal(await viewer.page.locator(`[data-sw-nav="${hiddenNav}"]`).count(), 0, `viewer hides ${hiddenNav} nav`)
+  }
+  await viewer.page.goto(`${hosted.origin}/w/${ws}/activity`)
+  await viewer.page.waitForSelector('[data-sw-activity="log"]')
+  assert.equal(await viewer.page.locator('a:has-text("Agent usage")').count(), 0, 'viewer hides dead Agent usage link')
+  await viewer.page.goto(`${hosted.origin}/w/${ws}/agents`)
+  await viewer.page.waitForSelector('[data-sw-needs-role="admin"]')
+  await viewer.page.goto(`${hosted.origin}/w/${ws}/settings`)
+  await viewer.page.waitForSelector('[data-sw-leave-workspace]')
+  assert.equal(await viewer.page.locator('[data-sw-switch], [data-sw-export], [data-sw-delete-workspace]').count(), 0)
+  // When an owner turns memberAgents off, the member's Agents nav disappears and /agents requires admin.
   fresh()
   assert.equal((await api(ada, 'PATCH', `/api/workspaces/${ws}/settings`, { memberAgents: false })).status, 200)
   await member.page.goto(`${hosted.origin}/w/${ws}`)
@@ -286,6 +315,8 @@ test('the workspace overview: every agent, the project it serves, its state and 
   await member.page.goto(`${hosted.origin}/w/${ws}/agents`)
   await member.page.waitForSelector('[data-sw-needs-role="admin"]')
   assert.equal((await api(ada, 'PATCH', `/api/workspaces/${ws}/settings`, { memberAgents: true })).status, 200)
+  assert.deepEqual(member.errors, [])
+  assert.deepEqual(viewer.errors, [])
   assert.deepEqual(errors, [])
   assert.ok(docs.id)
 })

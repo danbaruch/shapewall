@@ -756,12 +756,13 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       return { ok: false, reason: "This project's agent policy does not let you send work to an agent. Ask an admin." }
     if (inAudience(row, userId)) return { ok: true, reason: null }
     const audience = audienceOf(row)
+    const ownerName = personName(people().get(row.created_by))
     return {
       ok: false,
       reason:
         row.audience === 'owner'
-          ? `${audience.text} can send work to ${row.name}. Ask them, or an admin, to share it.`
-          : `${row.name} takes work from ${audience.text} only. Ask an admin to add you.`,
+          ? `${audience.text} can send work to ${row.name}. Ask them to share it.`
+          : `${row.name} takes work from ${audience.text} only. Ask ${ownerName} to add you.`,
     }
   }
 

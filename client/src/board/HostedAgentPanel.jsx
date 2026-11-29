@@ -14,7 +14,6 @@ import { AgentMark } from '../chat/AgentPicker'
 import { useState } from 'react'
 import { cn, formatRelative } from '../lib/utils'
 import { STATE_MARK, editsLine, instructionsLine, stateWords } from './hostedAgents'
-import { StateChip } from '../console/components/CapabilityCard.jsx'
 
 const DOCS_URL = 'https://shapewall.com/docs/where-to-run#where-the-work-happens'
 const WHY = { approval: 'needs your OK', 'needs-human': 'needs a person', 'branch-ready': 'fix ready on a branch' }
@@ -67,54 +66,6 @@ function Chips({ label, ids, nameOf, onOpen, hook, tone }) {
           <span className="truncate">{nameOf(id)}</span>
         </button>
       ))}
-    </div>
-  )
-}
-
-// What it can do on a fix this person asks for, as its machine said
-// (the server works it out: src/agent/capability-views.js compactCard).
-// The console's agent page has every line, per tier.
-const COMPACT_LINES = ['edits', 'commands', 'shell', 'browser', 'extensions', 'push']
-function CanDo({ can, manageHref = null }) {
-  if (!can) return null
-  const lines = can.lines.filter((line) => COMPACT_LINES.includes(line.id))
-  const content = (
-    <>
-      <p className="flex items-center justify-between gap-2 text-[11px] text-muted">
-        <span>On a fix you ask for ({can.tierLabel.toLowerCase()} turn):</span>
-        {manageHref ? <span className="font-medium text-accent">Configure</span> : null}
-      </p>
-      <ul className="flex flex-wrap gap-1">
-        {lines.map((line) => (
-          <li
-            key={line.id}
-            className="flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[11px] text-fg"
-            data-sw-hosted-agent-can-line={line.id}
-            data-state={line.state}
-            title={line.narrowed ? "Limited by this project's setting" : undefined}
-          >
-            {line.label}
-            <StateChip state={line.state} className="px-1.5 py-0 text-[10px]" />
-          </li>
-        ))}
-      </ul>
-    </>
-  )
-  if (manageHref) {
-    return (
-      <a
-        href={`${manageHref}#capabilities`}
-        className="block min-h-11 space-y-1 rounded-md p-1 -m-1 outline-none transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent lg:min-h-0"
-        data-sw-hosted-agent-can={can.tier}
-        data-sw-hosted-agent-can-link="true"
-      >
-        {content}
-      </a>
-    )
-  }
-  return (
-    <div className="space-y-1" data-sw-hosted-agent-can={can.tier}>
-      {content}
     </div>
   )
 }
@@ -230,15 +181,12 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null }) {
           ) : null}
         </div>
       </div>
-      <CanDo can={agent.can} manageHref={manageHref} />
-      {/* Not theirs to use: the line about who it takes work from says so, once. */}
-      {chats && (agent.chat?.ok ? mode !== 'none' : agent.canSend) ? (
-        <p className="text-[11px] text-muted" data-sw-hosted-agent-chat-note={agent.chat?.ok ? 'ok' : agent.chat?.code || 'no'}>
-          {agent.chat?.ok
-            ? 'Chat reads the project and answers. A fix starts from a comment: Fix with ' + agent.name + '.'
-            : agent.chat?.code === 'agent_offline'
-              ? `${agent.name} is offline: chat needs it online. A comment sent to it waits.`
-              : agent.chat?.reason}
+      {/* Keep the panel minimal: only surface a chat note when chat is blocked or offline for someone who can send work. */}
+      {chats && !agent.chat?.ok && agent.canSend ? (
+        <p className="text-[11px] text-muted" data-sw-hosted-agent-chat-note={agent.chat?.code || 'no'}>
+          {agent.chat?.code === 'agent_offline'
+            ? `${agent.name} is offline: chat needs it online. A comment sent to it waits.`
+            : agent.chat?.reason}
         </p>
       ) : null}
       <Chips
