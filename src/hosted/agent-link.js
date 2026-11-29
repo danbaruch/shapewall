@@ -111,6 +111,9 @@ export function createAgentLinks({ hub = null } = {}) {
       return true
     },
     count: () => [...open.values()].reduce((sum, set) => sum + set.size, 0),
+    disconnect(workspaceId, agentId, reason = 'revoked') {
+      for (const stream of list(workspaceId, agentId)) stream.close(reason)
+    },
     closeAll() {
       for (const set of [...open.values()]) for (const stream of [...set]) stream.close('shutdown')
     },
@@ -705,7 +708,7 @@ export function mountAgentLink(
       const t = tenant(db, workspaceId)
       if (!left) agentPresence?.gone(workspaceId, agent.id)
       // Workspace removal and this final audit can run in separate processes.
-      if (['revoked', 'taken_over'].includes(reason) || chat.auditDue('agent_link_disconnected', agent.id)) {
+      if (['revoked', 'taken_over', 'paused'].includes(reason) || chat.auditDue('agent_link_disconnected', agent.id)) {
         transaction(db, () => {
           if (t.get('SELECT id FROM workspaces WHERE workspace_id = :ws'))
             auditOf(req, 'agent_link_disconnected', agent.id, { project: req.project.id, name: agent.name, reason }, t)

@@ -395,11 +395,19 @@ test('audience at claim time: an agent only takes work from people in its audien
     assert.equal(bad.status, 400, JSON.stringify(body))
     assert.equal(bad.json.error.code, 'invalid_audience')
   }
-  for (const user of [cy, di]) {
-    assert.equal((await api(user, 'PUT', consoleUrl(`/agents/${builderAgent.id}/audience`), { audience: 'trusted' })).status, 403)
-    assert.equal((await user.browser.get(consoleUrl('/agents'))).status, 403)
-    assert.equal((await user.browser.get(`/api/workspaces/${ws}/agents`)).status, 403)
-  }
+  // Viewer gets 403 on all agent console routes; member cannot manage another person's agent and sees only their own (empty).
+  assert.equal((await api(di, 'PUT', consoleUrl(`/agents/${builderAgent.id}/audience`), { audience: 'trusted' })).status, 403)
+  assert.equal((await di.browser.get(consoleUrl('/agents'))).status, 403)
+  assert.equal((await di.browser.get(`/api/workspaces/${ws}/agents`)).status, 403)
+  assert.equal((await api(cy, 'PUT', consoleUrl(`/agents/${builderAgent.id}/audience`), { audience: 'trusted' })).status, 403)
+  const cyProj = await cy.browser.get(consoleUrl('/agents'))
+  assert.equal(cyProj.status, 200)
+  assert.deepEqual(cyProj.json.agents, [], 'member never sees other people agents in project list')
+  assert.equal(cyProj.json.scope, 'own')
+  const cyWs = await cy.browser.get(`/api/workspaces/${ws}/agents`)
+  assert.equal(cyWs.status, 200)
+  assert.deepEqual(cyWs.json.agents, [], 'member never sees other people agents in workspace list')
+  assert.equal(cyWs.json.scope, 'own')
 
   // Named members: Ada (who connected it) and Bo.
   const named = await setAudience(ada, builderAgent, { audience: 'members', users: [bo.user.id, ada.user.id, bo.user.id] })
@@ -1001,7 +1009,7 @@ test('an agent that is gone lets go of what it holds: revoked, its maker removed
   async function busyAgent(name, user = ada) {
     const made = await makeToken(user, name)
     const agent = await agentNamed(name)
-    assert.equal((await setAudience(ada, agent, { audience: 'trusted' })).status, 200)
+    assert.equal((await setAudience(user, agent, { audience: 'trusted' })).status, 200)
     assert.equal((await api(ada, 'PUT', consoleUrl('/default-agent'), { agentId: agent.id })).status, 200)
     const working = await comment(ada, `${name} works on this`)
     const waiting = await comment(ada, `${name} has not started this`)
@@ -1409,7 +1417,7 @@ test('migration 12: the claim tokens of a 0.3.4 database become watcher agents t
   let db = await openDatabase(file)
   // Migrations 13 (connected agents) and 14 (approvals from the board) were applied before and stay;
   // 15 (usage and activity) adds its columns to the usage records again.
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 25)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 26)
   // Migration 21: the legacy "comment" scope became what it always meant.
   assert.deepEqual(JSON.parse(db.prepare("SELECT scopes FROM api_tokens WHERE name = 'Old comment token'").get().scopes), [
     'read',

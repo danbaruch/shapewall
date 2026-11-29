@@ -1312,9 +1312,11 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
         activity,
         approvals: approvalRows.length,
         titleOf: (id) => titleOfPage(comments.find((item) => item.id === id)?.pageId),
-        // Admins manage agents in the console (the project's Agents page).
+        // Admins/owners manage all project agents; members manage their own when memberAgents is on.
         manageUrl:
-          ['admin', 'owner'].includes(info?.role) && info?.workspace?.id && info?.project?.id
+          info?.workspace?.id &&
+          info?.project?.id &&
+          (['admin', 'owner'].includes(info?.role) || (info?.role === 'member' && info?.workspace?.memberAgents !== false))
             ? `/w/${info.workspace.id}/agents/${info.project.id}`
             : null,
         onOpenComment: (id) => {

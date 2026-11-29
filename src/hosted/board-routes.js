@@ -504,7 +504,10 @@ export function mountBoardRoutes(
         user: { name: req.user.display_name, handle: req.user.handle, avatarUrl: avatarUrl(db, req.user.id) },
         role: req.role,
         permissions: boardPermissions(req.role),
-        workspace: { id: req.t.workspaceId, name: req.t.get('SELECT name FROM workspaces WHERE workspace_id = :ws')?.name || null },
+        workspace: (() => {
+          const wsRow = req.t.get('SELECT name, member_agents FROM workspaces WHERE workspace_id = :ws')
+          return { id: req.t.workspaceId, name: wsRow?.name || null, memberAgents: Boolean(wsRow?.member_agents) }
+        })(),
         consoleUrl: `/w/${req.t.workspaceId}`,
         // The board header's way back to the project's page in the console.
         project: { id: req.project.id, name: req.project.name, url: `/w/${req.t.workspaceId}/projects/${req.project.id}` },

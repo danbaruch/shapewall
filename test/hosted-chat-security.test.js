@@ -479,9 +479,23 @@ test('the link routes: only an agent token, only its own turns, only its own pro
     403,
     'never resolve',
   )
-  // A member cannot approve a connection, and an approval needs a fresh passkey.
+  // A member may connect their own agent while member_agents is on (default), with fixed scopes only;
+  // turning member_agents off (owner-only) refuses new member connections, and a viewer is always refused.
   const byMember = await connectAgent(hosted, cyd, { workspaceId: ws, projectId: project.id, name: 'Mine' })
-  assert.equal(byMember.status, 403)
+  assert.ok(byMember.token, 'member connects own agent when member_agents is on')
+  assert.deepEqual(byMember.result.scopes.sort(), ['agent', 'claim', 'read', 'reply', 'status'])
+  assert.equal((await tokenCall(hosted, byMember.token, 'POST', '/api/v1/pushes', { body: {} })).status, 403, 'member agent never pushes')
+  await fresh(ada)
+  const off = await ada.browser.call('PATCH', `/api/workspaces/${ws}/settings`, { body: { memberAgents: false } })
+  assert.equal(off.status, 200, off.text)
+  // Turning memberAgents off pauses Cyd's existing member-connected agent token immediately and blocks new ones.
+  assert.equal((await tokenCall(hosted, byMember.token, 'GET', '/api/v1/project')).status, 401, 'paused member agent token refused')
+  const blockedMember = await connectAgent(hosted, cyd, { workspaceId: ws, projectId: project.id, name: 'Blocked' })
+  assert.equal(blockedMember.status, 403)
+  assert.equal(blockedMember.error.code, 'member_agents_disabled')
+  // Turn memberAgents back on for the rest of the suite.
+  const backOn = await ada.browser.call('PATCH', `/api/workspaces/${ws}/settings`, { body: { memberAgents: true } })
+  assert.equal(backOn.status, 200, backOn.text)
   hosted.db.prepare('UPDATE sessions SET verified_at = ?').run(new Date(Date.now() - 3600_000).toISOString())
   const started = await (
     await fetch(`http://127.0.0.1:${hosted.port}/api/v1/device/start`, {

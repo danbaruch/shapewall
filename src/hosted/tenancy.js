@@ -129,20 +129,21 @@ export function workspacesWithStaleClaims(db, before) {
 }
 
 // The token row for a SHA-256 hash, if it is live: not revoked, not
-// expired, and its maker is still a member who may hold tokens (an admin or
-// owner here; tokenCreatorOk). Callers then scope by its workspace_id.
+// expired, and its maker is still in a role that may hold it (admins/owners
+// for all tokens; members for connected agent tokens while member_agents is on).
 export function findApiToken(db, tokenHash, now) {
   const row = prepare(
     db,
     `SELECT t.*, p.name AS project_name, p.slug AS project_slug, w.name AS workspace_name, w.suspended_at AS workspace_suspended_at,
-       m.role AS creator_role
+       w.member_agents AS workspace_member_agents, m.role AS creator_role
      FROM api_tokens t JOIN projects p ON p.id = t.project_id AND p.workspace_id = t.workspace_id
      JOIN workspaces w ON w.id = t.workspace_id
      LEFT JOIN memberships m ON m.workspace_id = t.workspace_id AND m.user_id = t.created_by
      WHERE t.token_hash = :hash`,
   ).get({ hash: tokenHash })
   if (!row || row.revoked_at || (row.expires_at && row.expires_at <= now)) return null
-  if (!row.created_by || !tokenCreatorOk(row.creator_role)) return null
+  if (!row.created_by || !tokenCreatorOk(row.creator_role, { scopes: row.scopes, memberAgents: Boolean(row.workspace_member_agents) }))
+    return null
   // A workspace the operator suspended refuses every token.
   if (row.workspace_suspended_at) return null
   return row
@@ -227,11 +228,11 @@ export function inviteUsable(row, nowIso) {
   return inviteCreatorOk(row.creator_role, row.role)
 }
 
-// The workspaces a user belongs to, with their role.
+// The workspaces a user belongs to, with their role and member-agent setting.
 export function workspacesForUser(db, userId) {
   return prepare(
     db,
-    `SELECT w.id, w.name, w.created_at, m.role FROM memberships m JOIN workspaces w ON w.id = m.workspace_id
+    `SELECT w.id, w.name, w.created_at, w.member_agents, m.role FROM memberships m JOIN workspaces w ON w.id = m.workspace_id
      WHERE m.user_id = :user ORDER BY w.created_at, w.id`,
   ).all({ user: userId })
 }

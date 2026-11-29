@@ -940,6 +940,14 @@ const MIGRATIONS = [
   ALTER TABLE comments ADD COLUMN github TEXT
     CHECK (github IS NULL OR (json_valid(github) AND json_type(github) = 'object'));
   `,
+  // 26. Workspace policy for member-connected agents: whether regular members
+  // may run `shapewall agent connect` to bring their own machine's agent (1 = on
+  // by default; owner toggle in Settings). Turning it off immediately pauses
+  // existing member-connected agents and refuses new member connections.
+  `
+  ALTER TABLE workspaces ADD COLUMN member_agents INTEGER NOT NULL DEFAULT 1
+    CHECK (member_agents IN (0, 1));
+  `,
 ]
 
 export const openDatabase = (file) => openSqlite(file, migrate)

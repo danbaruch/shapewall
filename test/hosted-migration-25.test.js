@@ -17,6 +17,7 @@ quietSqliteWarning()
 const WS = 'ws_aaaaaaaaaaaaaaaaaaaaaaaa'
 const AT = '2026-11-01T00:00:00.000Z'
 const docs = fs.readFileSync(new URL('../docs/hosted.md', import.meta.url), 'utf8')
+const ROLLBACK_26 = /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 26 and rollback')))[1]
 const ROLLBACK_25 = /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 25 and rollback')))[1]
 
 const versions = (db) =>
@@ -75,8 +76,8 @@ const LINKS = {
 test('a new database has migration 25: comments.github, empty', async () => {
   const db = await openDatabase(path.join(tempDir('migration-25-new'), 'shapewall.db'))
   try {
-    assert.equal(userVersion(db), 25)
-    assert.deepEqual(versions(db).slice(-3), [23, 24, 25])
+    assert.equal(userVersion(db), 26)
+    assert.deepEqual(versions(db).slice(-4), [23, 24, 25, 26])
     assert.ok(columns(db).includes('github TEXT 0 null 0'))
     assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok')
   } finally {
@@ -87,6 +88,7 @@ test('a new database has migration 25: comments.github, empty', async () => {
 test('migration 25 on a version 24 database keeps every comment with no links, runs once, and the documented rollback puts 24 back', async () => {
   const file = path.join(tempDir('migration-25-up'), 'shapewall.db')
   let db = await openDatabase(file)
+  db.exec(ROLLBACK_26)
   db.exec(ROLLBACK_25)
   assert.equal(userVersion(db), 24)
   assert.ok(!versions(db).includes(25))
@@ -98,7 +100,7 @@ test('migration 25 on a version 24 database keeps every comment with no links, r
 
   // Up: every comment as it was, with no links; the comment shape has no github field for it.
   db = await openDatabase(file)
-  assert.equal(userVersion(db), 25)
+  assert.equal(userVersion(db), 26)
   assert.deepEqual(
     rows(db),
     commentsBefore.map((row) => ({ ...row, github: null })),
@@ -121,10 +123,11 @@ test('migration 25 on a version 24 database keeps every comment with no links, r
 
   // Opened again: 25 does not run twice (the links stay).
   db = await openDatabase(file)
-  assert.deepEqual(versions(db).slice(-2), [24, 25])
+  assert.deepEqual(versions(db).slice(-3), [24, 25, 26])
   assert.deepEqual(JSON.parse(db.prepare('SELECT github FROM comments WHERE number = 1').get().github), LINKS)
 
   // The rollback exactly as docs/hosted.md gives it.
+  db.exec(ROLLBACK_26)
   db.exec(ROLLBACK_25)
   assert.equal(userVersion(db), 24)
   assert.ok(!versions(db).includes(25))
@@ -135,7 +138,7 @@ test('migration 25 on a version 24 database keeps every comment with no links, r
 
   // And up again: 25 runs once more, with no links.
   db = await openDatabase(file)
-  assert.equal(userVersion(db), 25)
+  assert.equal(userVersion(db), 26)
   assert.deepEqual(
     db
       .prepare('SELECT number, github FROM comments ORDER BY number')

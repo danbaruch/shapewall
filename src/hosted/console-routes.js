@@ -148,7 +148,7 @@ export function mountConsoleRoutes(consoleApi, deps) {
     handle(async (req, res) => {
       const t = req.t
       const workspace = t.get(
-        'SELECT id, name, created_at, share_links, public_projects, suspended_at, suspended_reason FROM workspaces WHERE workspace_id = :ws',
+        'SELECT id, name, created_at, share_links, public_projects, member_agents, suspended_at, suspended_reason FROM workspaces WHERE workspace_id = :ws',
       )
       const stepUpNow = stepUpSettings(t).get()
       const members = t
@@ -191,6 +191,7 @@ export function mountConsoleRoutes(consoleApi, deps) {
           settings: {
             shareLinks: Boolean(workspace.share_links),
             publicProjects: Boolean(workspace.public_projects),
+            memberAgents: Boolean(workspace.member_agents),
             // When this workspace asks for the passkey again (src/hosted/step-up.js).
             stepUp: stepUpNow,
           },

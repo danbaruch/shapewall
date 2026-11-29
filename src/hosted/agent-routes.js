@@ -12,7 +12,7 @@
 import { agentPolicy } from './agent-policy.js'
 import { transaction } from './db.js'
 import { HttpError } from './http.js'
-import { AGENT_AUDIENCES, APPROVAL_ROLES, APPROVAL_RULES, NEEDS, roleAtLeast } from './permissions.js'
+import { AGENT_AUDIENCES, APPROVAL_ROLES, APPROVAL_RULES, NEEDS, canConnectAgent, roleAtLeast } from './permissions.js'
 import { AGENT_KINDS } from './agents.js'
 
 export function mountAgentRoutes(consoleApi, { db, publicOrigin, handle, inWorkspace, inProject, stepUp, auditOf, agentsFor }) {
@@ -21,16 +21,38 @@ export function mountAgentRoutes(consoleApi, { db, publicOrigin, handle, inWorks
     role: req.role,
     audit: (action, target, detail) => auditOf(req, action, target, detail),
   })
+  // Admins/owners manage all workspace agents; members manage only their own connected agents
+  // when the workspace allows member-connected agents.
+  const requireAgentScope = (req) => {
+    const memberAgents = Boolean(req.t.get('SELECT member_agents FROM workspaces WHERE workspace_id = :ws')?.member_agents)
+    if (!canConnectAgent(req.role, { memberAgents })) {
+      throw new HttpError(
+        403,
+        req.role === 'member' ? 'member_agents_disabled' : 'forbidden',
+        req.role === 'member'
+          ? 'Only admins and owners may connect and manage agents in this workspace.'
+          : 'Managing agents needs the admin role or higher.',
+      )
+    }
+    const isAdmin = roleAtLeast(req.role, NEEDS.tokens)
+    return { isAdmin, ownerId: isAdmin ? null : req.user.id, scope: isAdmin ? 'workspace' : 'own', memberAgents }
+  }
   // What the editors offer, so the console never hardcodes a list the
   // server would refuse.
   const options = { audiences: AGENT_AUDIENCES, approvalRules: APPROVAL_RULES, approvalRoles: APPROVAL_ROLES, kinds: AGENT_KINDS }
 
-  // Every agent of the workspace, with the project each serves.
+  // Every agent of the workspace (or the caller's own agents for a member), with the project each serves.
   consoleApi.get(
     '/workspaces/:ws/agents',
-    inWorkspace(NEEDS.tokens),
+    inWorkspace('member'),
     handle((req, res) => {
-      res.json({ agents: transaction(db, () => agentsFor(req.t).consoleList(null, { audit: actorOf(req).audit })), options })
+      const { ownerId, scope, memberAgents } = requireAgentScope(req)
+      res.json({
+        agents: transaction(db, () => agentsFor(req.t).consoleList(null, { audit: actorOf(req).audit, ownerId })),
+        scope,
+        memberAgents,
+        options,
+      })
     }),
   )
 
@@ -38,9 +60,10 @@ export function mountAgentRoutes(consoleApi, { db, publicOrigin, handle, inWorks
   // needs: the members who could be named, and whom the agent policy trusts.
   consoleApi.get(
     '/workspaces/:ws/projects/:pid/agents',
-    inWorkspace(NEEDS.tokens),
+    inWorkspace('member'),
     inProject,
     handle((req, res) => {
+      const { isAdmin, ownerId, scope, memberAgents } = requireAgentScope(req)
       const agents = agentsFor(req.t)
       const policy = agentPolicy(req.t, req.project.id)
       const members = req.t
@@ -57,12 +80,14 @@ export function mountAgentRoutes(consoleApi, { db, publicOrigin, handle, inWorks
           trusted: agents.trusted(req.project.id, null, row.user_id),
         }))
       res.json({
-        agents: transaction(db, () => agents.consoleList(req.project.id, { audit: actorOf(req).audit })),
-        defaultAgentId: agents.defaultAgent(req.project.id)?.id || null,
+        agents: transaction(db, () => agents.consoleList(req.project.id, { audit: actorOf(req).audit, ownerId })),
+        defaultAgentId: isAdmin ? agents.defaultAgent(req.project.id)?.id || null : null,
         members,
         policy: { trustedRoles: policy.trustedRoles, trustedHandles: policy.trustedHandles },
-        // Tokens that may take work but are not listed as agents (the Tokens page lists them).
-        claimTokens: agents.claimTokens(req.project.id).length,
+        // Tokens that may take work but are not listed as agents (admins/owners only).
+        claimTokens: isAdmin ? agents.claimTokens(req.project.id).length : 0,
+        scope,
+        memberAgents,
         connect: { origin: publicOrigin },
         options,
       })
@@ -72,9 +97,10 @@ export function mountAgentRoutes(consoleApi, { db, publicOrigin, handle, inWorks
   // Name, icon, tint, kind: { name?, icon?, tint?, kind? }.
   consoleApi.patch(
     '/workspaces/:ws/projects/:pid/agents/:aid',
-    inWorkspace(NEEDS.tokens),
+    inWorkspace('member'),
     inProject,
     handle((req, res) => {
+      requireAgentScope(req)
       const { name, icon, tint, kind } = req.body || {}
       const agent = transaction(db, () =>
         agentsFor(req.t).setIdentity(actorOf(req), req.project.id, req.params.aid, { name, icon, tint, kind }),
@@ -86,10 +112,11 @@ export function mountAgentRoutes(consoleApi, { db, publicOrigin, handle, inWorks
   // Who may send it work: { audience, users }.
   consoleApi.put(
     '/workspaces/:ws/projects/:pid/agents/:aid/audience',
-    inWorkspace(NEEDS.tokens),
+    inWorkspace('member'),
     stepUp('agents'),
     inProject,
     handle((req, res) => {
+      requireAgentScope(req)
       const { audience, users } = req.body || {}
       const agent = transaction(db, () => agentsFor(req.t).setAudience(actorOf(req), req.project.id, req.params.aid, { audience, users }))
       res.json({ agent })
@@ -99,10 +126,11 @@ export function mountAgentRoutes(consoleApi, { db, publicOrigin, handle, inWorks
   // The approval rule and who decides: { rule?, changeRole?, answerRole? }.
   consoleApi.put(
     '/workspaces/:ws/projects/:pid/agents/:aid/approval',
-    inWorkspace(NEEDS.tokens),
+    inWorkspace('member'),
     stepUp('agents'),
     inProject,
     handle((req, res) => {
+      requireAgentScope(req)
       const { rule, changeRole, answerRole } = req.body || {}
       const agent = transaction(db, () =>
         agentsFor(req.t).setApprovalRule(actorOf(req), req.project.id, req.params.aid, { rule, changeRole, answerRole }),
@@ -172,9 +200,10 @@ export function mountAgentRoutes(consoleApi, { db, publicOrigin, handle, inWorks
   // Revokes the agent's token (the same as revoking it on the Tokens page).
   consoleApi.delete(
     '/workspaces/:ws/projects/:pid/agents/:aid',
-    inWorkspace(NEEDS.tokens),
+    inWorkspace('member'),
     inProject,
     handle((req, res) => {
+      requireAgentScope(req)
       res.json(transaction(db, () => agentsFor(req.t).revoke(actorOf(req), req.project.id, req.params.aid)))
     }),
   )

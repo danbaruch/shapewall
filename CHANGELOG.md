@@ -11,6 +11,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 - **Board Chat image attachments & clipboard paste for connected agents:** Connected agents that advertise image support can now receive pasted screenshots (including Chromium/Wayland `clipboardData.items` paste) and uploaded images on hosted and solo-engine boards, with magic-byte verification, quota checks, and private-chat access enforcement.
 - **Model & thinking-level pickers on hosted and solo-engine boards:** Connected ACP agents advertise safe execution options (`model` and `thought_level` only -- never permission modes) so you can choose model and thinking effort per chat without weakening the machine's approval ceiling.
+- **Agent ownership & member-connected agents:** Workspace members can now run `shapewall agent connect` to bring their own machine's coding agent (governed by an Owner toggle in Workspace Settings, on by default), manage only their own agents under **My agents**, and answer `--approvals owner` cards on their own agents. Only the person who connected an agent can widen who may use it; workspace admins and owners can always narrow or revoke any agent.
 
 ### Changed
 

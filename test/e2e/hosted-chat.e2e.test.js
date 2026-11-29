@@ -673,11 +673,10 @@ test('options and pasted images: model and thinking pickers work (never mode), a
   await say(page, 'echo')
   await answered(page, /"type"\s*:\s*"image"/)
   await idle(page)
-  const loaded = await page.evaluate(() => {
+  await page.waitForFunction(() => {
     const img = document.querySelector('[data-sw-chat-message="user"] img[src*="/files/"]')
     return Boolean(img && img.complete && img.naturalWidth > 0)
   })
-  assert.equal(loaded, true, 'uploaded chat image loads via /boards/:bid/files/:file')
   assert.deepEqual(realErrors(errors), [])
 })
 

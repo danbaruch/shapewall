@@ -554,7 +554,7 @@ export function createHostedApp({
   mountTailnetAdmin(consoleApi, consoleDeps)
   mountAgentRoutes(consoleApi, consoleDeps)
   mountUsageRoutes(consoleApi, consoleDeps)
-  mountAdmin(consoleApi, deps)
+  mountAdmin(consoleApi, { ...deps, agentsFor, links, chat })
   mountShareAdmin(consoleApi, deps)
   mountPublicAdmin(consoleApi, deps)
 

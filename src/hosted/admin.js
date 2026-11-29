@@ -140,16 +140,18 @@ export function deleteWorkspaceRows(t, dataDir) {
 export function listTokens(t, { projectId = null, now: at }) {
   const rows = projectId
     ? t.all(
-        `SELECT k.*, p.name AS project_name, u.handle AS creator_handle, u.display_name AS creator_name, m.role AS creator_role
+        `SELECT k.*, p.name AS project_name, w.member_agents AS workspace_member_agents, u.handle AS creator_handle, u.display_name AS creator_name, m.role AS creator_role
          FROM api_tokens k JOIN projects p ON p.id = k.project_id AND p.workspace_id = k.workspace_id
+         JOIN workspaces w ON w.id = k.workspace_id
          LEFT JOIN users u ON u.id = k.created_by
          LEFT JOIN memberships m ON m.user_id = k.created_by AND m.workspace_id = k.workspace_id
          WHERE k.workspace_id = :ws AND k.project_id = :project ORDER BY k.created_at DESC`,
         { project: projectId },
       )
     : t.all(
-        `SELECT k.*, p.name AS project_name, u.handle AS creator_handle, u.display_name AS creator_name, m.role AS creator_role
+        `SELECT k.*, p.name AS project_name, w.member_agents AS workspace_member_agents, u.handle AS creator_handle, u.display_name AS creator_name, m.role AS creator_role
          FROM api_tokens k JOIN projects p ON p.id = k.project_id AND p.workspace_id = k.workspace_id
+         JOIN workspaces w ON w.id = k.workspace_id
          LEFT JOIN users u ON u.id = k.created_by
          LEFT JOIN memberships m ON m.user_id = k.created_by AND m.workspace_id = k.workspace_id
          WHERE k.workspace_id = :ws ORDER BY k.created_at DESC`,
@@ -169,7 +171,7 @@ export function listTokens(t, { projectId = null, now: at }) {
       ? 'revoked'
       : row.expires_at && row.expires_at <= at
         ? 'expired'
-        : !row.created_by || !tokenCreatorOk(row.creator_role)
+        : !row.created_by || !tokenCreatorOk(row.creator_role, { scopes: row.scopes, memberAgents: Boolean(row.workspace_member_agents) })
           ? 'inactive'
           : 'active',
     createdBy: row.created_by
@@ -696,16 +698,52 @@ export function mountAdmin(router, deps) {
     '/workspaces/:ws/settings',
     inWorkspace(NEEDS.settings),
     handle(async (req, res) => {
-      const { shareLinks } = req.body || {}
-      if (typeof shareLinks !== 'boolean') throw new HttpError(400, 'invalid_settings', 'shareLinks: true or false.')
-      // Letting people outside the workspace in is a sensitive change.
-      if (shareLinks) stepUpOrThrow(req, 'tokens')
-      const current = req.t.get('SELECT share_links FROM workspaces WHERE workspace_id = :ws')
-      if (Boolean(current.share_links) !== shareLinks) {
-        req.t.run('UPDATE workspaces SET share_links = :on WHERE workspace_id = :ws', { on: shareLinks ? 1 : 0 })
-        auditOf(req, shareLinks ? 'share_links_enabled' : 'share_links_disabled')
+      const { shareLinks, memberAgents } = req.body || {}
+      const hasShare = shareLinks !== undefined
+      const hasMemberAgents = memberAgents !== undefined
+      if (!hasShare && !hasMemberAgents)
+        throw new HttpError(400, 'invalid_settings', 'Provide shareLinks and/or memberAgents as true or false.')
+      if (hasShare && typeof shareLinks !== 'boolean') throw new HttpError(400, 'invalid_settings', 'shareLinks: true or false.')
+      if (hasMemberAgents && typeof memberAgents !== 'boolean') throw new HttpError(400, 'invalid_settings', 'memberAgents: true or false.')
+      if (hasMemberAgents && req.role !== 'owner')
+        throw new HttpError(403, 'forbidden', 'Only an owner changes whether members may connect their own agents.')
+      // Letting people outside the workspace in, or enabling member-connected agents, is a sensitive change.
+      if (hasShare && shareLinks) stepUpOrThrow(req, 'tokens')
+      if (hasMemberAgents && memberAgents) stepUpOrThrow(req, 'agents')
+      const { nextShare, nextMemberAgents, paused } = transaction(db, () => {
+        const current = req.t.get('SELECT share_links, member_agents FROM workspaces WHERE workspace_id = :ws')
+        const shareOut = hasShare ? shareLinks : Boolean(current.share_links)
+        const memberOut = hasMemberAgents ? memberAgents : Boolean(current.member_agents)
+        let pausedAgents = []
+        if (hasShare && Boolean(current.share_links) !== shareLinks) {
+          req.t.run('UPDATE workspaces SET share_links = :on WHERE workspace_id = :ws', { on: shareLinks ? 1 : 0 })
+          auditOf(req, shareLinks ? 'share_links_enabled' : 'share_links_disabled')
+        }
+        if (hasMemberAgents && Boolean(current.member_agents) !== memberAgents) {
+          req.t.run('UPDATE workspaces SET member_agents = :on WHERE workspace_id = :ws', { on: memberAgents ? 1 : 0 })
+          auditOf(req, memberAgents ? 'member_agents_enabled' : 'member_agents_disabled')
+          if (!memberAgents) {
+            pausedAgents = req.t.all(
+              `SELECT a.id, a.project_id, k.name FROM agents a
+               JOIN api_tokens k ON k.id = a.token_id AND k.workspace_id = a.workspace_id
+               JOIN memberships m ON m.workspace_id = a.workspace_id AND m.user_id = k.created_by
+               WHERE a.workspace_id = :ws AND m.role = 'member'`,
+            )
+            if (deps.agentsFor) {
+              const agents = deps.agentsFor(req.t)
+              const projects = req.t.all('SELECT id FROM projects WHERE workspace_id = :ws')
+              const say = (action, target, detail) => auditOf(req, action, target, detail)
+              for (const project of projects) agents.releaseGone(project.id, say)
+            }
+          }
+        }
+        return { nextShare: shareOut, nextMemberAgents: memberOut, paused: pausedAgents }
+      })
+      for (const agent of paused) {
+        deps.chat?.interruptAgent?.(req.t, agent, 'Member-connected agents were turned off for this workspace.')
+        deps.links?.disconnect?.(req.t.workspaceId, agent.id, 'paused')
       }
-      res.json({ settings: { shareLinks } })
+      res.json({ settings: { shareLinks: nextShare, memberAgents: nextMemberAgents } })
     }),
   )
 

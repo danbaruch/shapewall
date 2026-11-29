@@ -274,9 +274,12 @@ test('a member joins by invite and connects their machine; nobody picks their ow
   assert.match(member.text, /open https:\/\/board\.example\.ts\.net\/device and enter this code/)
   assert.match(member.error.message, /stop polling/)
   // Role too low for the admin commands: the server says so.
+  // With memberAgents on (default), a member's `agents list` shows only their own agents (none here).
   const refused = await admin(cydDevice, ['invites', 'create'], { login: 'dee@example.com', role: 'member' })
   assert.match(refused.error.message, /needs the admin role or higher/)
-  assert.match((await admin(cydDevice, ['agents', 'list'])).error.message, /needs the admin role or higher/)
+  const memberAgentsList = await admin(cydDevice, ['agents', 'list'], { json: true })
+  assert.equal(memberAgentsList.code, 0)
+  assert.deepEqual(JSON.parse(memberAgentsList.text), [])
   assert.equal((await admin(cydDevice, ['projects', 'list'])).code, 0, 'what a member may read')
   // Only an owner invites an owner; and an owner invite always needs a passkey, which nobody here has.
   assert.match(

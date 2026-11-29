@@ -71,11 +71,49 @@ export function guestPermissions(mode) {
 export const canEditComment = ({ isAuthor }) => Boolean(isAuthor)
 export const canDeleteComment = ({ role, isAuthor }) => roleAtLeast(role, 'member') && (Boolean(isAuthor) || roleAtLeast(role, 'admin'))
 
-// Rename, icon, default agent, audience, revoke: the people who manage tokens.
+// Fixed scope set of a connected agent token (`shapewall agent connect`).
+// Any token carrying extra scopes (push, resolve, import) is NEVER treated as a member-eligible agent token.
+const AGENT_ONLY_SCOPES = ['read', 'reply', 'status', 'claim', 'agent']
+export const isAgentToken = (scopes) => {
+  let list = null
+  if (Array.isArray(scopes)) list = scopes
+  else if (typeof scopes === 'string') {
+    try {
+      const parsed = JSON.parse(scopes)
+      if (Array.isArray(parsed)) list = parsed
+    } catch {
+      return false
+    }
+  }
+  return Boolean(list && list.includes('agent') && list.every((scope) => AGENT_ONLY_SCOPES.includes(scope)))
+}
+
+// Rename, icon, default agent, audience, revoke: admins/owners for workspace agents;
+// members may connect and manage their own connected agents when `memberAgents` is enabled.
 export const canManageAgents = (role) => roleAtLeast(role, NEEDS.tokens)
+export const canConnectAgent = (role, { memberAgents = true } = {}) =>
+  roleAtLeast(role, NEEDS.tokens) || (role === 'member' && Boolean(memberAgents))
+export const canViewAgents = (role, { memberAgents = true } = {}) => canConnectAgent(role, { memberAgents })
 export const canChangeApprovalRule = (role, agent) => canManageAgents(role) && roleAtLeast(role, agent?.approvalChangeRole || 'admin')
 // Which role those two take is itself an owner's decision.
 export const canChangeApprovalRoles = (role) => role === 'owner'
+
+// Whether changing an agent's audience from `before` to `next` grants access to
+// anyone who did not already have it. Lattice: owner ⊂ members(U) ⊂ trusted.
+// Only the person who connected the agent may widen; admins/owners may always narrow.
+export function isAudienceWidening(before, next) {
+  const prev = before?.audience || 'owner'
+  const dest = next?.audience || 'owner'
+  if (prev === 'trusted') return false
+  if (dest === 'trusted') return true
+  if (dest === 'owner') return false
+  // Moving from 'owner' to 'members' (even with an empty user list) changes the
+  // audience kind from solo to team/members, so only the connector may make it.
+  if (prev === 'owner') return true
+  const nextUsers = [...new Set(Array.isArray(next?.users) ? next.users : [])]
+  const prevUsers = new Set(Array.isArray(before?.users) ? before.users : [])
+  return nextUsers.some((id) => !prevUsers.has(id))
+}
 // Roles: admins manage members and viewers (and may make admins); only
 // owners change owners or admins. `newRole` null asks about removing.
 export function canManage(actorRole, targetRole, newRole = null) {
@@ -119,8 +157,8 @@ export function grantsToRevoke(newRole) {
 // only while its creator is still an admin or owner.
 export const inviteCreatorOk = (creatorRole, inviteRole) => Boolean(creatorRole) && canInvite(creatorRole, inviteRole)
 export const shareCreatorOk = (creatorRole) => roleAtLeast(creatorRole, 'admin')
-// An API token works only while the person who made it is still a member
-// with a role that makes tokens (admin or owner). There are no service
-// tokens: every token has a maker, and a token whose maker left, was demoted
-// or deleted their account stops working.
-export const tokenCreatorOk = (creatorRole) => roleAtLeast(creatorRole, NEEDS.tokens)
+// An API token works only while the person who made it is still in a role
+// that may hold it: admins/owners for all tokens, and members for connected
+// agent tokens (`agent` scope) while the workspace allows member agents.
+export const tokenCreatorOk = (creatorRole, { scopes = null, memberAgents = true } = {}) =>
+  roleAtLeast(creatorRole, NEEDS.tokens) || (isAgentToken(scopes) && creatorRole === 'member' && Boolean(memberAgents))

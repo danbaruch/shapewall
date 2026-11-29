@@ -59,7 +59,7 @@ import {
 import { api, serverOrigin, wsUrl } from '../lib/api'
 import { ROLE_LABEL, formatDateTime } from '../lib/format'
 import { Link } from '../lib/router'
-import { canChangeApprovalRoles, canChangeApprovalRule } from '../../../../src/shared/permissions.js'
+import { canChangeApprovalRoles, canChangeApprovalRule, isAudienceWidening } from '../../../../src/shared/permissions.js'
 import { useAction, useLoad, useToast } from '../state'
 import { CreateToken } from './tokens'
 import { CapabilityCard } from '../components/CapabilityCard.jsx'
@@ -269,7 +269,8 @@ const isInteractiveAgent = (agent) => Boolean(agent?.link?.chats || (agent?.kind
 // ---- The workspace overview ----
 
 export function AgentsOverview() {
-  const { workspaceId, data } = useWorkspace()
+  const { workspaceId, data, isAdmin } = useWorkspace()
+  const meUserId = data.me?.userId || null
   const load = useLoad(wsUrl(workspaceId, '/agents'))
   const agents = load.data?.agents || []
   const live = agents.filter((agent) => agent.state !== 'revoked')
@@ -278,8 +279,12 @@ export function AgentsOverview() {
   return (
     <>
       <PageHeader
-        title="Agents"
-        description="Every agent in this workspace, the project each one serves and who may send it work. Admins and owners manage agents here; only owners change who answers approvals."
+        title={isAdmin ? 'Agents' : 'My agents'}
+        description={
+          isAdmin
+            ? 'Every agent in this workspace, the project each one serves and who may send it work. Only the person who connected an agent can widen who may use it; admins and owners can narrow or revoke any agent, and only owners change who answers approvals.'
+            : 'Agents you connected from your own machine. Only you can widen who may use your agents; workspace admins can narrow or revoke them.'
+        }
       />
       <Card data-sw-agents-overview>
         {load.loading ? <Loading /> : null}
@@ -330,6 +335,11 @@ export function AgentsOverview() {
                           >
                             {isInteractiveAgent(agent) ? 'Chat & fix' : 'Watcher'}
                           </Badge>
+                          {isAdmin && meUserId && agent.createdBy?.userId === meUserId ? (
+                            <Badge tone="neutral" className="shrink-0 px-1.5 py-0.5 text-[10.5px]">
+                              Yours
+                            </Badge>
+                          ) : null}
                         </p>
                         <p className="truncate text-xs text-muted" data-sw-overview-kind={agent.kind}>
                           {KIND_LABEL[agent.kind] || agent.kind}
@@ -414,7 +424,8 @@ export function AgentsOverview() {
 // ---- One project's agents (list view at /agents/:pid, focused Manage view at /agents/:pid/:aid) ----
 
 export function ProjectAgentsPage({ projectId, agentId = null }) {
-  const { workspaceId, data, role } = useWorkspace()
+  const { workspaceId, data, role, isAdmin } = useWorkspace()
+  const meUserId = data.me?.userId || null
   const project = data.projects.find((item) => item.id === projectId)
   const url = wsUrl(workspaceId, `/projects/${projectId}/agents`)
   const load = useLoad(project ? url : null)
@@ -547,27 +558,29 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
             <Button size="touch" className="lg:h-8" onClick={() => setEditing(agent)} data-sw-agent-edit={agent.name}>
               <Pencil size={13} aria-hidden="true" /> Edit
             </Button>
-            {agent.isDefault ? (
-              <Button
-                size="touch"
-                className="lg:h-8"
-                disabled={makeDefault.busy}
-                onClick={() => setDefault(null)}
-                data-sw-agent-undefault={agent.name}
-              >
-                Not the default
-              </Button>
-            ) : (
-              <Button
-                size="touch"
-                className="lg:h-8"
-                disabled={makeDefault.busy}
-                onClick={() => setDefault(agent)}
-                data-sw-agent-make-default={agent.name}
-              >
-                <Star size={13} aria-hidden="true" /> Make default
-              </Button>
-            )}
+            {isAdmin ? (
+              agent.isDefault ? (
+                <Button
+                  size="touch"
+                  className="lg:h-8"
+                  disabled={makeDefault.busy}
+                  onClick={() => setDefault(null)}
+                  data-sw-agent-undefault={agent.name}
+                >
+                  Not the default
+                </Button>
+              ) : (
+                <Button
+                  size="touch"
+                  className="lg:h-8"
+                  disabled={makeDefault.busy}
+                  onClick={() => setDefault(agent)}
+                  data-sw-agent-make-default={agent.name}
+                >
+                  <Star size={13} aria-hidden="true" /> Make default
+                </Button>
+              )
+            ) : null}
             <Button
               size="touch"
               variant="danger"
@@ -776,7 +789,7 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
               </div>
             </Card>
 
-            <ConnectCard project={project} onNewToken={() => setTokenOpen(true)} />
+            <ConnectCard project={project} isAdmin={isAdmin} onNewToken={() => setTokenOpen(true)} />
 
             {revoked.length ? (
               <Card data-sw-agents-revoked>
@@ -811,6 +824,7 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
       <AudienceDialog
         agent={audience}
         members={load.data?.members || []}
+        meUserId={meUserId}
         url={audience ? `${base(audience)}/audience` : null}
         onClose={() => setAudience(null)}
         onSaved={async () => {
@@ -821,6 +835,7 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
       <ApprovalDialog
         agent={approval}
         role={role}
+        meUserId={meUserId}
         url={approval ? `${base(approval)}/approval` : null}
         onClose={() => setApproval(null)}
         onSaved={async () => {
@@ -863,7 +878,7 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
 }
 
 // How to connect a machine, with this server's address filled in.
-function ConnectCard({ project, onNewToken }) {
+function ConnectCard({ project, isAdmin = true, onNewToken }) {
   const origin = serverOrigin()
   const step = 'flex gap-3'
   const number =
@@ -875,12 +890,14 @@ function ConnectCard({ project, onNewToken }) {
         title="Connect an agent"
         description={`On a machine that has the code of ${project.name}. The agent runs there; this server only passes messages.`}
         actions={
-          <Button size="touch" variant="secondary" className="lg:h-9" onClick={onNewToken} data-sw-connect-agent-token>
-            <Plus size={16} aria-hidden="true" /> New agent token
-          </Button>
+          isAdmin ? (
+            <Button size="touch" variant="secondary" className="lg:h-9" onClick={onNewToken} data-sw-connect-agent-token>
+              <Plus size={16} aria-hidden="true" /> New agent token
+            </Button>
+          ) : null
         }
       />
-      <div className="space-y-2 border-b border-line px-4 py-4 text-sm text-muted sm:px-5" data-sw-connect-agent-chat>
+      <div className={cn('space-y-2 px-4 py-4 text-sm text-muted sm:px-5', isAdmin && 'border-b border-line')} data-sw-connect-agent-chat>
         <p className="font-medium text-fg">Chat with your coding agent on the board</p>
         <p>
           Run this in the project's folder, on the machine that has Claude Code, Codex or goose. It shows a code; approve it on{' '}
@@ -895,37 +912,42 @@ function ConnectCard({ project, onNewToken }) {
           commands. Leave it running (or run it as a service); Ctrl+C disconnects it.
         </p>
       </div>
-      <p className="px-4 pt-4 text-sm font-medium text-fg sm:px-5">An agent that fixes comments</p>
-      <ol className="space-y-4 px-4 py-4 text-sm text-muted sm:px-5">
-        <li className={step}>
-          <span className={number}>1</span>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <p className="text-fg">Sign the machine in, in the project's folder.</p>
-            <CopyField value={`shapewall login --remote ${origin}`} testId="connect-login" />
-            <p className="text-xs">
-              Approve the code it shows, choose this project and tick <strong className="font-medium text-fg">Take agent work</strong>. Or
-              make a token here with New agent token and set it as SHAPEWALL_TOKEN on that machine.
-            </p>
-          </div>
-        </li>
-        <li className={step}>
-          <span className={number}>2</span>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <p className="text-fg">Start watching, with the command that runs your coding agent.</p>
-            <CopyField value={`shapewall watch --remote ${origin} --exec "<your agent command>"`} testId="connect-watch" />
-            <p className="text-xs">It runs your command once for each comment sent to it. Leave it running; Ctrl+C stops it.</p>
-          </div>
-        </li>
-        <li className={step}>
-          <span className={number}>3</span>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <p className="text-fg">It appears above as online.</p>
-            <p className="text-xs">
-              Give it a name and an icon, and choose who may send it work: a new agent only takes comments from the person who connected it.
-            </p>
-          </div>
-        </li>
-      </ol>
+      {isAdmin ? (
+        <>
+          <p className="px-4 pt-4 text-sm font-medium text-fg sm:px-5">An agent that fixes comments</p>
+          <ol className="space-y-4 px-4 py-4 text-sm text-muted sm:px-5">
+            <li className={step}>
+              <span className={number}>1</span>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <p className="text-fg">Sign the machine in, in the project's folder.</p>
+                <CopyField value={`shapewall login --remote ${origin}`} testId="connect-login" />
+                <p className="text-xs">
+                  Approve the code it shows, choose this project and tick <strong className="font-medium text-fg">Take agent work</strong>.
+                  Or make a token here with New agent token and set it as SHAPEWALL_TOKEN on that machine.
+                </p>
+              </div>
+            </li>
+            <li className={step}>
+              <span className={number}>2</span>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <p className="text-fg">Start watching, with the command that runs your coding agent.</p>
+                <CopyField value={`shapewall watch --remote ${origin} --exec "<your agent command>"`} testId="connect-watch" />
+                <p className="text-xs">It runs your command once for each comment sent to it. Leave it running; Ctrl+C stops it.</p>
+              </div>
+            </li>
+            <li className={step}>
+              <span className={number}>3</span>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <p className="text-fg">It appears above as online.</p>
+                <p className="text-xs">
+                  Give it a name and an icon, and choose who may send it work: a new agent only takes comments from the person who connected
+                  it.
+                </p>
+              </div>
+            </li>
+          </ol>
+        </>
+      ) : null}
       <p className="border-t border-line px-4 py-3 text-xs text-muted sm:px-5">
         <a
           href={DOCS_URL}
@@ -1043,7 +1065,7 @@ function EditAgentDialog({ agent, kinds, url, onClose, onSaved }) {
 }
 
 // Who may send the agent work. Saving asks for a passkey check.
-function AudienceDialog({ agent, members, url, onClose, onSaved }) {
+function AudienceDialog({ agent, members, meUserId = null, url, onClose, onSaved }) {
   const [kind, setKind] = useState('owner')
   const [users, setUsers] = useState([])
   const save = useAction()
@@ -1054,8 +1076,17 @@ function AudienceDialog({ agent, members, url, onClose, onSaved }) {
     save.setError(null)
   }, [agent]) // eslint-disable-line react-hooks/exhaustive-deps
   const owner = agent?.createdBy?.userId || null
+  const isConnector = Boolean(meUserId && owner && meUserId === owner)
+  const before = agent
+    ? { audience: agent.audience.kind, users: agent.audience.users.map((u) => u.userId) }
+    : { audience: 'owner', users: [] }
+  const currentUsers = new Set(before.users)
+  const wideningBlocked = !isConnector && isAudienceWidening(before, { audience: kind, users: kind === 'members' ? users : [] })
   const others = members.filter((member) => member.userId !== owner)
-  const toggle = (userId) => setUsers((list) => (list.includes(userId) ? list.filter((item) => item !== userId) : [...list, userId]))
+  const toggle = (userId) => {
+    if (!isConnector && !users.includes(userId) && before.audience !== 'trusted' && !currentUsers.has(userId)) return
+    setUsers((list) => (list.includes(userId) ? list.filter((item) => item !== userId) : [...list, userId]))
+  }
   const submit = () =>
     save.run(async () => {
       await api.put(url, { audience: kind, users: kind === 'members' ? users : [] })
@@ -1075,60 +1106,90 @@ function AudienceDialog({ agent, members, url, onClose, onSaved }) {
           <Button size="touch" className="lg:h-9" onClick={onClose} disabled={save.busy}>
             Cancel
           </Button>
-          <Button size="touch" variant="default" className="lg:h-9" onClick={submit} disabled={save.busy} data-sw-agent-audience-save>
+          <Button
+            size="touch"
+            variant="default"
+            className="lg:h-9"
+            onClick={submit}
+            disabled={save.busy || wideningBlocked}
+            data-sw-agent-audience-save
+          >
             {save.busy ? <Spinner /> : null} Save
           </Button>
         </>
       }
     >
       <div className="space-y-4 p-5" data-sw-agent-audience-dialog>
+        {!isConnector && agent?.createdBy ? (
+          <Notice tone="info" data-sw-agent-audience-narrow-only>
+            Only {personName(agent.createdBy)} can widen who may use {agent.name}. Admins and owners can narrow this audience or revoke the
+            agent.
+          </Notice>
+        ) : null}
         <div role="radiogroup" aria-label="Audience" className="space-y-2">
-          {AUDIENCE_CHOICES.map(([value, label, hint]) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={kind === value}
-              onClick={() => setKind(value)}
-              disabled={save.busy}
-              className={`flex min-h-11 w-full items-start gap-3 rounded-lg border px-3 py-2.5 text-left text-sm outline-none focus-visible:outline-2 focus-visible:outline-accent ${
-                kind === value ? 'border-accent/50 bg-accent/10' : 'border-line hover:bg-surface-2'
-              }`}
-              data-sw-agent-audience-option={value}
-            >
-              <span
-                className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                  kind === value ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface'
-                }`}
-                aria-hidden="true"
+          {AUDIENCE_CHOICES.map(([value, label, hint]) => {
+            const optionBlocked =
+              !isConnector &&
+              ((value === 'trusted' && before.audience !== 'trusted') || (value === 'members' && before.audience === 'owner'))
+            return (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={kind === value}
+                aria-disabled={optionBlocked || undefined}
+                onClick={() => (optionBlocked ? null : setKind(value))}
+                disabled={save.busy || optionBlocked}
+                className={cn(
+                  'flex min-h-11 w-full items-start gap-3 rounded-lg border px-3 py-2.5 text-left text-sm outline-none focus-visible:outline-2 focus-visible:outline-accent',
+                  kind === value ? 'border-accent/50 bg-accent/10' : 'border-line hover:bg-surface-2',
+                  optionBlocked && 'cursor-not-allowed opacity-60 hover:bg-transparent',
+                )}
+                data-sw-agent-audience-option={value}
               >
-                {kind === value ? <Check size={11} /> : null}
-              </span>
-              <span className="min-w-0">
-                <span className="block font-medium text-fg">
-                  {value === 'owner' && agent?.createdBy ? `Only ${personName(agent.createdBy)}` : label}
+                <span
+                  className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                    kind === value ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface'
+                  }`}
+                  aria-hidden="true"
+                >
+                  {kind === value ? <Check size={11} /> : null}
                 </span>
-                <span className="block text-xs text-muted">{hint}</span>
-              </span>
-            </button>
-          ))}
+                <span className="min-w-0">
+                  <span className="block font-medium text-fg">
+                    {value === 'owner' && agent?.createdBy ? `Only ${personName(agent.createdBy)}` : label}
+                  </span>
+                  <span className="block text-xs text-muted">{hint}</span>
+                </span>
+              </button>
+            )
+          })}
         </div>
         {kind === 'members' ? (
           <fieldset data-sw-agent-audience-members>
             <legend className="mb-1.5 block text-ui font-medium text-fg">Members</legend>
             {others.length ? (
               <div className="grid gap-2 sm:grid-cols-2">
-                {others.map((member) => (
-                  <CheckToggle key={member.userId} checked={users.includes(member.userId)} onChange={() => toggle(member.userId)}>
-                    <span className="min-w-0" data-sw-agent-audience-member={member.handle}>
-                      <span className="block truncate">{member.displayName}</span>
-                      <span className="block truncate text-xs text-muted">
-                        @{member.handle} · {ROLE_LABEL[member.role]}
-                        {member.trusted ? '' : ' · not trusted by the agent policy'}
+                {others.map((member) => {
+                  const checked = users.includes(member.userId)
+                  const memberBlocked = !isConnector && !checked && before.audience !== 'trusted' && !currentUsers.has(member.userId)
+                  return (
+                    <CheckToggle
+                      key={member.userId}
+                      checked={checked}
+                      disabled={save.busy || memberBlocked}
+                      onChange={() => toggle(member.userId)}
+                    >
+                      <span className="min-w-0" data-sw-agent-audience-member={member.handle}>
+                        <span className="block truncate">{member.displayName}</span>
+                        <span className="block truncate text-xs text-muted">
+                          @{member.handle} · {ROLE_LABEL[member.role]}
+                          {member.trusted ? '' : ' · not trusted by the agent policy'}
+                        </span>
                       </span>
-                    </span>
-                  </CheckToggle>
-                ))}
+                    </CheckToggle>
+                  )
+                })}
               </div>
             ) : (
               <p className="text-sm text-muted">Nobody else in this workspace can comment yet. Invite a member first.</p>
@@ -1190,7 +1251,7 @@ function RuleOption({ value, checked, disabled, onChoose, title, children, ...re
   )
 }
 
-function ApprovalDialog({ agent, role, url, onClose, onSaved }) {
+function ApprovalDialog({ agent, role, meUserId = null, url, onClose, onSaved }) {
   const [rule, setRule] = useState('ask')
   const [changeRole, setChangeRole] = useState('admin')
   const [answerRole, setAnswerRole] = useState('admin')
@@ -1203,10 +1264,14 @@ function ApprovalDialog({ agent, role, url, onClose, onSaved }) {
     save.setError(null)
   }, [agent]) // eslint-disable-line react-hooks/exhaustive-deps
   const current = agent ? { approvalChangeRole: agent.approval.changeRole, approvalAnswerRole: agent.approval.answerRole } : null
-  const mayRule = canChangeApprovalRule(role, current)
+  const isConnector = Boolean(meUserId && agent?.createdBy?.userId === meUserId)
+  const linked = Boolean(agent?.link?.connected)
+  const machineLocksOwner = linked && agent?.approval?.machine?.approvals === 'owner'
+  const mayRule =
+    canChangeApprovalRule(role, current) ||
+    (current?.approvalChangeRole !== 'owner' && role === 'member' && isConnector && machineLocksOwner)
   const mayRoles = canChangeApprovalRoles(role)
   const blocked = autoBlocked(agent)
-  const linked = Boolean(agent?.link?.connected)
   const mode = modeOf(agent)
   // Nothing to ask about: the rule is not a choice for an agent that only reads.
   const ruleOff = !mayRule || save.busy
@@ -1222,7 +1287,6 @@ function ApprovalDialog({ agent, role, url, onClose, onSaved }) {
       await onSaved()
       onClose()
     })
-  const machineLocksOwner = linked && agent?.approval?.machine?.approvals === 'owner'
   const roleSelect =
     (value, onChange, hook, extraDisabled = false) =>
     (field) => (
@@ -1297,7 +1361,7 @@ function ApprovalDialog({ agent, role, url, onClose, onSaved }) {
             <RuleOption
               value="auto"
               checked={rule === 'auto'}
-              disabled={ruleOff || Boolean(blocked)}
+              disabled={ruleOff || Boolean(blocked) || (!isConnector && machineLocksOwner)}
               onChoose={setRule}
               title={blocked ? 'Allow without asking (not available)' : 'Allow without asking'}
               {...(blocked ? { 'data-sw-agent-approval-unavailable': true } : {})}

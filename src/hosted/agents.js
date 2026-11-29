@@ -71,8 +71,10 @@ import {
   canAnswerApproval,
   canChangeApprovalRoles,
   canChangeApprovalRule,
+  canConnectAgent,
   canManageAgents,
   effectiveApprovalRule,
+  isAudienceWidening,
   roleAtLeast,
   tokenCreatorOk,
 } from './permissions.js'
@@ -93,9 +95,10 @@ export const COMMENT_ROUTING = Symbol('commentRouting')
 
 const SELECT = `SELECT a.*, k.name AS name, k.prefix AS token_prefix, k.scopes AS token_scopes, k.revoked_at AS token_revoked_at,
     k.expires_at AS token_expires_at, k.created_by AS token_created_by, k.last_used_at AS token_last_used_at,
-    p.name AS project_name, u.handle AS creator_handle, u.display_name AS creator_name, m.role AS creator_role
+    p.name AS project_name, w.member_agents AS workspace_member_agents, u.handle AS creator_handle, u.display_name AS creator_name, m.role AS creator_role
   FROM agents a JOIN api_tokens k ON k.id = a.token_id AND k.workspace_id = a.workspace_id
   JOIN projects p ON p.id = a.project_id AND p.workspace_id = a.workspace_id
+  JOIN workspaces w ON w.id = a.workspace_id
   LEFT JOIN users u ON u.id = k.created_by
   LEFT JOIN memberships m ON m.user_id = k.created_by AND m.workspace_id = a.workspace_id
   WHERE a.workspace_id = :ws`
@@ -239,12 +242,14 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
         ? t.all(`${SELECT} AND a.project_id = :project ORDER BY a.created_at, a.id`, { project: projectId })
         : t.all(`${SELECT} ORDER BY a.created_at, a.id`),
     )
+  const memberAgentsEnabled = () =>
+    once('member_agents', () => Boolean(t.get('SELECT member_agents FROM workspaces WHERE workspace_id = :ws')?.member_agents))
   const live = (row, at = iso()) =>
     Boolean(row) &&
     !row.token_revoked_at &&
     !(row.token_expires_at && row.token_expires_at <= at) &&
     Boolean(row.token_created_by) &&
-    tokenCreatorOk(row.creator_role)
+    tokenCreatorOk(row.creator_role, { scopes: row.token_scopes, memberAgents: Boolean(row.workspace_member_agents) })
   const get = (projectId, agentId) =>
     (AGENT_ID_RE.test(String(agentId || '')) ? rows(projectId).find((row) => row.id === agentId) : null) || null
   function need(projectId, agentId) {
@@ -571,10 +576,12 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
           ? `an owner ${row.name} takes work from`
           : `an admin ${row.name} takes work from`
     const no = { ok: false, reason: `Waiting for ${who} to allow or deny this.` }
-    if (!userId || !canAnswerApproval(role, approvalOf(row))) return no
+    const isOwner = Boolean(userId && row.created_by === userId)
+    const roleOk = machine.approvals === 'owner' ? isOwner && roleAtLeast(role, 'member') : canAnswerApproval(role, approvalOf(row))
+    if (!userId || !roleOk) return no
     if (!inAudience(row, userId) || !trusted(row.project_id, boardId, userId)) return no
-    if (machine.approvals === 'owner' && row.created_by !== userId) return no
-    return { ok: true, reason: null, owner: Boolean(row.created_by) && row.created_by === userId }
+    if (machine.approvals === 'owner' && !isOwner) return no
+    return { ok: true, reason: null, owner: isOwner }
   }
   // The link opened (hello): when the machine no longer allows "without
   // asking", a stored "always allow" does not wait for it to come back. It
@@ -1133,6 +1140,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       machine: row.machine || null,
       ...stateOf(row),
       isDefault: defaultId(row.project_id) === row.id,
+      mine: Boolean(viewer.userId && row.created_by === viewer.userId),
       audience: audienceOf(row),
       canSend: check.ok,
       reason: check.reason,
@@ -1240,15 +1248,15 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
     }
   }
   // Every agent of the project (or, without one, of the workspace), live
-  // ones first.
-  function consoleList(projectId = null, { audit = null } = {}) {
+  // ones first. When `ownerId` is set (for a member), returns only their own agents.
+  function consoleList(projectId = null, { audit = null, ownerId = null } = {}) {
     const projects = projectId ? [projectId] : t.all('SELECT id FROM projects WHERE workspace_id = :ws').map((project) => project.id)
     for (const id of projects) {
       releaseGone(id, audit)
       noteHidden(id, audit)
     }
     const all = rows(projectId)
-      .filter((row) => !dormant(row))
+      .filter((row) => !dormant(row) && (!ownerId || row.created_by === ownerId))
       .map(consoleView)
     return [...all.filter((agent) => agent.state !== 'revoked'), ...all.filter((agent) => agent.state === 'revoked')]
   }
@@ -1257,6 +1265,13 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
 
   const mayManage = (actor) => {
     if (!canManageAgents(actor.role)) throw new HttpError(403, 'forbidden', 'Managing agents needs the admin role or higher.')
+  }
+  const mayManageRow = (actor, row) => {
+    if (canManageAgents(actor.role)) return
+    if (!canConnectAgent(actor.role, { memberAgents: memberAgentsEnabled() }))
+      throw new HttpError(403, 'forbidden', 'Managing agents needs the admin role or higher.')
+    if (!actor.userId || row.created_by !== actor.userId)
+      throw new HttpError(403, 'forbidden', "Managing another person's agent needs the admin role or higher.")
   }
   const after = (projectId, agentId) => {
     forget()
@@ -1267,8 +1282,8 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
   // holds only what changes. The name is the token's name (what the agent's
   // replies are signed with from now on).
   function setIdentity(actor, projectId, agentId, changes = {}) {
-    mayManage(actor)
     const row = need(projectId, agentId)
+    mayManageRow(actor, row)
     if (!live(row)) throw new HttpError(409, 'agent_revoked', 'This agent was revoked.')
     const before = { name: row.name, icon: row.icon || null, tint: row.tint || null, kind: row.kind }
     const next = { ...before }
@@ -1338,8 +1353,8 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
   // of workspace members) only with "members"; the person who connected the
   // agent is always in.
   function setAudience(actor, projectId, agentId, { audience, users = [] } = {}) {
-    mayManage(actor)
     const row = need(projectId, agentId)
+    mayManageRow(actor, row)
     if (!live(row)) throw new HttpError(409, 'agent_revoked', 'This agent was revoked.')
     if (!AGENT_AUDIENCES.includes(audience)) throw new HttpError(400, 'invalid_audience', `Audience: ${AGENT_AUDIENCES.join(', ')}.`)
     let named = []
@@ -1354,6 +1369,14 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
     const shape = (kind, list) => ({ audience: kind, users: [...list].sort() })
     const before = shape(row.audience, row.audience === 'members' ? namedUsers(row) : [])
     const next = shape(audience, named)
+    const isConnector = Boolean(actor.userId && row.created_by === actor.userId)
+    if (!isConnector && isAudienceWidening(before, next)) {
+      throw new HttpError(
+        403,
+        'connector_only',
+        `Only ${personName(people().get(row.created_by))} can widen who may use ${row.name}. Admins and owners can only narrow it.`,
+      )
+    }
     // Saving the same audience still counts as choosing it.
     if (JSON.stringify(before) !== JSON.stringify(next) || row.audience_inherited) {
       t.run(
@@ -1373,20 +1396,22 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
   // answerRole }, only what changes. "auto" is refused until the agent's
   // machine can opt in (permissions.js approvalAutoAvailable).
   function setApprovalRule(actor, projectId, agentId, changes = {}) {
-    mayManage(actor)
     const row = need(projectId, agentId)
+    mayManageRow(actor, row)
     if (!live(row)) throw new HttpError(409, 'agent_revoked', 'This agent was revoked.')
     const before = { rule: row.approval_rule, changeRole: row.approval_change_role, answerRole: row.approval_answer_role }
     const next = { ...before }
     const current = approvalOf(row)
+    const isConnector = Boolean(actor.userId && row.created_by === actor.userId)
     if (changes.rule !== undefined && changes.rule !== before.rule) {
       if (!APPROVAL_RULES.includes(changes.rule))
         throw new HttpError(400, 'invalid_approval_rule', `Approval rule: ${APPROVAL_RULES.join(', ')}.`)
-      if (!canChangeApprovalRule(actor.role, current))
+      const memberSelfRule = before.changeRole !== 'owner' && actor.role === 'member' && isConnector && ownerOnly(row)
+      if (!memberSelfRule && !canChangeApprovalRule(actor.role, current))
         throw new HttpError(403, 'forbidden', `Changing this agent's approval rule needs the ${before.changeRole} role.`)
       // The machine takes approvals from the person who connected it alone:
       // then only that person may say "without asking". An admin cannot take them out of the loop.
-      if (changes.rule === 'auto' && ownerOnly(row) && actor.userId !== row.created_by)
+      if (changes.rule === 'auto' && ownerOnly(row) && !isConnector)
         throw new HttpError(
           403,
           'forbidden',
@@ -1419,8 +1444,8 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
   // Revokes the agent's token. What it held and what waited for it go to
   // any agent; it stops being the default.
   function revoke(actor, projectId, agentId) {
-    mayManage(actor)
     const row = need(projectId, agentId)
+    mayManageRow(actor, row)
     const result = t.run(
       'UPDATE api_tokens SET revoked_at = :at WHERE workspace_id = :ws AND project_id = :project AND id = :id AND revoked_at IS NULL',
       { at: iso(), project: projectId, id: row.token_id },

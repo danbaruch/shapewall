@@ -9,7 +9,7 @@ import { transaction } from './db.js'
 import { HttpError, fail } from './http.js'
 import { workspaceSuspended } from './operator.js'
 import { cleanAgentName, isAgentTint, isBuiltInIcon } from '../agent/identity.js'
-import { AGENT_AUDIENCES, NEEDS } from './permissions.js'
+import { AGENT_AUDIENCES, NEEDS, canConnectAgent } from './permissions.js'
 import { createProjectStore } from './projects.js'
 import { isSoloFolder } from './solo/binding.js'
 import { roleAtLeast, roleIn, tenant, workspacesForUser } from './tenancy.js'
@@ -64,12 +64,16 @@ export function mountDeviceApprovals(consoleApi, deps) {
     limit('deviceLookup', (req) => req.user.id),
     handle(async (req, res) => {
       const found = deviceFound(req)
-      // Where a token can go: the projects of workspaces where this person may make tokens.
+      const isAgent = found.entry.purpose === 'agent'
+      // Where a token can go: admins/owners everywhere, plus members for connected agents when member_agents is on.
       const workspaces = workspacesForUser(db, req.user.id)
-        .filter((item) => roleAtLeast(item.role, NEEDS.tokens))
+        .filter((item) =>
+          isAgent ? canConnectAgent(item.role, { memberAgents: Boolean(item.member_agents) }) : roleAtLeast(item.role, NEEDS.tokens),
+        )
         .map((item) => ({
           id: item.id,
           name: item.name,
+          role: item.role,
           projects: createProjectStore(tenant(db, item.id), { db, dataDir })
             .list()
             .map((project) => ({ id: project.id, name: project.name, slug: project.slug })),
@@ -94,8 +98,18 @@ export function mountDeviceApprovals(consoleApi, deps) {
       const ws = String(req.body?.workspaceId || '')
       const role = ID_PATTERNS.workspace.test(ws) ? roleIn(db, req.user.id, ws) : null
       if (!role) throw new HttpError(404, 'unknown_workspace', 'No such workspace.')
-      if (!roleAtLeast(role, NEEDS.tokens)) throw new HttpError(403, 'forbidden', `This needs the ${NEEDS.tokens} role or higher.`)
       req.t = tenant(db, ws)
+      const workspace = req.t.get('SELECT name, member_agents FROM workspaces WHERE workspace_id = :ws')
+      if (found.entry.purpose === 'agent') {
+        if (!canConnectAgent(role, { memberAgents: Boolean(workspace?.member_agents) }))
+          throw new HttpError(
+            403,
+            role === 'member' ? 'member_agents_disabled' : 'forbidden',
+            role === 'member' ? 'Only admins and owners may connect agents in this workspace.' : 'Viewers cannot connect agents.',
+          )
+      } else if (!roleAtLeast(role, NEEDS.tokens)) {
+        throw new HttpError(403, 'forbidden', `This needs the ${NEEDS.tokens} role or higher.`)
+      }
       // Approving a machine or an agent: the passkey again only when this workspace asks ("Agents and machines").
       stepUpOrThrow(req, 'agents')
       // A session that only a tailnet identity stands behind may approve by
@@ -113,7 +127,6 @@ export function mountDeviceApprovals(consoleApi, deps) {
         if (isSoloFolder(db))
           throw new HttpError(403, 'one_project', 'This board serves one project of its owner; it makes no new projects.')
       }
-      const workspace = req.t.get('SELECT name FROM workspaces WHERE workspace_id = :ws')
       // The token and the approval in one transaction: a login is approved
       // once, and a lost race leaves no token behind.
       const made = transaction(db, () => {

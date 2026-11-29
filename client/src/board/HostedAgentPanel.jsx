@@ -330,7 +330,7 @@ export function HostedAgentPanel({
                   className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-accent underline-offset-2 hover:underline lg:min-h-0"
                   data-sw-hosted-agent-manage="true"
                 >
-                  <Settings2 size={12} aria-hidden="true" /> Manage
+                  <Settings2 size={12} aria-hidden="true" /> {admin ? 'Manage' : 'My agents'}
                 </a>
               ) : null}
             </div>
@@ -345,7 +345,7 @@ export function HostedAgentPanel({
                   nameOf={nameOf}
                   onOpen={onOpenComment}
                   onChat={onChat}
-                  manageHref={manageUrl ? `${manageUrl}/${agent.id}` : null}
+                  manageHref={manageUrl && (admin || agent.mine) ? `${manageUrl}/${agent.id}` : null}
                 />
               )
               if (interactive.length && watchers.length) {

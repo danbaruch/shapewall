@@ -174,7 +174,15 @@ export function DevicePage() {
               {done.approved ? (
                 <Button asChild size="touch" variant="secondary" className="lg:h-10">
                   {done.agent ? (
-                    <Link to={`/w/${done.workspace.id}/agents/${done.project.id}`}>Agents of {done.project.name}</Link>
+                    <Link
+                      to={
+                        done.agent.id
+                          ? `/w/${done.workspace.id}/agents/${done.project.id}/${done.agent.id}`
+                          : `/w/${done.workspace.id}/agents/${done.project.id}`
+                      }
+                    >
+                      Manage {done.info?.name || 'agent'}
+                    </Link>
                   ) : (
                     <Link to={`/w/${done.workspace.id}/projects/${done.project.id}`}>Open {done.project.name}</Link>
                   )}

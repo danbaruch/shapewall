@@ -3345,6 +3345,24 @@ reply from `github`). `PRAGMA user_version` is the highest version left in `sche
 there too. The next upgrade runs 25 again, with no links. Test a rollback on a copy first: `PRAGMA integrity_check;` says `ok`,
 and `SELECT COUNT(*) FROM comments;` is the same before and after. Roll this back before rolling back migration 24.
 
+### Migration 26 and rollback
+
+Migration 26 (1.2.1) adds one column, `workspaces.member_agents`: whether workspace members may run `shapewall agent connect` to
+bring their own machine's coding agent (`1` on by default, `0` off; changed by a workspace owner in Settings). No existing rows
+are rewritten; every workspace starts with `1`.
+
+To put the schema back as it was (with the server stopped; SQLite 3.35+, for `DROP COLUMN`):
+
+```sql
+BEGIN IMMEDIATE;
+ALTER TABLE workspaces DROP COLUMN member_agents;
+DELETE FROM schema_migrations WHERE version = 26;
+PRAGMA user_version = 25;
+COMMIT;
+```
+
+Roll this back before rolling back migration 25.
+
 ## Secrets, logs and legal text
 
 `SHAPEWALL_HOSTED_SECRET_FILE` and `RESEND_API_KEY_FILE` read private secret files. systemd `LoadCredential=shapewall-secret:...` and

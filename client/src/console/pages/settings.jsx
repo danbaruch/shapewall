@@ -3,7 +3,7 @@
 // and deleting the workspace (the owner, with the name typed back).
 
 import { useEffect, useState } from 'react'
-import { DoorOpen, Download, Globe, Link2, PencilLine, Trash2 } from 'lucide-react'
+import { Bot, DoorOpen, Download, Globe, Link2, PencilLine, Trash2 } from 'lucide-react'
 import { Button, Input, Spinner } from '../../components/ui'
 import {
   Card,
@@ -33,17 +33,19 @@ export function SettingsSection() {
   useEffect(() => setName(data.workspace.name), [data.workspace.name])
   const rename = useAction()
   const share = useAction()
+  const memberAgentsSwitch = useAction()
   const publicSwitch = useAction()
   const leave = useAction()
   const destroy = useAction()
   const exporter = useAction()
   const [leaving, setLeaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  // Turning share links or public projects off stops every link at once: ask first.
-  const [turningOff, setTurningOff] = useState(null) // 'shares' | 'public'
+  // Turning share links, public projects, or member agents off stops active access at once: ask first.
+  const [turningOff, setTurningOff] = useState(null) // 'shares' | 'public' | 'memberAgents'
   const owners = data.members.filter((item) => item.role === 'owner').length
   const lastOwner = isOwner && owners <= 1
   const shareOn = data.workspace.settings.shareLinks
+  const memberAgentsOn = data.workspace.settings.memberAgents !== false
   // Older servers (and the demo) have no public projects.
   const publicSupported = Boolean(data.features?.publicProjects)
   const publicOn = Boolean(data.workspace.settings.publicProjects)
@@ -56,6 +58,13 @@ export function SettingsSection() {
       await reload()
       setTurningOff(null)
       toast(next ? 'Share links are on' : 'Share links are off. Every link stopped working.')
+    })
+  const setMemberAgents = (next) =>
+    memberAgentsSwitch.run(async () => {
+      await api.patch(wsUrl(workspaceId, '/settings'), { memberAgents: next })
+      await reload()
+      setTurningOff(null)
+      toast(next ? 'Members can connect their own agents' : 'Member-connected agents are off. Active member agents were paused.')
     })
   const setPublicProjects = (next) =>
     publicSwitch.run(async () => {
@@ -168,6 +177,35 @@ export function SettingsSection() {
           </Card>
         ) : null}
 
+        <Card data-sw-settings-member-agents>
+          <CardHeader
+            icon={Bot}
+            title="Member-connected agents"
+            description="Let workspace members connect their own machine's coding agent. Each agent starts locked to its connector and obeys every project's agent policy."
+            actions={
+              isOwner ? (
+                <Switch
+                  checked={memberAgentsOn}
+                  label="Member-connected agents"
+                  disabled={memberAgentsSwitch.busy || DEMO}
+                  onChange={(next) => (next ? setMemberAgents(true) : setTurningOff('memberAgents'))}
+                  data-sw-settings-member-agents-toggle
+                />
+              ) : null
+            }
+          />
+          <div className="space-y-2 px-4 py-4 text-sm text-muted sm:px-5">
+            <p>
+              {memberAgentsOn
+                ? 'On. Members can run shapewall agent connect and manage only their own agents. Only the connector can widen who may use their agent; admins and owners can always narrow or revoke it.'
+                : isOwner
+                  ? 'Off. Only admins and owners can connect agents in this workspace.'
+                  : 'Off. Only admins and owners can connect agents in this workspace. An owner can turn this on.'}
+            </p>
+            {turningOff === 'memberAgents' ? null : <FormError error={memberAgentsSwitch.error} />}
+          </div>
+        </Card>
+
         <StepUpCard />
 
         {isAdmin ? (
@@ -241,6 +279,22 @@ export function SettingsSection() {
           </DangerCard>
         ) : null}
       </div>
+
+      <ConfirmDialog
+        open={turningOff === 'memberAgents'}
+        onClose={() => setTurningOff(null)}
+        onConfirm={() => setMemberAgents(false)}
+        busy={memberAgentsSwitch.busy}
+        error={memberAgentsSwitch.error}
+        title="Turn member-connected agents off?"
+        confirmLabel="Turn off"
+        tone="danger"
+      >
+        <p>
+          Every agent connected by a regular member stops working immediately and new member connections are blocked. Turning this back on
+          restores non-revoked agents.
+        </p>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={leaving}

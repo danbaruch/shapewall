@@ -27,8 +27,9 @@ const docs = fs.readFileSync(new URL('../docs/hosted.md', import.meta.url), 'utf
 // The rollback of 18 exactly as docs/hosted.md gives it.
 const ROLLBACK_18 = /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 18 and rollback')))[1]
 // 24 rebuilds sessions too, and is rolled back first (docs/hosted.md).
-// Migration 25 is rolled back before 24 (docs/hosted.md), so "back to 23" is both, in that order.
+// Migration 26 then 25 are rolled back before 24 (docs/hosted.md), so "back to 23" is all three, in that order.
 const ROLLBACK_24 =
+  /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 26 and rollback')))[1] +
   /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 25 and rollback')))[1] +
   /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 24 and rollback')))[1]
 // The sessions table as 0.8.0 really makes it (frozen; not derived from this build or from the recipe).
@@ -67,9 +68,9 @@ test('a new database has the tailnet sign-in method in its sessions table, with 
   try {
     assert.deepEqual(
       versions(db),
-      Array.from({ length: 25 }, (_, index) => index + 1),
+      Array.from({ length: 26 }, (_, index) => index + 1),
     )
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 25)
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 26)
     // 'local' since migration 24 (test/hosted-migration-24.test.js).
     assert.match(sessionsSql(db), /CHECK \(via IN \('passkey', 'recovery', 'tailnet', 'local'\)\)/)
     assert.match(sessionsSql(db), /CHECK \(tailnet_login IS NULL OR tailnet_login <> ''\)/)
@@ -206,8 +207,8 @@ test('migration 18 on a database from before it: every row kept, tailnet session
 
   // The upgrade.
   db = await openDatabase(file)
-  assert.deepEqual(versions(db).slice(-10), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25])
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 25)
+  assert.deepEqual(versions(db).slice(-11), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26])
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 26)
   assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok')
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [])
   assert.deepEqual(columns(db), before.columns, 'the same columns, in the same order')
@@ -242,7 +243,7 @@ test('migration 18 on a database from before it: every row kept, tailnet session
   // Opened again: 18 does not run twice.
   db.close()
   db = await openDatabase(file)
-  assert.deepEqual(versions(db).slice(-10), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25])
+  assert.deepEqual(versions(db).slice(-11), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26])
   assert.deepEqual(rowsOf(db), expected)
 
   // The rollback as docs/hosted.md gives it: the old table, tailnet sessions back to 'passkey', 18 out of the ledger.

@@ -109,7 +109,12 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
     isAdmin: roleAtLeast(role, 'admin'),
     isOwner: role === 'owner',
   }
-  const sections = SECTIONS.filter(([id]) => id !== 'feedback' || data.features?.agentFeedback)
+  const memberAgentsOn = data.workspace.settings?.memberAgents !== false
+  const sections = SECTIONS.filter(([id]) => id !== 'feedback' || data.features?.agentFeedback).map((entry) => {
+    if (entry[0] !== 'agents' || DEMO) return entry
+    if (role === 'member' && memberAgentsOn) return ['agents', 'My agents', Bot, 'member']
+    return entry
+  })
   const visible = sections.filter(([, , , least]) => roleAtLeast(role, least))
   // A section this role cannot see (a link from an admin, an old bookmark)
   // says so instead of quietly showing the projects.
