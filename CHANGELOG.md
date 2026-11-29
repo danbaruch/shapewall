@@ -5,7 +5,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-## 1.2.1 - 2026-11-28
+## 1.2.1 - 2026-11-29
 
 ### Added
 
@@ -15,8 +15,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- **Dedicated Manage Agent screen (`/w/:ws/agents/:pid/:aid`):** Split the Console's project Agents list (now a compact, scannable overview grouped into Interactive agents vs Background watchers) from each agent's focused Manage screen, with clear Owner vs Admin role boundaries and disabled/explained approval-role controls when the agent's machine locks approvals to its connector.
-- **Board Agent panel organization & deep links:** Grouped connected agents into **Interactive (chat & fixes)** vs **Background watchers (queued comments)** and made agent rows, settings buttons, and capability strips link straight to that agent's Manage screen and `#capabilities` section.
+- **Dedicated Manage Agent screen (`/w/:ws/agents/:pid/:aid`) & owner visibility:** Split the Console's project Agents list (now a compact, scannable overview grouped into Interactive agents vs Background watchers) from each agent's focused Manage screen, surfaced explicit **Owner** columns and labels across all Agents views, tightened Member/Viewer console isolation, and explained approval-role locks when the agent's machine locks approvals to its connector.
+- **Minimal Board Agent panel & deep links:** Grouped connected agents into **Interactive (chat & fixes)** vs **Background watchers (queued comments)**, removed noisy capability chips from the side panel so rows stay minimal, and made agent rows and settings buttons link straight to each agent's Manage screen.
 - **Clearer capability cards:** Renamed capability modes to **Board chat** and **Fixing a comment** with plain-language descriptions, added a one-line explanation of why widening happens on the agent's machine, and tucked copyable CLI commands behind a collapsible **Change on its machine** toggle.
 
 ## 1.2.0 - 2026-11-28
