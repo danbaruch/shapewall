@@ -5,6 +5,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.2.2 - 2026-11-30
+
+### Added
+
+- **Antigravity CLI (`agy acp --sandbox`) first-class support:** Added Antigravity across ACP agent detection, Settings presets, read-only mode locking (`default` and `plan`, filtering out `accept-edits` and `auto`), login hints (`agy acp --login`), hosted/device agent kinds, Demo Console, and chat docs.
+- **Self-hosted GitHub App support (`shapewall github app-setup`):** Shared team agents can now authenticate with a private GitHub App owned by your account or org (`SHAPEWALL_GITHUB_APP_ID` + `SHAPEWALL_GITHUB_APP_PRIVATE_KEY_FILE`), minting 1-hour repo-scoped installation tokens in memory, committing as `<slug>[bot]`, pushing over HTTPS without touching `.git/config`, and leaving human engineers unblocked to review and approve PRs.
+- **Rich PR provenance & Draft PR default/toggle:** Agent-opened pull requests now default to Draft PRs (configurable via the Project Console's **Open agent pull requests as drafts** toggle, `github.draftPr`, or `SHAPEWALL_GITHUB_DRAFT_PR`) and include a structured provenance block naming the agent, requester, approver(s), page/viewport context, and public board comment link.
+
+### Changed
+
+- **ACP settings & Gemini CLI safety polish:** Added Gemini CLI to read-only ACP mode locking (`default` / `plan`), added concrete restriction guidance for Antigravity and Gemini CLI to the ACP safety callout, and hid the redundant manual **This model takes images** toggle on the **ACP agent** tab (kept on **OpenAI-compatible**, since ACP adapters advertise vision capability automatically).
+
 ## 1.2.1 - 2026-11-29
 
 ### Added
