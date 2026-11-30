@@ -729,7 +729,7 @@ Commands and options marked `(experimental)` in the help, and the pages of these
 What `shapewall --help all` prints:
 
 ```text
-shapewall 1.2.2 -- every screen of your app on one wall; steer your coding agents from it
+shapewall 1.2.3 -- every screen of your app on one wall; steer your coding agents from it
 
 Usage: shapewall <command> [options]
 

@@ -5,6 +5,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.2.3 - 2026-11-30
+
+### Changed
+
+- **Streamlined local and demo Console Agents page:** Removed the redundant top default-agent radio list in favor of a `Default` badge and inline **Set default** action on each connected agent row; tucked unconnected CLIs and custom endpoint setup into a collapsible **Add another agent** drawer (auto-open when no agent is connected); moved the bottom **Chat connection** form into a **Custom endpoint or ACP command** modal dialog; and renamed **How fixes run** to **Project defaults** (explicitly scoped to every agent in the project) with the compact **Source folder** row included.
+
 ## 1.2.2 - 2026-11-30
 
 ### Added
