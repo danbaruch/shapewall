@@ -250,6 +250,8 @@ test('the agent’s own controls: a Claude Code session leaves the settings file
   assert.deepEqual(readOnlyEnv('goose'), { GOOSE_MODE: 'chat' }, 'whatever GOOSE_MODE the person set')
   assert.deepEqual(READ_ONLY_MODES.claude, ['default', 'plan'])
   assert.deepEqual(READ_ONLY_MODES.codex, ['read-only'])
+  assert.deepEqual(READ_ONLY_MODES.antigravity, ['default', 'plan'])
+  assert.deepEqual(READ_ONLY_MODES.gemini, ['default', 'plan'])
 
   const home = tempDir('agent-connect-claude-home')
   const root = tempDir('agent-connect-claude-root')

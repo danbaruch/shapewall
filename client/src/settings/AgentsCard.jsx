@@ -42,6 +42,7 @@ const GET_IT = {
   claude: { text: 'Install Claude Code and its adapter, then check again.', anchor: 'claude-code' },
   codex: { text: 'Install Codex and its adapter, then check again.', anchor: 'codex' },
   goose: { text: 'Install goose from its install guide, then check again.', anchor: 'goose' },
+  antigravity: { text: 'Install Antigravity CLI (agy), then check again.', anchor: 'antigravity' },
   gemini: { text: 'Install Gemini CLI, then check again.', anchor: 'gemini-cli' },
 }
 

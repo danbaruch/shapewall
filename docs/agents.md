@@ -722,6 +722,16 @@ instead (`OPENAI_API_KEY`, ...), name it in `SHAPEWALL_AGENT_ACP_ENV`. The **goo
 `goose acp --with-builtin developer`; give goose a profile of its own for Shapewall so it loads nothing else (see
 [Restrict the agent's own tools](#restrict-the-agents-own-tools)).
 
+### Antigravity
+
+```sh
+agy acp --login               # once: sign in with Google
+shapewall serve --agent-acp "agy acp --sandbox"
+```
+
+The **Antigravity** button in Settings > Agent uses `agy acp --sandbox`, which enables terminal restrictions. Keep Antigravity in
+`default` or `plan` mode (never `--dangerously-skip-permissions`).
+
 ### Gemini CLI
 
 ```sh
@@ -730,7 +740,8 @@ gemini                        # once: sign in with Google, then quit
 shapewall serve --agent-acp "gemini --acp"
 ```
 
-Older Gemini CLI versions call the flag `--experimental-acp` (still accepted, deprecated). With an API key instead of a Google login:
+Older Gemini CLI versions call the flag `--experimental-acp` (still accepted, deprecated). Keep default approval prompts (or pass
+`--sandbox`), never `--yolo`. With an API key instead of a Google login:
 `SHAPEWALL_AGENT_ACP_ENV=GEMINI_API_KEY`.
 
 ### How the bridge works

@@ -74,6 +74,7 @@ const KIND_LABEL = {
   claude: 'Claude Code',
   codex: 'Codex',
   goose: 'goose',
+  antigravity: 'Antigravity',
   gemini: 'Gemini CLI',
   custom: 'Another program',
 }

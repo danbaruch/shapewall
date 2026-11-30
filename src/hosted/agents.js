@@ -82,9 +82,9 @@ import {
 // What runs behind an agent, as far as the server was told. "watcher" is a
 // `shapewall watch --remote` (or MCP client) whose command is unknown; the
 // known ones show their product mark (src/agent/agent-logos.js).
-export const AGENT_KINDS = ['watcher', 'claude', 'codex', 'goose', 'gemini', 'custom']
+export const AGENT_KINDS = ['watcher', 'claude', 'codex', 'goose', 'antigravity', 'gemini', 'custom']
 // What a connected agent may say it is (hello): never "watcher".
-export const LINK_KINDS = ['claude', 'codex', 'goose', 'gemini', 'custom']
+export const LINK_KINDS = ['claude', 'codex', 'goose', 'antigravity', 'gemini', 'custom']
 export const LINK_TURNS_MAX = 4
 export const AUDIENCE_USERS_MAX = 50
 export const AGENT_ID_RE = /^ag_[a-f0-9]{24}$/

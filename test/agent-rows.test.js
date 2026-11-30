@@ -24,6 +24,7 @@ test('connected, found, adapter missing, not installed: one row per known agent,
       ['claude', 'needs-adapter'],
       ['codex', 'connected'],
       ['goose', 'found'],
+      ['antigravity', 'missing'],
       ['gemini', 'missing'],
     ],
   )

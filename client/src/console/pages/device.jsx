@@ -26,7 +26,14 @@ const EXPIRY = [
 ]
 const CODE_RE = /^[A-Z]{4}-?[A-Z]{4}$/
 // What `shapewall agent connect` says it runs, in words.
-const AGENT_KIND = { claude: 'Claude Code', codex: 'Codex', goose: 'goose', gemini: 'Gemini CLI', custom: 'A coding agent' }
+const AGENT_KIND = {
+  claude: 'Claude Code',
+  codex: 'Codex',
+  goose: 'goose',
+  antigravity: 'Antigravity',
+  gemini: 'Gemini CLI',
+  custom: 'A coding agent',
+}
 // Who may use a new agent. The first is the default: least privilege.
 const AGENT_AUDIENCE = [
   ['owner', 'Only me', 'You can share it later, on the Agents page.'],

@@ -833,6 +833,7 @@ test('the demo Agents page: the real settings answer from sample data, the defau
       ['claude', 'needs-adapter', false],
       ['codex', 'found', false],
       ['goose', 'missing', false],
+      ['antigravity', 'missing', false],
       ['gemini', 'missing', false],
     ],
   )

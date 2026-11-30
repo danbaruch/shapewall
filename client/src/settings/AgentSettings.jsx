@@ -49,6 +49,7 @@ const PRESETS = [
   { label: 'Claude Code', command: 'claude-agent-acp' },
   { label: 'Codex', command: 'codex-acp' },
   { label: 'goose', command: 'goose acp --with-builtin developer' },
+  { label: 'Antigravity', command: 'agy acp --sandbox' },
   { label: 'Gemini CLI', command: 'gemini --acp' },
 ]
 
@@ -245,8 +246,8 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
     try {
       const next = await api.post('/api/agent/settings/test', {})
       setResult(next)
-      // What the test found out about images: set the toggle (saved with Save).
-      if (typeof next.vision === 'boolean' && next.vision !== (form.vision ?? true)) {
+      // What the test found out about images: set the toggle for OpenAI-compatible endpoints (saved with Save).
+      if (!acp && typeof next.vision === 'boolean' && next.vision !== (form.vision ?? true)) {
         setForm((current) => ({ ...current, vision: next.vision }))
       }
     } catch (caught) {
@@ -437,9 +438,9 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
               a shell of its own, its own MCP servers or your Claude settings files.
             </p>
             <p>
-              Codex, goose and Gemini CLI run with their own tools and extensions (a shell, browser control, MCP servers from their own
-              config), and Shapewall does not sandbox them. Whether one asks before it edits a file or runs a command is its own permission
-              setting: in a mode that acts without asking, it does, and Shapewall shows no request. Use a restricted profile:
+              Codex, goose, Antigravity and Gemini CLI run with their own tools and extensions (a shell, browser control, MCP servers from
+              their own config), and Shapewall does not sandbox them. Whether one asks before it edits a file or runs a command is its own
+              permission setting: in a mode that acts without asking, it does, and Shapewall shows no request. Use a restricted profile:
             </p>
             <ul className="list-disc space-y-0.5 pl-5">
               <li>
@@ -451,6 +452,14 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
                 goose: <code className="font-mono">GOOSE_MODE=approve</code> and{' '}
                 <code className="font-mono">goose acp --with-builtin developer</code> with a profile of its own that has no other extensions
                 (<code className="font-mono">GOOSE_PATH_ROOT</code>).
+              </li>
+              <li>
+                Antigravity: <code className="font-mono">agy acp --sandbox</code> in <code className="font-mono">default</code> or{' '}
+                <code className="font-mono">plan</code> mode, never <code className="font-mono">--dangerously-skip-permissions</code>.
+              </li>
+              <li>
+                Gemini CLI: <code className="font-mono">gemini --acp</code> with default approval prompts (or{' '}
+                <code className="font-mono">--sandbox</code>), never <code className="font-mono">--yolo</code>.
               </li>
             </ul>
           </section>
@@ -498,7 +507,7 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
             >
               the chat docs
             </a>{' '}
-            for Codex, goose and Gemini CLI.
+            for Codex, goose, Antigravity and Gemini CLI.
           </p>
         </div>
       ) : (
@@ -647,28 +656,28 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
         </div>
       )}
 
-      <div className="space-y-1" data-sw-settings-vision={form.vision === null ? 'auto' : String(form.vision)}>
-        <Toggle
-          size={size}
-          pressed={form.vision ?? (acp ? effective.vision !== false : true)}
-          disabled={locked}
-          onPressedChange={(pressed) => {
-            setForm((current) => ({ ...current, vision: pressed }))
-            setSavedNote(false)
-          }}
-          data-sw-settings-field="vision"
-        >
-          {(form.vision ?? (acp ? effective.vision !== false : true)) ? <Check size={13} aria-hidden="true" /> : null}
-          This model takes images
-        </Toggle>
-        <p className="text-xs text-muted">
-          {form.vision === false
-            ? 'Images are not sent; the chat says so when one is attached.'
-            : acp && form.vision === null
-              ? 'The agent says itself whether it takes images. Test connection checks it.'
+      {!acp ? (
+        <div className="space-y-1" data-sw-settings-vision={form.vision === null ? 'auto' : String(form.vision)}>
+          <Toggle
+            size={size}
+            pressed={form.vision ?? true}
+            disabled={locked}
+            onPressedChange={(pressed) => {
+              setForm((current) => ({ ...current, vision: pressed }))
+              setSavedNote(false)
+            }}
+            data-sw-settings-field="vision"
+          >
+            {(form.vision ?? true) ? <Check size={13} aria-hidden="true" /> : null}
+            This model takes images
+          </Toggle>
+          <p className="text-xs text-muted">
+            {form.vision === false
+              ? 'Images are not sent; the chat says so when one is attached.'
               : 'Turn off for a text-only model (many local models): images are then left out instead of failing.'}
-        </p>
-      </div>
+          </p>
+        </div>
+      ) : null}
 
       <Field label="Name in the chat panel (optional)" htmlFor="sw-agent-label">
         <Input

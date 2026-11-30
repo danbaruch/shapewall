@@ -73,7 +73,7 @@ export function cleanMachineName(value) {
 // What a device login is for: a plain token (null), moving a local project
 // ("import"), or connecting an agent ("agent", `shapewall agent connect`).
 export const DEVICE_PURPOSES = ['import', 'agent']
-const AGENT_META_KINDS = ['claude', 'codex', 'goose', 'gemini', 'custom']
+const AGENT_META_KINDS = ['claude', 'codex', 'goose', 'antigravity', 'gemini', 'custom']
 // What `shapewall agent connect` says its machine takes from the board (its
 // own rules: --approvals, --auto, --base): { approvals, auto, base }, or null
 // when the terminal did not say (an older shapewall). Shown to the approver

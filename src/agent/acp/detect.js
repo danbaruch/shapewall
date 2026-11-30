@@ -39,6 +39,14 @@ export const KNOWN_AGENTS = [
     install: null,
   },
   {
+    id: 'antigravity',
+    label: 'Antigravity',
+    adapter: 'agy',
+    command: 'agy acp --sandbox',
+    cli: 'agy',
+    install: null,
+  },
+  {
     id: 'gemini',
     label: 'Gemini CLI',
     adapter: 'gemini',

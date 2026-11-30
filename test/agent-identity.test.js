@@ -219,6 +219,7 @@ test(
         ['claude', 'claude'],
         ['codex', 'openai'],
         ['goose', 'goose'],
+        ['antigravity', null],
         ['gemini', 'gemini'],
       ],
     )
@@ -228,6 +229,7 @@ test(
         ['claude', 'claude'],
         ['codex', 'openai'],
         ['goose', 'goose'],
+        ['antigravity', null],
         ['gemini', 'gemini'],
       ],
     )

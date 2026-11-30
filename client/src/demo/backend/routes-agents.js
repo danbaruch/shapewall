@@ -36,6 +36,7 @@ export const DEMO_KNOWN = [
     },
     { id: 'codex', label: 'Codex', adapter: 'codex-acp', cli: 'codex', install: 'npm install -g @agentclientprotocol/codex-acp' },
     { id: 'goose', label: 'goose', adapter: 'goose', cli: 'goose', install: null },
+    { id: 'antigravity', label: 'Antigravity', adapter: 'agy', cli: 'agy', install: null },
     { id: 'gemini', label: 'Gemini CLI', adapter: 'gemini', cli: 'gemini', install: 'npm install -g @google/gemini-cli' },
     // Their product marks, as on a real install (src/agent/agent-logos.js).
   ].map((agent) => ({ ...agent, logo: logoForAgent(agent.id) })),

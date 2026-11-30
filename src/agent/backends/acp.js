@@ -111,6 +111,8 @@ export const READ_ONLY_MODES = {
   claude: ['default', 'plan'],
   codex: ['read-only'],
   goose: ['chat'],
+  antigravity: ['default', 'plan'],
+  gemini: ['default', 'plan'],
 }
 // The adapter versions the read-only and edit sessions were proven with,
 // against the real adapter (docs/agent-hardening.md). Another version is
@@ -704,7 +706,13 @@ export function modelFailureAnswer(text) {
 // that agent (from the command: src/agent/acp/command.js loginHint).
 // `login`: the one command that signs that agent in, for the chat's card
 // (copyable), when there is one.
-const LOGIN_COMMANDS = { claude: 'claude auth login', codex: 'codex login', goose: 'goose configure', gemini: 'gemini' }
+const LOGIN_COMMANDS = {
+  claude: 'claude auth login',
+  codex: 'codex login',
+  goose: 'goose configure',
+  antigravity: 'agy acp --login',
+  gemini: 'gemini',
+}
 export function authError(label, argv) {
   const error = new AgentError(
     'agent_auth',

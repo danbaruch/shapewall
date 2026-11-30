@@ -127,6 +127,7 @@ export function agentEnv(env = process.env, { extra = extraVarNames(env).names }
 const KNOWN = [
   [/claude-(agent|code)-acp/, 'Claude Code'],
   [/codex-acp/, 'Codex'],
+  [/^agy$/, 'Antigravity'],
   [/gemini/, 'Gemini CLI'],
   [/goose/, 'goose'],
   [/qwen/, 'Qwen Code'],
@@ -142,7 +143,7 @@ export function acpLabel(argv) {
 // Which agent a command starts, from the path segments of its words (so
 // `npx @agentclientprotocol/claude-agent-acp` and
 // `node .../claude-agent-acp/dist/index.js` count too): 'claude', 'codex',
-// 'goose', 'gemini' or null.
+// 'goose', 'antigravity', 'gemini' or null.
 export function acpAgentKind(argv = []) {
   const words = argv.flatMap((arg) =>
     String(arg)
@@ -153,6 +154,7 @@ export function acpAgentKind(argv = []) {
   if (words.some((word) => /^claude-(agent|code)-acp$/.test(word))) return 'claude'
   if (words.some((word) => /^codex-acp$/.test(word))) return 'codex'
   if (words.some((word) => /^goose$/.test(word))) return 'goose'
+  if (words.some((word) => /^agy$/.test(word))) return 'antigravity'
   if (words.some((word) => /^gemini(-cli)?$/.test(word))) return 'gemini'
   return null
 }
@@ -163,6 +165,7 @@ const LOGIN_HINTS = {
   claude: 'run `claude` in a terminal and use /login, or start the agent with `claude-agent-acp --cli` and use /login there',
   codex: 'run `codex login` in a terminal',
   goose: 'run `goose configure` in a terminal and set up a provider',
+  antigravity: 'run `agy acp --login` in a terminal and sign in with Google',
   gemini: 'run `gemini` in a terminal and sign in',
 }
 

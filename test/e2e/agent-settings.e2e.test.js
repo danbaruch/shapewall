@@ -181,6 +181,9 @@ test('desktop 1440: connect an endpoint and an ACP agent from the board, with co
         // An ACP agent: the command needs a confirm, then chat uses it with no restart.
         await page.click('[data-sw-option="acp"]')
         await page.waitForSelector('[data-sw-settings-backend="acp"]')
+        assert.equal(await page.locator('[data-sw-settings-vision]').count(), 0, 'ACP tab hides manual vision toggle')
+        await page.click('[data-sw-settings-preset="agy acp --sandbox"]')
+        assert.equal(await field(page, 'acpCommand').inputValue(), 'agy acp --sandbox')
         await page.click('[data-sw-settings-preset="codex-acp"]')
         assert.equal(await field(page, 'acpCommand').inputValue(), 'codex-acp')
         await field(page, 'acpCommand').fill(ACP_STUB)

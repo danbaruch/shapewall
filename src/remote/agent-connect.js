@@ -77,6 +77,7 @@ const NOT_PROVEN = {
   codex:
     'Codex cannot be connected in this release. Started read-only it changes no files, but its sandbox still runs shell commands and reads files outside the project without asking, and what it reads can leave this machine in an answer.',
   goose: 'goose cannot be connected in this release: its chat-only mode could not be verified to keep every tool off.',
+  antigravity: 'Antigravity cannot be connected in this release: its read-only behaviour has not been verified for hosted boards.',
   gemini: 'Gemini CLI cannot be connected in this release: its read-only behaviour has not been verified.',
 }
 
@@ -108,13 +109,15 @@ export function connectSettings(config, flags, env = process.env) {
       const first = found.find((item) => item.state === 'ready' && CONNECT_PROVEN.includes(item.id))
       if (!first)
         throw new Error(
-          'No agent that can be connected was found on this machine. Install Claude Code with its ACP adapter (npm install -g @agentclientprotocol/claude-agent-acp, https://shapewall.com/docs/chat). Codex, goose and Gemini CLI are not offered by agent connect in this release.',
+          'No agent that can be connected was found on this machine. Install Claude Code with its ACP adapter (npm install -g @agentclientprotocol/claude-agent-acp, https://shapewall.com/docs/chat). Codex, goose, Antigravity and Gemini CLI are not offered by agent connect in this release.',
         )
       settings = fromKnown(KNOWN_AGENTS.find((agent) => agent.id === first.id))
     }
   }
   if (settings.backend !== 'acp')
-    throw new Error('agent connect runs a coding agent on this machine (Claude Code, Codex, goose, Gemini CLI), not a model endpoint.')
+    throw new Error(
+      'agent connect runs a coding agent on this machine (Claude Code, Codex, goose, Antigravity, Gemini CLI), not a model endpoint.',
+    )
   if (!settings.configured) throw new Error(settings.problem || 'That agent is not set up on this machine.')
   // A saved agent or this project's own: the same rule, by what its command starts.
   const kind = acpAgentKind(settings.acp.argv)
