@@ -564,7 +564,7 @@ test('the demo console has the real Agents page: every agent and its state, the 
     const rows = await card
       .locator('[data-sw-agent-row]')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-sw-agent-row')))
-    assert.deepEqual(rows, ['demo', 'second', 'claude', 'codex', 'goose', 'gemini', 'endpoint'])
+    assert.deepEqual(rows, ['demo', 'second', 'claude', 'codex', 'goose', 'antigravity', 'gemini', 'endpoint'])
     assert.equal(await state('demo'), 'connected')
     assert.equal(await state('codex'), 'found')
     assert.equal(await state('claude'), 'needs-adapter')

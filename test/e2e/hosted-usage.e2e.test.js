@@ -583,6 +583,19 @@ test('after review: calendar periods, any model name, links only where a page op
     "INSERT INTO agent_runs (workspace_id, project_id, id, kind, agent_id, thread_id, board_id, asked_by, started_at, ended_at, outcome, model, duration_ms, agent_owner) VALUES (?, ?, ?, 'chat', ?, 'board', 'home', ?, ?, ?, 'answered', ?, 1000, ?)",
   )
   const at = new Date(Date.now() - 3_600_000).toISOString()
+  // Guarantee at least one turn in the month-before-last even on the 30th/31st (when 60d seed does not reach it).
+  const twoMonthsAgo = new Date(new Date().getFullYear(), new Date().getMonth() - 2, 15, 12).toISOString()
+  insert.run(
+    s.ws,
+    agent.projectId,
+    'run_e2e0000000000000000000a0',
+    agent.id,
+    s.ada.user.id,
+    twoMonthsAgo,
+    twoMonthsAgo,
+    'claude-sonnet-4-6',
+    agent.owner,
+  )
   insert.run(s.ws, agent.projectId, 'run_e2e0000000000000000000a1', agent.id, s.cyd.user.id, at, at, 'claude-opus-4-1[1m]', agent.owner)
   insert.run(s.ws, agent.projectId, 'run_e2e0000000000000000000a2', agent.id, s.ada.user.id, at, at, 'local, quantized (q4)', agent.owner)
   const { page, errors } = await open(s.ada)
