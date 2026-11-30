@@ -479,15 +479,18 @@ a number alone is minutes). Details in [the agent workflow](/docs/agent-workflow
 ## shapewall github
 
 ```text
-shapewall github issue ID | github link ID PR | github sync   [--json]
+shapewall github issue ID | github link ID PR | github sync | github app-setup   [--json]
 ```
 
 ```text
   github issue ID           open a GitHub issue from a comment (or show the one it has)
   github link ID PR         link a pull request (12, #12 or its URL) to a comment
   github sync               link pull requests that name a comment; resolve comments whose PR merged
-                            (repo: "github.repo" in the config; token: $SHAPEWALL_GITHUB_TOKEN or $GITHUB_TOKEN,
-                            else a signed-in GitHub CLI ("gh auth token"))
+  github app-setup          create a private GitHub App (1-click manifest flow) for bot-authored PRs
+                            [--org ORG] [--name "Shapewall Bot"] [--port PORT]
+                            (repo: "github.repo" in the config; auth: $SHAPEWALL_GITHUB_TOKEN, GitHub App
+                            via $SHAPEWALL_GITHUB_APP_ID + $SHAPEWALL_GITHUB_APP_PRIVATE_KEY_FILE,
+                            $GITHUB_TOKEN, or gh auth token)
 ```
 
 `issue` makes one issue per comment; asking again shows the one it has. `link` takes the pull request as `12`, `#12` or its URL. `sync`
@@ -993,8 +996,11 @@ Commands
   github issue ID           open a GitHub issue from a comment (or show the one it has)
   github link ID PR         link a pull request (12, #12 or its URL) to a comment
   github sync               link pull requests that name a comment; resolve comments whose PR merged
-                            (repo: "github.repo" in the config; token: $SHAPEWALL_GITHUB_TOKEN or $GITHUB_TOKEN,
-                            else a signed-in GitHub CLI ("gh auth token"))
+  github app-setup          create a private GitHub App (1-click manifest flow) for bot-authored PRs
+                            [--org ORG] [--name "Shapewall Bot"] [--port PORT]
+                            (repo: "github.repo" in the config; auth: $SHAPEWALL_GITHUB_TOKEN, GitHub App
+                            via $SHAPEWALL_GITHUB_APP_ID + $SHAPEWALL_GITHUB_APP_PRIVATE_KEY_FILE,
+                            $GITHUB_TOKEN, or gh auth token)
   ci capture-compare        capture before and after, compare every page and viewport, write a result
                             folder: summary.json, summary.md (the comment), images of changed shots
       --base-url URL        before (default: the board's baseUrl)   --head-url URL   after

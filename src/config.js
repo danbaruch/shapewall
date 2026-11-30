@@ -792,10 +792,10 @@ function validateGithub(raw, problems) {
     problems.push('github: an object such as { "repo": "owner/name" }')
     return null
   }
-  for (const key of ['token', 'webhookSecret', 'secret']) {
+  for (const key of ['token', 'webhookSecret', 'secret', 'privateKey', 'appPrivateKey', 'appKey']) {
     if (raw[key] !== undefined) {
       problems.push(
-        `github.${key}: never put secrets in the config; set GITHUB_TOKEN or SHAPEWALL_GITHUB_TOKEN (and SHAPEWALL_GITHUB_WEBHOOK_SECRET) in the environment`,
+        `github.${key}: never put secrets in the config; set GITHUB_TOKEN, SHAPEWALL_GITHUB_TOKEN, SHAPEWALL_GITHUB_APP_PRIVATE_KEY_FILE or SHAPEWALL_GITHUB_WEBHOOK_SECRET in the environment`,
       )
     }
   }
@@ -825,7 +825,33 @@ function validateGithub(raw, problems) {
     if (typeof raw.board !== 'string' || !ID_RE.test(raw.board)) problems.push('github.board: a board id')
     else board = raw.board
   }
-  return { repo: repo || null, boardUrl, apiUrl, labels, board }
+  let draftPr = undefined
+  if (raw.draftPr !== undefined) {
+    if (typeof raw.draftPr !== 'boolean') problems.push('github.draftPr: true or false')
+    else draftPr = raw.draftPr
+  }
+  const numericId = (value, label) => {
+    if (value === undefined) return null
+    const str =
+      typeof value === 'number' && Number.isInteger(value) && value > 0 ? String(value) : typeof value === 'string' ? value.trim() : ''
+    if (!/^[1-9]\d{0,11}$/.test(str)) {
+      problems.push(`${label}: a positive numeric GitHub ID`)
+      return null
+    }
+    return str
+  }
+  const appId = numericId(raw.appId, 'github.appId')
+  const installationId = numericId(raw.installationId, 'github.installationId')
+  return {
+    repo: repo || null,
+    boardUrl,
+    apiUrl,
+    labels,
+    board,
+    ...(draftPr === undefined ? {} : { draftPr }),
+    ...(appId ? { appId } : {}),
+    ...(installationId ? { installationId } : {}),
+  }
 }
 
 // Validates a parsed config object. `dir` resolves relative paths.

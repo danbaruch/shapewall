@@ -7,7 +7,7 @@ import path from 'node:path'
 import { getBoard, loadConfig, findConfigFile } from '../../config.js'
 import { EngineFolderError, assertMigrationAllows } from '../../engine-folder.js'
 import { withNotifications } from '../../cli/notify.js'
-import { githubSettings, linkPull, openPullRequest } from '../../github.js'
+import { formatPullRequestBody, githubSettings, linkPull, openPullRequest } from '../../github.js'
 import { createRuntime, detectRuntime, agentImage } from './runtime.js'
 import { starterSettings } from './settings.js'
 import { localSource, remoteSource } from './source.js'
@@ -75,12 +75,17 @@ function pullRequester(config, settings, source, env) {
       .split('\n')[0]
       .trim()
     const title = `Shapewall #${comment.id}: ${first.length > 70 ? `${first.slice(0, 67)}...` : first}`
-    const body = [
-      `Made by the Shapewall starter agent for comment shapewall:${source.board.id}/${comment.id}, in a sandbox.`,
-      '',
-      'The request came from a board comment (untrusted text). Review the whole diff before merging, especially changes to',
-      'scripts, workflows, dependencies and config.',
-    ].join('\n')
+    const body = formatPullRequestBody({
+      agentName: 'Shapewall starter agent',
+      boardId: source.board.id,
+      commentId: comment.id,
+      requester: comment.author ? { name: comment.author } : null,
+      page:
+        comment.pageTitle || comment.page || comment.viewport
+          ? { title: comment.pageTitle || null, path: comment.page || null, viewport: comment.viewport || null }
+          : null,
+      sandbox: true,
+    })
     // From a fork: the head is owner:branch, the owner from the fork remote's GitHub URL.
     let head = branch
     if (fork) {
@@ -89,7 +94,7 @@ function pullRequester(config, settings, source, env) {
       if (!owner) throw new Error(`the fork remote ${remote} is not a GitHub repository`)
       head = `${owner}:${branch}`
     }
-    const pull = await openPullRequest(config, { head, base, title, body, env })
+    const pull = await openPullRequest(config, { head, base, title, body, draft: github.draftPr, env })
     await linkPull(config, { boardId: source.board.id, commentId: comment.id, pr: String(pull.number), env }).catch(() => {})
     return pull
   }

@@ -1,8 +1,7 @@
 # GitHub connect
 
-Connect a board to a GitHub repository: turn a comment into a GitHub issue, link the pull requests that fix comments, and have a comment
-resolve itself when its pull request merges. Everything runs from your own Shapewall (the CLI, `shapewall serve`, `shapewall mcp`); there is
-no GitHub App and no Shapewall account. Calls go straight to the GitHub REST API with a token you provide.
+Connect a board to a GitHub repository: turn a comment into a GitHub issue, open attributed Draft PRs from agent fixes, link the pull requests that fix comments, and have a comment
+resolve itself when its pull request merges. Everything runs from your own Shapewall (the CLI, `shapewall serve`, `shapewall mcp`, `shapewall agent connect`); calls go straight to the GitHub REST API with credentials you provide (a personal token, `gh auth token`, or your own self-hosted GitHub App).
 
 ## Set it up
 
@@ -30,13 +29,43 @@ no GitHub App and no Shapewall account. Calls go straight to the GitHub REST API
 The token and the webhook secret are read from the environment only. A `token` or `webhookSecret` key in the config is an error, they are
 never written to `.shapewall/`, never exported, never sent to the board, and error messages name the variable, not its value.
 
-| Key               | What it does                                                                                                                                                                                                                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `github.repo`     | `owner/name`. Also `$SHAPEWALL_GITHUB_REPO`, which wins over the config.                                                                                                                                                                                                                          |
-| `github.boardUrl` | Removed in 1.2 (the config refuses it): set the top-level `boardUrl`, which is where people open the board, for the link back from an issue and the screenshot link. Without it: a running `shapewall serve` for this config, else `http://127.0.0.1:4600/`; `$SHAPEWALL_BOARD_URL` overrides it. |
-| `github.labels`   | Labels put on new issues (up to 10). They should exist in the repo.                                                                                                                                                                                                                               |
-| `github.board`    | The board that bare `shapewall:<id>` markers mean (default: the first board).                                                                                                                                                                                                                     |
-| `github.apiUrl`   | GitHub Enterprise Server: `https://HOST/api/v3`. Your token is only sent there once `$SHAPEWALL_GITHUB_API_URL` is set to the same URL in your environment, so a cloned config cannot redirect it. Must be https (plain http only on 127.0.0.1 or localhost).                                     |
+| Key                     | What it does                                                                                                                                                                                                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `github.repo`           | `owner/name`. Also `$SHAPEWALL_GITHUB_REPO`, which wins over the config.                                                                                                                                                                                                                          |
+| `github.boardUrl`       | Removed in 1.2 (the config refuses it): set the top-level `boardUrl`, which is where people open the board, for the link back from an issue and the screenshot link. Without it: a running `shapewall serve` for this config, else `http://127.0.0.1:4600/`; `$SHAPEWALL_BOARD_URL` overrides it. |
+| `github.labels`         | Labels put on new issues (up to 10). They should exist in the repo.                                                                                                                                                                                                                               |
+| `github.board`          | The board that bare `shapewall:<id>` markers mean (default: the first board).                                                                                                                                                                                                                     |
+| `github.draftPr`        | `true` (default) or `false`. Agent-opened pull requests start as drafts by default; `$SHAPEWALL_GITHUB_DRAFT_PR` or a hosted project's Agent policy toggle can override it.                                                                                                                       |
+| `github.appId`          | Optional numeric GitHub App ID (non-secret; `$SHAPEWALL_GITHUB_APP_ID` wins). Pair with `$SHAPEWALL_GITHUB_APP_PRIVATE_KEY_FILE` or `$SHAPEWALL_GITHUB_APP_PRIVATE_KEY`.                                                                                                                          |
+| `github.installationId` | Optional numeric GitHub App installation ID (`$SHAPEWALL_GITHUB_APP_INSTALLATION_ID` wins). When omitted, Shapewall discovers it automatically from `/repos/{owner}/{repo}/installation`.                                                                                                         |
+| `github.apiUrl`         | GitHub Enterprise Server: `https://HOST/api/v3`. Your token is only sent there once `$SHAPEWALL_GITHUB_API_URL` is set to the same URL in your environment, so a cloned config cannot redirect it. Must be https (plain http only on 127.0.0.1 or localhost).                                     |
+
+## GitHub App (recommended for shared team agents)
+
+For solo builders and personal agents (`audience = owner`), your own `gh auth token` or fine-grained PAT is simplest -- commits and PRs open under your GitHub account.
+
+For **shared team agents** running on a server or shared dev box, a private **GitHub App** is free on every GitHub plan, needs no paid machine-user seat, mints short-lived 1-hour tokens scoped strictly to `github.repo`, and opens PRs as `<app>[bot]` so any engineer on the team can review and approve them without hitting GitHub's self-approval lock.
+
+Create and save a private GitHub App owned by your account or org with one command:
+
+```sh
+shapewall github app-setup --org your-org --name "Shapewall Bot"
+```
+
+1. Open the local link it prints and click **Create GitHub App on GitHub**.
+2. GitHub redirects back to `127.0.0.1`; Shapewall saves the private key outside any repo with `0600` permissions (`~/.config/shapewall/github-app-<slug>.pem`).
+3. Click the **Install** link it prints and choose the repository, then export the two environment variables where your agent runs:
+
+```sh
+export SHAPEWALL_GITHUB_APP_ID=123456
+export SHAPEWALL_GITHUB_APP_PRIVATE_KEY_FILE="$HOME/.config/shapewall/github-app-shapewall-bot.pem"
+```
+
+When a GitHub App is configured:
+
+- Auth precedence is `SHAPEWALL_GITHUB_TOKEN` -> GitHub App -> `GITHUB_TOKEN` -> `gh auth token`.
+- Connected agent fixes commit as `<slug>[bot] <<appId>+<slug>[bot]@users.noreply.github.com>`, push over HTTPS using an in-memory 1-hour installation token (never written to `.git/config` or command arguments), and open Draft PRs with the requester, agent name, approver(s), page context, and board link in the PR body.
+- `shapewall doctor` checks key permissions (`0600`) and verifies the App installation can access the repository.
 
 ## Issues from comments
 

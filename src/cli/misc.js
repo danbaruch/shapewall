@@ -7,6 +7,51 @@ import { assertNotEngineBoard, boardHome } from './board-home.js'
 import { ENGINE_TOKEN } from '../engine-target.js'
 
 export async function github(positional, flags, out) {
+  const action = positional[0]
+  if (action === 'app-setup') {
+    const { APP_ID_VAR, APP_PRIVATE_KEY_FILE_VAR, runGithubAppSetup, shellQuote } = await import('../github-app.js')
+    const port = flags.port === undefined ? 0 : Number(flags.port)
+    if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('--port must be a port number')
+    let boardUrl = null
+    const envApiUrl = String(process.env.SHAPEWALL_GITHUB_API_URL || '')
+      .trim()
+      .replace(/\/+$/, '')
+    let apiUrl = envApiUrl || 'https://api.github.com'
+    try {
+      const cfg = loadConfig(flags.config)
+      boardUrl = cfg.boardUrl || null
+      if (!envApiUrl && cfg.github?.apiUrl) {
+        const cfgApi = String(cfg.github.apiUrl).trim().replace(/\/+$/, '')
+        if (cfgApi !== 'https://api.github.com') {
+          throw new Error(
+            `The config sets github.apiUrl to ${cfgApi}. Confirm it by setting SHAPEWALL_GITHUB_API_URL=${cfgApi} in your environment before running app-setup.`,
+          )
+        }
+      }
+    } catch (error) {
+      if (error?.message?.includes('SHAPEWALL_GITHUB_API_URL')) throw error
+      /* app-setup works without a local shapewall.config.json */
+    }
+    const result = await runGithubAppSetup({
+      org: flags.org || null,
+      name: flags.name || 'Shapewall Bot',
+      port,
+      apiUrl,
+      boardUrl,
+      out,
+    })
+    if (flags.json) {
+      out(JSON.stringify(result, null, 2))
+      return
+    }
+    out(`\nCreated GitHub App "${result.slug}[bot]" (id ${result.id}).`)
+    out(`Private key saved (0600): ${result.keyFile}`)
+    out(`\n1. Install the app on your repository:\n   ${result.installUrl}`)
+    out(`\n2. Export these environment variables where your agent runs:`)
+    out(`   export ${APP_ID_VAR}=${result.id}`)
+    out(`   export ${APP_PRIVATE_KEY_FILE_VAR}=${shellQuote(result.keyFile)}`)
+    return
+  }
   const config = loadConfig(flags.config)
   const { createIssue, engineGithubStore, linkPull, localGithubStore, syncGithub } = await import('../github.js')
   // Once the solo engine holds the project, the links are its comments' (2.0.0, R5d): main() points flags at the
@@ -22,7 +67,6 @@ export async function github(positional, flags, out) {
     await assertNotEngineBoard(config, 'shapewall github', 'Run it without --remote: it goes to the solo engine of this folder.')
     store = localGithubStore(config)
   }
-  const action = positional[0]
   const print = (value, line) => out(flags.json ? JSON.stringify(value, null, 2) : line)
   if (action === 'issue') {
     const id = positional[1]
@@ -54,7 +98,7 @@ export async function github(positional, flags, out) {
     print(result, lines.join('\n'))
     return
   }
-  throw new Error('usage: shapewall github issue|link|sync')
+  throw new Error('usage: shapewall github issue|link|sync|app-setup')
 }
 
 export async function doctor(flags, out) {

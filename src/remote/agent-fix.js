@@ -52,8 +52,17 @@ import { filesThatRun } from '../agent/exec-paths.js'
 import { instructionPaths, isInstructionPath } from '../agent/instructions.js'
 import { RUN_DIR_RE, git, processAlive, pushBranch, removeWorktree, sweepWorkRoot } from '../agent/starter/worktree.js'
 import { diffForCard, diffForFiles } from '../agent/text-diff.js'
+import { boardLink as deepLink, hostedBoardBase } from '../board-links.js'
 import { commentText } from '../comment-fields.js'
-import { DEFAULT_API_URL, githubSettings, openPullRequest } from '../github.js'
+import {
+  DEFAULT_API_URL,
+  DRAFT_PR_VAR,
+  formatPullRequestBody,
+  githubRemoteHttpsUrl,
+  githubSettings,
+  openPullRequest,
+  resolveGithubAuth,
+} from '../github.js'
 
 const SHA_RE = /^[0-9a-f]{40}([0-9a-f]{24})?$/
 export const FIX_FILES_MAX = 50
@@ -325,12 +334,25 @@ export async function heldDiff(record) {
 // Then pushes (pushFix), unless an edit went without asking: such a fix is
 // held (its record is kept beside the copies) and `out.held` is that record.
 // -> { status: 'branch-ready' | 'needs-human' | 'stopped', summary, notes, line, held }
+function resolveDraftPr(config, env, serverDraft = undefined) {
+  const rawEnv = String(env?.[DRAFT_PR_VAR] ?? '')
+    .trim()
+    .toLowerCase()
+  if (['1', 'true', 'on', 'yes'].includes(rawEnv)) return true
+  if (['0', 'false', 'off', 'no'].includes(rawEnv)) return false
+  if (serverDraft === true) return true
+  if (serverDraft === false) return false
+  if (typeof config?.github?.draftPr === 'boolean') return config.github.draftPr
+  return true
+}
+
 export async function finishFix({
   config,
   policy,
   prepared,
   job,
   approved,
+  approvers = [],
   // Which connection made it: { origin, workspace, project, agent }. A held
   // fix is offered again only to the same one (readHeld).
   owner = null,
@@ -357,9 +379,21 @@ export async function finishFix({
   }
   try {
     if (aborted(signal)) return stopped()
+    const ghSettings = githubSettings(config, env)
+    let commitAuthor = null
+    if (ghSettings.ready && ghSettings.authKind === 'app') {
+      try {
+        const appAuth = await resolveGithubAuth(ghSettings, env, { fetchImpl })
+        if (appAuth?.botAuthor) commitAuthor = appAuth.botAuthor
+      } catch (error) {
+        log(`fix: github app auth: ${error.message}`)
+        notes.push(`GitHub App auth failed (${error.message}); nothing was committed so personal git identity is not used.`)
+        return out
+      }
+    }
     let commit = null
     try {
-      commit = await commitAgentBranch(config, { ...work, message })
+      commit = await commitAgentBranch(config, { ...work, message, author: commitAuthor })
     } catch (error) {
       log(`fix: commit: ${error.message}`)
       notes.push(error instanceof BranchError ? error.message : "The agent's work could not be committed on its branch.")
@@ -419,6 +453,7 @@ export async function finishFix({
       await takeBack()
       return stopped()
     }
+    const comment = job.context?.comment || {}
     const record = {
       id: meta.id,
       branch: meta.branch,
@@ -431,6 +466,14 @@ export async function finishFix({
       comment: job.turn.comment,
       owner: heldOwner(owner),
       subject,
+      agentName: typeof job.agent?.name === 'string' && job.agent.name.trim() ? job.agent.name.trim().slice(0, 60) : null,
+      requester: job.asker?.name || job.asker?.handle ? { name: job.asker.name || null, handle: job.asker.handle || null } : null,
+      approvers: [...new Set((Array.isArray(approvers) ? approvers : []).filter((value) => typeof value === 'string' && value.trim()))],
+      page:
+        comment.pageTitle || comment.pageUrl || comment.viewport
+          ? { title: comment.pageTitle || null, path: comment.pageUrl || null, viewport: comment.viewport || null }
+          : null,
+      draftPr: resolveDraftPr(config, env, job.pr?.draft),
       files: commit.files.map((rel) => ({
         rel,
         path: inProject(rel) ?? rel,
@@ -487,6 +530,8 @@ export async function pushFix({
   config,
   policy,
   record,
+  approvers = [],
+  draftPr = undefined,
   signal = null,
   env = process.env,
   fetchImpl = undefined,
@@ -514,8 +559,51 @@ export async function pushFix({
     )
     return out
   }
+  const settings = githubSettings(config, env)
+  const useAppPush = Boolean(settings.ready && settings.authKind === 'app')
+  let matchedAppRemote = null
+  let pushOptions = { tree: { branch: record.branch, gitDir: record.gitDir, repo: record.repo }, remote }
+  if (useAppPush) {
+    matchedAppRemote = githubRemoteHttpsUrl(hasRemote, settings.repo, settings.apiUrl)
+    if (!matchedAppRemote) {
+      notes.push(`Not pushed: GitHub App auth is configured for ${settings.repo}, but remote "${remote}" does not match that repository.`)
+      return out
+    }
+    try {
+      const auth = await resolveGithubAuth(settings, env, { fetchImpl })
+      if (!auth?.value) throw new Error('no installation token returned')
+      pushOptions = {
+        ...pushOptions,
+        pushUrl: matchedAppRemote.pushUrl,
+        authToken: auth.value,
+        authOrigin: matchedAppRemote.origin,
+      }
+    } catch (error) {
+      log(`fix: github app push auth: ${error.message}`)
+      notes.push(`Not pushed: GitHub App authentication failed (${error.message}). The branch is kept on the agent's machine.`)
+      return out
+    }
+  }
   try {
-    await push({ tree: { branch: record.branch, gitDir: record.gitDir, repo: record.repo }, remote })
+    try {
+      await push(pushOptions)
+    } catch (firstError) {
+      if (
+        useAppPush &&
+        matchedAppRemote &&
+        /401|403|authentication failed|could not read username|invalid username or token/i.test(String(firstError?.message || ''))
+      ) {
+        const refreshed = await resolveGithubAuth(settings, env, { fetchImpl, forceRefresh: true })
+        await push({
+          ...pushOptions,
+          pushUrl: matchedAppRemote.pushUrl,
+          authToken: refreshed.value,
+          authOrigin: matchedAppRemote.origin,
+        })
+      } else {
+        throw firstError
+      }
+    }
     summary.branch.pushed = true
     summary.branch.remote = remote
     out.pushed = true
@@ -530,7 +618,6 @@ export async function pushFix({
     notes.push(`Stopped after the branch ${record.branch} was pushed to "${remote}": it exists there. No pull request was opened.`)
     return out
   }
-  const settings = githubSettings(config, env)
   if (!settings.ready) return out
   try {
     let into = record.baseName
@@ -538,23 +625,42 @@ export async function pushFix({
       const head = await git(['symbolic-ref', '--short', `refs/remotes/${remote}/HEAD`], { cwd: config.dir }).catch(() => '')
       into = head.trim().split('/').slice(1).join('/') || 'main'
     }
+    const allApprovers = [
+      ...new Set([...(Array.isArray(record.approvers) ? record.approvers : []), ...(Array.isArray(approvers) ? approvers : [])]),
+    ]
+    let boardBase = config?.boardUrl || env?.SHAPEWALL_BOARD_URL ? settings.boardUrl : null
+    if (!boardBase && record.owner?.origin && record.owner?.workspace && record.owner?.project) {
+      try {
+        boardBase = hostedBoardBase(record.owner.origin, record.owner.workspace, record.owner.project)
+      } catch {
+        boardBase = null
+      }
+    }
+    const boardLinkUrl =
+      boardBase && record.board && record.comment ? deepLink({ base: boardBase, board: record.board, comment: record.comment }) : null
+    const draft = resolveDraftPr(config, env, draftPr ?? record.draftPr)
     const pull = await openPullRequest(config, {
       head: record.branch,
       base: into,
       title: `Shapewall comment ${record.comment}: ${inertLine(record.subject, 70) || 'fix'}`,
-      body: [
-        `Made by a connected Shapewall agent for comment shapewall:${record.board}/${record.comment}.`,
-        '',
-        'The request came from a board comment (untrusted text). Review the whole diff before merging.',
-      ].join('\n'),
+      body: formatPullRequestBody({
+        agentName: record.agentName,
+        boardId: record.board,
+        commentId: record.comment,
+        requester: record.requester,
+        approvers: allApprovers,
+        page: record.page,
+        boardLink: boardLinkUrl,
+      }),
+      draft,
       env,
       ...(fetchImpl ? { fetchImpl } : {}),
     })
     const url = pullLink(pull.url, settings)
     if (url) {
-      summary.pr = { number: pull.number, url }
-      out.line = `Fix ready: ${url} (branch ${record.branch}).`
-    } else notes.push(`A pull request (number ${pull.number}) was opened for the branch.`)
+      summary.pr = { number: pull.number, url, draft: pull.draft }
+      out.line = pull.draft ? `Fix ready (draft PR): ${url} (branch ${record.branch}).` : `Fix ready: ${url} (branch ${record.branch}).`
+    } else notes.push(`A ${pull.draft ? 'draft ' : ''}pull request (number ${pull.number}) was opened for the branch.`)
   } catch (error) {
     log(`fix: pull request: ${error.message}`)
     notes.push("The branch was pushed, but the pull request could not be opened from the agent's machine.")
@@ -616,6 +722,7 @@ export async function readHeld({ config, env = process.env, board, comment, owne
         ['added', 'modified'].includes(item.status),
     )
     if (!files.length || files.length !== listed.length) continue
+    const cleanOpt = (value, max) => (typeof value === 'string' && value.trim() ? inertLine(value, max) : null)
     const record = {
       id: name.slice(5, -5),
       branch: raw.branch,
@@ -629,6 +736,21 @@ export async function readHeld({ config, env = process.env, board, comment, owne
       comment,
       owner: wanted,
       subject: inertLine(raw.subject),
+      agentName: cleanOpt(raw.agentName, 60),
+      requester:
+        raw.requester && typeof raw.requester === 'object'
+          ? { name: cleanOpt(raw.requester.name, 80), handle: cleanOpt(raw.requester.handle, 40) }
+          : null,
+      approvers: Array.isArray(raw.approvers) ? [...new Set(raw.approvers.map((h) => cleanOpt(h, 40)).filter(Boolean))].slice(0, 20) : [],
+      page:
+        raw.page && typeof raw.page === 'object'
+          ? {
+              title: cleanOpt(raw.page.title, 80),
+              path: cleanOpt(raw.page.path, 120),
+              viewport: cleanOpt(raw.page.viewport, 40),
+            }
+          : null,
+      ...(typeof raw.draftPr === 'boolean' ? { draftPr: raw.draftPr } : {}),
       files: files.map((item) => ({ rel: item.rel, path: item.path, status: item.status })),
       file: path.join(root, name),
     }

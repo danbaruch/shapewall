@@ -251,7 +251,7 @@ export const COMMAND_FLAGS = {
     'respond',
     ...REMOTE_FLAGS,
   ],
-  github: ['board', 'json'],
+  github: ['board', 'json', 'org', 'name', 'port'],
   ci: [
     'base-url',
     'head-url',

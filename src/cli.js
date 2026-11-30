@@ -180,12 +180,13 @@ export async function main(
   // In a project folder whose solo engine runs, comments, watch and mcp go to it (G15, src/cli/engine-mode.js).
   // With no engine running in a project it holds, comments, watch and mcp start one for themselves (R5c), through
   // the engine's own start (the one place core loads src/hosted, as serve does), and stop it when they end.
-  const engine = ENGINE_COMMANDS.includes(command)
-    ? await engineMode(command, flags, {
-        err,
-        startEngine: async (config, options) => (await import('./hosted/ops-cli.js')).startEngineHeadless(config, options),
-      })
-    : null
+  const engine =
+    ENGINE_COMMANDS.includes(command) && !(command === 'github' && positional[0] === 'app-setup')
+      ? await engineMode(command, flags, {
+          err,
+          startEngine: async (config, options) => (await import('./hosted/ops-cli.js')).startEngineHeadless(config, options),
+        })
+      : null
   // http to the solo engine's own name: every connection of this process to it goes to 127.0.0.1 (src/remote/loopback-pin.js).
   const remote = typeof flags.remote === 'string' ? flags.remote : process.env.SHAPEWALL_REMOTE
   const run = async () => {

@@ -722,30 +722,79 @@ const PUSH_PROTOCOLS = 'https:http:ssh:file'
 // different program or send something else: the transport is limited (above),
 // the receiving program is git's own whatever remote.<name>.receivepack says,
 // and the push is not signed, so no gpg program runs.
-export async function pushBranch({ tree, remote }) {
+export async function pushBranch({ tree, remote, pushUrl = null, authToken = null, authOrigin = null }) {
   const { branch } = tree
   const last = branch.split('/').pop()
   if (PROTECTED_BRANCHES.has(branch) || PROTECTED_BRANCHES.has(last)) throw new Error(`refusing to push "${branch}"`)
   // A remote name starting with "-" would be read as an option.
   if (typeof remote !== 'string' || !remote || remote.startsWith('-')) throw new Error('refusing to push: not a remote name')
+  const useAppAuth = Boolean(pushUrl && authToken && authOrigin)
+  let target = remote
+  let basic = null
+  const extraEnv = { GIT_ALLOW_PROTOCOL: PUSH_PROTOCOLS }
+  if (useAppAuth) {
+    const parsed = new URL(pushUrl)
+    const parsedOrigin = new URL(authOrigin)
+    if (parsed.username || parsed.password || parsedOrigin.username || parsedOrigin.password) {
+      throw new Error('refusing to push: GitHub App push URL must not contain credentials')
+    }
+    if (parsed.origin !== parsedOrigin.origin) {
+      throw new Error('refusing to push: GitHub App authOrigin does not match pushUrl origin')
+    }
+    const loopback = ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(parsed.hostname)
+    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && loopback)) {
+      throw new Error('refusing to push: GitHub App push URL must be https')
+    }
+    target = parsed.href
+    basic = Buffer.from(`x-access-token:${authToken}`).toString('base64')
+    const headerKey = `http.${parsed.origin}/.extraHeader`
+    extraEnv.GIT_ALLOW_PROTOCOL = loopback ? 'http:https' : 'https'
+    // Clear GIT_ASKPASS and credential helpers so a 401 never falls back to personal credentials;
+    // reset any pre-existing extraHeader first to avoid duplicate Authorization headers, and disable redirects.
+    extraEnv.GIT_ASKPASS = ''
+    extraEnv.GIT_CONFIG_COUNT = '4'
+    extraEnv.GIT_CONFIG_KEY_0 = 'credential.helper'
+    extraEnv.GIT_CONFIG_VALUE_0 = ''
+    extraEnv.GIT_CONFIG_KEY_1 = 'http.followRedirects'
+    extraEnv.GIT_CONFIG_VALUE_1 = 'false'
+    extraEnv.GIT_CONFIG_KEY_2 = headerKey
+    extraEnv.GIT_CONFIG_VALUE_2 = ''
+    extraEnv.GIT_CONFIG_KEY_3 = headerKey
+    extraEnv.GIT_CONFIG_VALUE_3 = `AUTHORIZATION: basic ${basic}`
+  }
   // No tags (push.followTags) and no submodule pushes (push.recurseSubmodules)
   // from the person's config: the branch is all that goes.
   const refspec = `refs/heads/${branch}:refs/heads/${branch}`
-  await git(
-    [
-      '--git-dir',
-      tree.gitDir,
-      'push',
-      '--no-verify',
-      '--no-follow-tags',
-      '--no-signed',
-      '--recurse-submodules=no',
-      '--receive-pack=git-receive-pack',
-      remote,
-      refspec,
-    ],
-    { cwd: tree.repo, timeoutMs: 180000, extraEnv: { GIT_ALLOW_PROTOCOL: PUSH_PROTOCOLS } },
-  )
+  try {
+    await git(
+      [
+        '--git-dir',
+        tree.gitDir,
+        'push',
+        '--no-verify',
+        '--no-follow-tags',
+        '--no-signed',
+        '--recurse-submodules=no',
+        '--receive-pack=git-receive-pack',
+        target,
+        refspec,
+      ],
+      { cwd: tree.repo, timeoutMs: 180000, extraEnv },
+    )
+  } catch (error) {
+    if (useAppAuth && error instanceof Error) {
+      const scrub = (text) =>
+        String(text)
+          .split(authToken)
+          .join('[redacted]')
+          .split(basic)
+          .join('[redacted]')
+          .replace(/authorization:\s*basic\s+\S+/gi, 'AUTHORIZATION: basic [redacted]')
+      if (typeof error.message === 'string') error.message = scrub(error.message)
+      if (typeof error.stack === 'string') error.stack = scrub(error.stack)
+    }
+    throw error
+  }
 }
 
 export { alive as processAlive }

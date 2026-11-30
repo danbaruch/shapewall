@@ -63,6 +63,7 @@ export function cleanSummary(summary) {
       pr = {
         url: url.href,
         number: Number(url.pathname.split('/').at(-1)),
+        ...(summary.pr?.draft === true ? { draft: true } : {}),
         link: url.hostname === 'github.com',
       }
   } catch {

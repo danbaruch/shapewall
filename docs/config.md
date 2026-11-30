@@ -409,9 +409,9 @@ Versions are kept for the default environment only.
 ```
 
 `repo` (`owner/name`), `labels` (up to
-10, put on new issues), `board` (the board that bare `shapewall:<id>` markers mean) and `apiUrl` (GitHub Enterprise Server). Top level
-only. The token comes from `SHAPEWALL_GITHUB_TOKEN` or `GITHUB_TOKEN` and the webhook secret from `SHAPEWALL_GITHUB_WEBHOOK_SECRET`; a
-`token`, `webhookSecret` or `secret` key here is an error. Environment overrides: `SHAPEWALL_GITHUB_REPO`, `SHAPEWALL_BOARD_URL`,
+10, put on new issues), `board` (the board that bare `shapewall:<id>` markers mean), `draftPr` (`true` by default: agent-opened PRs start as drafts), `appId` / `installationId` (optional non-secret GitHub App IDs), and `apiUrl` (GitHub Enterprise Server). Top level
+only. Credentials come from the environment only (`SHAPEWALL_GITHUB_TOKEN`, `SHAPEWALL_GITHUB_APP_ID` + `SHAPEWALL_GITHUB_APP_PRIVATE_KEY_FILE`, `GITHUB_TOKEN`, and `SHAPEWALL_GITHUB_WEBHOOK_SECRET`); a
+`token`, `webhookSecret`, `secret`, `privateKey`, `appPrivateKey` or `appKey` key here is an error. Environment overrides: `SHAPEWALL_GITHUB_REPO`, `SHAPEWALL_GITHUB_DRAFT_PR`, `SHAPEWALL_BOARD_URL`,
 `SHAPEWALL_GITHUB_API_URL`. See [GitHub connect](github.md).
 
 ## CI

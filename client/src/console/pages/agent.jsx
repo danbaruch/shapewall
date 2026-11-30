@@ -146,6 +146,9 @@ function PolicyForm({ policy, url, onSaved }) {
         <CheckToggle checked={draft.approveNonAdmin} onChange={(checked) => set('approveNonAdmin', checked)}>
           An admin approves runs that other people ask for
         </CheckToggle>
+        <CheckToggle checked={draft.draftPr !== false} onChange={(checked) => set('draftPr', checked)} data-sw-agent-draft-pr>
+          Open agent pull requests as drafts
+        </CheckToggle>
       </div>
       <Collapsible defaultOpen={Object.keys(policy.boards || {}).length > 0}>
         <CollapsibleTrigger className="-mx-2 w-auto" data-sw-agent-overrides-toggle>

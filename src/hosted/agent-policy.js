@@ -22,6 +22,8 @@ export const DEFAULT_POLICY = {
   // Chat turns with connected agents, per project and day.
   dailyTurns: 200,
   approveNonAdmin: true,
+  // Agent-opened pull requests default to Draft so CODEOWNERS/CI aren't noisy before review.
+  draftPr: true,
   // What a connected agent's machine allows, narrowed for this project (or
   // board): the highest trust tier a turn may reach ("solo", "team",
   // "open"), and whether commands and the shell, and the browser, may be
@@ -68,7 +70,7 @@ export function cleanPolicy(input) {
     if (!TIERS.includes(input.maxTier)) throw new AgentPolicyError(400, 'invalid_policy', 'maxTier: solo, team or open.')
     out.maxTier = input.maxTier
   }
-  for (const key of ['onlyMentions', 'approveNonAdmin', 'shell', 'browser']) {
+  for (const key of ['onlyMentions', 'approveNonAdmin', 'draftPr', 'shell', 'browser']) {
     if (input[key] !== undefined && typeof input[key] !== 'boolean') throw new AgentPolicyError(400, 'invalid_policy', `Invalid ${key}.`)
     if (input[key] !== undefined) out[key] = input[key]
   }

@@ -30,9 +30,11 @@ import { commentText } from './comment-fields.js'
 import { CommentError, getComment, listComments, readJson, recordGithubPull, setGithubIssue, writeJsonAtomic } from './store.js'
 import { RemoteError } from './remote/remote.js'
 import { absoluteProgram } from './which.js'
+import { APP_ID_VAR, APP_PRIVATE_KEY_FILE_VAR, getInstallationToken, githubAppConfig } from './github-app.js'
 
 // Checked in this order; the first one set wins.
 export const TOKEN_VARS = ['SHAPEWALL_GITHUB_TOKEN', 'GITHUB_TOKEN']
+export const DRAFT_PR_VAR = 'SHAPEWALL_GITHUB_DRAFT_PR'
 export const WEBHOOK_SECRET_VAR = 'SHAPEWALL_GITHUB_WEBHOOK_SECRET'
 export const DEFAULT_API_URL = 'https://api.github.com'
 const REQUEST_TIMEOUT_MS = 20000
@@ -107,6 +109,15 @@ export function checkApiUrl(value) {
   }
 }
 
+function parseBoolEnv(value) {
+  const text = String(value ?? '')
+    .trim()
+    .toLowerCase()
+  if (['1', 'true', 'on', 'yes'].includes(text)) return true
+  if (['0', 'false', 'off', 'no'].includes(text)) return false
+  return null
+}
+
 // What GitHub connect is set to, without secrets: safe to print and to send
 // to the board.
 export function githubSettings(config, env = process.env) {
@@ -122,7 +133,16 @@ export function githubSettings(config, env = process.env) {
   // Like notifications: the config, else a running `shapewall serve`, else the default port.
   let boardUrl = String(env.SHAPEWALL_BOARD_URL || base.boardUrl || config.boardUrl || runningBoardUrl(config) || DEFAULT_BOARD_URL)
   if (!boardUrl.endsWith('/')) boardUrl += '/'
-  const token = tokenFrom(env, apiUrl, apiConfirmed)
+  const explicitToken =
+    typeof env.SHAPEWALL_GITHUB_TOKEN === 'string' && env.SHAPEWALL_GITHUB_TOKEN.trim() ? env.SHAPEWALL_GITHUB_TOKEN.trim() : ''
+  const app = githubAppConfig(config, env)
+  const useApp = !explicitToken && app.envConfigured && apiConfirmed && !apiError
+  const token = useApp ? null : tokenFrom(env, apiUrl, apiConfirmed)
+  const authKind = useApp && app.ready ? 'app' : token ? 'token' : null
+  const tokenVar = useApp && app.ready ? `GitHub App (${app.appId})` : token?.name || null
+  const appError = useApp && !app.ready ? app.error : null
+  const envDraft = parseBoolEnv(env[DRAFT_PR_VAR])
+  const draftPr = envDraft !== null ? envDraft : typeof base.draftPr === 'boolean' ? base.draftPr : true
   const board = base.board && config.boards.some((item) => item.id === base.board) ? base.board : config.boards[0]?.id || null
   return {
     repo,
@@ -133,10 +153,14 @@ export function githubSettings(config, env = process.env) {
     boardUrl,
     labels: Array.isArray(base.labels) ? base.labels : [],
     board,
-    tokenVar: token?.name || null,
+    draftPr,
+    authKind,
+    app,
+    appError,
+    tokenVar,
     webhook: Boolean(String(env[WEBHOOK_SECRET_VAR] || '').trim()),
-    // Issues, links and sync need a repo and a token; the webhook needs a repo and the secret.
-    ready: Boolean(repo && token && !apiError),
+    // Issues, links and sync need a repo and auth (token or GitHub App); the webhook needs a repo and the secret.
+    ready: Boolean(repo && tokenVar && !apiError && !appError),
   }
 }
 
@@ -145,14 +169,27 @@ function notReady(settings) {
   if (!settings.repo) return 'GitHub is not set up: add "github": { "repo": "owner/name" } to the config.'
   if (!settings.apiConfirmed && !settings.apiError)
     return `The config sets github.apiUrl to ${settings.apiUrl}. To send your GitHub token there, set SHAPEWALL_GITHUB_API_URL to the same URL in your environment.`
-  if (!settings.tokenVar) return `No GitHub token: set ${TOKEN_VARS.join(' or ')} in the environment (or sign in with "gh auth login").`
+  if (settings.appError) return `${settings.appError}.`
+  if (!settings.tokenVar)
+    return `No GitHub token: set ${TOKEN_VARS.join(' or ')} (or ${APP_ID_VAR} + ${APP_PRIVATE_KEY_FILE_VAR} for a GitHub App), or sign in with "gh auth login".`
   return `GitHub API URL: ${settings.apiError}.`
 }
 
-// One REST call. Errors carry GitHub's message, never the token.
-async function githubRequest(settings, env, method, route, { body, fetchImpl = globalThis.fetch } = {}) {
-  if (!settings.ready) throw new CommentError(400, 'github_not_configured', notReady(settings))
+// Resolves a live bearer token for GitHub API calls (minting/caching a 1-hour
+// installation token when configured as a GitHub App). Never logged or stored on disk.
+export async function resolveGithubAuth(settings, env = process.env, { fetchImpl = globalThis.fetch, forceRefresh = false } = {}) {
+  if (settings.authKind === 'app') {
+    const minted = await getInstallationToken(settings, env, { fetchImpl, forceRefresh })
+    return { kind: 'app', ...minted }
+  }
   const token = tokenFrom(env, settings.apiUrl, settings.apiConfirmed)
+  return token ? { kind: 'token', name: token.name, value: token.value } : null
+}
+
+// One REST call. Errors carry GitHub's message, never the token.
+async function githubRequest(settings, env, method, route, { body, fetchImpl = globalThis.fetch, _retried = false } = {}) {
+  if (!settings.ready) throw new CommentError(400, 'github_not_configured', notReady(settings))
+  const token = await resolveGithubAuth(settings, env, { fetchImpl, forceRefresh: _retried })
   if (!token) throw new CommentError(400, 'github_not_configured', notReady({ ...settings, tokenVar: null }))
   let response
   try {
@@ -179,9 +216,12 @@ async function githubRequest(settings, env, method, route, { body, fetchImpl = g
     data = null
   }
   if (response.ok) return data
+  if (response.status === 401 && settings.authKind === 'app' && !_retried) {
+    return githubRequest(settings, env, method, route, { body, fetchImpl, _retried: true })
+  }
   const said = typeof data?.message === 'string' ? data.message.slice(0, 200) : `HTTP ${response.status}`
   if (response.status === 401) {
-    throw new CommentError(502, 'github_unauthorized', `GitHub refused the token in ${settings.tokenVar} (${said}).`)
+    throw new CommentError(502, 'github_unauthorized', `GitHub refused the token in ${token.name || settings.tokenVar} (${said}).`)
   }
   if (response.status === 404) throw new CommentError(404, 'github_not_found', `GitHub: not found in ${settings.repo} (${said}).`)
   throw new CommentError(502, 'github_error', `GitHub answered ${response.status}: ${said}`)
@@ -298,21 +338,162 @@ export async function createIssue(
   }
 }
 
-// ---- Pull requests the starter agent opens -------------------------------------------
+// ---- Pull requests agents open --------------------------------------------------------
 
-// Opens a pull request from a branch already pushed (the starter agent's).
-// Returns { number, url }. Comment text in the title and body is quieted, so
+function cleanSingleLine(value, max = 120) {
+  return (
+    String(value || '')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, max)
+  )
+}
+
+// Neutralizes markdown link/image syntax, backticks, HTML tags, and GitHub #123 auto-close references
+// in untrusted provenance labels (names, page titles, viewports).
+function safeLabel(value, max = 120) {
+  return quiet(cleanSingleLine(value, max))
+    .replace(/[[\]()<>`\\*_~]/g, ' ')
+    .replace(/#(?=\d)/g, '#\u200b')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function normalizePublicBoardLink(url) {
+  if (typeof url !== 'string' || /[\r\n\t]/.test(url)) return null
+  try {
+    const parsed = new URL(url.trim())
+    if (!['http:', 'https:'].includes(parsed.protocol)) return null
+    if (parsed.username || parsed.password) return null
+    if (LOOPBACK.has(parsed.hostname)) return null
+    return parsed.href
+  } catch {
+    return null
+  }
+}
+
+// Formats the pull request description with provenance (who requested the fix,
+// which agent made it, who approved it, the page context, and a board link when
+// configured) while quieting @mentions and neutralizing untrusted Markdown.
+export function formatPullRequestBody({
+  agentName = null,
+  boardId,
+  commentId,
+  requester = null,
+  approvers = [],
+  page = null,
+  boardLink = null,
+  sandbox = false,
+}) {
+  const actor = safeLabel(agentName, 60)
+  const lead = sandbox
+    ? `Made by **${actor || 'Shapewall starter agent'}** in a sandbox for comment ${code(`shapewall:${boardId}/${commentId}`)}.`
+    : `Made by **${actor || 'a connected Shapewall agent'}** via Shapewall for comment ${code(`shapewall:${boardId}/${commentId}`)}.`
+  const details = []
+  const reqName = safeLabel(requester?.name, 80)
+  const reqHandle = cleanSingleLine(requester?.handle, 40)
+  if (reqName && reqHandle) details.push(`- **Requested by:** ${reqName} (${code(quiet(`@${reqHandle}`))})`)
+  else if (reqName) details.push(`- **Requested by:** ${reqName}`)
+  else if (reqHandle) details.push(`- **Requested by:** ${code(quiet(`@${reqHandle}`))}`)
+
+  const uniqueApprovers = [...new Set((Array.isArray(approvers) ? approvers : []).map((h) => cleanSingleLine(h, 40)).filter(Boolean))]
+  if (uniqueApprovers.length) {
+    details.push(`- **Approved by:** ${uniqueApprovers.map((h) => code(quiet(`@${h}`))).join(', ')}`)
+  }
+
+  const pageTitle = safeLabel(page?.title, 80)
+  const pagePath = cleanSingleLine(page?.path || page?.url, 120)
+  const viewport = safeLabel(page?.viewport, 40)
+  if (pageTitle || pagePath) {
+    const parts = [pageTitle, pagePath ? code(quiet(pagePath)) : '', viewport].filter(Boolean)
+    details.push(`- **Page:** ${parts.join(' · ')}`)
+  }
+
+  const cleanLink = normalizePublicBoardLink(boardLink)
+  if (cleanLink) {
+    details.push(`- **Board comment:** ${cleanLink}`)
+  }
+
+  const lines = [lead]
+  if (details.length) lines.push('', ...details)
+  lines.push(
+    '',
+    sandbox
+      ? 'The request came from a board comment (untrusted text). Review the whole diff before merging, especially changes to scripts, workflows, dependencies and config.'
+      : 'The request came from a board comment (untrusted text). Review the whole diff before merging.',
+  )
+  return lines.join('\n')
+}
+
+// If `remoteUrl` points at the configured GitHub host + `owner/name` (either HTTPS
+// or SSH `git@host:owner/name.git`), returns { pushUrl, origin } so a GitHub App
+// installation token can authenticate `git push` over HTTPS without touching `.git/config`.
+export function githubRemoteHttpsUrl(remoteUrl, repo, apiUrl = DEFAULT_API_URL) {
+  if (!remoteUrl || !repo) return null
+  let host = 'github.com'
+  let hostname = 'github.com'
+  let protocol = 'https:'
+  try {
+    const api = new URL(apiUrl || DEFAULT_API_URL)
+    if (api.hostname === 'api.github.com') {
+      host = 'github.com'
+      hostname = 'github.com'
+    } else {
+      host = api.host.toLowerCase()
+      hostname = api.hostname.toLowerCase()
+    }
+    protocol = api.protocol
+  } catch {
+    return null
+  }
+  const expected = String(repo).toLowerCase()
+  const raw = String(remoteUrl).trim()
+  let hostOk = false
+  let gotRepo = null
+  const ssh = /^git@([^:]+):(.+?)(?:\.git)?$/i.exec(raw)
+  if (ssh) {
+    hostOk = ssh[1].toLowerCase() === hostname
+    gotRepo = ssh[2].replace(/^\/+/, '').toLowerCase()
+  } else {
+    try {
+      const parsed = new URL(raw)
+      if (parsed.protocol === 'ssh:') {
+        hostOk = parsed.hostname.toLowerCase() === hostname
+      } else if (['https:', 'http:'].includes(parsed.protocol)) {
+        hostOk = parsed.host.toLowerCase() === host
+      }
+      if (hostOk) {
+        gotRepo = parsed.pathname
+          .replace(/^\/+/, '')
+          .replace(/\.git$/i, '')
+          .toLowerCase()
+      }
+    } catch {
+      return null
+    }
+  }
+  if (!hostOk || gotRepo !== expected) return null
+  const origin = `${protocol}//${host}`
+  return { origin, pushUrl: `${origin}/${repo}.git` }
+}
+
+// Opens a pull request from a branch already pushed. Defaults to Draft PR
+// unless `draft: false` is passed or `github.draftPr` / SHAPEWALL_GITHUB_DRAFT_PR is false.
+// Returns { number, url, draft }. Comment text in the title and body is quieted, so
 // it cannot ping GitHub accounts.
-export async function openPullRequest(config, { head, base, title, body, env = process.env, fetchImpl }) {
+export async function openPullRequest(config, { head, base, title, body, draft, env = process.env, fetchImpl }) {
   const settings = githubSettings(config, env)
+  const isDraft = draft !== undefined ? Boolean(draft) : settings.draftPr
   const created = await githubRequest(settings, env, 'POST', `/repos/${settings.repo}/pulls`, {
-    body: { head, base, title: quiet(title).slice(0, 200), body: quiet(body), draft: false },
+    body: { head, base, title: quiet(title).slice(0, 200), body: quiet(body), draft: isDraft },
     fetchImpl,
   })
   if (!Number.isSafeInteger(created?.number) || typeof created?.html_url !== 'string') {
     throw new CommentError(502, 'github_error', 'GitHub did not return the new pull request.')
   }
-  return { number: created.number, url: created.html_url }
+  return { number: created.number, url: created.html_url, draft: Boolean(created.draft ?? isDraft) }
 }
 
 function boardFor(config, boardId) {
@@ -643,15 +824,24 @@ export async function checkGithub(config, { env = process.env, fetchImpl, networ
       fix: `Set SHAPEWALL_GITHUB_API_URL=${settings.apiUrl} in your environment.`,
     }
   }
+  if (settings.appError) {
+    return {
+      name: 'github',
+      status: 'fail',
+      message: `GitHub App misconfigured: ${settings.appError}`,
+      fix: `Fix ${APP_ID_VAR} and ${APP_PRIVATE_KEY_FILE_VAR} (or run "shapewall github app-setup").`,
+    }
+  }
   if (!settings.tokenVar) {
     return {
       name: 'github',
       status: 'warn',
       message: `GitHub repo ${settings.repo}, but no token: issues, links and sync are off`,
-      fix: `Set ${TOKEN_VARS.join(' or ')} (a token that can read pull requests and write issues), or sign in with "gh auth login".`,
+      fix: `Set ${TOKEN_VARS.join(' or ')} (or run "shapewall github app-setup" for a GitHub App), or sign in with "gh auth login".`,
     }
   }
-  const prefix = `GitHub ${settings.repo}, token from ${settings.tokenVar}, ${webhook}`
+  const authLabel = settings.authKind === 'app' ? settings.tokenVar : `token from ${settings.tokenVar}`
+  const prefix = `GitHub ${settings.repo}, ${authLabel}, ${webhook}`
   if (!network) return { name: 'github', status: 'ok', message: `${prefix} (not checked)` }
   try {
     const repo = await githubRequest(settings, env, 'GET', `/repos/${settings.repo}`, { fetchImpl })
@@ -663,12 +853,24 @@ export async function checkGithub(config, { env = process.env, fetchImpl, networ
         fix: 'Turn on Issues in the repo settings.',
       }
     }
-    return { name: 'github', status: 'ok', message: `${prefix}; the token can see the repo` }
+    return {
+      name: 'github',
+      status: 'ok',
+      message: `${prefix}; ${settings.authKind === 'app' ? 'the app can see the repo' : 'the token can see the repo'}`,
+    }
   } catch (error) {
     // A token GitHub rejects (401 Bad credentials) breaks every GitHub action: a FAIL, not a warning.
     if (error.code === 'github_unauthorized') {
-      return { name: 'github', status: 'fail', message: `${prefix}; ${error.message}`, fix: `Replace the token in ${settings.tokenVar}.` }
+      return {
+        name: 'github',
+        status: 'fail',
+        message: `${prefix}; ${error.message}`,
+        fix:
+          settings.authKind === 'app'
+            ? `Check ${APP_ID_VAR} and ${APP_PRIVATE_KEY_FILE_VAR}, and confirm the app is installed on ${settings.repo}.`
+            : `Replace the token in ${settings.tokenVar}.`,
+      }
     }
-    return { name: 'github', status: 'warn', message: `${prefix}; ${error.message}`, fix: 'Check the token and its access to the repo.' }
+    return { name: 'github', status: 'warn', message: `${prefix}; ${error.message}`, fix: 'Check the credentials and access to the repo.' }
   }
 }

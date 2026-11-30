@@ -13,6 +13,7 @@ const DEFAULT_AGENT_POLICY = {
   maxOpenClaims: 3,
   dailyTurns: 200,
   approveNonAdmin: true,
+  draftPr: true,
 }
 // The server's rules for an agent policy (src/hosted/agent-policy.js
 // cleanPolicy), so the demo refuses what a server refuses and keeps only
@@ -29,7 +30,7 @@ function cleanAgentPolicy(input) {
     if (!Array.isArray(input[key]) || input[key].length > 100 || !input[key].every(ok)) bad(key)
     out[key] = [...new Set(input[key])]
   }
-  for (const key of ['onlyMentions', 'approveNonAdmin']) {
+  for (const key of ['onlyMentions', 'approveNonAdmin', 'draftPr']) {
     if (input[key] === undefined) continue
     if (typeof input[key] !== 'boolean') bad(key)
     out[key] = input[key]

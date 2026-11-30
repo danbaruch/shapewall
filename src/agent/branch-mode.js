@@ -424,8 +424,8 @@ export async function createAgentBranch(
 // Commits what the agent changed in the worktree on its new branch, as the
 // repository's author. Symlinks that leave the checkout are refused (the
 // branch is taken back). -> commitWorktree's result
-export async function commitAgentBranch(config, { tree, meta, root, message }) {
-  const author = await repoAuthor(tree.repo)
+export async function commitAgentBranch(config, { tree, meta, root, message, author: customAuthor = null }) {
+  const author = customAuthor?.name && customAuthor?.email ? customAuthor : await repoAuthor(tree.repo)
   // The project's own store (outputDir), should the checkout hold one (it is ignored as a rule).
   const sub = path.relative(tree.dir, tree.projectDir).split(path.sep).filter(Boolean)
   const store = path.relative(config.dir, config.outputDir || path.join(config.dir, '.shapewall'))

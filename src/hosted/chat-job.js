@@ -157,6 +157,7 @@ export function buildJob({
   commentItem,
   commentVisible,
   approvals = null,
+  pr = null,
   respond = 'mention',
   narrowing = null,
   trust = null,
@@ -273,8 +274,11 @@ export function buildJob({
             // The person who connected the agent set the rule themself.
             byOwner: approvals?.byOwner === true,
           },
+          pr: { draft: pr?.draft !== false },
         }
-      : {}),
+      : turn.kind === 'push'
+        ? { pr: { draft: pr?.draft !== false } }
+        : {}),
     messages,
     context: {
       board: { id: board.id, title: board.title, url: board.publicUrl || board.baseUrl || null, pages: board.pages.map(pageOf) },

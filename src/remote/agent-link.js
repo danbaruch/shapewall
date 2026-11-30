@@ -372,7 +372,7 @@ export async function runAgentLink({
   async function runOne(id) {
     const controller = new AbortController()
     // `cards`: the permission cards of this turn that wait for an answer.
-    const entry = { controller, done: null, cards: new Map(), thread: null, backend }
+    const entry = { controller, done: null, cards: new Map(), approvers: new Set(), thread: null, backend }
     running.set(id, entry)
     // Events on their way to the server, in order.
     let pending = []
@@ -559,7 +559,7 @@ export async function runAgentLink({
     // A fix that is held back (an edit in it went without asking): one card
     // with its whole diff. Pushed only when a person allows that card.
     // -> { summary, notes, line, pushed }
-    async function offerPush(record) {
+    async function offerPush(record, { draftPr = undefined } = {}) {
       const kept = async (note) => ({ summary: await heldSummary(record), notes: [note], line: null, pushed: false })
       const hasRemote = policy.remote
         ? (await git(['remote', 'get-url', policy.remote], { cwd: fix.config.dir, env: fix.env }).catch(() => '')).trim()
@@ -584,6 +584,8 @@ export async function runAgentLink({
         config: fix.config,
         policy,
         record,
+        approvers: [...entry.approvers],
+        draftPr,
         signal: controller.signal,
         env: fix.env,
         fetchImpl: fix.fetchImpl,
@@ -713,7 +715,7 @@ export async function runAgentLink({
           return
         }
         entry.thread = `${job.turn.board}/${job.turn.thread}`
-        const offered = await offerPush(record)
+        const offered = await offerPush(record, { draftPr: job.pr?.draft })
         const stoppedNow = controller.signal.aborted && !offered.pushed
         const message = JSON.parse(
           clean(
@@ -1009,6 +1011,7 @@ export async function runAgentLink({
             prepared: done,
             job,
             approved,
+            approvers: [...entry.approvers],
             owner: ownerOf(),
             // Stop is honoured between every step: nothing is committed, pushed or opened after it.
             signal: controller.signal,
@@ -1017,7 +1020,7 @@ export async function runAgentLink({
             log,
           })
           if (fixed.held) {
-            const offered = await offerPush(fixed.held)
+            const offered = await offerPush(fixed.held, { draftPr: job.pr?.draft })
             fixed.summary = offered.summary
             fixed.notes.push(...offered.notes)
             if (offered.line) fixed.line = offered.line
@@ -1106,6 +1109,10 @@ export async function runAgentLink({
     if (why) {
       allow = false
       log(`an "allow" was not taken: ${why}`)
+    }
+    if (allow) {
+      const approver = cleanHandle(data.by?.handle)
+      if (approver) entry.approvers.add(approver)
     }
     // A card of this machine's own settles itself; the agent's go to the agent.
     if (card.settle) return card.settle(allow ? 'approved' : 'denied')

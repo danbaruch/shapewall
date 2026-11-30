@@ -957,6 +957,7 @@ export function mountAgentLink(
           // The approval rule in effect, per kind ("auto" only where this
           // agent's machine said so itself; the machine checks again).
           approvals: agents.approvalRules(req.agent),
+          pr: { draft: agentPolicy(req.t, req.project.id, row.board_id).draftPr !== false },
           choices: live.choices || null,
           // A comment reaches this agent only when the person asking wrote it,
           // or the agent holds it, or its author is in the agent's audience

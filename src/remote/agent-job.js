@@ -155,6 +155,7 @@ export function cleanJob(raw) {
     asker: { name: text(raw.asker?.name, 80) || null, handle: text(raw.asker?.handle, 40) || null, owner: raw.asker?.owner === true },
     // `byOwner`: the server says the person who connected this agent set the rule themself.
     approvals: { edits: rule(raw.approvals?.edits), commands: rule(raw.approvals?.commands), byOwner: raw.approvals?.byOwner === true },
+    pr: { draft: typeof raw.pr?.draft === 'boolean' ? raw.pr.draft : undefined },
     ...(Object.keys(cleanChoices(raw.choices)).length ? { choices: cleanChoices(raw.choices) } : {}),
     messages,
     context: {
