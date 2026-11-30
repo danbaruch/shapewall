@@ -102,32 +102,30 @@ test(
       watch(agents)
       await agents.goto(base + '/console?section=agents#settings-token=' + TOKEN)
       await agents.waitForSelector('[data-sw-agents-default-option="claude"]')
-      // The Chat connection card's name field, typed into below.
-      const label = agents.locator('[data-sw-settings-field="label"]')
-      await label.waitFor()
 
       // 1. The Agents page makes Claude Code the default: the board follows, no reload.
       // A marker on the board's window: a reload would drop it.
       await board.evaluate(() => (window.swSyncMarker = 1))
-      // A click, not check(): the radio shows the saved default, so it turns on when the server says so (the wait
-      // below), not at once; check() asks for the state right after its click and fails when the answer is slower.
       await agents.click('[data-sw-agents-default-option="claude"]')
-      await agents.waitForFunction(() => document.querySelector('[data-sw-agents-default-option="claude"] input')?.checked === true)
+      await agents.waitForSelector('[data-sw-agent-row="claude"] [data-sw-agent-default]')
       await waitBoardDefault(board, 'claude', 'Claude Code')
-      // The Chat connection card on the same page took it (it had no edits).
+
+      // 2. Open the custom connection dialog, type into it, then edit the file from outside:
+      // the typing stays, the read-only parts follow, and a quiet note offers a reload.
+      await agents.click('[data-sw-agents-add-toggle]')
+      await agents.click('[data-sw-agent-endpoint]')
+      const label = agents.locator('[data-sw-settings-field="label"]')
+      await label.waitFor()
       await agents.waitForFunction(() =>
         /Chat uses Claude Code/.test(document.querySelector('[data-sw-settings-status]')?.textContent || ''),
       )
-
-      // 2. Typing, then an edit of the file from outside: the typing stays, the
-      // read-only parts follow, and a quiet note offers a reload.
       await label.fill('My unsaved name')
       saveUserAgentEntry(setup.config.dir, entry('codex-acp'), env)
       await agents.waitForSelector('[data-sw-settings-stale]')
       assert.match(await agents.locator('[data-sw-settings-stale]').innerText(), /Agent settings changed elsewhere\. Reload to see them/)
       assert.equal(await label.inputValue(), 'My unsaved name', 'unsaved typing kept')
       await agents.waitForFunction(() => /Chat uses Codex/.test(document.querySelector('[data-sw-settings-status]')?.textContent || ''))
-      await agents.waitForFunction(() => document.querySelector('[data-sw-agents-default-option="codex"] input')?.checked === true)
+      await agents.waitForSelector('[data-sw-agent-row="codex"] [data-sw-agent-default]')
       await waitBoardDefault(board, 'codex', 'Codex')
       if (SHOTS) await agents.screenshot({ path: path.join(SHOTS, 'agent-sync-stale.png'), fullPage: true })
       // Reload takes the saved settings and drops the note.

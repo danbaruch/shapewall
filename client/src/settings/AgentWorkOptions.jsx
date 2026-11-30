@@ -6,7 +6,7 @@
 // does not offer (an older server) is left out; the page shows the card only
 // to the owner (the same rule as the Agents card's editable view).
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Layers, Wrench } from 'lucide-react'
+import { Folder, Layers, Wrench } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAgentsChanged } from '../lib/agentEvents'
 import { Input } from '../components/ui'
@@ -123,18 +123,26 @@ export function BatchFixesRow({ touch = false, disabled = false }) {
   )
 }
 
-// The rows as one list, in the Agents card's look. `Card` and `CardHeader`
-// come from the page (console components) so this file stays settings-only.
-export function AgentWorkOptions({ touch = false, Card, CardHeader }) {
+// Project-wide agent defaults: source folder, branch mode, and batch fixes.
+// Applies to every agent in this project (never a single agent).
+export function AgentWorkOptions({ touch = false, projectRoot = null, Card, CardHeader }) {
   return (
     <Card className="scroll-mt-20" data-sw-agents-work>
-      <CardHeader
-        icon={Wrench}
-        title="How fixes run"
-        description="Where the agent makes its changes, and whether it takes several comments in one go."
-      />
+      <CardHeader icon={Wrench} title="Project defaults" description="Applies to every agent in this project, not a single agent." />
       <div className="px-4 py-4 sm:px-5">
-        <ul className="divide-y divide-line rounded-md border border-line empty:hidden" aria-label="How fixes run">
+        <ul className="divide-y divide-line rounded-md border border-line empty:hidden" aria-label="Project defaults">
+          {projectRoot ? (
+            <li className="flex items-start gap-3 p-3" data-sw-agent-project>
+              <Folder size={16} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-fg">Source folder</p>
+                <p className="mt-0.5 text-xs text-muted">Every agent works in this project folder.</p>
+                <code className="mt-1 block font-mono text-xs break-all text-fg" data-sw-agent-project-root>
+                  {projectRoot}
+                </code>
+              </div>
+            </li>
+          ) : null}
           <BranchModeRow touch={touch} />
           <BatchFixesRow touch={touch} />
         </ul>

@@ -24,11 +24,11 @@
 // command there answers `{ demoNote }`, shown as a neutral note on its row.
 
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, Bot, ExternalLink, Globe, Lock, Pencil, Plug, RefreshCw, Trash2 } from 'lucide-react'
+import { AlertTriangle, Bot, ExternalLink, Globe, Lock, Pencil, Plug, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { api, forgetSettingsToken } from '../lib/api'
 import { useAgentsChanged } from '../lib/agentEvents'
 import { cn } from '../lib/utils'
-import { Badge, Button, Dialog, Spinner } from '../components/ui'
+import { Badge, Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Dialog, Spinner } from '../components/ui'
 import { AgentMark } from '../chat/AgentPicker'
 import { faceOf } from '../chat/agentIcons'
 import { pickerProfiles, signInHint, stateLine } from '../chat/profiles'
@@ -56,18 +56,6 @@ const ROW_STATE = {
   missing: 'Not installed',
 }
 
-function Section({ title, description, children, ...props }) {
-  return (
-    <section className="space-y-2.5" {...props}>
-      <div>
-        <h3 className="text-sm font-semibold text-fg">{title}</h3>
-        {description ? <p className="mt-0.5 text-xs text-muted">{description}</p> : null}
-      </div>
-      {children}
-    </section>
-  )
-}
-
 // `view`: the settings answer when the parent already has it (AgentSettings),
 // else the card loads it. `disabled`: unsaved edits elsewhere on the screen.
 // `onChanged`: after a connect, a removal or a new default. `onOpenEndpoint`:
@@ -79,6 +67,7 @@ export function AgentsCard({
   touch = false,
   onBusy = null,
   onChanged = null,
+  onProjectRoot = null,
   endpointForm = null,
   onOpenEndpoint = null,
   // /api/info's `agent`, when the page has it: a tab without the owner's
@@ -94,6 +83,7 @@ export function AgentsCard({
   const [confirm, setConfirm] = useState(null)
   const [results, setResults] = useState({})
   const [endpointOpen, setEndpointOpen] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
   // The agent whose name and icon are being edited (AgentIdentityDialog), or null.
   const [editing, setEditing] = useState(null)
   // The name and icon typed in the Connect confirmation.
@@ -131,6 +121,9 @@ export function AgentsCard({
     if (!busy) load()
   }, !given)
   const view = given || loaded
+  useEffect(() => {
+    if (view?.project?.root) onProjectRoot?.(view.project.root)
+  }, [view?.project?.root, onProjectRoot])
   // A connection test this page did not start (the page was reloaded while a
   // Connect was testing, or another tab runs it): look again until it ends,
   // also where the "agents changed" events do not reach.
@@ -246,27 +239,9 @@ export function AgentsCard({
   const overridden = Boolean(view.env?.acp)
   const rows = agentRows(view)
   const connected = rows.filter((row) => row.kind === 'connected')
-  const choices = [
-    ...connected.map((row) => ({
-      id: row.id,
-      label: row.label,
-      state: row.profile.state,
-      isDefault: row.profile.default,
-      ...faceOf(row.profile),
-      logo: row.logo,
-    })),
-    ...(view.endpoint
-      ? [
-          {
-            id: 'endpoint',
-            label: view.endpoint.label,
-            state: view.endpoint.state,
-            isDefault: view.endpoint.default,
-            ...faceOf(view.endpoint),
-          },
-        ]
-      : []),
-  ]
+  const available = rows.filter((row) => row.kind !== 'connected')
+  const readyCount = available.filter((row) => row.kind === 'found').length
+  const connectedCount = connected.length + (view.endpoint ? 1 : 0) + (overridden && view.effective?.configured ? 1 : 0)
   // While a connection test runs the server takes no other change of this
   // page (it would answer "a connection test is running"): those controls
   // wait for it, and say why. Edit does not: a name is saved through it.
@@ -281,8 +256,152 @@ export function AgentsCard({
   // it gets one, with Edit only.
   const fixed = overridden && view.effective?.configured ? { id: 'default', label: view.effective.label, ...faceOf(view.effective) } : null
 
+  const renderEndpointRow = () => (
+    <li className="space-y-2 p-3" data-sw-agent-row="endpoint" data-sw-agent-row-state={view.endpoint ? 'connected' : 'none'}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {view.endpoint?.icon || view.endpoint?.tint ? (
+          <AgentMark label={view.endpoint.label} state={view.endpoint.state || 'ready'} {...faceOf(view.endpoint)} />
+        ) : (
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-muted">
+            <Globe size={14} aria-hidden="true" />
+          </span>
+        )}
+        <div className="min-w-[10rem] flex-1">
+          <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-fg">
+            {view.endpoint ? view.endpoint.label : 'Custom endpoint or ACP command'}
+            {view.endpoint?.default ? (
+              <Badge tone="accent" data-sw-agent-default>
+                Default
+              </Badge>
+            ) : null}
+          </p>
+          <p className="text-xs text-muted">
+            {view.endpoint
+              ? `Custom endpoint${view.endpoint.host ? ` · ${view.endpoint.host}` : ''}`
+              : 'OpenAI-compatible API (OpenAI, DeepSeek, OpenRouter, Ollama, LM Studio) or a custom ACP command.'}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {view.endpoint && !view.endpoint.default && connectedCount > 1 ? (
+            <Button
+              size={size}
+              variant="secondary"
+              disabled={off}
+              title={waitReason}
+              onClick={() => makeDefault('endpoint')}
+              data-sw-agents-default-option="endpoint"
+            >
+              {busy === 'default:endpoint' ? <Spinner size={12} /> : null} Set default
+            </Button>
+          ) : null}
+          {view.endpoint?.default ? (
+            <Button size={size} disabled={off} onClick={() => test('endpoint', true)} data-sw-agent-test="endpoint">
+              {busy === 'endpoint' ? <Spinner /> : null} Test
+            </Button>
+          ) : null}
+          {view.endpoint ? (
+            <Button
+              size={size}
+              disabled={editOff}
+              onClick={() =>
+                setEditing({ id: 'endpoint', label: view.endpoint.label, ...faceOf(view.endpoint), builtIn: view.endpoint.model })
+              }
+              aria-label={`Name and icon of ${view.endpoint.label}`}
+              data-sw-agent-edit="endpoint"
+            >
+              <Pencil size={13} aria-hidden="true" /> Name & icon
+            </Button>
+          ) : null}
+          {endpointForm || onOpenEndpoint ? (
+            <Button
+              size={size}
+              variant={view.endpoint ? 'secondary' : 'default'}
+              disabled={Boolean(busy) || disabled}
+              onClick={() => (onOpenEndpoint ? onOpenEndpoint() : setEndpointOpen(true))}
+              data-sw-agent-endpoint
+            >
+              {view.endpoint ? 'Edit connection' : 'Set up'}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      <TestResult result={results.endpoint} />
+    </li>
+  )
+
+  const availableList = (
+    <div className="space-y-2">
+      <p className="text-xs text-muted">Shapewall checks this computer's PATH and never installs or downloads anything on its own.</p>
+      <ul className="divide-y divide-line rounded-md border border-line" aria-label="Available agents on this machine">
+        {available.map((row) => (
+          <li key={row.id} className="space-y-2 p-3" data-sw-agent-row={row.id} data-sw-agent-row-state={row.kind}>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <AgentMark label={row.label} state="unavailable" {...faceOf(row.profile)} logo={row.logo} />
+              <div className="min-w-[10rem] flex-1">
+                <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-fg">{row.label}</p>
+                <p className="text-xs text-muted">{ROW_STATE[row.kind]}</p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {row.kind === 'found' ? (
+                  <Button
+                    size={size}
+                    variant="default"
+                    disabled={off}
+                    title={waitReason}
+                    onClick={() => connect(row.id)}
+                    data-sw-profile-connect={row.id}
+                    data-sw-agent-connect-row={row.id}
+                  >
+                    {busy === row.id ? <Spinner /> : <Plug size={13} aria-hidden="true" />} {busy === row.id ? 'Connecting...' : 'Connect'}
+                  </Button>
+                ) : row.kind === 'needs-adapter' || row.kind === 'missing' ? (
+                  <Button
+                    size={size}
+                    variant="ghost"
+                    disabled={Boolean(busy)}
+                    onClick={() => (view.demo ? noted(row.id, { demoNote: DEMO_CHECK }) : changed())}
+                    data-sw-agent-check={row.id}
+                  >
+                    <RefreshCw size={13} aria-hidden="true" /> Check again
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+            {row.kind === 'needs-adapter' && row.install ? (
+              <div className="space-y-1">
+                <p className="text-xs text-muted">Install its adapter in a terminal, then check again:</p>
+                <CopyLine text={row.install} label={`${row.label} install`} touch={touch} />
+              </div>
+            ) : null}
+            {row.kind === 'needs-shell' ? (
+              <p className="text-xs text-muted">
+                It needs a shell, which Shapewall never starts. Under Custom endpoint or ACP command, set the agent command to{' '}
+                <code className="font-mono">node</code> and the path of its script (see the docs).
+              </p>
+            ) : null}
+            {row.kind === 'missing' ? (
+              <p className="text-xs text-muted">
+                {GET_IT[row.id]?.text || 'Install it, then check again.'}{' '}
+                <a
+                  className="inline-flex items-center gap-0.5 text-accent underline-offset-2 hover:underline"
+                  href={`${DOCS_URL}#${GET_IT[row.id]?.anchor || 'connect-an-agent-cli-over-acp'}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  How to set it up <ExternalLink size={11} aria-hidden="true" />
+                </a>
+              </p>
+            ) : null}
+            <TestResult result={results[row.id]} />
+          </li>
+        ))}
+        {!view.endpoint ? renderEndpointRow() : null}
+      </ul>
+    </div>
+  )
+
   return (
-    <div className="space-y-6" data-sw-agents-card={view.demo ? 'demo' : 'editable'} data-sw-native-profiles>
+    <div className="space-y-5" data-sw-agents-card={view.demo ? 'demo' : 'editable'} data-sw-native-profiles>
       {view.demo ? (
         <p
           className="flex items-start gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2.5 text-xs text-muted"
@@ -304,8 +423,8 @@ export function AgentsCard({
         >
           <Spinner size={12} />
           <span>
-            Testing the connection to {testedLabel}. Connect, Test connection, Remove and the default wait for it; a name or an icon can be
-            changed meanwhile.
+            Testing the connection to {testedLabel}. Connect, Test, Remove and Set default wait for it; a name or an icon can be changed
+            meanwhile.
           </span>
         </p>
       ) : null}
@@ -318,240 +437,145 @@ export function AgentsCard({
           </span>
         </p>
       ) : null}
-      {choices.length ? (
-        <Section title="Default agent for new chats and fixes" description="Chats that chose another agent keep theirs.">
-          <div role="radiogroup" aria-label="Default agent for new chats and fixes" className="grid gap-1.5" data-sw-agents-default>
-            {choices.map((choice) => (
-              <label
-                key={choice.id}
-                className={cn(
-                  'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-sm lg:min-h-10',
-                  choice.isDefault ? 'border-accent/50 bg-accent/10' : 'border-line bg-surface hover:bg-surface-2',
-                  off && 'cursor-default opacity-70',
-                )}
-                title={waitReason}
-                data-sw-agents-default-option={choice.id}
-              >
-                <input
-                  type="radio"
-                  name="sw-default-agent"
-                  className="h-4 w-4 shrink-0 accent-[var(--color-accent)]"
-                  checked={Boolean(choice.isDefault)}
-                  disabled={off}
-                  onChange={() => makeDefault(choice.id)}
-                />
-                {choice.id === 'endpoint' && !choice.icon && !choice.tint ? (
-                  <Globe size={16} className="shrink-0 text-muted" aria-hidden="true" />
-                ) : (
-                  <AgentMark label={choice.label} state={choice.state} size="sm" icon={choice.icon} tint={choice.tint} logo={choice.logo} />
-                )}
-                <span className="min-w-0 flex-1 truncate font-medium text-fg">{choice.label}</span>
-                {busy === `default:${choice.id}` ? <Spinner size={12} /> : null}
-                {choice.isDefault ? <Badge tone="accent">Default</Badge> : null}
-              </label>
-            ))}
-          </div>
-          {results.default ? <TestResult result={results.default} /> : null}
-        </Section>
-      ) : null}
 
-      <Section
-        title="Agents on this machine"
-        description="Shapewall looks for these on this computer's PATH. It never installs or downloads anything."
-      >
-        <ul className="divide-y divide-line rounded-md border border-line" aria-label="Agents on this machine">
-          {fixed ? (
-            <li className="p-3" data-sw-agent-row="default" data-sw-agent-row-state="fixed">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <AgentMark label={fixed.label} state={view.effective.problem ? 'unavailable' : 'ready'} {...faceOf(fixed)} />
-                <div className="min-w-[10rem] flex-1">
-                  <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-fg">
-                    {fixed.label} <Badge tone="accent">Default</Badge>
-                  </p>
-                  <p className="text-xs text-muted">Started from {view.env.acp === 'flag' ? '--agent-acp' : 'SHAPEWALL_AGENT_ACP'}</p>
-                </div>
-                <Button
-                  size={size}
-                  disabled={editOff}
-                  onClick={() => setEditing({ ...fixed, builtIn: view.effective.builtInLabel || fixed.label })}
-                  aria-label={`Edit ${fixed.label}: name and icon`}
-                  data-sw-agent-edit="default"
-                >
-                  <Pencil size={13} aria-hidden="true" /> Edit
-                </Button>
-              </div>
-            </li>
-          ) : null}
-          {rows.map((row) => (
-            <li key={row.id} className="space-y-2 p-3" data-sw-agent-row={row.id} data-sw-agent-row-state={row.kind}>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <AgentMark
-                  label={row.label}
-                  state={row.kind === 'connected' ? row.profile.state : 'unavailable'}
-                  {...faceOf(row.profile)}
-                  logo={row.logo}
-                />
-                <div className="min-w-[10rem] flex-1">
-                  <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-fg">
-                    {row.label}
-                    {row.profile?.default ? <Badge tone="accent">Default</Badge> : null}
-                  </p>
-                  <p className={cn('text-xs', row.kind === 'connected' && row.profile.state === 'login' ? 'text-fg' : 'text-muted')}>
-                    {row.kind !== 'connected'
-                      ? ROW_STATE[row.kind]
-                      : row.profile.state === 'testing'
-                        ? 'Connecting. Testing the connection...'
-                        : `Connected. ${stateLine(row.profile)}`}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {row.kind === 'connected' ? (
-                    <>
-                      <Button
-                        size={size}
-                        disabled={off}
-                        title={waitReason}
-                        onClick={() => test(row.id, row.profile.legacy)}
-                        data-sw-agent-test={row.id}
-                      >
-                        {busy === row.id ? <Spinner /> : null} Test connection
-                      </Button>
-                      <Button
-                        size={size}
-                        disabled={editOff}
-                        onClick={() =>
-                          setEditing({ id: row.id, label: row.label, ...faceOf(row.profile), logo: row.logo, builtIn: row.builtIn })
-                        }
-                        aria-label={`Edit ${row.label}: name and icon`}
-                        data-sw-agent-edit={row.id}
-                      >
-                        <Pencil size={13} aria-hidden="true" /> Edit
-                      </Button>
-                      <Button
-                        size={size}
-                        variant="danger"
-                        disabled={off}
-                        title={waitReason}
-                        onClick={() => remove(row.id)}
-                        data-sw-agent-remove={row.id}
-                      >
-                        <Trash2 size={13} aria-hidden="true" /> Remove
-                      </Button>
-                    </>
-                  ) : row.kind === 'found' ? (
-                    <Button
-                      size={size}
-                      variant="default"
-                      disabled={off}
-                      title={waitReason}
-                      onClick={() => connect(row.id)}
-                      data-sw-profile-connect={row.id}
-                      data-sw-agent-connect-row={row.id}
-                    >
-                      {busy === row.id ? <Spinner /> : <Plug size={13} aria-hidden="true" />}{' '}
-                      {busy === row.id ? 'Connecting...' : 'Connect'}
-                    </Button>
-                  ) : row.kind === 'needs-adapter' || row.kind === 'missing' ? (
-                    <Button
-                      size={size}
-                      variant="ghost"
-                      disabled={Boolean(busy)}
-                      onClick={() => (view.demo ? noted(row.id, { demoNote: DEMO_CHECK }) : changed())}
-                      data-sw-agent-check={row.id}
-                    >
-                      <RefreshCw size={13} aria-hidden="true" /> Check again
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-              {row.kind === 'connected' && row.profile.state === 'login' && row.profile.loginHint ? (
-                <p className="text-xs text-muted" data-sw-agent-sign-in={row.id}>
-                  {signInHint(row.profile.loginHint)}, then test again.
-                </p>
-              ) : null}
-              {row.kind === 'needs-adapter' && row.install ? (
-                <div className="space-y-1">
-                  <p className="text-xs text-muted">Install its adapter in a terminal, then check again:</p>
-                  <CopyLine text={row.install} label={`${row.label} install`} touch={touch} />
-                </div>
-              ) : null}
-              {row.kind === 'needs-shell' ? (
-                <p className="text-xs text-muted">
-                  It needs a shell, which Shapewall never starts. Under Other, set the agent command to{' '}
-                  <code className="font-mono">node</code> and the path of its script (see the docs).
-                </p>
-              ) : null}
-              {row.kind === 'missing' ? (
-                <p className="text-xs text-muted">
-                  {GET_IT[row.id]?.text || 'Install it, then check again.'}{' '}
-                  <a
-                    className="inline-flex items-center gap-0.5 text-accent underline-offset-2 hover:underline"
-                    href={`${DOCS_URL}#${GET_IT[row.id]?.anchor || 'connect-an-agent-cli-over-acp'}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    How to set it up <ExternalLink size={11} aria-hidden="true" />
-                  </a>
-                </p>
-              ) : null}
-              <TestResult result={results[row.id]} />
-            </li>
-          ))}
-          <li className="space-y-2 p-3" data-sw-agent-row="endpoint" data-sw-agent-row-state={view.endpoint ? 'connected' : 'none'}>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              {view.endpoint?.icon || view.endpoint?.tint ? (
-                <AgentMark label={view.endpoint.label} state={view.endpoint.state || 'ready'} {...faceOf(view.endpoint)} />
-              ) : (
-                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-muted">
-                  <Globe size={14} aria-hidden="true" />
-                </span>
-              )}
-              <div className="min-w-[10rem] flex-1">
-                <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-fg">
-                  Other
-                  {view.endpoint?.default ? <Badge tone="accent">Default</Badge> : null}
-                </p>
-                <p className="text-xs text-muted">
-                  {view.endpoint
-                    ? `${view.endpoint.label}${view.endpoint.host ? ` at ${view.endpoint.host}` : ''}`
-                    : 'An OpenAI-compatible endpoint: OpenAI, DeepSeek, OpenRouter, Ollama, LM Studio.'}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {view.endpoint?.default ? (
-                  <Button size={size} disabled={off} onClick={() => test('endpoint', true)} data-sw-agent-test="endpoint">
-                    {busy === 'endpoint' ? <Spinner /> : null} Test connection
-                  </Button>
-                ) : null}
-                {view.endpoint ? (
+      {connectedCount > 0 ? (
+        <div className="space-y-2" data-sw-agents-connected>
+          <ul className="divide-y divide-line rounded-md border border-line" aria-label="Connected agents">
+            {fixed ? (
+              <li className="p-3" data-sw-agent-row="default" data-sw-agent-row-state="fixed">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <AgentMark label={fixed.label} state={view.effective.problem ? 'unavailable' : 'ready'} {...faceOf(fixed)} />
+                  <div className="min-w-[10rem] flex-1">
+                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-fg">
+                      {fixed.label}{' '}
+                      <Badge tone="accent" data-sw-agent-default>
+                        Default
+                      </Badge>
+                    </p>
+                    <p className="text-xs text-muted">Started from {view.env.acp === 'flag' ? '--agent-acp' : 'SHAPEWALL_AGENT_ACP'}</p>
+                  </div>
                   <Button
                     size={size}
                     disabled={editOff}
-                    onClick={() =>
-                      setEditing({ id: 'endpoint', label: view.endpoint.label, ...faceOf(view.endpoint), builtIn: view.endpoint.model })
-                    }
-                    aria-label={`Name and icon of ${view.endpoint.label}`}
-                    data-sw-agent-edit="endpoint"
+                    onClick={() => setEditing({ ...fixed, builtIn: view.effective.builtInLabel || fixed.label })}
+                    aria-label={`Edit ${fixed.label}: name and icon`}
+                    data-sw-agent-edit="default"
                   >
-                    <Pencil size={13} aria-hidden="true" /> Name and icon
+                    <Pencil size={13} aria-hidden="true" /> Edit
                   </Button>
+                </div>
+              </li>
+            ) : null}
+            {connected.map((row) => (
+              <li key={row.id} className="space-y-2 p-3" data-sw-agent-row={row.id} data-sw-agent-row-state="connected">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <AgentMark label={row.label} state={row.profile.state} {...faceOf(row.profile)} logo={row.logo} />
+                  <div className="min-w-[10rem] flex-1">
+                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-fg">
+                      {row.label}
+                      {row.profile?.default ? (
+                        <Badge tone="accent" data-sw-agent-default>
+                          Default
+                        </Badge>
+                      ) : null}
+                    </p>
+                    <p className={cn('text-xs', row.profile.state === 'login' ? 'text-fg' : 'text-muted')}>
+                      {row.profile.state === 'testing' ? 'Connecting. Testing the connection...' : `Connected. ${stateLine(row.profile)}`}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {!row.profile?.default ? (
+                      <Button
+                        size={size}
+                        variant="secondary"
+                        disabled={off}
+                        title={waitReason}
+                        onClick={() => makeDefault(row.id)}
+                        data-sw-agents-default-option={row.id}
+                      >
+                        {busy === `default:${row.id}` ? <Spinner size={12} /> : null} Set default
+                      </Button>
+                    ) : null}
+                    <Button
+                      size={size}
+                      disabled={off}
+                      title={waitReason}
+                      onClick={() => test(row.id, row.profile.legacy)}
+                      data-sw-agent-test={row.id}
+                    >
+                      {busy === row.id ? <Spinner /> : null} Test
+                    </Button>
+                    <Button
+                      size={size}
+                      disabled={editOff}
+                      onClick={() =>
+                        setEditing({ id: row.id, label: row.label, ...faceOf(row.profile), logo: row.logo, builtIn: row.builtIn })
+                      }
+                      aria-label={`Edit ${row.label}: name and icon`}
+                      data-sw-agent-edit={row.id}
+                    >
+                      <Pencil size={13} aria-hidden="true" /> Edit
+                    </Button>
+                    <Button
+                      size={size}
+                      variant="danger"
+                      disabled={off}
+                      title={waitReason}
+                      onClick={() => remove(row.id)}
+                      data-sw-agent-remove={row.id}
+                    >
+                      <Trash2 size={13} aria-hidden="true" /> Remove
+                    </Button>
+                  </div>
+                </div>
+                {row.profile.state === 'login' && row.profile.loginHint ? (
+                  <p className="text-xs text-muted" data-sw-agent-sign-in={row.id}>
+                    {signInHint(row.profile.loginHint)}, then test again.
+                  </p>
                 ) : null}
-                {endpointForm || onOpenEndpoint ? (
-                  <Button
-                    size={size}
-                    disabled={Boolean(busy) || disabled}
-                    onClick={() => (onOpenEndpoint ? onOpenEndpoint() : setEndpointOpen(true))}
-                    data-sw-agent-endpoint
-                  >
-                    {view.endpoint ? 'Edit' : 'Set up'}
-                  </Button>
-                ) : null}
-              </div>
+                <TestResult result={results[row.id]} />
+              </li>
+            ))}
+            {view.endpoint ? renderEndpointRow() : null}
+          </ul>
+          {results.default ? <TestResult result={results.default} /> : null}
+        </div>
+      ) : (
+        <p className="text-xs text-muted" data-sw-agents-empty>
+          No agents connected yet. Connect a coding agent installed on this computer below, or set up a custom endpoint.
+        </p>
+      )}
+
+      {available.length > 0 || !view.endpoint ? (
+        connectedCount > 0 ? (
+          <Collapsible open={addOpen} onOpenChange={setAddOpen} data-sw-agents-available>
+            <CollapsibleTrigger className="-mx-2 w-auto" data-sw-agents-add-toggle>
+              <Plus size={14} className="shrink-0 text-muted" aria-hidden="true" />
+              <span>Add another agent</span>
+              {readyCount > 0 ? (
+                <Badge tone="ok" className="ml-1 px-1.5 py-0 text-[11px]">
+                  {readyCount} ready
+                </Badge>
+              ) : null}
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <div className="pt-2">{availableList}</div>
+            </CollapsibleContent>
+          </Collapsible>
+        ) : (
+          <div className="space-y-2" data-sw-agents-available>
+            <div className="flex items-center gap-1.5">
+              <p className="text-sm font-medium text-fg">Available on this machine</p>
+              {readyCount > 0 ? (
+                <Badge tone="ok" className="px-1.5 py-0 text-[11px]">
+                  {readyCount} ready
+                </Badge>
+              ) : null}
             </div>
-            <TestResult result={results.endpoint} />
-          </li>
-        </ul>
-      </Section>
+            {availableList}
+          </div>
+        )
+      ) : null}
       <ConfirmDialog
         items={confirm?.items || null}
         keyVar=""
@@ -588,10 +612,12 @@ export function AgentsCard({
             setEndpointOpen(false)
             changed()
           }}
-          title="Other agent settings"
+          title="Custom endpoint or ACP command"
           size="md"
         >
-          <div className="p-5">{endpointOpen ? endpointForm({ onSaved: () => changed() }) : null}</div>
+          <div className="p-5" data-sw-agent-endpoint-dialog>
+            {endpointOpen ? endpointForm({ onSaved: () => changed() }) : null}
+          </div>
         </Dialog>
       ) : null}
     </div>

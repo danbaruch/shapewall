@@ -561,18 +561,28 @@ test('the demo console has the real Agents page: every agent and its state, the 
     // One demo note at the top, not per row.
     assert.equal(await page.locator('[data-sw-agents-demo-note]').count(), 1)
     const state = async (id) => card.locator(`[data-sw-agent-row="${id}"]`).getAttribute('data-sw-agent-row-state')
+    // Connected agents show upfront; unconnected CLIs sit cleanly inside "Add another agent".
+    const connectedRows = await card
+      .locator('[data-sw-agents-connected] [data-sw-agent-row]')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-sw-agent-row')))
+    assert.deepEqual(connectedRows, ['demo', 'second', 'endpoint'])
+    await card.locator('[data-sw-agents-add-toggle]').click()
     const rows = await card
       .locator('[data-sw-agent-row]')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-sw-agent-row')))
-    assert.deepEqual(rows, ['demo', 'second', 'claude', 'codex', 'goose', 'antigravity', 'gemini', 'endpoint'])
+    assert.deepEqual(rows, ['demo', 'second', 'endpoint', 'claude', 'codex', 'goose', 'antigravity', 'gemini'])
     assert.equal(await state('demo'), 'connected')
     assert.equal(await state('codex'), 'found')
     assert.equal(await state('claude'), 'needs-adapter')
     assert.equal(await state('gemini'), 'missing')
     assert.match(await card.locator('[data-sw-agent-row="claude"]').textContent(), /npm install -g @agentclientprotocol\/claude-agent-acp/)
-    // The Chat connection card, with the fictional folder and endpoint.
+    // The Project defaults card carries the fictional folder; custom endpoint settings open in a dialog.
     await page.waitForSelector('[data-sw-agent-project-root]:text("/home/robin/code/lumen-notes")')
+    await page.click('[data-sw-agent-endpoint]')
+    await page.waitForSelector('[data-sw-agent-endpoint-dialog] [data-sw-settings-field="baseUrl"]')
     assert.equal(await page.inputValue('[data-sw-settings-field="baseUrl"]'), 'https://api.example.com/v1')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[data-sw-agent-endpoint-dialog]', { state: 'detached' })
 
     // Test connection: a scripted success.
     await page.click('[data-sw-agent-test="demo"]')
@@ -581,10 +591,9 @@ test('the demo console has the real Agents page: every agent and its state, the 
     await page.click('[data-sw-profile-connect="codex"]')
     await page.waitForSelector('[data-sw-agent-row="codex"] [data-sw-settings-test-result="note"]')
     assert.equal(await page.locator('[data-sw-settings-test-result="failed"]').count(), 0)
-    // The default switches, and the chat connection follows.
+    // The default switches directly on the row.
     await page.click('[data-sw-agents-default-option="second"]')
-    await page.waitForSelector('[data-sw-agent-row="second"] :text("Default")')
-    await page.waitForSelector('[data-sw-settings-status] :text("Chat uses Second agent")')
+    await page.waitForSelector('[data-sw-agent-row="second"] [data-sw-agent-default]')
     // Remove a scripted agent, then connect it again.
     await page.click('[data-sw-agent-remove="demo"]')
     await page.waitForSelector('[data-sw-agent-row="demo"][data-sw-agent-row-state="found"]')
@@ -597,7 +606,7 @@ test('the demo console has the real Agents page: every agent and its state, the 
     await Promise.all([page.waitForURL(/console\.html$/), resetDemo(page)])
     await page.goto(consoleUrl('/agents'))
     await page.waitForSelector('[data-sw-agent-row="demo"][data-sw-agent-row-state="connected"]', { timeout: 20000 })
-    await page.waitForSelector('[data-sw-agent-row="demo"] :text("Default")')
+    await page.waitForSelector('[data-sw-agent-row="demo"] [data-sw-agent-default]')
     assert.equal((await page.locator('h1').first().textContent()).trim(), 'Agents')
     assert.match(await page.title(), /^Agents · /)
     assert.equal((await page.locator('[data-sw-nav="agents"][aria-current="page"]').count()) > 0, true)

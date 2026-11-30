@@ -168,8 +168,8 @@ test('desktop 1440: Claude Code found, Connect, chatting; no file edit, no resta
     await avatar.click()
     await page.click('[data-sw-profile-item="console"]')
     await page.locator('[data-sw-nav="agents"]').click()
-    await page.waitForSelector('[data-sw-local-console-agent-details] [data-sw-settings="agent"]')
-    assert.equal(await page.getAttribute('[data-sw-settings-status]', 'data-sw-settings-status'), 'connected')
+    await page.waitForSelector('[data-sw-local-console-agents] [data-sw-agent-row="claude"][data-sw-agent-row-state="connected"]')
+    await page.waitForSelector('[data-sw-agent-row="claude"] [data-sw-agent-default]')
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
@@ -214,11 +214,8 @@ test('without the link: the chat and the console Agents page explain how to unlo
     assert.equal(await item.getAttribute('data-disabled'), null)
     await item.click()
     await page.locator('[data-sw-nav="agents"]').click()
-    await page.waitForSelector('[data-sw-local-console-agent-details]')
-    assert.match(
-      await page.locator('[data-sw-settings-agent-unavailable]').textContent(),
-      /Private owner link that shapewall serve printed/,
-    )
+    await page.waitForSelector('[data-sw-local-console-agents] [data-sw-agents-card="readonly"]')
+    assert.match(await page.locator('[data-sw-agents-card="readonly"]').textContent(), /open the owner link that shapewall serve prints/)
     await shot(page, 'connect-desktop-profile-locked')
     assert.deepEqual(errors, [])
     // The server refuses Connect from this tab (after the error check: the 404 logs one).
@@ -413,11 +410,7 @@ test('desktop 1440: name an agent at Connect, rename it later, pick an icon and 
     await row.waitFor()
     assert.match(await row.textContent(), /Scout/)
     assert.equal(await row.locator('[data-sw-agent-avatar]').getAttribute('data-sw-agent-avatar'), 'owl')
-    // The default-agent list shows it too.
-    assert.equal(
-      await settings.locator('[data-sw-agents-default-option="claude"] [data-sw-agent-avatar]').getAttribute('data-sw-agent-avatar'),
-      'owl',
-    )
+    assert.equal(await row.locator('[data-sw-agent-default]').count(), 1)
     const edit = row.locator('[data-sw-agent-edit="claude"]')
     assert.equal(await edit.getAttribute('aria-label'), 'Edit Scout: name and icon')
     await edit.click()
@@ -635,7 +628,6 @@ test('desktop 1440: rename while the Connect is still testing: Save waits for th
         /Testing the connection to Scout\. This is available when the test finishes\./,
       )
     }
-    assert.equal(await settings.locator('[data-sw-agents-default-option="claude"] input').isDisabled(), true)
     await liveShot(settings, 'identity-testing-agents-page')
 
     // Edit is on. The name and an icon, saved while the test runs.

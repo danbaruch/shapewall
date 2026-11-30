@@ -92,7 +92,7 @@ for (const width of [1440, 390, 320]) {
           await agents.waitFor()
           assert.match(await agents.textContent(), /open the owner link that shapewall serve prints/)
           assert.equal(await page.locator('[data-sw-profile-connect], [data-sw-agent-remove], [data-sw-settings-field]').count(), 0)
-          await page.locator('[data-sw-local-console-agent-details] [data-sw-settings-agent-unavailable]').waitFor()
+          assert.equal(await page.locator('[data-sw-local-console-agent-details]').count(), 0)
         } else {
           await page.locator('[data-sw-local-console-agent-details] [data-sw-settings-agent-unavailable]').waitFor()
           assert.equal(await page.locator('[data-sw-local-console-agents]').count(), 0, 'no chat: no Agents card')
