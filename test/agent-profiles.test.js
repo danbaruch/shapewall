@@ -431,7 +431,7 @@ test(
     assert.equal(before.json.endpoint, null, 'no endpoint saved')
     assert.deepEqual(
       before.json.known.map((item) => item.id),
-      ['claude', 'codex', 'goose', 'gemini'],
+      ['claude', 'codex', 'goose', 'antigravity', 'gemini'],
       'every agent Shapewall knows, found or not',
     )
     assert.equal((await b.select('comment-1', 'goose')).status, 200)
