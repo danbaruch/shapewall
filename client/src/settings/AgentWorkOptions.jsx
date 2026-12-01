@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Folder, Layers, Wrench } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAgentsChanged } from '../lib/agentEvents'
-import { Input } from '../components/ui'
+import { InfoTip, Input } from '../components/ui'
 import { BranchModeRow, SwitchButton } from '../chat/BranchModeToggle'
 
 const BATCH_PATH = '/api/agent/settings/batch-fixes'
@@ -72,9 +72,15 @@ export function BatchFixesRow({ touch = false, disabled = false }) {
       <div className="flex items-start gap-3">
         <Layers size={16} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <p id="sw-agents-batch-label" className="text-sm font-medium text-fg">
-            Fix several comments at once
-          </p>
+          <div className="flex items-center gap-1.5">
+            <p id="sw-agents-batch-label" className="text-sm font-medium text-fg">
+              Fix several comments at once
+            </p>
+            <InfoTip
+              label="About fixing several comments at once"
+              content="Adds a Select button in the Comments panel to queue multiple open comments. Each fix runs one at a time with its own Undo, and pauses after two failures in a row."
+            />
+          </div>
           <p className="mt-0.5 text-xs text-muted">
             {on
               ? 'The comments list gets Select: pick open comments and the agent fixes them one after another, each as its own fix with its own Undo. A batch stops when you cancel it or after two failures in a row.'
@@ -92,7 +98,13 @@ export function BatchFixesRow({ touch = false, disabled = false }) {
       </div>
       {on ? (
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-7 text-xs text-muted">
-          <span className="shrink-0">At most this many in one batch (1 to {ceiling})</span>
+          <span className="inline-flex shrink-0 items-center gap-1">
+            <span>At most this many in one batch (1 to {ceiling})</span>
+            <InfoTip
+              label="About the batch size limit"
+              content="Caps how many selected comments can run in one batch to keep reviews manageable."
+            />
+          </span>
           <Input
             type="number"
             inputMode="numeric"
@@ -135,7 +147,13 @@ export function AgentWorkOptions({ touch = false, projectRoot = null, Card, Card
             <li className="flex items-start gap-3 p-3" data-sw-agent-project>
               <Folder size={16} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-fg">Source folder</p>
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-medium text-fg">Source folder</p>
+                  <InfoTip
+                    label="About Source folder"
+                    content="The local folder containing shapewall.config.json where connected agents read and edit files. Restart shapewall serve from another folder to change it."
+                  />
+                </div>
                 <p className="mt-0.5 text-xs text-muted">Every agent works in this project folder.</p>
                 <code className="mt-1 block font-mono text-xs break-all text-fg" data-sw-agent-project-root>
                   {projectRoot}

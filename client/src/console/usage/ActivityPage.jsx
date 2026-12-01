@@ -41,6 +41,7 @@ import {
   SelectValue,
   Spinner,
   ToggleGroup,
+  Tooltip,
 } from '../../components/ui'
 import { DEMO } from '../../lib/demo'
 import { cn } from '../../lib/utils'
@@ -127,16 +128,20 @@ const ACTIVITY_COLUMNS = [
     width: 350,
     cell: (entry) => (
       <span className="inline-flex min-w-0 items-center gap-1.5">
-        {entry.sensitive ? <ShieldAlert size={13} className="shrink-0 text-warn" aria-label="A security-relevant change" /> : null}
+        {entry.sensitive ? (
+          <Tooltip content="Security-relevant change">
+            <span className="inline-flex shrink-0">
+              <ShieldAlert size={13} className="text-warn" aria-label="A security-relevant change" />
+            </span>
+          </Tooltip>
+        ) : null}
         <span className="truncate first-letter:uppercase">{describeAudit(entry)}</span>
         {entry.tailnetSession ? (
-          <span
-            className="shrink-0 rounded border border-line px-1 text-[10px] text-muted"
-            title="Done in a session their tailnet signed in"
-            data-sw-activity-tailnet
-          >
-            tailnet
-          </span>
+          <Tooltip content="Done in a session signed in via Tailscale.">
+            <span className="shrink-0 rounded border border-line px-1 text-[10px] text-muted" data-sw-activity-tailnet>
+              tailnet
+            </span>
+          </Tooltip>
         ) : null}
       </span>
     ),
@@ -364,18 +369,20 @@ export function ActivityLog({ fixed = {}, embedded = false }) {
             )
           : null}
         {isAdmin && !embedded ? choose('source', 'Through anything', Object.entries(SOURCE_LABEL)) : null}
-        <button
-          type="button"
-          aria-pressed={get('sensitive') === '1'}
-          onClick={() => set({ sensitive: (current) => (current.includes('1') ? null : '1') }, { push: true })}
-          className={cn(
-            'inline-flex h-11 items-center justify-center gap-1.5 rounded-md border lg:h-9 px-2.5 text-xs font-medium outline-none focus-visible:outline-2 focus-visible:outline-accent',
-            get('sensitive') === '1' ? 'border-accent/50 bg-accent/10 text-fg' : 'border-line bg-surface text-fg hover:bg-surface-2',
-          )}
-          data-sw-activity-sensitive
-        >
-          <ShieldAlert size={14} className="text-warn" aria-hidden="true" /> Worth a look
-        </button>
+        <Tooltip content="Show only security-relevant changes (roles, tokens, sign-ins, agents and policies).">
+          <button
+            type="button"
+            aria-pressed={get('sensitive') === '1'}
+            onClick={() => set({ sensitive: (current) => (current.includes('1') ? null : '1') }, { push: true })}
+            className={cn(
+              'inline-flex h-11 items-center justify-center gap-1.5 rounded-md border px-2.5 text-xs font-medium outline-none focus-visible:outline-2 focus-visible:outline-accent lg:h-9',
+              get('sensitive') === '1' ? 'border-accent/50 bg-accent/10 text-fg' : 'border-line bg-surface text-fg hover:bg-surface-2',
+            )}
+            data-sw-activity-sensitive
+          >
+            <ShieldAlert size={14} className="text-warn" aria-hidden="true" /> Worth a look
+          </button>
+        </Tooltip>
         <form
           className="col-span-2 sm:col-span-1"
           onSubmit={(event) => {
@@ -411,16 +418,18 @@ export function ActivityLog({ fixed = {}, embedded = false }) {
                 onReset={() => set({ cols: null, pin: null, w: null })}
               />
             </span>
-            <Button
-              size="sm"
-              variant="secondary"
-              className="h-11 lg:h-9"
-              onClick={exportCsv}
-              disabled={exporter.busy}
-              data-sw-activity-export
-            >
-              {exporter.busy ? <Spinner /> : <Download size={14} aria-hidden="true" />} Export CSV
-            </Button>
+            <Tooltip content="Download matching activity entries as a CSV file.">
+              <Button
+                size="sm"
+                variant="secondary"
+                className="h-11 lg:h-9"
+                onClick={exportCsv}
+                disabled={exporter.busy}
+                data-sw-activity-export
+              >
+                {exporter.busy ? <Spinner /> : <Download size={14} aria-hidden="true" />} Export CSV
+              </Button>
+            </Tooltip>
           </span>
         )}
       </div>
@@ -523,7 +532,7 @@ export function ActivityPage() {
             itemClassName="h-11 px-3 lg:h-8"
             options={[
               { id: 'log', label: 'Activity' },
-              { id: 'review', label: 'Access review' },
+              { id: 'review', label: 'Access review', tooltip: 'Snapshot of everyone, agents, tokens and share links with access.' },
             ]}
           />
         </div>
@@ -812,9 +821,11 @@ function ReviewTable({ title, icon, description, columns, rows, empty, manage, t
                       <th key={column.label} scope="row" className="max-w-[16rem] truncate px-4 py-2 text-left font-medium text-fg sm:pl-5">
                         {column.cell(row)}
                         {row.stale ? (
-                          <Badge tone="warn" className="ml-2 align-middle" data-sw-stale>
-                            Unused
-                          </Badge>
+                          <Tooltip content="Not used recently -- consider revoking if no longer needed.">
+                            <Badge tone="warn" className="ml-2 align-middle" data-sw-stale>
+                              Unused
+                            </Badge>
+                          </Tooltip>
                         ) : null}
                       </th>
                     ),
@@ -860,21 +871,23 @@ function AccessReview() {
             `Nothing has gone unused for ${data.staleDays} days.`
           )}
         </p>
-        <Button
-          size="sm"
-          variant="secondary"
-          className="h-11 lg:h-9 print:hidden"
-          disabled={exporter.busy}
-          onClick={() =>
-            exporter.run(async () => {
-              const file = await download('GET', wsUrl(workspaceId, '/access-review/export'), undefined, 'access-review.csv')
-              toast(`Saved ${file.name}`)
-            })
-          }
-          data-sw-review-export
-        >
-          {exporter.busy ? <Spinner /> : <Download size={14} aria-hidden="true" />} Export CSV
-        </Button>
+        <Tooltip content="Download the full access review as a CSV file.">
+          <Button
+            size="sm"
+            variant="secondary"
+            className="h-11 print:hidden lg:h-9"
+            disabled={exporter.busy}
+            onClick={() =>
+              exporter.run(async () => {
+                const file = await download('GET', wsUrl(workspaceId, '/access-review/export'), undefined, 'access-review.csv')
+                toast(`Saved ${file.name}`)
+              })
+            }
+            data-sw-review-export
+          >
+            {exporter.busy ? <Spinner /> : <Download size={14} aria-hidden="true" />} Export CSV
+          </Button>
+        </Tooltip>
       </div>
       <ReviewTable
         testId="people"

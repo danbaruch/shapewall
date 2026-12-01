@@ -10,6 +10,7 @@
 import { Gauge, MoreHorizontal } from 'lucide-react'
 import {
   IconButton,
+  InfoTip,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -93,7 +94,7 @@ const OPTION_UI = {
       ],
     },
     { key: 'legend', label: 'Legend' },
-    { key: 'brush', label: 'Zoom brush' },
+    { key: 'brush', label: 'Zoom brush', info: 'Shows a draggable mini-timeline under the chart so you can zoom into a sub-range.' },
     VIEW_CHOICE,
   ],
   breakdown: [
@@ -133,6 +134,7 @@ const OPTION_UI = {
     {
       key: 'percentiles',
       label: 'Lines',
+      info: 'Percentiles show how fast most turns finish: Median (p50) is typical; 95th/99th highlight the slowest tail.',
       set: [
         ['p50', 'Median'],
         ['p90', '90th'],
@@ -140,7 +142,11 @@ const OPTION_UI = {
         ['p99', '99th'],
       ],
     },
-    { key: 'log', label: 'Logarithmic scale' },
+    {
+      key: 'log',
+      label: 'Logarithmic scale',
+      info: 'Compresses long spikes on the vertical axis so fast and slow percentiles stay readable together.',
+    },
     VIEW_CHOICE,
   ],
   top_agents: LIST_OPTIONS,
@@ -173,8 +179,9 @@ export function WidgetOptions({ item, options, onChange, title, className }) {
         <ul className="space-y-2">
           {rows.map((row) => (
             <li key={row.key} className="flex min-h-8 items-center justify-between gap-3" data-sw-widget-option={row.key}>
-              <span className="text-xs text-muted" id={`option-${item.id}-${row.key}`}>
+              <span className="inline-flex items-center gap-1 text-xs text-muted" id={`option-${item.id}-${row.key}`}>
                 {row.label}
+                {row.info ? <InfoTip label={`About ${row.label}`} content={row.info} /> : null}
               </span>
               {row.choices ? (
                 row.choices.length <= 2 ? (
@@ -249,9 +256,16 @@ function tileOf(type, { now, before, trendOf }) {
       : null
   switch (type) {
     case 'tile_calls':
-      return { value: formatCount(now?.calls ?? 0), current: now?.calls, previous: before?.calls, trend: trendOf('calls') }
+      return {
+        info: 'Each chat answer, comment reply, fix run or push counts as one turn.',
+        value: formatCount(now?.calls ?? 0),
+        current: now?.calls,
+        previous: before?.calls,
+        trend: trendOf('calls'),
+      }
     case 'tile_tokens':
       return {
+        info: 'Total input plus output tokens reported by agents for these turns.',
         value: now?.tokens === null ? 'Not reported' : formatCount(now?.tokens),
         current: now?.tokens,
         previous: before?.tokens,
@@ -261,6 +275,7 @@ function tileOf(type, { now, before, trendOf }) {
       }
     case 'tile_duration':
       return {
+        info: 'Total wall-clock time from prompt to completion across these turns, measured by the server.',
         value: formatDuration(now?.duration),
         current: now?.duration,
         previous: before?.duration,
@@ -269,6 +284,7 @@ function tileOf(type, { now, before, trendOf }) {
       }
     case 'tile_cost':
       return {
+        info: 'Spend reported directly by each agent. Turns without a reported cost are excluded rather than counted as zero.',
         value: now?.cost === null ? 'Not reported' : formatCost(now?.cost),
         current: now?.cost,
         previous: before?.cost,
@@ -278,6 +294,7 @@ function tileOf(type, { now, before, trendOf }) {
       }
     case 'tile_fixes':
       return {
+        info: 'Share of fix runs that finished with a fix or an answer instead of failing or stopping.',
         value: now?.fixes ? `${formatCount(now.fixesDone)} of ${formatCount(now.fixes)}` : '0',
         current: now?.fixes ? now.fixesDone / now.fixes : null,
         previous: before?.fixes ? before.fixesDone / before.fixes : null,
@@ -286,6 +303,7 @@ function tileOf(type, { now, before, trendOf }) {
       }
     default:
       return {
+        info: 'Share of turns that ended in an error or were stopped before finishing.',
         value: now ? percent(now.outcomes.failed + now.outcomes.stopped, now.calls) : '',
         current: now?.calls ? (now.outcomes.failed + now.outcomes.stopped) / now.calls : null,
         previous: before?.calls ? (before.outcomes.failed + before.outcomes.stopped) / before.calls : null,
@@ -574,7 +592,13 @@ function BudgetsWidget({ ctx }) {
           <Gauge size={16} aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <h2 className="text-title font-semibold text-fg">Budgets today</h2>
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-title font-semibold text-fg">Budgets today</h2>
+            <InfoTip
+              label="About Budgets today"
+              content="Daily UTC limits configured in each project's Agent policy. Forecasts appear once enough of the UTC day has elapsed."
+            />
+          </div>
           <p
             className="mt-0.5 truncate text-ui text-muted"
             title="Each project's agent policy caps chat turns and fixes per day (the day is UTC). A forecast shows once enough of the day has passed."

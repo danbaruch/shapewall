@@ -19,6 +19,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  Tooltip,
 } from '../../components/ui'
 import {
   Card,
@@ -121,9 +122,11 @@ export function InvitesSection() {
                           <Time value={invite.expiresAt} prefix="expires " />
                         </p>
                       </div>
-                      <Button size="touch" variant="danger" onClick={() => setRevoking(invite)} className="lg:h-8" data-sw-revoke-invite>
-                        Revoke
-                      </Button>
+                      <Tooltip content="Cancel this invite link immediately so it can no longer be used.">
+                        <Button size="touch" variant="danger" onClick={() => setRevoking(invite)} className="lg:h-8" data-sw-revoke-invite>
+                          Revoke
+                        </Button>
+                      </Tooltip>
                     </li>
                   ))}
                 </ul>
@@ -316,7 +319,10 @@ export function InviteDialog({ open, onClose, onCreated }) {
                 </Select>
               )}
             </Field>
-            <Field label="Link expires after">
+            <Field
+              label="Link expires after"
+              info="Unused invite links automatically stop working after this window. Anyone who already joined keeps their membership."
+            >
               {(props) => (
                 <Select value={days} onValueChange={setDays}>
                   <SelectTrigger size="touch" className="w-full" {...props} data-sw-invite-expiry>
@@ -351,6 +357,7 @@ export function InviteDialog({ open, onClose, onCreated }) {
           {features.tailnetSignIn ? (
             <Field
               label="Tailnet login (optional)"
+              info="Locks this invite to a specific Tailscale login so they can join automatically next time they open this server over Tailscale."
               hint="The name they sign in to Tailscale with. Only that login can use the invite, and they need no link."
             >
               {(props) => (

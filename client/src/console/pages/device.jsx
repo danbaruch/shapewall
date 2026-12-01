@@ -8,7 +8,18 @@
 
 import { useState } from 'react'
 import { CheckCircle2, Terminal, XCircle } from 'lucide-react'
-import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner } from '../../components/ui'
+import {
+  Button,
+  InfoTip,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Spinner,
+  Tooltip,
+} from '../../components/ui'
 import { Card, CheckToggle, Field, FormError, Notice, PageHeader } from '../components'
 import { DEMO } from '../../lib/demo'
 import { agentAsks, agentAsksDone } from '../lib/agent-asks'
@@ -368,7 +379,13 @@ export function DevicePage() {
                       upload={false}
                     />
                     <fieldset>
-                      <legend className="mb-1.5 block text-[13px] font-medium text-fg">Who may use it</legend>
+                      <legend className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-fg">
+                        <span>Who may use it</span>
+                        <InfoTip
+                          label="About Who may use it"
+                          content="Controls who can send prompts or fixes to this agent. Starts restricted to you; you can widen or narrow it anytime on the Agents page."
+                        />
+                      </legend>
                       <div className="grid gap-2">
                         {AGENT_AUDIENCE.map(([id, label, hint]) => (
                           <label
@@ -413,7 +430,13 @@ export function DevicePage() {
                   </div>
                 ) : null}
                 <fieldset className={agentLogin ? 'hidden' : undefined}>
-                  <legend className="mb-1.5 block text-[13px] font-medium text-fg">What the token can do</legend>
+                  <legend className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-fg">
+                    <span>What the token can do</span>
+                    <InfoTip
+                      label="About What the token can do"
+                      content="Scopes limit what this terminal token can call on the server. Pick only what you need for this machine."
+                    />
+                  </legend>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {SCOPES.filter(([id]) => id !== 'import').map(([id, label, hint]) => (
                       <CheckToggle key={id} checked={scopes.includes(id)} onChange={() => toggle(id)} id={`device-scope-${id}`}>
@@ -462,24 +485,40 @@ export function DevicePage() {
             ) : null}
             <FormError error={decide.error} />
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button size="touch" variant="ghost" onClick={deny} disabled={decide.busy} className="lg:h-10" data-sw-device-deny>
-                Deny
-              </Button>
-              <Button
-                size="touch"
-                variant="default"
-                onClick={approve}
-                disabled={
-                  decide.busy ||
-                  !projectId ||
-                  (agentLogin ? Boolean(lookProblem) : !scopes.length) ||
-                  (projectId === '__create' && !newProjectName.trim())
+              <Tooltip content="Reject this request so the terminal receives no token.">
+                <Button size="touch" variant="ghost" onClick={deny} disabled={decide.busy} className="lg:h-10" data-sw-device-deny>
+                  Deny
+                </Button>
+              </Tooltip>
+              <Tooltip
+                content={
+                  !projectId
+                    ? 'Select a project first.'
+                    : projectId === '__create' && !newProjectName.trim()
+                      ? 'Enter a name for the new project first.'
+                      : agentLogin && lookProblem
+                        ? lookProblem
+                        : !agentLogin && !scopes.length
+                          ? 'Choose at least one token scope.'
+                          : null
                 }
-                className="lg:h-10"
-                data-sw-device-approve
               >
-                {decide.busy ? <Spinner /> : null} {agentLogin ? 'Connect the agent' : 'Approve'}
-              </Button>
+                <Button
+                  size="touch"
+                  variant="default"
+                  onClick={approve}
+                  disabled={
+                    decide.busy ||
+                    !projectId ||
+                    (agentLogin ? Boolean(lookProblem) : !scopes.length) ||
+                    (projectId === '__create' && !newProjectName.trim())
+                  }
+                  className="lg:h-10"
+                  data-sw-device-approve
+                >
+                  {decide.busy ? <Spinner /> : null} {agentLogin ? 'Connect the agent' : 'Approve'}
+                </Button>
+              </Tooltip>
             </div>
           </div>
         )}

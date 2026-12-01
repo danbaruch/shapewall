@@ -13,10 +13,12 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  InfoTip,
   Input,
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Tooltip,
 } from '../../components/ui'
 import { DEMO } from '../../lib/demo'
 import { useMediaQuery } from '../../lib/hooks'
@@ -240,12 +242,14 @@ function RangeFilter({ get, set }) {
   )
   return (
     <Popover open={open} onOpenChange={setOpen} history={false}>
-      <PopoverTrigger asChild>
-        <button type="button" className={cn(chip, active ? chipOn : chipOff)} data-sw-filter="ranges">
-          <SlidersHorizontal size={14} className="text-muted" aria-hidden="true" />
-          Ranges{active ? `: ${active}` : ''}
-        </button>
-      </PopoverTrigger>
+      <Tooltip content="Filter turns by token count or duration.">
+        <PopoverTrigger asChild>
+          <button type="button" className={cn(chip, active ? chipOn : chipOff)} data-sw-filter="ranges">
+            <SlidersHorizontal size={14} className="text-muted" aria-hidden="true" />
+            Ranges{active ? `: ${active}` : ''}
+          </button>
+        </PopoverTrigger>
+      </Tooltip>
       <PopoverContent className="w-64 p-3">
         <form onSubmit={apply} className="space-y-3">
           <fieldset>
@@ -296,17 +300,19 @@ function IdSearch({ value, onChange }) {
     return () => window.clearTimeout(timer)
   }, [text, value, onChange])
   return (
-    <Input
-      icon={Search}
-      value={text}
-      onChange={(event) => setText(event.target.value)}
-      placeholder="Search ids"
-      aria-label="Search by an id: a turn, an agent, a project, a board or a comment number"
-      maxLength={80}
-      wrapperClassName="w-full sm:w-44"
-      className="h-11 lg:h-9"
-      data-sw-usage-search
-    />
+    <Tooltip content="Match a turn, agent, project, board or comment ID.">
+      <Input
+        icon={Search}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        placeholder="Search ids"
+        aria-label="Search by an id: a turn, an agent, a project, a board or a comment number"
+        maxLength={80}
+        wrapperClassName="w-full sm:w-44"
+        className="h-11 lg:h-9"
+        data-sw-usage-search
+      />
+    </Tooltip>
   )
 }
 
@@ -489,18 +495,26 @@ export function ViewsMenu({ workspaceId, page, search, onOpen, layout = null }) 
               <div key={view.id} className="flex items-center">
                 <DropdownMenuItem className="min-w-0 flex-1" onSelect={() => onOpen(addressOf(view))} data-sw-view={view.name}>
                   <span className="truncate">{view.name}</span>
-                  {view.hasLayout ? <LayoutDashboard size={13} aria-label="Carries a layout" data-sw-view-has-layout /> : null}
+                  {view.hasLayout ? (
+                    <Tooltip content="Includes a saved dashboard layout.">
+                      <span className="inline-flex shrink-0">
+                        <LayoutDashboard size={13} aria-label="Carries a layout" data-sw-view-has-layout />
+                      </span>
+                    </Tooltip>
+                  ) : null}
                   {active?.id === view.id ? <Check size={14} className="ml-auto text-accent" aria-hidden="true" /> : null}
                 </DropdownMenuItem>
-                <button
-                  type="button"
-                  aria-label={`Delete the view ${view.name}`}
-                  onClick={() => remove.mutate(view.id)}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted outline-none hover:bg-surface-2 hover:text-bad focus-visible:outline-2 focus-visible:outline-accent"
-                  data-sw-view-delete={view.name}
-                >
-                  <Trash2 size={13} aria-hidden="true" />
-                </button>
+                <Tooltip content={`Delete view "${view.name}"`}>
+                  <button
+                    type="button"
+                    aria-label={`Delete the view ${view.name}`}
+                    onClick={() => remove.mutate(view.id)}
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted outline-none hover:bg-surface-2 hover:text-bad focus-visible:outline-2 focus-visible:outline-accent"
+                    data-sw-view-delete={view.name}
+                  >
+                    <Trash2 size={13} aria-hidden="true" />
+                  </button>
+                </Tooltip>
               </div>
             ))
           ) : (
@@ -529,16 +543,22 @@ export function ViewsMenu({ workspaceId, page, search, onOpen, layout = null }) 
             onKeyDown={(event) => (event.key === 'Escape' ? setNaming(false) : null)}
           />
           {layout ? (
-            <label className="inline-flex h-11 lg:h-9 cursor-pointer items-center gap-1.5 text-xs text-fg">
-              <input
-                type="checkbox"
-                checked={withLayout}
-                onChange={(event) => setWithLayout(event.target.checked)}
-                className="h-4 w-4 accent-[var(--accent)]"
-                data-sw-view-with-layout
+            <span className="inline-flex items-center gap-1">
+              <label className="inline-flex h-11 cursor-pointer items-center gap-1.5 text-xs text-fg lg:h-9">
+                <input
+                  type="checkbox"
+                  checked={withLayout}
+                  onChange={(event) => setWithLayout(event.target.checked)}
+                  className="h-4 w-4 accent-[var(--accent)]"
+                  data-sw-view-with-layout
+                />
+                Include this layout
+              </label>
+              <InfoTip
+                label="About Include this layout"
+                content="Saves the current widget arrangement and options alongside the filters. Opening this view previews that layout without overwriting others' layouts."
               />
-              Include this layout
-            </label>
+            </span>
           ) : null}
           <Button type="submit" size="md" variant="default" className="h-11 lg:h-9" disabled={!name.trim() || save.isPending}>
             Save

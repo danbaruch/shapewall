@@ -11,7 +11,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Bot, Check, KeyRound, Plug, RefreshCw, X } from 'lucide-react'
 import { api, forgetSettingsToken } from '../lib/api'
 import { cn } from '../lib/utils'
-import { Badge, Button, Dialog, Input, Spinner, Tabs, TabsContent, TabsList, TabsTrigger, Toggle, ToggleGroup } from '../components/ui'
+import {
+  Badge,
+  Button,
+  Dialog,
+  IconButton,
+  InfoTip,
+  Input,
+  Spinner,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Toggle,
+  ToggleGroup,
+  Tooltip,
+} from '../components/ui'
 import { SettingsHint, TOKEN_HINT } from './SettingsHint'
 import { ConfirmDialog, CopyLine, Field, Override, TestResult } from './AgentSettingsParts'
 import { AgentsCard } from './AgentsCard'
@@ -408,7 +423,10 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
       ) : null}
       {view.fileProblem ? <p className="text-xs text-bad">{view.fileProblem}</p> : null}
 
-      <Field label="Connect to">
+      <Field
+        label="Connect to"
+        info="OpenAI-compatible connects to an HTTP model API for chat, while ACP connects to a local coding CLI that can inspect and edit files."
+      >
         <ToggleGroup
           label="Connect to"
           options={BACKENDS}
@@ -466,6 +484,7 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
           <Field
             label={overridden ? 'Saved agent command (used when Shapewall starts without the override)' : 'Agent command'}
             htmlFor="sw-agent-acp"
+            info="Runs directly as a program and arguments without a shell, using your local login and that tool's own permission settings."
             hint="One program and its arguments, no shell. It runs on this machine, as you, with its own login and its own permission settings, which decide whether it asks before it writes files or runs commands."
           >
             <Input
@@ -515,6 +534,7 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
           <Field
             label="Base URL"
             htmlFor="sw-agent-url"
+            info="The API root URL before /chat/completions, such as https://api.openai.com/v1 or a local Ollama server."
             problem={urlProblem}
             hint="The chat completions endpoint without /chat/completions, such as https://api.deepseek.com or https://api.openai.com/v1."
           >
@@ -553,6 +573,7 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
           <Field
             label="API key variable"
             htmlFor="sw-agent-keyvar"
+            info="Name of the environment variable holding your key; Shapewall reads it at startup and never stores the secret itself."
             problem={keyVarError}
             hint="The name of the environment variable that holds the key. Not the key itself."
           >
@@ -573,9 +594,17 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
                 data-sw-settings-field="apiKeyEnv"
               />
               {keyless ? null : (
-                <Badge tone={keySet ? 'ok' : 'warn'} data-sw-settings-key={keySet ? 'set' : 'missing'}>
-                  {keySet ? 'Set' : 'Not set'}
-                </Badge>
+                <Tooltip
+                  content={
+                    keySet
+                      ? 'This environment variable is present in the server process.'
+                      : "This variable was not found in the server's environment; export it and restart shapewall serve."
+                  }
+                >
+                  <Badge tone={keySet ? 'ok' : 'warn'} tabIndex={0} data-sw-settings-key={keySet ? 'set' : 'missing'}>
+                    {keySet ? 'Set' : 'Not set'}
+                  </Badge>
+                </Tooltip>
               )}
             </div>
           </Field>
@@ -630,7 +659,10 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
 
           {form.keyHosts.length ? (
             <div className="space-y-1.5" data-sw-settings-key-hosts="true">
-              <p className="text-xs font-medium text-fg">Hosts you allowed the key to go to</p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs font-medium text-fg">Hosts you allowed the key to go to</p>
+                <InfoTip label="About allowed key hosts" content="Shapewall only sends your API key to hosts you explicitly approved." />
+              </div>
               <div className="flex flex-wrap gap-1.5">
                 {form.keyHosts.map((item) => (
                   <span
@@ -639,15 +671,16 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
                     data-sw-settings-key-host-item={item.host}
                   >
                     {item.host} <span className="font-mono text-faint">{item.apiKeyEnv}</span>
-                    <Button
+                    <IconButton
                       variant="ghost"
                       size={touch ? 'icon' : 'icon-xs'}
                       disabled={locked}
                       onClick={() => setForm((current) => ({ ...current, keyHosts: current.keyHosts.filter((value) => value !== item) }))}
-                      aria-label={`Stop sending ${item.apiKeyEnv} to ${item.host}`}
+                      label={`Stop sending ${item.apiKeyEnv} to ${item.host}`}
+                      tooltip={`Revoke permission to send ${item.apiKeyEnv} to ${item.host}.`}
                     >
                       <X size={12} aria-hidden="true" />
-                    </Button>
+                    </IconButton>
                   </span>
                 ))}
               </div>
@@ -658,19 +691,25 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
 
       {!acp ? (
         <div className="space-y-1" data-sw-settings-vision={form.vision === null ? 'auto' : String(form.vision)}>
-          <Toggle
-            size={size}
-            pressed={form.vision ?? true}
-            disabled={locked}
-            onPressedChange={(pressed) => {
-              setForm((current) => ({ ...current, vision: pressed }))
-              setSavedNote(false)
-            }}
-            data-sw-settings-field="vision"
-          >
-            {(form.vision ?? true) ? <Check size={13} aria-hidden="true" /> : null}
-            This model takes images
-          </Toggle>
+          <div className="flex items-center gap-1.5">
+            <Toggle
+              size={size}
+              pressed={form.vision ?? true}
+              disabled={locked}
+              onPressedChange={(pressed) => {
+                setForm((current) => ({ ...current, vision: pressed }))
+                setSavedNote(false)
+              }}
+              data-sw-settings-field="vision"
+            >
+              {(form.vision ?? true) ? <Check size={13} aria-hidden="true" /> : null}
+              This model takes images
+            </Toggle>
+            <InfoTip
+              label="About image support"
+              content="When off, attached screenshots are omitted from requests so text-only models do not error."
+            />
+          </div>
           <p className="text-xs text-muted">
             {form.vision === false
               ? 'Images are not sent; the chat says so when one is attached.'
@@ -706,9 +745,11 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
       <TestResult result={result} />
 
       <div className={cn('flex flex-wrap items-center gap-2', touch && 'flex-col-reverse items-stretch')}>
-        <Button size={size} onClick={test} disabled={testing || saving || dirty} data-sw-settings-test="true">
-          {testing ? <Spinner /> : <Plug size={14} aria-hidden="true" />} {testing ? 'Testing...' : 'Test connection'}
-        </Button>
+        <Tooltip content={dirty ? 'Save your changes before testing the connection.' : null}>
+          <Button size={size} onClick={test} disabled={testing || saving || dirty} data-sw-settings-test="true">
+            {testing ? <Spinner /> : <Plug size={14} aria-hidden="true" />} {testing ? 'Testing...' : 'Test connection'}
+          </Button>
+        </Tooltip>
         {dirty ? <span className="text-xs text-muted">Save to test these settings.</span> : null}
         {savedNote && !dirty ? (
           <span className="text-xs text-muted" role="status" data-sw-settings-saved="true">
@@ -727,16 +768,18 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
             Discard changes
           </Button>
         ) : null}
-        <Button
-          size={size}
-          variant="default"
-          className={cn(!touch && !dirty && 'ml-auto')}
-          onClick={() => save(null)}
-          disabled={saving || !dirty || Boolean(keyVarError) || Boolean(urlProblem)}
-          data-sw-settings-save="true"
-        >
-          {saving ? 'Saving...' : 'Save'}
-        </Button>
+        <Tooltip content={keyVarError || urlProblem ? 'Fix the highlighted field errors above before saving.' : null}>
+          <Button
+            size={size}
+            variant="default"
+            className={cn(!touch && !dirty && 'ml-auto')}
+            onClick={() => save(null)}
+            disabled={saving || !dirty || Boolean(keyVarError) || Boolean(urlProblem)}
+            data-sw-settings-save="true"
+          >
+            {saving ? 'Saving...' : 'Save'}
+          </Button>
+        </Tooltip>
       </div>
 
       <ConfirmDialog

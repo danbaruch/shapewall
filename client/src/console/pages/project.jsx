@@ -3,7 +3,7 @@
 
 import { useState } from 'react'
 import { ArrowLeft, ArrowUpRight, Globe, KeyRound, LayoutDashboard, Link2, Plus, Trash2 } from 'lucide-react'
-import { Button, EmptyState } from '../../components/ui'
+import { Button, EmptyState, Tooltip } from '../../components/ui'
 import {
   Card,
   CardHeader,
@@ -118,19 +118,21 @@ export function ProjectPage({ projectId }) {
                     Open <ArrowUpRight size={14} aria-hidden="true" />
                   </a>
                   {canRemoveBoards ? (
-                    <Button
-                      size="touch"
-                      variant="danger"
-                      className="lg:h-8"
-                      onClick={() => {
-                        removeBoard.setError(null)
-                        setRemovingBoard(board.id)
-                      }}
-                      aria-label={`Remove board ${board.id}`}
-                      data-sw-remove-board={board.id}
-                    >
-                      <Trash2 size={15} aria-hidden="true" /> Remove board
-                    </Button>
+                    <Tooltip content="Deletes this board's captures, history and comments on this server.">
+                      <Button
+                        size="touch"
+                        variant="danger"
+                        className="lg:h-8"
+                        onClick={() => {
+                          removeBoard.setError(null)
+                          setRemovingBoard(board.id)
+                        }}
+                        aria-label={`Remove board ${board.id}`}
+                        data-sw-remove-board={board.id}
+                      >
+                        <Trash2 size={15} aria-hidden="true" /> Remove board
+                      </Button>
+                    </Tooltip>
                   ) : null}
                 </li>
               ))}
@@ -178,6 +180,7 @@ export function ProjectPage({ projectId }) {
             <CardHeader
               icon={Globe}
               title="Public"
+              info="Public URLs are read-only and never expire while public. Turning public off invalidates the URL immediately; turning it back on generates a new one."
               description="Anyone with the URL can view this project's boards and comments. They cannot comment or change anything."
               actions={
                 (isOwner && data.workspace.settings.publicProjects) || project.public ? (

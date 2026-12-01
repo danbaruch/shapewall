@@ -416,20 +416,28 @@ export function JourneyBuilder({ draft, onChange, onSave, onCancel, pageTitle, b
                       >
                         {active ? 'Adding here' : 'Add pages here'}
                       </Button>
-                      <Button
-                        size={touch ? 'touch' : 'xs'}
-                        variant={branch.end ? 'default' : 'ghost'}
-                        aria-pressed={Boolean(branch.end)}
-                        onClick={() =>
-                          edit((next) => {
-                            if (next[index].branches[at].end) delete next[index].branches[at].end
-                            else next[index].branches[at].end = true
-                          })
+                      <Tooltip
+                        content={
+                          branch.end
+                            ? 'This branch ends the journey instead of rejoining the main line; click to rejoin.'
+                            : 'This branch rejoins the main line after the fork; click to end the journey here.'
                         }
-                        data-sw-journey-branch-end={at}
                       >
-                        {branch.end ? 'Ends here' : 'Rejoins'}
-                      </Button>
+                        <Button
+                          size={touch ? 'touch' : 'xs'}
+                          variant={branch.end ? 'default' : 'ghost'}
+                          aria-pressed={Boolean(branch.end)}
+                          onClick={() =>
+                            edit((next) => {
+                              if (next[index].branches[at].end) delete next[index].branches[at].end
+                              else next[index].branches[at].end = true
+                            })
+                          }
+                          data-sw-journey-branch-end={at}
+                        >
+                          {branch.end ? 'Ends here' : 'Rejoins'}
+                        </Button>
+                      </Tooltip>
                       {item.branches.length > 2 ? (
                         <IconButton
                           className={cn('rounded-full', touch ? 'h-11 w-11' : 'h-6 w-6')}
@@ -487,7 +495,15 @@ export function JourneyBuilder({ draft, onChange, onSave, onCancel, pageTitle, b
         </p>
       ) : null}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Tooltip content={touch ? null : 'Split the journey here into branches'}>
+        <Tooltip
+          content={
+            touch
+              ? null
+              : typeof last !== 'string'
+                ? 'Add a page step first before adding a fork.'
+                : 'Split the journey here into branches.'
+          }
+        >
           <Button
             size={size}
             variant="ghost"
@@ -499,15 +515,19 @@ export function JourneyBuilder({ draft, onChange, onSave, onCancel, pageTitle, b
             <GitFork size={14} aria-hidden="true" /> Fork here
           </Button>
         </Tooltip>
-        <Button size={size} variant="ghost" disabled={!steps.length || busy} onClick={undo}>
-          <Undo2 size={14} aria-hidden="true" /> Undo
-        </Button>
+        <Tooltip content="Removes the last page step added to the current line or branch.">
+          <Button size={size} variant="ghost" disabled={!steps.length || busy} onClick={undo}>
+            <Undo2 size={14} aria-hidden="true" /> Undo
+          </Button>
+        </Tooltip>
         <Button size={size} onClick={onCancel} disabled={busy}>
           Cancel
         </Button>
-        <Button size={size} variant="default" onClick={onSave} disabled={!canSave} data-sw-journey-save="true">
-          {busy ? 'Saving...' : 'Save journey'}
-        </Button>
+        <Tooltip content={!canSave && !busy ? 'Give the journey a name and add at least 2 pages to save.' : null}>
+          <Button size={size} variant="default" onClick={onSave} disabled={!canSave} data-sw-journey-save="true">
+            {busy ? 'Saving...' : 'Save journey'}
+          </Button>
+        </Tooltip>
       </div>
     </div>
   )

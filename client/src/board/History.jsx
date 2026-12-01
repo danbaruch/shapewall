@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Columns2, History as HistoryIcon, LocateFixed, MessageSquare, SplitSquareHorizontal } from 'lucide-react'
-import { Badge, Button, CommentDot, Dialog, EmptyState, Toggle, ToggleGroup } from '../components/ui'
+import { Badge, Button, CommentDot, Dialog, EmptyState, Toggle, ToggleGroup, Tooltip } from '../components/ui'
 import { cn, formatRelative, shownTime } from '../lib/utils'
 import { useImageDiff } from '../lib/imageDiff'
 import { CompareSlider } from './BeforeAfter'
@@ -270,23 +270,27 @@ export default function HistoryDialog({ open, onClose, page, viewport, data, com
                 itemClassName="inline-flex items-center justify-center gap-1.5"
                 options={touch ? PHONE_LAYOUTS : LAYOUTS}
               />
-              <Toggle
-                size={touch ? 'touch' : 'sm'}
-                pressed={showDiff}
-                onPressedChange={setShowDiff}
-                data-sw-history-diff={showDiff ? 'on' : 'off'}
-              >
-                Highlight changes
-              </Toggle>
+              <Tooltip content={touch ? null : 'Overlays changed pixels on top of the current capture.'}>
+                <Toggle
+                  size={touch ? 'touch' : 'sm'}
+                  pressed={showDiff}
+                  onPressedChange={setShowDiff}
+                  data-sw-history-diff={showDiff ? 'on' : 'off'}
+                >
+                  Highlight changes
+                </Toggle>
+              </Tooltip>
               {showDiff ? (
                 <span className="text-xs text-muted tabular" role="status" data-sw-history-diff-status={diff.status}>
                   {diffText(diff)}
                 </span>
               ) : null}
               {showDiff && changeAt !== null ? (
-                <Button size={touch ? 'touch' : 'sm'} variant="ghost" onClick={jump} data-sw-history-jump="true">
-                  <LocateFixed size={13} aria-hidden="true" /> Jump to the change
-                </Button>
+                <Tooltip content="Scrolls both captures directly to the first visible pixel change.">
+                  <Button size={touch ? 'touch' : 'sm'} variant="ghost" onClick={jump} data-sw-history-jump="true">
+                    <LocateFixed size={13} aria-hidden="true" /> Jump to the change
+                  </Button>
+                </Tooltip>
               ) : null}
             </div>
             {sliding && before && current ? (

@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRight, Copy, Download, KeyRound, LifeBuoy } from 'lucide-react'
-import { Button, Input, Spinner } from '../../components/ui'
+import { Button, Input, Spinner, Tooltip } from '../../components/ui'
 import { Card, CheckToggle, CopyFallback, Field, FormError, Notice } from '../components'
 import { api, ApiError, saveBlob } from '../lib/api'
 import { ROLE_LABEL, formatDateTime } from '../lib/format'
@@ -426,9 +426,11 @@ export function RecoveryCodes({ codes, onDone, doneLabel = 'Continue' }) {
       <CheckToggle checked={saved} onChange={setSaved} id="saved">
         I saved these codes somewhere safe
       </CheckToggle>
-      <Button variant="default" size="touch" className="w-full sm:w-auto" disabled={!saved} onClick={onDone} data-sw-codes-done>
-        {doneLabel} <ArrowRight size={16} aria-hidden="true" />
-      </Button>
+      <Tooltip content={!saved ? 'Tick the box above to confirm you saved these codes.' : null}>
+        <Button variant="default" size="touch" className="w-full sm:w-auto" disabled={!saved} onClick={onDone} data-sw-codes-done>
+          {doneLabel} <ArrowRight size={16} aria-hidden="true" />
+        </Button>
+      </Tooltip>
     </div>
   )
 }
@@ -733,26 +735,46 @@ export function SignUp() {
             </div>
           ) : null}
           {passkeysOff ? null : (
-            <Button
-              type="submit"
-              variant={visitor ? 'secondary' : 'default'}
-              size="touch"
-              className="w-full text-[15px]"
-              disabled={
-                busy ||
-                !handle ||
-                Boolean(problem) ||
-                taken?.handle === handle ||
-                !name ||
-                Boolean(previewError) ||
-                !supportsPasskeys() ||
-                (needsCheck && !turnstileToken)
+            <Tooltip
+              content={
+                !supportsPasskeys()
+                  ? 'Passkeys require a browser that supports WebAuthn over HTTPS.'
+                  : !handle
+                    ? 'Enter a handle first.'
+                    : problem
+                      ? problem
+                      : taken?.handle === handle
+                        ? taken.message
+                        : !name
+                          ? 'Enter your name first.'
+                          : previewError
+                            ? 'This invite is not valid.'
+                            : needsCheck && !turnstileToken
+                              ? 'Complete the verification check first.'
+                              : null
               }
-              data-sw-signup-submit
             >
-              {busy ? <Spinner /> : <KeyRound size={17} aria-hidden="true" />}
-              Create a passkey and sign up
-            </Button>
+              <Button
+                type="submit"
+                variant={visitor ? 'secondary' : 'default'}
+                size="touch"
+                className="w-full text-[15px]"
+                disabled={
+                  busy ||
+                  !handle ||
+                  Boolean(problem) ||
+                  taken?.handle === handle ||
+                  !name ||
+                  Boolean(previewError) ||
+                  !supportsPasskeys() ||
+                  (needsCheck && !turnstileToken)
+                }
+                data-sw-signup-submit
+              >
+                {busy ? <Spinner /> : <KeyRound size={17} aria-hidden="true" />}
+                Create a passkey and sign up
+              </Button>
+            </Tooltip>
           )}
           {passkeysOff ? null : (
             <p className="text-xs text-muted">No email and no password: your device or password manager keeps a passkey for this site.</p>

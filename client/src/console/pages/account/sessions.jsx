@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { LogOut, Monitor, ShieldAlert, Smartphone } from 'lucide-react'
-import { Badge, Button } from '../../../components/ui'
+import { Badge, Button, Tooltip } from '../../../components/ui'
 import { Card, CardHeader, ConfirmDialog, LoadError, Loading, Time } from '../../components'
 import { api } from '../../lib/api'
 import { useAction, useLoad, useSession, useSignOut, useToast } from '../../state'
@@ -35,9 +35,11 @@ export function Sessions() {
         actions={
           <>
             {others.length ? (
-              <Button size="touch" variant="secondary" onClick={() => setAllOthers(true)} className="lg:h-9" data-sw-signout-others>
-                Sign out other devices
-              </Button>
+              <Tooltip content="End every active session except this browser.">
+                <Button size="touch" variant="secondary" onClick={() => setAllOthers(true)} className="lg:h-9" data-sw-signout-others>
+                  Sign out other devices
+                </Button>
+              </Tooltip>
             ) : null}
             <Button size="touch" variant="ghost" onClick={signOut} className="lg:h-9" data-sw-signout>
               <LogOut size={15} aria-hidden="true" /> Sign out
@@ -74,19 +76,25 @@ export function Sessions() {
                   </Badge>
                 ) : null}
                 {item.via === 'tailnet' ? (
-                  <Badge className="px-2 py-0.5 text-[11px]" data-sw-session-tailnet>
-                    Signed in by tailnet
-                  </Badge>
+                  <Tooltip content="Authenticated through your Tailscale device login; only works on your tailnet.">
+                    <Badge className="px-2 py-0.5 text-[11px]" data-sw-session-tailnet>
+                      Signed in by tailnet
+                    </Badge>
+                  </Tooltip>
                 ) : null}
                 {item.via === 'local' ? (
-                  <Badge className="px-2 py-0.5 text-[11px]" data-sw-session-local>
-                    Signed in from the terminal
-                  </Badge>
+                  <Tooltip content="Approved from a local CLI login on the server.">
+                    <Badge className="px-2 py-0.5 text-[11px]" data-sw-session-local>
+                      Signed in from the terminal
+                    </Badge>
+                  </Tooltip>
                 ) : null}
                 {item.via === 'recovery' ? (
-                  <Badge tone="warn" className="px-2 py-0.5 text-[11px]">
-                    <ShieldAlert size={11} aria-hidden="true" /> Recovery code
-                  </Badge>
+                  <Tooltip content="Signed in using a one-time recovery code.">
+                    <Badge tone="warn" className="px-2 py-0.5 text-[11px]">
+                      <ShieldAlert size={11} aria-hidden="true" /> Recovery code
+                    </Badge>
+                  </Tooltip>
                 ) : null}
               </div>
               <p className="mt-0.5 text-xs text-muted">
@@ -95,9 +103,11 @@ export function Sessions() {
               </p>
             </div>
             {item.current ? null : (
-              <Button size="touch" variant="danger" onClick={() => setEnding(item)} className="lg:h-8" data-sw-end-session>
-                Sign out
-              </Button>
+              <Tooltip content="End this device's session immediately.">
+                <Button size="touch" variant="danger" onClick={() => setEnding(item)} className="lg:h-8" data-sw-end-session>
+                  Sign out
+                </Button>
+              </Tooltip>
             )}
           </li>
         ))}

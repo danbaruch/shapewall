@@ -6,6 +6,7 @@
 // there only for someone who may change it (the server says: `canSet`).
 
 import { useState } from 'react'
+import { InfoTip } from '../components/ui'
 import { api } from '../lib/api'
 import { threadPath } from './stream'
 import { SwitchButton } from './BranchModeToggle'
@@ -31,9 +32,15 @@ export function RespondSetting({ boardId, threadId, respond, onChanged, touch = 
   return (
     <div className="space-y-1 border-t border-line pt-3 text-xs" data-sw-chat-respond={respond.mode}>
       <div className="flex items-center justify-between gap-2">
-        <p id="sw-chat-respond-label" className="font-medium text-fg">
-          Answer every message
-        </p>
+        <div className="flex items-center gap-1.5">
+          <p id="sw-chat-respond-label" className="font-medium text-fg">
+            Answer every message
+          </p>
+          <InfoTip
+            label="About Answer every message"
+            content="When off, the agent only replies in this shared thread when mentioned with @ or triggered with Send to agent."
+          />
+        </div>
         {may ? (
           <SwitchButton
             on={always}

@@ -3,6 +3,7 @@ import { EdgeLabelRenderer, useInternalNode, useStore } from '@xyflow/react'
 import { ArrowRight } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { BoardContext } from './boardContext'
+import { CardTip } from './CardTip'
 import { curveUntil, edgeExit } from './edgeExit'
 
 // Arrows between page cards: links found in the captures, and the steps of
@@ -113,23 +114,24 @@ export const FlowEdge = memo(function FlowEdge({ id, source, target, data }) {
         </defs>
         <path d={curveUntil(curve, t)} fill="none" stroke={`url(#${gradient})`} strokeWidth={style.width * unit} strokeLinecap="round" />
         <EdgeLabelRenderer>
-          <button
-            type="button"
-            // On touch screens its hit area is 44 px, like a pin's.
-            className="nodrag nopan pointer-events-auto absolute flex h-6 items-center gap-0.5 rounded-full border-2 border-surface bg-accent pr-1.5 pl-1 text-[11px] font-bold text-accent-fg shadow-pop outline-none hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent/50 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2.5 [@media(pointer:coarse)]:after:content-['']"
-            style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${Math.min(unit, 2)})` }}
-            title={title}
-            aria-label={title}
-            tabIndex={-1}
-            onClick={(event) => {
-              event.stopPropagation()
-              board?.onJourneyStep?.(Number(data.label))
-            }}
-            data-sw-edge-continues={data.label}
-          >
-            <ArrowRight size={12} aria-hidden="true" />
-            {data.label}
-          </button>
+          <CardTip content={title}>
+            <button
+              type="button"
+              // On touch screens its hit area is 44 px, like a pin's.
+              className="nodrag nopan pointer-events-auto absolute flex h-6 items-center gap-0.5 rounded-full border-2 border-surface bg-accent pr-1.5 pl-1 text-[11px] font-bold text-accent-fg shadow-pop outline-none hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent/50 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2.5 [@media(pointer:coarse)]:after:content-['']"
+              style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${Math.min(unit, 2)})` }}
+              aria-label={title}
+              tabIndex={-1}
+              onClick={(event) => {
+                event.stopPropagation()
+                board?.onJourneyStep?.(Number(data.label))
+              }}
+              data-sw-edge-continues={data.label}
+            >
+              <ArrowRight size={12} aria-hidden="true" />
+              {data.label}
+            </button>
+          </CardTip>
         </EdgeLabelRenderer>
       </g>
     )

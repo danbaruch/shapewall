@@ -18,7 +18,7 @@ import { AGENT_NAME_MAX, AGENT_TINTS, cleanAgentName, isUploadIcon } from '../..
 import { agentLogo } from '../../../src/agent/agent-logos.js'
 import { api } from '../lib/api'
 import { cn } from '../lib/utils'
-import { Button, Dialog, Input, Spinner } from '../components/ui'
+import { Button, Dialog, Input, Spinner, Tooltip } from '../components/ui'
 import { profilePng } from '../components/profile-photo'
 import { AgentFace, BUILT_IN_ICONS, ICON_IDS, TINT_NAMES, tintColor } from '../chat/agentIcons'
 import { Field } from './AgentSettingsParts'
@@ -56,19 +56,20 @@ export async function saveIdentity(id, agent, value) {
 // shows the focus ring and the check.
 function TileRadio({ name, checked, onChange, label, children, className, ...props }) {
   return (
-    <label
-      className={cn(
-        'relative inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border-2 border-transparent',
-        'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-accent',
-        checked ? 'border-accent bg-accent/10' : 'hover:border-line-strong',
-        className,
-      )}
-      title={label}
-      {...props}
-    >
-      <input type="radio" name={name} className="sr-only" checked={checked} onChange={onChange} aria-label={label} />
-      {children}
-    </label>
+    <Tooltip content={label}>
+      <label
+        className={cn(
+          'relative inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border-2 border-transparent',
+          'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-accent',
+          checked ? 'border-accent bg-accent/10' : 'hover:border-line-strong',
+          className,
+        )}
+        {...props}
+      >
+        <input type="radio" name={name} className="sr-only" checked={checked} onChange={onChange} aria-label={label} />
+        {children}
+      </label>
+    </Tooltip>
   )
 }
 

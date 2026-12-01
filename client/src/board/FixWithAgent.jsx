@@ -14,7 +14,7 @@
 // agent's later writes are dropped by its claim (src/store.js).
 import { useContext, useState } from 'react'
 import { ChevronDown, GitBranch, Loader2, ShieldQuestion, Sparkles, X } from 'lucide-react'
-import { Button } from '../components/ui'
+import { Button, Tooltip } from '../components/ui'
 import { api } from '../lib/api'
 import { useResource } from '../lib/hooks'
 import { useAgentsChanged } from '../lib/agentEvents'
@@ -109,18 +109,23 @@ export default function FixWithAgent({ comment, onFix, onOpenChat = null, busy, 
           </Button>
         ) : null}
         {clearable ? (
-          <Button
-            size={touch ? 'touch' : 'xs'}
-            variant="ghost"
-            disabled={busy || clearing}
-            onClick={clear}
-            title="Clear the agent status, for an agent that stopped without saying so. It can be fixed again."
-            aria-label={`Clear the agent status of comment ${comment.id}`}
-            data-sw-fix-agent-clear={comment.id}
-          >
-            {clearing ? <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" /> : <X size={13} aria-hidden="true" />}{' '}
-            Clear
-          </Button>
+          <Tooltip content="Clears a stuck agent status if the agent stopped unexpectedly so you can run a fix again.">
+            <Button
+              size={touch ? 'touch' : 'xs'}
+              variant="ghost"
+              disabled={busy || clearing}
+              onClick={clear}
+              aria-label={`Clear the agent status of comment ${comment.id}`}
+              data-sw-fix-agent-clear={comment.id}
+            >
+              {clearing ? (
+                <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" />
+              ) : (
+                <X size={13} aria-hidden="true" />
+              )}{' '}
+              Clear
+            </Button>
+          </Tooltip>
         ) : null}
         {failed ? (
           <span className="min-w-0 text-xs text-bad" role="alert">
@@ -157,22 +162,24 @@ export default function FixWithAgent({ comment, onFix, onOpenChat = null, busy, 
   }
   const split = options.length > 0
   const main = (
-    <Button
-      size={size}
-      variant={variant}
-      className={cn(split ? 'rounded-l-full rounded-r-none pr-2.5 pl-2.5' : 'rounded-full pr-3 pl-2.5', !split && className)}
-      disabled={busy || preparing}
-      onClick={() => run('default')}
-      data-sw-fix-agent={comment.id}
-      data-sw-fix-agent-name={name || undefined}
-    >
-      {preparing ? (
-        <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" />
-      ) : (
-        <Sparkles size={13} aria-hidden="true" />
-      )}{' '}
-      {fixLabel({ again, name })}
-    </Button>
+    <Tooltip content={`Sends this comment to ${name || 'your agent'} and opens its chat to fix it.`}>
+      <Button
+        size={size}
+        variant={variant}
+        className={cn(split ? 'rounded-l-full rounded-r-none pr-2.5 pl-2.5' : 'rounded-full pr-3 pl-2.5', !split && className)}
+        disabled={busy || preparing}
+        onClick={() => run('default')}
+        data-sw-fix-agent={comment.id}
+        data-sw-fix-agent-name={name || undefined}
+      >
+        {preparing ? (
+          <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" />
+        ) : (
+          <Sparkles size={13} aria-hidden="true" />
+        )}{' '}
+        {fixLabel({ again, name })}
+      </Button>
+    </Tooltip>
   )
   const error = failed ? (
     <span className="min-w-0 text-xs text-bad" role="alert">

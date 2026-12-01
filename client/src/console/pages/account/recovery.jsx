@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { LifeBuoy } from 'lucide-react'
-import { Button } from '../../../components/ui'
+import { Button, Tooltip } from '../../../components/ui'
 import { Card, CardHeader, ConfirmDialog, Notice, demoNote } from '../../components'
 import { DEMO } from '../../../lib/demo'
 import { api } from '../../lib/api'
@@ -23,16 +23,18 @@ export function Recovery() {
         description={demoNote('One-time codes for when you have lost every passkey.')}
         actions={
           codes ? null : (
-            <Button
-              size="touch"
-              variant="secondary"
-              onClick={() => setConfirming(true)}
-              disabled={DEMO}
-              className="lg:h-9"
-              data-sw-new-codes
-            >
-              Make new codes
-            </Button>
+            <Tooltip content={DEMO ? 'Disabled in the demo.' : 'Generate 10 fresh one-time recovery codes (replaces existing ones).'}>
+              <Button
+                size="touch"
+                variant="secondary"
+                onClick={() => setConfirming(true)}
+                disabled={DEMO}
+                className="lg:h-9"
+                data-sw-new-codes
+              >
+                Make new codes
+              </Button>
+            </Tooltip>
           )
         }
       />

@@ -6,7 +6,7 @@
 
 import { useState } from 'react'
 import { BarChart3, Lock } from 'lucide-react'
-import { EmptyState, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ToggleGroup } from '../../components/ui'
+import { EmptyState, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ToggleGroup, Tooltip } from '../../components/ui'
 import { useResource } from '../../lib/hooks'
 import { KIND_LABEL, METRIC_LABEL, USAGE_METRICS } from '../../../../src/shared/usage-shape.js'
 import { Card, LoadError, Loading, PageHeader } from '../components'
@@ -80,10 +80,19 @@ export default function LocalUsage() {
     <div className="space-y-4" data-sw-local-usage="ready">
       {header}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-sw-usage-tiles>
-        <StatTile testId="calls" label="Turns" value={formatCount(now.calls)} current={now.calls} previous={before.calls} trend={trend} />
+        <StatTile
+          testId="calls"
+          label="Turns"
+          info="Each chat answer, comment reply, fix run or push counts as one turn."
+          value={formatCount(now.calls)}
+          current={now.calls}
+          previous={before.calls}
+          trend={trend}
+        />
         <StatTile
           testId="tokens"
           label="Tokens"
+          info="Total input plus output tokens reported by agents for these turns."
           value={now.tokens === null ? 'Not reported' : formatCount(now.tokens)}
           current={now.tokens}
           previous={before.tokens}
@@ -93,6 +102,7 @@ export default function LocalUsage() {
         <StatTile
           testId="duration"
           label="Agent time"
+          info="Total wall-clock time from prompt to completion across these turns."
           value={formatDuration(now.duration)}
           current={now.duration}
           previous={before.duration}
@@ -101,6 +111,7 @@ export default function LocalUsage() {
         <StatTile
           testId="cost"
           label="Reported cost"
+          info="Spend reported directly by each agent. Turns without a reported cost are excluded rather than counted as zero."
           value={now.cost === null ? 'Not reported' : formatCost(now.cost)}
           current={now.cost}
           previous={before.cost}
@@ -141,13 +152,30 @@ export default function LocalUsage() {
           <table className="w-full min-w-[760px] border-collapse text-xs">
             <thead>
               <tr>
-                {['When', 'Kind', 'Agent', 'Asked by', 'Outcome', 'Model', 'Duration', 'Tokens', 'Cost', 'Steps'].map((label, index) => (
+                {[
+                  ['When'],
+                  ['Kind'],
+                  ['Agent'],
+                  ['Asked by'],
+                  ['Outcome'],
+                  ['Model'],
+                  ['Duration'],
+                  ['Tokens', 'Input plus output tokens reported by the agent.'],
+                  ['Cost', 'Spend reported directly by the agent.'],
+                  ['Steps', 'Tool calls the agent made during this turn.'],
+                ].map(([label, tip], index) => (
                   <th
                     key={label}
                     scope="col"
                     className={`border-b border-line px-3 py-2 font-medium whitespace-nowrap text-muted ${index > 5 ? 'text-right' : 'text-left'} first:pl-5 last:pr-5`}
                   >
-                    {label}
+                    {tip ? (
+                      <Tooltip content={tip}>
+                        <span>{label}</span>
+                      </Tooltip>
+                    ) : (
+                      label
+                    )}
                   </th>
                 ))}
               </tr>

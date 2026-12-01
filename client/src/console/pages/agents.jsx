@@ -33,12 +33,14 @@ import {
   Button,
   Dialog,
   EmptyState,
+  InfoTip,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   Spinner,
+  Tooltip,
 } from '../../components/ui'
 import { cn } from '../../lib/utils'
 import { AgentFace } from '../../chat/agentIcons'
@@ -229,9 +231,9 @@ function InstructionsLine({ list }) {
         <span key={`${file.scope}:${file.path}`}>
           {index ? ', ' : ''}
           <span className="text-fg">{file.path}</span> ({SCOPE_WORDS[file.scope] || file.scope}, {file.bytes} bytes,{' '}
-          <code className="font-mono" title="sha256, first 12 characters">
-            {file.sha}
-          </code>
+          <Tooltip content="First 12 characters of this instruction file's SHA-256 fingerprint; file contents stay on the agent's machine.">
+            <code className="font-mono">{file.sha}</code>
+          </Tooltip>
           )
         </span>
       ))}
@@ -247,11 +249,20 @@ const WATCHER_NOTE =
 const AS_NOTE =
   'Connected it with --as NAME? Add --as NAME to these commands. Run shapewall agent status on its machine to see the same lines.'
 
+const STATE_TIP = {
+  online: 'Connected and listening for new chat messages or comments.',
+  busy: 'Currently running a chat turn or fixing a comment.',
+  offline: 'Not currently connected; queued comments wait until its machine reconnects.',
+  revoked: 'Permanently disconnected; its token no longer works and cannot be restored.',
+}
+
 export function StateBadge({ agent }) {
   return (
-    <Badge tone={STATE_TONE[agent.state] || 'neutral'} className="px-2 py-0.5 text-[11px]" data-sw-agent-state={agent.state}>
-      {STATE_LABEL[agent.state] || agent.state}
-    </Badge>
+    <Tooltip content={STATE_TIP[agent.state] || null}>
+      <Badge tone={STATE_TONE[agent.state] || 'neutral'} className="px-2 py-0.5 text-[11px]" data-sw-agent-state={agent.state}>
+        {STATE_LABEL[agent.state] || agent.state}
+      </Badge>
+    </Tooltip>
   )
 }
 
@@ -583,39 +594,45 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
                 </Button>
                 {isAdmin ? (
                   agent.isDefault ? (
-                    <Button
-                      size="touch"
-                      className="lg:h-8"
-                      disabled={makeDefault.busy}
-                      onClick={() => setDefault(null)}
-                      data-sw-agent-undefault={agent.name}
-                    >
-                      Not the default
-                    </Button>
+                    <Tooltip content="Clear the default so any available agent in this project can pick up new comments.">
+                      <Button
+                        size="touch"
+                        className="lg:h-8"
+                        disabled={makeDefault.busy}
+                        onClick={() => setDefault(null)}
+                        data-sw-agent-undefault={agent.name}
+                      >
+                        Not the default
+                      </Button>
+                    </Tooltip>
                   ) : (
-                    <Button
-                      size="touch"
-                      className="lg:h-8"
-                      disabled={makeDefault.busy}
-                      onClick={() => setDefault(agent)}
-                      data-sw-agent-make-default={agent.name}
-                    >
-                      <Star size={13} aria-hidden="true" /> Make default
-                    </Button>
+                    <Tooltip content="Route new comments and Send to agent requests to this agent by default.">
+                      <Button
+                        size="touch"
+                        className="lg:h-8"
+                        disabled={makeDefault.busy}
+                        onClick={() => setDefault(agent)}
+                        data-sw-agent-make-default={agent.name}
+                      >
+                        <Star size={13} aria-hidden="true" /> Make default
+                      </Button>
+                    </Tooltip>
                   )
                 ) : null}
-                <Button
-                  size="touch"
-                  variant="danger"
-                  className="lg:h-8"
-                  onClick={() => {
-                    revoke.setError(null)
-                    setRevoking(agent)
-                  }}
-                  data-sw-agent-revoke={agent.name}
-                >
-                  Revoke
-                </Button>
+                <Tooltip content="Immediately disconnects this agent and invalidates its token; queued work returns to any available agent.">
+                  <Button
+                    size="touch"
+                    variant="danger"
+                    className="lg:h-8"
+                    onClick={() => {
+                      revoke.setError(null)
+                      setRevoking(agent)
+                    }}
+                    data-sw-agent-revoke={agent.name}
+                  >
+                    Revoke
+                  </Button>
+                </Tooltip>
               </div>
             ) : null}
           </div>
@@ -623,6 +640,10 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
             <div className="rounded-lg border border-line bg-surface-2/50 p-3" data-sw-agent-audience={agent.audience.kind}>
               <dt className="flex items-center gap-1.5 font-medium text-fg">
                 <Users size={13} aria-hidden="true" /> {agent.link?.connected ? 'Who may use it' : 'Who may send it work'}
+                <InfoTip
+                  label="About agent audience"
+                  content="Controls which members can send prompts to this agent; only the person who connected it can widen this list."
+                />
               </dt>
               <dd className="mt-1 text-muted">
                 <span className="text-fg">{agent.audience.text}.</span>{' '}
@@ -643,6 +664,10 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
             <div className="rounded-lg border border-line bg-surface-2/50 p-3" data-sw-agent-approval={agent.approval.effectiveRule}>
               <dt className="flex items-center gap-1.5 font-medium text-fg">
                 <ShieldCheck size={13} aria-hidden="true" /> Approvals
+                <InfoTip
+                  label="About agent approvals"
+                  content="Controls whether file edits and commands wait for human approval on the board before running."
+                />
               </dt>
               <dd className="mt-1 text-muted" data-sw-agent-mode={agent.link?.connected ? modeOf(agent) : 'watch'}>
                 {!agent.link?.connected ? (

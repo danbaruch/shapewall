@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Dialog, Input, Spinner } from '../components/ui'
+import { Button, Dialog, InfoTip, Input, Spinner, Tooltip } from '../components/ui'
 import { api } from '../lib/api'
 import { useResource } from '../lib/hooks'
 
@@ -56,9 +56,15 @@ export function ShareDialog({ open, onClose, boardId, onMoved }) {
         </p>
         {!started && !running ? (
           <form onSubmit={start} className="space-y-3">
-            <label className="block text-sm font-medium" htmlFor="sw-share-remote">
-              Your Shapewall server
-            </label>
+            <div className="flex items-center gap-1.5">
+              <label className="block text-sm font-medium" htmlFor="sw-share-remote">
+                Your Shapewall server
+              </label>
+              <InfoTip
+                label="About your Shapewall server"
+                content="The web address of your team's hosted Shapewall server where this board's captures and comments will move."
+              />
+            </div>
             <Input
               id="sw-share-remote"
               size="touch"
@@ -177,16 +183,24 @@ export function MigrationBanner({ marker, boardId, editable, onChange }) {
         )}
       </span>
       {editable && !marker.pending ? (
-        <Button
-          size="touch"
-          variant="ghost"
-          onClick={choose}
-          disabled={busy}
-          className="max-w-full whitespace-normal text-left"
-          data-sw-local-comments
+        <Tooltip
+          content={
+            marker.readOnly
+              ? 'Unlocks local comments as an independent copy; new local comments will not sync to the shared board.'
+              : 'Locks local comments to prevent accidental edits outside the shared board.'
+          }
         >
-          {marker.readOnly ? 'Keep commenting here' : 'Make local read-only for comments'}
-        </Button>
+          <Button
+            size="touch"
+            variant="ghost"
+            onClick={choose}
+            disabled={busy}
+            className="max-w-full whitespace-normal text-left"
+            data-sw-local-comments
+          >
+            {marker.readOnly ? 'Keep commenting here' : 'Make local read-only for comments'}
+          </Button>
+        </Tooltip>
       ) : null}
       {error ? (
         <span role="alert" className="text-bad">

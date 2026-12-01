@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Bot, CircleCheck, CircleX, EyeOff, ImageOff, Lightbulb, MessageSquarePlus, SearchCheck, TriangleAlert } from 'lucide-react'
-import { Badge, Button, Tabs, TabsContent, TabsList, TabsTrigger, ToggleGroup } from '../../components/ui'
+import { Badge, Button, Tabs, TabsContent, TabsList, TabsTrigger, ToggleGroup, Tooltip } from '../../components/ui'
 import { cn } from '../../lib/utils'
 import { SEO_LIMITS, analyzeSeo, searchBreadcrumb, truncateForSearch } from '../../../../src/checks/seo-analysis.js'
 
@@ -425,14 +425,18 @@ function Issue({ issue, onComment, onFix }) {
       {onComment || onFix ? (
         <div className="mt-2 flex flex-wrap justify-end gap-1.5">
           {onComment ? (
-            <Button size="xs" variant="ghost" className="h-11 lg:h-7" onClick={onComment} data-sw-seo-comment={issue.id}>
-              <MessageSquarePlus size={14} aria-hidden="true" /> Comment
-            </Button>
+            <Tooltip content="Opens a prefilled comment draft on this page with the issue details.">
+              <Button size="xs" variant="ghost" className="h-11 lg:h-7" onClick={onComment} data-sw-seo-comment={issue.id}>
+                <MessageSquarePlus size={14} aria-hidden="true" /> Comment
+              </Button>
+            </Tooltip>
           ) : null}
           {onFix ? (
-            <Button size="xs" variant="secondary" className="h-11 lg:h-7" onClick={onFix} data-sw-seo-fix-agent={issue.id}>
-              <Bot size={14} aria-hidden="true" /> Fix with agent
-            </Button>
+            <Tooltip content="Drafts an @agent comment on this page for you to review before posting.">
+              <Button size="xs" variant="secondary" className="h-11 lg:h-7" onClick={onFix} data-sw-seo-fix-agent={issue.id}>
+                <Bot size={14} aria-hidden="true" /> Fix with agent
+              </Button>
+            </Tooltip>
           ) : null}
         </div>
       ) : null}

@@ -1,4 +1,4 @@
-import { Badge, Button } from '../../components/ui'
+import { Badge, Button, Tooltip } from '../../components/ui'
 import { viewRuns } from '../../../../src/checks/comparison.js'
 import { RUNNERS, STATES, capitalize, formatMetric, metricLabel } from './model'
 import Disclosure from './Disclosure'
@@ -73,15 +73,19 @@ export default function PagesTab({ views, pages, onView }) {
               </ul>
             ) : null}
             <div className="flex justify-end">
-              <Button
-                disabled={view.canvasCapture === false}
-                size="xs"
-                className="h-11 lg:h-7"
-                variant="secondary"
-                onClick={() => onView(view.pageId, view.viewport)}
+              <Tooltip
+                content={view.canvasCapture === false ? 'This environment is diagnostics-only and has no screenshot on the canvas.' : null}
               >
-                View page
-              </Button>
+                <Button
+                  disabled={view.canvasCapture === false}
+                  size="xs"
+                  className="h-11 lg:h-7"
+                  variant="secondary"
+                  onClick={() => onView(view.pageId, view.viewport)}
+                >
+                  View page
+                </Button>
+              </Tooltip>
             </div>
           </article>
         )

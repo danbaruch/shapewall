@@ -46,7 +46,7 @@ export const PresenceBar = memo(function PresenceBar({ presence, touch }) {
         {presence.count} viewing
       </span>
       {presence.peers.slice(0, 5).map((peer) => (
-        <Tooltip key={peer.id} content={`${peer.name}${peer.viewport ? ': follow their view' : ''}`}>
+        <Tooltip key={peer.id} content={peer.viewport ? `${peer.name}: follow their view` : `${peer.name} (not viewing the canvas yet)`}>
           <Button
             size={touch ? 'icon' : 'icon-sm'}
             variant={presence.following === peer.id ? 'default' : 'ghost'}
@@ -60,7 +60,18 @@ export const PresenceBar = memo(function PresenceBar({ presence, touch }) {
           </Button>
         </Tooltip>
       ))}
-      {presence.peers.length > 5 ? <span className="px-1 text-xs text-muted">+{presence.peers.length - 5}</span> : null}
+      {presence.peers.length > 5 ? (
+        <Tooltip
+          content={`Also viewing: ${presence.peers
+            .slice(5)
+            .map((peer) => peer.name)
+            .join(', ')}`}
+        >
+          <span tabIndex={0} className="px-1 text-xs text-muted">
+            +{presence.peers.length - 5}
+          </span>
+        </Tooltip>
+      ) : null}
       {followed ? (
         <Button size={touch ? 'touch' : 'xs'} variant="secondary" onClick={presence.stopFollowing} data-sw-stop-follow="true">
           Stop following {followed.name}

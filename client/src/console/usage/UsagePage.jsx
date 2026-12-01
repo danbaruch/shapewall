@@ -22,6 +22,7 @@ import {
   IconButton,
   Spinner,
   ToggleGroup,
+  Tooltip,
 } from '../../components/ui'
 import { DEMO } from '../../lib/demo'
 import { cn } from '../../lib/utils'
@@ -102,15 +103,19 @@ export function UsagePage() {
                 }
               />
             ) : null}
-            <Button size="touch" variant="secondary" className="lg:h-9" onClick={() => window.print()} data-sw-usage-print>
-              <Printer size={15} aria-hidden="true" /> Print
-            </Button>
+            <Tooltip content="Print or save this report as a PDF.">
+              <Button size="touch" variant="secondary" className="lg:h-9" onClick={() => window.print()} data-sw-usage-print>
+                <Printer size={15} aria-hidden="true" /> Print
+              </Button>
+            </Tooltip>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="touch" variant="secondary" className="lg:h-9" disabled={exporter.busy} data-sw-usage-export>
-                  {exporter.busy ? <Spinner /> : <Download size={15} aria-hidden="true" />} Export
-                </Button>
-              </DropdownMenuTrigger>
+              <Tooltip content="Download the filtered turns as CSV or JSON.">
+                <DropdownMenuTrigger asChild>
+                  <Button size="touch" variant="secondary" className="lg:h-9" disabled={exporter.busy} data-sw-usage-export>
+                    {exporter.busy ? <Spinner /> : <Download size={15} aria-hidden="true" />} Export
+                  </Button>
+                </DropdownMenuTrigger>
+              </Tooltip>
               <DropdownMenuContent>
                 <DropdownMenuItem onSelect={() => exportAs('csv')} data-sw-usage-export-csv>
                   The turns of this filter, as CSV
@@ -253,6 +258,7 @@ export function Overview({ filter, extraQuery = '' }) {
           testId="calls"
           compare={compare}
           label="Turns"
+          info="Each chat answer, comment reply, fix run or push counts as one turn."
           loading={loading}
           value={formatCount(now?.calls ?? 0)}
           current={now?.calls}
@@ -263,6 +269,7 @@ export function Overview({ filter, extraQuery = '' }) {
           testId="tokens"
           compare={compare}
           label="Tokens"
+          info="Total input plus output tokens reported by agents for these turns."
           loading={loading}
           value={now?.tokens === null ? 'Not reported' : formatCount(now?.tokens)}
           current={now?.tokens}
@@ -274,6 +281,7 @@ export function Overview({ filter, extraQuery = '' }) {
           testId="duration"
           compare={compare}
           label="Agent time"
+          info="Total wall-clock time from prompt to completion across these turns, measured by the server."
           loading={loading}
           value={formatDuration(now?.duration)}
           current={now?.duration}
@@ -284,6 +292,7 @@ export function Overview({ filter, extraQuery = '' }) {
           testId="cost"
           compare={compare}
           label="Reported cost"
+          info="Spend reported directly by each agent. Turns that did not report cost are excluded rather than counted as zero."
           loading={loading}
           value={now?.cost === null ? 'Not reported' : formatCost(now?.cost)}
           current={now?.cost}
@@ -370,7 +379,13 @@ const USAGE_COLUMNS = [
   { id: 'person', header: 'Asked by', width: 104, cell: (row) => row.person?.name || <span className="text-muted">Nobody</span> },
   { id: 'outcome', header: 'Outcome', width: 138, cell: (row) => <OutcomeChip outcome={row.outcome} /> },
   { id: 'model', header: 'Model', width: 140, cell: (row) => row.model || <Unreported what="Model" /> },
-  { id: 'effort', header: 'Effort', width: 84, cell: (row) => row.effort || dash },
+  {
+    id: 'effort',
+    header: 'Effort',
+    tooltip: 'Reasoning effort level reported by the agent (e.g. low, medium, high).',
+    width: 84,
+    cell: (row) => row.effort || dash,
+  },
   {
     id: 'duration',
     header: 'Duration',
@@ -443,6 +458,7 @@ const USAGE_COLUMNS = [
   {
     id: 'approvals',
     header: 'Approvals',
+    tooltip: 'Permission prompts asked during this turn, with how many were allowed or denied.',
     width: 150,
     cell: (row) =>
       row.approvals.asked ? (
@@ -654,19 +670,20 @@ function Turns({ filter }) {
           options={[['none', 'Not grouped'], ...USAGE_DIMENSIONS.map((id) => [id, `Group by ${DIMENSION_LABEL[id].toLowerCase()}`])]}
         />
         {groupBy ? (
-          <button
-            type="button"
-            aria-pressed={comparing}
-            onClick={() => set({ cmp: comparing ? null : '1' })}
-            title={`Show each group's turns in ${filter.period.compare}, and the change`}
-            className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium outline-none focus-visible:outline-2 focus-visible:outline-accent',
-              comparing ? 'border-accent/50 bg-accent/10 text-fg' : 'border-line bg-surface text-fg hover:bg-surface-2',
-            )}
-            data-sw-grid-compare={comparing ? 'on' : 'off'}
-          >
-            <GitCompareArrows size={14} className="text-muted" aria-hidden="true" /> Compare
-          </button>
+          <Tooltip content={`Show each group's turns in ${filter.period.compare}, and the change.`}>
+            <button
+              type="button"
+              aria-pressed={comparing}
+              onClick={() => set({ cmp: comparing ? null : '1' })}
+              className={cn(
+                'inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium outline-none focus-visible:outline-2 focus-visible:outline-accent',
+                comparing ? 'border-accent/50 bg-accent/10 text-fg' : 'border-line bg-surface text-fg hover:bg-surface-2',
+              )}
+              data-sw-grid-compare={comparing ? 'on' : 'off'}
+            >
+              <GitCompareArrows size={14} className="text-muted" aria-hidden="true" /> Compare
+            </button>
+          </Tooltip>
         ) : null}
         <span className="hidden items-center gap-2 sm:flex">
           <IconButton

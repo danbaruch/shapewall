@@ -8,7 +8,7 @@
 // can send comments to an agent (never a share link guest or a public
 // viewer).
 import { Bot, Eye, FileText, GitBranch, MessageSquare, Settings2, ShieldCheck } from 'lucide-react'
-import { Button } from '../components/ui'
+import { Button, InfoTip, Tooltip } from '../components/ui'
 import { PanelHeader } from '../components/panel-header'
 import { AgentMark } from '../chat/AgentPicker'
 import { useState } from 'react'
@@ -149,35 +149,44 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null }) {
         )}
         <div className="flex shrink-0 items-center gap-1">
           {manageHref ? (
-            <a
-              href={manageHref}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-line bg-surface text-muted outline-none hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent lg:min-h-8 lg:min-w-8"
-              aria-label={`Manage ${agent.name}`}
-              title={`Manage ${agent.name}`}
-              data-sw-hosted-agent-settings={agent.id}
-            >
-              <Settings2 size={14} aria-hidden="true" />
-            </a>
+            <Tooltip content={`Manage ${agent.name} in the Workspace Console.`}>
+              <a
+                href={manageHref}
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-line bg-surface text-muted outline-none hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent lg:min-h-8 lg:min-w-8"
+                aria-label={`Manage ${agent.name}`}
+                data-sw-hosted-agent-settings={agent.id}
+              >
+                <Settings2 size={14} aria-hidden="true" />
+              </a>
+            </Tooltip>
           ) : null}
           {chats ? (
-            <Button
-              size="sm"
-              variant={agent.chat?.ok ? 'default' : 'secondary'}
-              className="min-h-11 shrink-0 lg:min-h-8"
-              disabled={!agent.chat?.ok || opening}
-              onClick={async () => {
-                setOpening(true)
-                try {
-                  await onChat(agent)
-                } finally {
-                  setOpening(false)
-                }
-              }}
-              aria-label={`Chat with ${agent.name}`}
-              data-sw-hosted-agent-chat={agent.id}
+            <Tooltip
+              content={
+                agent.chat?.ok
+                  ? `Open a live chat with ${agent.name}.`
+                  : agent.chat?.reason || `${agent.name} is offline; chat requires it to be online.`
+              }
             >
-              <MessageSquare size={14} aria-hidden="true" /> Chat
-            </Button>
+              <Button
+                size="sm"
+                variant={agent.chat?.ok ? 'default' : 'secondary'}
+                className="min-h-11 shrink-0 lg:min-h-8"
+                disabled={!agent.chat?.ok || opening}
+                onClick={async () => {
+                  setOpening(true)
+                  try {
+                    await onChat(agent)
+                  } finally {
+                    setOpening(false)
+                  }
+                }}
+                aria-label={`Chat with ${agent.name}`}
+                data-sw-hosted-agent-chat={agent.id}
+              >
+                <MessageSquare size={14} aria-hidden="true" /> Chat
+              </Button>
+            </Tooltip>
           ) : null}
         </div>
       </div>
@@ -300,11 +309,23 @@ export function HostedAgentPanel({
                 return (
                   <div className="space-y-3" data-sw-hosted-agent-rows>
                     <div className="space-y-1.5" data-sw-hosted-agent-group="interactive">
-                      <p className="text-[11px] font-semibold text-muted">Interactive (chat &amp; fixes)</p>
+                      <div className="flex items-center gap-1">
+                        <p className="text-[11px] font-semibold text-muted">Interactive (chat &amp; fixes)</p>
+                        <InfoTip
+                          label="About interactive agents"
+                          content="Agents connected for live chat and interactive fixes from the board."
+                        />
+                      </div>
                       <ul className="space-y-1.5">{interactive.map(rowOf)}</ul>
                     </div>
                     <div className="space-y-1.5" data-sw-hosted-agent-group="watchers">
-                      <p className="text-[11px] font-semibold text-muted">Background watchers (queued comments)</p>
+                      <div className="flex items-center gap-1">
+                        <p className="text-[11px] font-semibold text-muted">Background watchers (queued comments)</p>
+                        <InfoTip
+                          label="About background watchers"
+                          content="Agents watching in the background that pick up comments sent to them."
+                        />
+                      </div>
                       <ul className="space-y-1.5">{watchers.map(rowOf)}</ul>
                     </div>
                   </div>

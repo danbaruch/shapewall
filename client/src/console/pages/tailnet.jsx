@@ -12,7 +12,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Network, UserPlus, X } from 'lucide-react'
-import { Badge, Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner } from '../../components/ui'
+import { Badge, Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner, Tooltip } from '../../components/ui'
 import { Card, CardHeader, ConfirmDialog, Field, FormError, Notice, Time } from '../components'
 import { api, wsUrl } from '../lib/api'
 import { ROLE_LABEL } from '../lib/format'
@@ -221,12 +221,15 @@ export function TailnetAccount() {
       <CardHeader
         icon={Network}
         title="Tailnet sign-in"
+        info="Tailnet sign-in identifies you by your Tailscale device login instead of a passkey. Sessions only work while requests arrive through your tailnet."
         description="This server signs you in by your tailnet login when you arrive through the tailnet, with no passkey."
         actions={
           tailnet.linked ? (
-            <Button size="touch" variant="secondary" className="lg:h-9" onClick={() => setUnlinking(true)} data-sw-tailnet-unlink>
-              Unlink
-            </Button>
+            <Tooltip content="Stop signing in via Tailscale and require a passkey">
+              <Button size="touch" variant="secondary" className="lg:h-9" onClick={() => setUnlinking(true)} data-sw-tailnet-unlink>
+                Unlink
+              </Button>
+            </Tooltip>
           ) : tailnet.here ? (
             <Button
               size="touch"
@@ -397,7 +400,10 @@ export function TailnetVisitors({ onInvited }) {
           <li key={visitor.login} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5" data-sw-tailnet-visitor={visitor.login}>
             <div className="min-w-0 flex-[1_1_14rem]">
               <p className="truncate text-sm font-medium text-fg">
-                {visitor.name || visitor.login} <Badge className="ml-1 px-2 py-0.5 text-[11px]">not a member</Badge>
+                {visitor.name || visitor.login}{' '}
+                <Tooltip content="Opened this server from your tailnet, but not invited to any workspace yet.">
+                  <Badge className="ml-1 px-2 py-0.5 text-[11px]">not a member</Badge>
+                </Tooltip>
               </p>
               <p className="mt-0.5 truncate text-xs text-muted">
                 {visitor.login} · last here <Time value={visitor.lastSeenAt} />
@@ -436,17 +442,18 @@ export function TailnetVisitors({ onInvited }) {
                 </Button>
               </>
             )}
-            <Button
-              size="touch"
-              variant="ghost"
-              className="lg:h-9"
-              disabled={act.busy}
-              onClick={() => dismiss(visitor)}
-              aria-label={`Take ${visitor.login} off this list`}
-              title="Take off this list"
-            >
-              <X size={15} aria-hidden="true" />
-            </Button>
+            <Tooltip content="Take off this list">
+              <Button
+                size="touch"
+                variant="ghost"
+                className="lg:h-9"
+                disabled={act.busy}
+                onClick={() => dismiss(visitor)}
+                aria-label={`Take ${visitor.login} off this list`}
+              >
+                <X size={15} aria-hidden="true" />
+              </Button>
+            </Tooltip>
           </li>
         ))}
       </ul>

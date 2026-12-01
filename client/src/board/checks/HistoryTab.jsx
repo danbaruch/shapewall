@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { History } from 'lucide-react'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Toggle } from '../../components/ui'
+import { InfoTip, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Toggle } from '../../components/ui'
 import { compareReports, viewRuns } from '../../../../src/checks/comparison.js'
 import { findingSeverity } from '../../../../src/checks/seo-analysis.js'
 import { RUNNERS, capitalize, formatMetric, metricLabel } from './model'
@@ -110,14 +110,20 @@ function RunHistory({ run }) {
       )}
       {before ? (
         <>
-          <Toggle
-            pressed={allowBuildChange}
-            onPressedChange={setAllowBuildChange}
-            size="touch"
-            className="h-auto min-h-11 w-full justify-start py-2 text-left whitespace-normal"
-          >
-            Allow declared build as the changed variable
-          </Toggle>
+          <div className="flex items-center gap-1.5">
+            <Toggle
+              pressed={allowBuildChange}
+              onPressedChange={setAllowBuildChange}
+              size="touch"
+              className="h-auto min-h-11 flex-1 justify-start py-2 text-left whitespace-normal"
+            >
+              Allow declared build as the changed variable
+            </Toggle>
+            <InfoTip
+              label="About comparing across builds"
+              content="Lets you compare two reports taken on different builds as long as all other test conditions match."
+            />
+          </div>
           <Comparison before={before} after={report} allowBuildChange={allowBuildChange} />
         </>
       ) : null}

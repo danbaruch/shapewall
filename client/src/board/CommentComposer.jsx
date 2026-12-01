@@ -119,14 +119,15 @@ export function CommentComposer({
       {description ? (
         // On desktop also the card's handle (ThreadPopover.jsx): drag it to
         // see what is under the composer. It reaches the card's top edge.
-        <p
-          className={cn('truncate text-xs text-muted', !touch && '-mx-3 -mt-3 cursor-grab touch-none px-3 pt-3 select-none')}
-          title={touch ? undefined : 'Drag to move'}
-          data-sw-composer-target="true"
-          data-sw-card-drag-handle={touch ? undefined : 'true'}
-        >
-          {description}
-        </p>
+        <Tooltip content={touch ? null : 'Drag to move'}>
+          <p
+            className={cn('truncate text-xs text-muted', !touch && '-mx-3 -mt-3 cursor-grab touch-none px-3 pt-3 select-none')}
+            data-sw-composer-target="true"
+            data-sw-card-drag-handle={touch ? undefined : 'true'}
+          >
+            {description}
+          </p>
+        </Tooltip>
       ) : null}
       <ComposerBox
         touch={touch}

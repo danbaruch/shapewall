@@ -18,14 +18,17 @@ export const COARSE_HIT =
 // site's own controls. A narrow header shows only the dot.
 export function LiveChip() {
   return (
-    <span
-      className="inline-flex h-4 shrink-0 items-center gap-1 rounded-full bg-accent/10 px-1.5 text-[10px] leading-4 font-semibold text-accent"
-      data-sw-live-chip="true"
-    >
-      <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
-      {/* The word only where the header has room; the title keeps it. */}
-      <span className="sr-only @min-[260px]:not-sr-only">Live</span>
-    </span>
+    <CardTip content="Showing captured live HTML so comments pin to exact page elements.">
+      <span
+        tabIndex={-1}
+        className="pointer-events-auto inline-flex h-4 shrink-0 items-center gap-1 rounded-full bg-accent/10 px-1.5 text-[10px] leading-4 font-semibold text-accent"
+        data-sw-live-chip="true"
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+        {/* The word only where the header has room; the title keeps it. */}
+        <span className="sr-only @min-[260px]:not-sr-only">Live</span>
+      </span>
+    </CardTip>
   )
 }
 

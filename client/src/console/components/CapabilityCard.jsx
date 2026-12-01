@@ -11,17 +11,30 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, ChevronUp, Copy, ListChecks, Terminal } from 'lucide-react'
-import { Badge, Button, ToggleGroup } from '../../components/ui'
+import { Badge, Button, InfoTip, ToggleGroup, Tooltip } from '../../components/ui'
 import { cn } from '../../lib/utils'
 
 export const STATE_WORDS = { on: 'On', ask: 'Asks first', off: 'Off', unknown: 'Unknown' }
 const STATE_TONE = { on: 'ok', ask: 'accent', off: 'neutral', unknown: 'warn' }
+const STATE_TIP = {
+  on: 'Allowed automatically without pausing for approval.',
+  ask: 'Pauses and asks a person on the board to approve each action.',
+  off: "Blocked by this agent's machine or the project policy.",
+  unknown: "The agent's machine did not report whether this capability is allowed.",
+}
+const TIER_TIP = {
+  solo: 'Capabilities when the person who connected this agent starts a turn.',
+  team: 'Capabilities when another trusted workspace member starts a turn.',
+  open: 'Capabilities when someone outside the trusted group triggers a turn.',
+}
 
 export function StateChip({ state, className }) {
   return (
-    <Badge tone={STATE_TONE[state] || 'neutral'} className={cn('px-2 py-0.5 text-[11px]', className)} data-sw-cap-state={state}>
-      {STATE_WORDS[state] || state}
-    </Badge>
+    <Tooltip content={STATE_TIP[state] || null}>
+      <Badge tone={STATE_TONE[state] || 'neutral'} className={cn('px-2 py-0.5 text-[11px]', className)} data-sw-cap-state={state}>
+        {STATE_WORDS[state] || state}
+      </Badge>
+    </Tooltip>
   )
 }
 
@@ -133,6 +146,10 @@ export function CapabilityCard({ card, settingsLink = null, note = null, empty =
       <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
         <h3 className="flex flex-1 items-center gap-1.5 text-xs font-semibold text-fg">
           <ListChecks size={13} aria-hidden="true" /> What it can do
+          <InfoTip
+            label="About agent capabilities"
+            content="Capabilities are set on the agent's machine when it connects; the board can only restrict them, never widen them."
+          />
         </h3>
         {paths.length > 1 ? (
           <ToggleGroup
@@ -164,7 +181,7 @@ export function CapabilityCard({ card, settingsLink = null, note = null, empty =
                 label="Trust tier"
                 value={tier?.tier}
                 onChange={setTierId}
-                options={tiers.map((item) => ({ id: item.tier, label: TIER_WHO[item.tier] || item.label }))}
+                options={tiers.map((item) => ({ id: item.tier, label: TIER_WHO[item.tier] || item.label, tooltip: TIER_TIP[item.tier] }))}
                 className="max-w-full"
                 itemClassName="min-h-11 lg:min-h-8"
               />

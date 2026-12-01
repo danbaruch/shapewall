@@ -4,7 +4,7 @@ import { useRef } from 'react'
 
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { ArrowDownRight, ArrowUpRight, FlaskConical, Minus, X } from 'lucide-react'
-import { MotionOverlay, Skeleton, Tooltip } from '../../components/ui'
+import { InfoTip, MotionOverlay, Skeleton, Tooltip } from '../../components/ui'
 import { SHEET_SPRING, m, sheet, useSheetLayout } from '../../lib/animate'
 import { useExitGhost } from '../../lib/exit-ghost'
 import { DEMO } from '../../lib/demo'
@@ -43,15 +43,26 @@ export function Unreported({ what = null }) {
 }
 export const orUnreported = (value, format, what) => (value === null || value === undefined ? <Unreported what={what} /> : format(value))
 
+const OUTCOME_TIP = {
+  completed: 'The agent finished the turn normally.',
+  needs_person: 'The agent paused because it needs input, review or approval from a person.',
+  failed: 'The turn ended with an error before finishing.',
+  stopped: 'The turn was cancelled or stopped before completion.',
+  other: 'Ended with a custom or unclassified outcome.',
+  running: 'The agent is still working on this turn.',
+}
+
 // How a turn ended: an icon and a label (colour is never the only sign).
 export function OutcomeChip({ outcome, className }) {
   const group = outcomeGroup(outcome)
   const Icon = OUTCOME_ICON[group]
   return (
-    <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)} data-sw-outcome={group}>
-      <Icon size={13} style={{ color: STATUS[group] }} className="shrink-0" aria-hidden="true" />
-      <span className="truncate">{outcome ? OUTCOME_LABEL[outcome] || outcome : OUTCOME_GROUP_LABEL.running}</span>
-    </span>
+    <Tooltip content={OUTCOME_TIP[group]}>
+      <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)} data-sw-outcome={group}>
+        <Icon size={13} style={{ color: STATUS[group] }} className="shrink-0" aria-hidden="true" />
+        <span className="truncate">{outcome ? OUTCOME_LABEL[outcome] || outcome : OUTCOME_GROUP_LABEL.running}</span>
+      </span>
+    </Tooltip>
   )
 }
 
@@ -63,6 +74,7 @@ export function OutcomeChip({ outcome, className }) {
 // button, `spark` and `showCompare` are what its options turned on or off.
 export function StatTile({
   label,
+  info = null,
   value,
   current,
   previous,
@@ -97,7 +109,10 @@ export function StatTile({
     >
       {showLabel || menu ? (
         <div className="flex items-center justify-between gap-1" data-sw-tile-head>
-          <p className="truncate text-xs font-medium text-muted">{showLabel ? label : ''}</p>
+          <span className="flex min-w-0 items-center gap-1">
+            <p className="truncate text-xs font-medium text-muted">{showLabel ? label : ''}</p>
+            {showLabel && info ? <InfoTip label={`About ${label}`} content={info} /> : null}
+          </span>
           {menu}
         </div>
       ) : null}
@@ -210,18 +225,26 @@ function DrawerPanel({ title, description, testId, children }) {
 }
 
 // A titled group of label and value pairs inside a drawer or a profile.
-export function Facts({ title, children, className }) {
+export function Facts({ title, info = null, children, className }) {
   return (
     <section className={cn('border-b border-line px-5 py-3.5 last:border-0', className)}>
-      {title ? <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">{title}</h3> : null}
+      {title ? (
+        <div className="mb-2 flex items-center gap-1.5">
+          <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">{title}</h3>
+          {info ? <InfoTip label={`About ${title}`} content={info} /> : null}
+        </div>
+      ) : null}
       <dl className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">{children}</dl>
     </section>
   )
 }
-export function Fact({ label, children }) {
+export function Fact({ label, info = null, children }) {
   return (
     <>
-      <dt className="text-muted">{label}</dt>
+      <dt className="flex items-center gap-1 text-muted">
+        <span>{label}</span>
+        {info ? <InfoTip label={`About ${label}`} content={info} /> : null}
+      </dt>
       <dd className="min-w-0 break-words text-fg">{children}</dd>
     </>
   )

@@ -15,18 +15,20 @@ export function CaptureWarnings({ pageId, title, entries, viewports }) {
   if (!rows.length) return null
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="nodrag nopan relative inline-flex h-5 items-center gap-1 rounded-full bg-warn/15 px-1.5 text-[10px] font-medium text-fg transition-colors hover:bg-warn/25 focus-visible:outline-2 focus-visible:outline-accent [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-3 [@media(pointer:coarse)]:before:content-['']"
-          aria-label={`Capture network warnings for ${title}`}
-          data-sw-capture-warning={pageId}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <TriangleAlert size={10} className="shrink-0 text-warn" aria-hidden="true" />
-          Network
-        </button>
-      </PopoverTrigger>
+      <CardTip content="Some network requests failed during capture. Click for details.">
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="nodrag nopan relative inline-flex h-5 items-center gap-1 rounded-full bg-warn/15 px-1.5 text-[10px] font-medium text-fg transition-colors hover:bg-warn/25 focus-visible:outline-2 focus-visible:outline-accent [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-3 [@media(pointer:coarse)]:before:content-['']"
+            aria-label={`Capture network warnings for ${title}`}
+            data-sw-capture-warning={pageId}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <TriangleAlert size={10} className="shrink-0 text-warn" aria-hidden="true" />
+            Network
+          </button>
+        </PopoverTrigger>
+      </CardTip>
       <PopoverContent
         className="w-80 max-w-[calc(100vw-1.5rem)] p-0 text-xs"
         aria-label="Capture network warnings"

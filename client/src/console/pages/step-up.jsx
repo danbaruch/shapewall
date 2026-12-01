@@ -6,7 +6,7 @@
 // the dialog opens (ReauthProvider).
 
 import { KeyRound } from 'lucide-react'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui'
+import { InfoTip, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui'
 import { Card, CardHeader, FormError, Notice, Switch } from '../components'
 import { api, wsUrl } from '../lib/api'
 import { useAction, useSession, useToast } from '../state'
@@ -23,11 +23,14 @@ import {
 // What still asks on a server without passkeys (the fixed core, less what is about passkeys themselves).
 const STEP_UP_ALWAYS_TAILNET = ['deleting a workspace or your account', 'making, changing or removing an owner', 'inviting an owner']
 
-function Row({ id, title, children, control }) {
+function Row({ id, title, info, children, control }) {
   return (
     <li className="flex items-start gap-3 px-4 py-3 sm:px-5" data-sw-step-up-row={id}>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-fg">{title}</p>
+        <div className="flex items-center gap-1.5">
+          <p className="text-sm font-medium text-fg">{title}</p>
+          {info ? <InfoTip label={`About ${title}`} content={info} /> : null}
+        </div>
         <p className="mt-0.5 text-ui text-muted">{children}</p>
       </div>
       <div className="shrink-0">{control}</div>
@@ -124,6 +127,7 @@ export function StepUpCard() {
       <CardHeader
         icon={KeyRound}
         title="Ask for a passkey again"
+        info="Step-up security requires a fresh passkey check before sensitive actions, even while you are already signed in."
         description="Being signed in with the right role is enough for everything in this workspace. Switch on what you want confirmed with a passkey again before it happens."
       />
       <ul className="divide-y divide-line">
@@ -140,6 +144,7 @@ export function StepUpCard() {
         <Row
           id="adminIdle"
           title="Admin pages after 12 hours away"
+          info="Asks for a fresh passkey check before opening admin pages if you have not visited one in 12 hours."
           control={toggle('adminIdle', settings.adminIdle, (next) => ({ adminIdle: next }), 'Admin pages after 12 hours away')}
         >
           Members, tokens, the audit log and the other admin pages ask once more when you come back after 12 hours without opening one.
@@ -148,6 +153,7 @@ export function StepUpCard() {
           <Row
             id="cliApproval"
             title="Approve command line logins in the browser"
+            info="When on, tailnet-only sessions must confirm with a passkey before approving CLI logins, connecting agents, creating tokens, or inviting admins."
             control={toggle(
               'cliApproval',
               settings.cliApproval,
@@ -165,6 +171,7 @@ export function StepUpCard() {
         <Row
           id="window"
           title="One check counts for"
+          info="Grace window after a passkey confirmation during which enabled step-up actions will not prompt again."
           control={
             isOwner ? (
               <Select

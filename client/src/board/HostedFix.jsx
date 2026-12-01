@@ -12,7 +12,7 @@
 // one line says why (hostedAgents.js fixChoice). "Send to agent" stays
 // beside it, for agents that take comments on their own.
 import { Bot, ChevronDown, GitBranch, ShieldQuestion, Sparkles, X } from 'lucide-react'
-import { Button } from '../components/ui'
+import { Button, Tooltip } from '../components/ui'
 import { cn } from '../lib/utils'
 import { AgentPicker } from '../chat/AgentPicker'
 import { useCommentAgentFocus } from '../chat/agentFocus'
@@ -53,17 +53,18 @@ export default function HostedFix({
     if (slot !== 'status') return null
     const clear =
       onClear && work === 'working' && !focus && ['queued', 'working'].includes(comment.agentStatus) ? (
-        <Button
-          size={size}
-          variant="ghost"
-          disabled={busy}
-          onClick={() => onClear(comment)}
-          title="Clear the agent status, for an agent that stopped without saying so. It can be sent or fixed again."
-          aria-label={'Clear the agent status of comment ' + comment.id}
-          data-sw-hosted-fix-clear={comment.id}
-        >
-          <X size={13} aria-hidden="true" /> Clear
-        </Button>
+        <Tooltip content="Clears a stuck agent claim if the agent disconnected so this comment can be sent or fixed again.">
+          <Button
+            size={size}
+            variant="ghost"
+            disabled={busy}
+            onClick={() => onClear(comment)}
+            aria-label={'Clear the agent status of comment ' + comment.id}
+            data-sw-hosted-fix-clear={comment.id}
+          >
+            <X size={13} aria-hidden="true" /> Clear
+          </Button>
+        </Tooltip>
       ) : null
     const holder = (list.agents || []).find((agent) => (agent.working || []).includes(comment.id)) || null
     // An agent that takes comments on its own (shapewall watch --remote) has
@@ -118,18 +119,20 @@ export default function HostedFix({
   return (
     <div className="space-y-1 pt-2" data-sw-hosted-fix-block={comment.id}>
       <span className="inline-flex max-w-full min-w-0" data-sw-hosted-fix-split={split ? comment.id : undefined}>
-        <Button
-          size={size}
-          variant={variant}
-          className={cn('min-w-0', split && 'rounded-r-none pr-2.5')}
-          disabled={busy}
-          onClick={() => onFix(comment, agent.id)}
-          data-sw-hosted-fix={comment.id}
-          data-sw-hosted-fix-agent={agent.name}
-        >
-          <Sparkles size={13} className="shrink-0" aria-hidden="true" />{' '}
-          <span className="truncate">{again ? 'Fix again with ' + agent.name : fixLabel({ again: false, name: agent.name })}</span>
-        </Button>
+        <Tooltip content={`Starts a fix on ${agent.name}'s machine on a separate branch and opens the chat.`}>
+          <Button
+            size={size}
+            variant={variant}
+            className={cn('min-w-0', split && 'rounded-r-none pr-2.5')}
+            disabled={busy}
+            onClick={() => onFix(comment, agent.id)}
+            data-sw-hosted-fix={comment.id}
+            data-sw-hosted-fix-agent={agent.name}
+          >
+            <Sparkles size={13} className="shrink-0" aria-hidden="true" />{' '}
+            <span className="truncate">{again ? 'Fix again with ' + agent.name : fixLabel({ again: false, name: agent.name })}</span>
+          </Button>
+        </Tooltip>
         {split ? (
           <AgentPicker
             options={options}

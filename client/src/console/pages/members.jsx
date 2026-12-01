@@ -17,6 +17,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Tooltip,
 } from '../../components/ui'
 import { Avatar, Card, CheckToggle, ConfirmDialog, PageHeader, RoleBadge, Time } from '../components'
 import { api, wsUrl } from '../lib/api'
@@ -124,15 +125,17 @@ export function MembersSection() {
               </Button>
             )}
             {isAdmin && !ownerOnlyInvites ? (
-              <Button
-                size="touch"
-                variant="default"
-                onClick={() => (team && !team.on ? setTeamAsk(true) : setInviting(true))}
-                className="lg:h-9"
-                data-sw-invite-people
-              >
-                <UserPlus size={16} aria-hidden="true" /> Invite people
-              </Button>
+              <Tooltip content={team && !team.on ? 'Turns on team mode so you can invite people on your tailnet.' : null}>
+                <Button
+                  size="touch"
+                  variant="default"
+                  onClick={() => (team && !team.on ? setTeamAsk(true) : setInviting(true))}
+                  className="lg:h-9"
+                  data-sw-invite-people
+                >
+                  <UserPlus size={16} aria-hidden="true" /> Invite people
+                </Button>
+              </Tooltip>
             ) : null}
           </>
         }
@@ -230,17 +233,19 @@ export function MembersSection() {
                   <div className="col-start-2 row-span-3 row-start-1 self-start md:col-start-auto md:row-span-1 md:row-start-auto md:self-center">
                     {removable || self ? (
                       <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="lg:h-8 lg:w-8"
-                            aria-label={`Actions for ${member.displayName}`}
-                            data-sw-member-menu={member.handle}
-                          >
-                            <MoreHorizontal size={16} aria-hidden="true" />
-                          </Button>
-                        </DropdownMenuTrigger>
+                        <Tooltip content="Member actions">
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="lg:h-8 lg:w-8"
+                              aria-label={`Actions for ${member.displayName}`}
+                              data-sw-member-menu={member.handle}
+                            >
+                              <MoreHorizontal size={16} aria-hidden="true" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                        </Tooltip>
                         <DropdownMenuContent>
                           {self ? (
                             <DropdownMenuItem tone="danger" disabled={lastOwner} onSelect={() => setRemoving(member)} data-sw-leave>
@@ -274,7 +279,7 @@ export function MembersSection() {
               {ROLES.map((item) => (
                 <div key={item} className="flex gap-2">
                   <dt className="w-16 shrink-0">
-                    <RoleBadge role={item} />
+                    <RoleBadge role={item} showTooltip={false} />
                   </dt>
                   <dd className="text-muted">{ROLE_SUMMARY[item]}</dd>
                 </div>

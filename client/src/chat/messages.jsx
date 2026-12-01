@@ -430,37 +430,61 @@ export const AssistantMessage = memo(function AssistantMessage({
         ) : null}
         {signIn ? null : !pending && tryOther && onTryOther && !earlier ? (
           <div className="flex flex-wrap gap-2">
-            <Button
-              size={touch ? 'touch' : 'sm'}
-              variant="default"
-              onClick={() => onTryOther(current, request)}
-              disabled={retryDisabled}
-              data-sw-chat-try-other={tryOther.id}
+            <Tooltip
+              content={
+                retryDisabled
+                  ? 'Clear your current draft in the input box first.'
+                  : 'Switches this chat to that agent and resends your last request.'
+              }
             >
-              Try with {tryOther.label}
-            </Button>
-            {onRetry ? (
               <Button
                 size={touch ? 'touch' : 'sm'}
-                variant="secondary"
-                onClick={() => onRetry(request)}
+                variant="default"
+                onClick={() => onTryOther(current, request)}
                 disabled={retryDisabled}
-                data-sw-chat-review-retry
+                data-sw-chat-try-other={tryOther.id}
               >
-                Edit and retry
+                Try with {tryOther.label}
               </Button>
+            </Tooltip>
+            {onRetry ? (
+              <Tooltip
+                content={
+                  retryDisabled
+                    ? 'Clear your current draft in the input box to edit and retry this message.'
+                    : 'Puts your last message back in the input box so you can review or edit before resending.'
+                }
+              >
+                <Button
+                  size={touch ? 'touch' : 'sm'}
+                  variant="secondary"
+                  onClick={() => onRetry(request)}
+                  disabled={retryDisabled}
+                  data-sw-chat-review-retry
+                >
+                  Edit and retry
+                </Button>
+              </Tooltip>
             ) : null}
           </div>
         ) : !pending && onRetry ? (
-          <Button
-            size={touch ? 'touch' : 'sm'}
-            variant="secondary"
-            onClick={() => onRetry(request)}
-            disabled={retryDisabled}
-            data-sw-chat-review-retry
+          <Tooltip
+            content={
+              retryDisabled
+                ? 'Clear your current draft in the input box to edit and retry this message.'
+                : 'Puts your last message back in the input box so you can review or edit before resending.'
+            }
           >
-            Edit and retry
-          </Button>
+            <Button
+              size={touch ? 'touch' : 'sm'}
+              variant="secondary"
+              onClick={() => onRetry(request)}
+              disabled={retryDisabled}
+              data-sw-chat-review-retry
+            >
+              Edit and retry
+            </Button>
+          </Tooltip>
         ) : null}
         {speaker.error?.id === message.id ? (
           <p role="alert" className="text-xs text-bad">

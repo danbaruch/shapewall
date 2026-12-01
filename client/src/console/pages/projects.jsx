@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, FolderKanban, MessageSquare, Plus, Settings2, UserRoundCheck } from 'lucide-react'
-import { Badge, Button, Dialog, EmptyState, Input, Spinner } from '../../components/ui'
+import { Badge, Button, Dialog, EmptyState, Input, Spinner, Tooltip } from '../../components/ui'
 import { Card, Field, FormError, PageHeader, Time } from '../components'
 import { api, wsUrl } from '../lib/api'
 import { Link, navigateSoon } from '../lib/router'
@@ -175,10 +175,12 @@ function ProjectCard({ project, isAdmin, workspaceId }) {
               {open ? `${open} open ${open === 1 ? 'comment' : 'comments'}` : 'No open comments'}
             </Badge>
             {needsPerson ? (
-              <Badge tone="warn" className="gap-1 tabular-nums">
-                <UserRoundCheck size={12} aria-hidden="true" />
-                {needsPerson} {needsPerson === 1 ? 'needs' : 'need'} a person
-              </Badge>
+              <Tooltip content="Agent runs paused and waiting for someone to review, approve or reply.">
+                <Badge tone="warn" className="relative z-10 gap-1 tabular-nums">
+                  <UserRoundCheck size={12} aria-hidden="true" />
+                  {needsPerson} {needsPerson === 1 ? 'needs' : 'need'} a person
+                </Badge>
+              </Tooltip>
             ) : null}
           </div>
         ) : null}

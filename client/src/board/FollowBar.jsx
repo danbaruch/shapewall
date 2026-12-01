@@ -1,5 +1,5 @@
 import { Crosshair, Layers, X } from 'lucide-react'
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui'
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Tooltip } from '../components/ui'
 import { cn } from '../lib/utils'
 import { ANY_AGENT } from './followAgent'
 import { viewportLabel } from './viewports'
@@ -20,17 +20,21 @@ export function FollowBar({ following, candidates, touch, titleOf, belowPresence
     return (
       <div className={cn('absolute left-2 z-30 flex max-w-[calc(100%-1rem)] flex-wrap gap-1', top)} data-sw-follow-bar="off">
         {candidates.slice(0, 3).map((agent) => (
-          <Button
+          <Tooltip
             key={agent.id}
-            size={size}
-            variant="secondary"
-            className="shadow-pop"
-            onClick={() => following.follow(agent.id)}
-            data-sw-follow-agent={agent.id}
+            content="Automatically pans the canvas to follow where the agent is working and shows before-and-after changes."
           >
-            <Crosshair size={13} aria-hidden="true" />
-            {agent.id === ANY_AGENT ? 'Follow agent' : `Follow ${agent.name}`}
-          </Button>
+            <Button
+              size={size}
+              variant="secondary"
+              className="shadow-pop"
+              onClick={() => following.follow(agent.id)}
+              data-sw-follow-agent={agent.id}
+            >
+              <Crosshair size={13} aria-hidden="true" />
+              {agent.id === ANY_AGENT ? 'Follow agent' : `Follow ${agent.name}`}
+            </Button>
+          </Tooltip>
         ))}
       </div>
     )

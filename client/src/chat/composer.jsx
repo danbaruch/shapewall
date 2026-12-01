@@ -389,17 +389,31 @@ export function Composer({
                   <Bot size={16} aria-hidden="true" />
                 </IconButton>
               ) : null}
-              <Button
-                type="submit"
-                size="icon"
-                variant="default"
-                className={cn(iconSize, 'rounded-full')}
-                aria-label={askable ? 'Send to the thread' : 'Send message'}
-                disabled={selectingProfile || dictation.listening || !hasContent}
-                data-sw-chat-send="true"
+              <Tooltip
+                content={
+                  dictation.listening
+                    ? 'Stop dictation before sending.'
+                    : askable
+                      ? touch
+                        ? 'Send to the thread'
+                        : 'Send to the thread without waking the agent (Enter)'
+                      : touch
+                        ? 'Send message'
+                        : 'Send message (Enter)'
+                }
               >
-                <ArrowUp size={18} aria-hidden="true" />
-              </Button>
+                <Button
+                  type="submit"
+                  size="icon"
+                  variant="default"
+                  className={cn(iconSize, 'rounded-full')}
+                  aria-label={askable ? 'Send to the thread' : 'Send message'}
+                  disabled={selectingProfile || dictation.listening || !hasContent}
+                  data-sw-chat-send="true"
+                >
+                  <ArrowUp size={18} aria-hidden="true" />
+                </Button>
+              </Tooltip>
             </>
           )}
         </div>

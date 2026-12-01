@@ -57,6 +57,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   Spinner,
+  Tooltip,
 } from '../../components/ui'
 import { cn } from '../../lib/utils'
 import { USAGE_BUCKETS, USAGE_DIMENSIONS, USAGE_METRICS } from '../../../../src/shared/usage-shape.js'
@@ -178,18 +179,19 @@ const resizeHandle = (axis, ref) => (
 export function EditLayoutButton({ editing, onEditing, disabled = false, why = null }) {
   if (editing) return null
   return (
-    <Button
-      size="touch"
-      variant="secondary"
-      className="lg:h-9"
-      onClick={() => onEditing(true)}
-      disabled={disabled}
-      title={disabled ? why : undefined}
-      data-sw-layout-edit="off"
-    >
-      <LayoutDashboard size={15} aria-hidden="true" />
-      Edit layout
-    </Button>
+    <Tooltip content={disabled ? why : 'Rearrange, resize or hide dashboard widgets.'}>
+      <Button
+        size="touch"
+        variant="secondary"
+        className="lg:h-9"
+        onClick={() => onEditing(true)}
+        disabled={disabled}
+        data-sw-layout-edit="off"
+      >
+        <LayoutDashboard size={15} aria-hidden="true" />
+        Edit layout
+      </Button>
+    </Tooltip>
   )
 }
 
@@ -807,18 +809,20 @@ export function Dashboard({ filter, isAdmin, board, editing, onEditing }) {
           <p className="min-w-0 flex-[1_1_16rem]">
             This is the layout of the view <strong className="font-semibold">{board.preview.name}</strong>. Your own layout is unchanged.
           </p>
-          <Button
-            size="sm"
-            variant="default"
-            onClick={() => {
-              board.adopt()
-              set({ view: null })
-              setNotice({ text: 'This is your layout now', undo: true })
-            }}
-            data-sw-layout-adopt
-          >
-            Use this layout
-          </Button>
+          <Tooltip content="Replace your saved dashboard layout with this view's layout.">
+            <Button
+              size="sm"
+              variant="default"
+              onClick={() => {
+                board.adopt()
+                set({ view: null })
+                setNotice({ text: 'This is your layout now', undo: true })
+              }}
+              data-sw-layout-adopt
+            >
+              Use this layout
+            </Button>
+          </Tooltip>
           <Button size="sm" variant="secondary" onClick={() => set({ view: null })} data-sw-layout-dismiss>
             Back to my layout
           </Button>
@@ -874,9 +878,11 @@ export function Dashboard({ filter, isAdmin, board, editing, onEditing }) {
           </div>
           <span className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-2">
             <span className="flex flex-wrap items-center gap-1.5">
-              <Button size="sm" variant="secondary" onClick={board.undo} disabled={!board.canUndo} data-sw-layout-undo>
-                <Undo2 size={14} aria-hidden="true" /> Undo
-              </Button>
+              <Tooltip content={board.canUndo ? 'Undo the last layout change.' : 'No layout changes to undo yet.'}>
+                <Button size="sm" variant="secondary" onClick={board.undo} disabled={!board.canUndo} data-sw-layout-undo>
+                  <Undo2 size={14} aria-hidden="true" /> Undo
+                </Button>
+              </Tooltip>
               <AddPanel
                 hidden={hidden}
                 onAdd={add}
@@ -931,16 +937,17 @@ export function Dashboard({ filter, isAdmin, board, editing, onEditing }) {
                   </DropdownMenuContent>
                 </DropdownMenu>
               ) : (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={!board.customised}
-                  title={board.customised ? undefined : 'This is already the default layout'}
-                  onClick={() => setConfirmReset(true)}
-                  data-sw-layout-reset
-                >
-                  <RotateCcw size={14} aria-hidden="true" /> Reset
-                </Button>
+                <Tooltip content={board.customised ? 'Restore the default dashboard layout.' : 'This is already the default layout.'}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={!board.customised}
+                    onClick={() => setConfirmReset(true)}
+                    data-sw-layout-reset
+                  >
+                    <RotateCcw size={14} aria-hidden="true" /> Reset
+                  </Button>
+                </Tooltip>
               )}
               <Button size="sm" variant="default" className="min-w-16" onClick={() => onEditing(false)} data-sw-layout-done>
                 Done
@@ -1031,9 +1038,11 @@ export function Dashboard({ filter, isAdmin, board, editing, onEditing }) {
                     // The tools of a widget being edited, in its top right corner: hold it, its options, a copy, hide it.
                     <div className="sw-widget-tools" data-sw-widget-bar>
                       {canDrag ? (
-                        <span className="sw-widget-grip" data-sw-widget-handle title="Drag to move" aria-hidden="true">
-                          <GripVertical size={14} />
-                        </span>
+                        <Tooltip content="Drag to move">
+                          <span className="sw-widget-grip" data-sw-widget-handle aria-hidden="true">
+                            <GripVertical size={14} />
+                          </span>
+                        </Tooltip>
                       ) : (
                         <>
                           <IconButton

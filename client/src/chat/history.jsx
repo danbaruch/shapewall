@@ -31,6 +31,7 @@ import {
   IconButton,
   Input,
   Spinner,
+  Tooltip,
 } from '../components/ui'
 import { api } from '../lib/api'
 import { cn, formatRelative, shownTime } from '../lib/utils'
@@ -185,20 +186,22 @@ function ThreadRow({ thread, current, comment, touch, busy, onSelect, onRename, 
         ) : null}
       </button>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size={touch ? 'icon' : 'icon-sm'}
-            className={cn(
-              'mr-1 shrink-0',
-              !touch && !current && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
-            )}
-            aria-label={`Actions for ${title}`}
-            data-sw-chat-history-menu={thread.id}
-          >
-            <MoreHorizontal size={15} aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
+        <Tooltip content="Chat actions">
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size={touch ? 'icon' : 'icon-sm'}
+              className={cn(
+                'mr-1 shrink-0',
+                !touch && !current && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
+              )}
+              aria-label={`Actions for ${title}`}
+              data-sw-chat-history-menu={thread.id}
+            >
+              <MoreHorizontal size={15} aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+        </Tooltip>
         <DropdownMenuContent align="end">
           <DropdownMenuItem
             onSelect={() => {

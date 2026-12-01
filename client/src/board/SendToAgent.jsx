@@ -19,6 +19,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Tooltip,
 } from '../components/ui'
 import { cn } from '../lib/utils'
 import { AgentMark } from '../chat/AgentPicker'
@@ -115,9 +116,17 @@ export default function SendToAgent({ comment, list = null, role = null, busy = 
     return (
       <div className="space-y-1.5 py-2" data-sw-send-agent-block={comment.id}>
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button size={size} disabled={busy || !admin} onClick={() => onSend(comment)} data-sw-send-agent={comment.id}>
-            {admin ? 'Approve agent run' : 'Awaiting run approval'}
-          </Button>
+          <Tooltip
+            content={
+              admin
+                ? 'Approves this queued request so an agent can pick it up.'
+                : 'Only a workspace admin can approve agent runs on this board.'
+            }
+          >
+            <Button size={size} disabled={busy || !admin} onClick={() => onSend(comment)} data-sw-send-agent={comment.id}>
+              {admin ? 'Approve agent run' : 'Awaiting run approval'}
+            </Button>
+          </Tooltip>
           {admin && hasAgents ? (
             <AgentMenu
               comment={comment}
@@ -161,15 +170,17 @@ export default function SendToAgent({ comment, list = null, role = null, busy = 
         {sent.kind !== 'working' && (sent.canRelease || hasAgents) ? (
           <div className="flex flex-wrap items-center gap-1.5">
             {sent.canRelease && onRelease ? (
-              <Button
-                size={size}
-                variant={sent.kind === 'waiting' ? 'default' : 'secondary'}
-                disabled={busy}
-                onClick={() => onRelease(comment)}
-                data-sw-release-agent={comment.id}
-              >
-                Let any agent take it
-              </Button>
+              <Tooltip content="Clears the assignment to the offline agent so the first available agent can pick it up.">
+                <Button
+                  size={size}
+                  variant={sent.kind === 'waiting' ? 'default' : 'secondary'}
+                  disabled={busy}
+                  onClick={() => onRelease(comment)}
+                  data-sw-release-agent={comment.id}
+                >
+                  Let any agent take it
+                </Button>
+              </Tooltip>
             ) : null}
             {hasAgents ? (
               <AgentMenu
@@ -196,9 +207,11 @@ export default function SendToAgent({ comment, list = null, role = null, busy = 
   if (!known || !hasAgents) {
     return (
       <div className="py-2" data-sw-send-agent-block={comment.id}>
-        <Button size={size} disabled={busy} onClick={() => onSend(comment)} data-sw-send-agent={comment.id}>
-          <Send size={13} aria-hidden="true" /> Send to agent
-        </Button>
+        <Tooltip content="Queues this comment for an agent to pick up and work on.">
+          <Button size={size} disabled={busy} onClick={() => onSend(comment)} data-sw-send-agent={comment.id}>
+            <Send size={13} aria-hidden="true" /> Send to agent
+          </Button>
+        </Tooltip>
         {known ? (
           // Nothing acts on it until an agent connects: say so, instead of
           // leaving the comment looking stuck later.
@@ -212,16 +225,18 @@ export default function SendToAgent({ comment, list = null, role = null, busy = 
   return (
     <div className="py-2" data-sw-send-agent-block={comment.id}>
       <span className="inline-flex min-w-0 max-w-full" data-sw-send-agent-split={comment.id}>
-        <Button
-          size={size}
-          className="min-w-0 rounded-r-none pr-2.5"
-          disabled={busy}
-          onClick={() => onSend(comment, main.agentId)}
-          data-sw-send-agent={comment.id}
-          data-sw-send-agent-target={main.agentId || 'any'}
-        >
-          <Send size={13} className="shrink-0" aria-hidden="true" /> <span className="truncate">{main.label}</span>
-        </Button>
+        <Tooltip content="Queues this comment for the agent to pick up and work on.">
+          <Button
+            size={size}
+            className="min-w-0 rounded-r-none pr-2.5"
+            disabled={busy}
+            onClick={() => onSend(comment, main.agentId)}
+            data-sw-send-agent={comment.id}
+            data-sw-send-agent-target={main.agentId || 'any'}
+          >
+            <Send size={13} className="shrink-0" aria-hidden="true" /> <span className="truncate">{main.label}</span>
+          </Button>
+        </Tooltip>
         <AgentMenu comment={comment} list={list} onChoose={(id) => onSend(comment, id)} touch={touch} heading="Send this comment to">
           <Button
             size={size}

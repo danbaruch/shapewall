@@ -25,7 +25,7 @@ import {
   Undo2,
 } from 'lucide-react'
 import { useHostedPush } from './hostedPermissions.js'
-import { Badge, Button, Dialog } from '../components/ui'
+import { Badge, Button, Dialog, Tooltip } from '../components/ui'
 import { cn } from '../lib/utils'
 import { DiffView } from './DiffCards'
 import { RefChip, useRefs } from './RefChip'
@@ -167,44 +167,50 @@ function BranchActions({ message, summary, owner, touch, onBranch }) {
       {ready ? (
         <div className={cn('gap-1.5 pt-0.5', touch ? 'grid grid-cols-2' : 'flex flex-wrap')}>
           {owner && onBranch ? (
-            <Button
-              size={size}
-              variant="default"
-              disabled={Boolean(busy)}
-              onClick={() => run('apply')}
-              data-sw-chat-branch-apply={branch.id}
-            >
-              <GitMerge size={13} aria-hidden="true" /> {busy === 'apply' ? 'Applying…' : 'Apply to my checkout'}
-            </Button>
+            <Tooltip content="Merges this agent branch into your current working folder and stops safely if there is a conflict.">
+              <Button
+                size={size}
+                variant="default"
+                disabled={Boolean(busy)}
+                onClick={() => run('apply')}
+                data-sw-chat-branch-apply={branch.id}
+              >
+                <GitMerge size={13} aria-hidden="true" /> {busy === 'apply' ? 'Applying…' : 'Apply to my checkout'}
+              </Button>
+            </Tooltip>
           ) : null}
           {owner && onBranch ? (
-            <Button
-              size={size}
-              variant="secondary"
-              disabled={Boolean(busy)}
-              onClick={() => run('open')}
-              data-sw-chat-branch-open={branch.id}
-            >
-              <FolderOpen size={13} aria-hidden="true" /> Open folder
-            </Button>
+            <Tooltip content="Opens the agent's isolated branch worktree folder on your computer.">
+              <Button
+                size={size}
+                variant="secondary"
+                disabled={Boolean(busy)}
+                onClick={() => run('open')}
+                data-sw-chat-branch-open={branch.id}
+              >
+                <FolderOpen size={13} aria-hidden="true" /> Open folder
+              </Button>
+            </Tooltip>
           ) : null}
           <Button size={size} variant="secondary" onClick={copy} data-sw-chat-branch-copy={branch.name}>
             <Copy size={13} aria-hidden="true" /> Copy branch name
           </Button>
           {owner && onBranch ? (
-            <Button
-              size={size}
-              variant="ghost"
-              className="text-muted"
-              disabled={Boolean(busy)}
-              onClick={() => {
-                setError(null)
-                setConfirming(true)
-              }}
-              data-sw-chat-branch-discard={branch.id}
-            >
-              <Trash2 size={13} aria-hidden="true" /> Discard
-            </Button>
+            <Tooltip content="Deletes this agent branch and its worktree without touching your working folder.">
+              <Button
+                size={size}
+                variant="ghost"
+                className="text-muted"
+                disabled={Boolean(busy)}
+                onClick={() => {
+                  setError(null)
+                  setConfirming(true)
+                }}
+                data-sw-chat-branch-discard={branch.id}
+              >
+                <Trash2 size={13} aria-hidden="true" /> Discard
+              </Button>
+            </Tooltip>
           ) : null}
         </div>
       ) : null}
@@ -314,23 +320,25 @@ function RemoteBranch({ summary, touch }) {
         </span>
       </p>
       {branch.held && push ? (
-        <Button
-          size={touch ? 'touch' : 'sm'}
-          variant="secondary"
-          className={cn('shrink-0', !touch && 'self-start')}
-          disabled={asking}
-          onClick={async () => {
-            setAsking(true)
-            try {
-              await push(branch.commit)
-            } finally {
-              setAsking(false)
-            }
-          }}
-          data-sw-chat-branch-push={branch.name}
-        >
-          <CloudUpload size={13} aria-hidden="true" /> Push this fix
-        </Button>
+        <Tooltip content="Pushes the reviewed branch from the agent's computer to your git remote.">
+          <Button
+            size={touch ? 'touch' : 'sm'}
+            variant="secondary"
+            className={cn('shrink-0', !touch && 'self-start')}
+            disabled={asking}
+            onClick={async () => {
+              setAsking(true)
+              try {
+                await push(branch.commit)
+              } finally {
+                setAsking(false)
+              }
+            }}
+            data-sw-chat-branch-push={branch.name}
+          >
+            <CloudUpload size={13} aria-hidden="true" /> Push this fix
+          </Button>
+        </Tooltip>
       ) : null}
       {summary.pr?.url && summary.pr.link === false ? (
         <p className="flex items-start gap-1.5" data-sw-chat-summary-pr-text="true">
@@ -552,32 +560,36 @@ export default function RunSummary({ message, owner = false, touch = false, onUn
           {(onRecapture && files.length && !undone && !waiting) || canUndo ? (
             <div className={cn('gap-1.5', touch ? 'grid grid-cols-2' : 'flex flex-wrap')}>
               {onRecapture && files.length && !undone && !waiting ? (
-                <Button
-                  size={touch ? 'touch' : 'sm'}
-                  variant="secondary"
-                  className={cn(touch && !canUndo && 'col-span-2')}
-                  onClick={() => {
-                    onRecapture(summary.recapture?.length ? summary.recapture : null)
-                    setRecaptured(true)
-                  }}
-                  data-sw-chat-summary-recapture={summary.recapture?.join(',') || 'board'}
-                >
-                  <RefreshCw size={13} aria-hidden="true" /> {recaptured ? 'Recapture again' : 'Recapture to verify'}
-                </Button>
+                <Tooltip content="Takes fresh screenshots of the affected pages so you can visually verify the fix.">
+                  <Button
+                    size={touch ? 'touch' : 'sm'}
+                    variant="secondary"
+                    className={cn(touch && !canUndo && 'col-span-2')}
+                    onClick={() => {
+                      onRecapture(summary.recapture?.length ? summary.recapture : null)
+                      setRecaptured(true)
+                    }}
+                    data-sw-chat-summary-recapture={summary.recapture?.join(',') || 'board'}
+                  >
+                    <RefreshCw size={13} aria-hidden="true" /> {recaptured ? 'Recapture again' : 'Recapture to verify'}
+                  </Button>
+                </Tooltip>
               ) : null}
               {canUndo ? (
-                <Button
-                  size={touch ? 'touch' : 'sm'}
-                  variant="ghost"
-                  className={cn('text-muted', touch && !(onRecapture && files.length) && 'col-span-2')}
-                  onClick={() => {
-                    setError(null)
-                    setConfirming(true)
-                  }}
-                  data-sw-chat-undo={message.id}
-                >
-                  <Undo2 size={13} aria-hidden="true" /> Undo
-                </Button>
+                <Tooltip content="Reverts the files or branch from this answer; asks for confirmation first.">
+                  <Button
+                    size={touch ? 'touch' : 'sm'}
+                    variant="ghost"
+                    className={cn('text-muted', touch && !(onRecapture && files.length) && 'col-span-2')}
+                    onClick={() => {
+                      setError(null)
+                      setConfirming(true)
+                    }}
+                    data-sw-chat-undo={message.id}
+                  >
+                    <Undo2 size={13} aria-hidden="true" /> Undo
+                  </Button>
+                </Tooltip>
               ) : null}
             </div>
           ) : null}

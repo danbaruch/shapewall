@@ -69,7 +69,12 @@ export function TurnDrawer({ id, onClose }) {
             <Fact label="Duration">
               {row.durationMs === null ? <span className="text-muted">Still running</span> : formatDuration(row.durationMs)}
             </Fact>
-            <Fact label="Agent's own time">{reported(row.agentMs, formatDuration, 'The agent’s own time')}</Fact>
+            <Fact
+              label="Agent's own time"
+              info="Processing time reported by the agent itself, excluding network latency and time spent waiting on human approvals."
+            >
+              {reported(row.agentMs, formatDuration, 'The agent’s own time')}
+            </Fact>
           </Facts>
           <Facts title="Who and where">
             <Fact label="Asked by">
@@ -124,11 +129,15 @@ export function TurnDrawer({ id, onClose }) {
           </Facts>
           <Facts title="As the agent reported">
             <Fact label="Model">{row.model || <Unreported what="Model" />}</Fact>
-            <Fact label="Effort">{row.effort || <Unreported what="Effort" />}</Fact>
+            <Fact label="Effort" info="Reasoning effort level reported by the agent (e.g. low, medium, high).">
+              {row.effort || <Unreported what="Effort" />}
+            </Fact>
             <Fact label="Input tokens">{reported(row.inputTokens, formatExact, 'Input tokens')}</Fact>
             <Fact label="Output tokens">{reported(row.outputTokens, formatExact, 'Output tokens')}</Fact>
-            <Fact label="Cached tokens">{reported(row.cachedTokens, formatExact, 'Cached tokens')}</Fact>
-            <Fact label="Context used">
+            <Fact label="Cached tokens" info="Prompt tokens served from provider prompt cache instead of being recomputed.">
+              {reported(row.cachedTokens, formatExact, 'Cached tokens')}
+            </Fact>
+            <Fact label="Context used" info="How much of the model's context window this turn filled.">
               {row.contextUsed === null ? (
                 <Unreported what="Context" />
               ) : (
@@ -137,7 +146,10 @@ export function TurnDrawer({ id, onClose }) {
             </Fact>
             <Fact label="Cost">{row.costMicros === null ? <Unreported what="Cost" /> : formatCost(row.costMicros)}</Fact>
           </Facts>
-          <Facts title={`Steps${row.steps ? ` (${row.steps})` : ''}`}>
+          <Facts
+            title={`Steps${row.steps ? ` (${row.steps})` : ''}`}
+            info="Tool calls the agent made during this turn (file reads, edits, searches, commands)."
+          >
             {tools.length ? (
               <div className="col-span-2 space-y-1" data-sw-turn-tools>
                 {tools.map(([name, count]) => (

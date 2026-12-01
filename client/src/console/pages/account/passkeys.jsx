@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Cloud, KeyRound, Pencil, Plus, Smartphone, Trash2 } from 'lucide-react'
-import { Badge, Button, Dialog, Input, Spinner } from '../../../components/ui'
+import { Badge, Button, Dialog, Input, Spinner, Tooltip } from '../../../components/ui'
 import { Card, CardHeader, ConfirmDialog, Field, FormError, Notice, Time, demoNote } from '../../components'
 import { DEMO } from '../../../lib/demo'
 import { api } from '../../lib/api'
@@ -50,9 +50,11 @@ export function Passkeys() {
         title="Passkeys"
         description={demoNote('Add one for each device or password manager you sign in from.')}
         actions={
-          <Button size="touch" variant="default" onClick={() => setAdding(true)} disabled={DEMO} className="lg:h-9" data-sw-add-passkey>
-            <Plus size={16} aria-hidden="true" /> Add a passkey
-          </Button>
+          <Tooltip content={DEMO ? 'Disabled in the demo.' : 'Register a passkey on this device or in your password manager.'}>
+            <Button size="touch" variant="default" onClick={() => setAdding(true)} disabled={DEMO} className="lg:h-9" data-sw-add-passkey>
+              <Plus size={16} aria-hidden="true" /> Add a passkey
+            </Button>
+          </Tooltip>
         }
       />
       <ul className="divide-y divide-line">
@@ -64,18 +66,30 @@ export function Passkeys() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="truncate text-sm font-medium text-fg">{key.nickname || 'Passkey'}</p>
-                <Badge tone={key.synced ? 'accent' : 'neutral'} className="px-2 py-0.5 text-[11px]" data-sw-passkey-storage={key.storage}>
-                  {passkeyStorage(key)}
-                </Badge>
-                {key.onHoldUntil ? (
-                  <Badge tone="warn" className="px-2 py-0.5 text-[11px]">
-                    On hold until {formatDateTime(key.onHoldUntil)}
+                <Tooltip
+                  content={
+                    key.synced
+                      ? 'Synced across your devices via your password manager or cloud account.'
+                      : 'Stored only on this physical device.'
+                  }
+                >
+                  <Badge tone={key.synced ? 'accent' : 'neutral'} className="px-2 py-0.5 text-[11px]" data-sw-passkey-storage={key.storage}>
+                    {passkeyStorage(key)}
                   </Badge>
+                </Tooltip>
+                {key.onHoldUntil ? (
+                  <Tooltip content="Can sign in right away, but waits 24 hours before confirming sensitive changes.">
+                    <Badge tone="warn" className="px-2 py-0.5 text-[11px]">
+                      On hold until {formatDateTime(key.onHoldUntil)}
+                    </Badge>
+                  </Tooltip>
                 ) : null}
                 {oldKey(key) ? (
-                  <Badge tone="warn" className="px-2 py-0.5 text-[11px]" data-sw-passkey-old>
-                    For {key.rpId}
-                  </Badge>
+                  <Tooltip content="Belongs to the previous server address and stops working after the move ends.">
+                    <Badge tone="warn" className="px-2 py-0.5 text-[11px]" data-sw-passkey-old>
+                      For {key.rpId}
+                    </Badge>
+                  </Tooltip>
                 ) : null}
               </div>
               <p className="mt-0.5 text-xs text-muted">
@@ -93,16 +107,24 @@ export function Passkeys() {
               >
                 <Pencil size={15} aria-hidden="true" /> <span className="hidden sm:inline">Rename</span>
               </Button>
-              <Button
-                size="touch"
-                variant="danger"
-                onClick={() => setRemoving(key)}
-                disabled={cannotRemove(key)}
-                className="lg:h-8"
-                aria-label={`Remove ${key.nickname || 'passkey'}`}
+              <Tooltip
+                content={
+                  cannotRemove(key)
+                    ? 'Cannot remove your only working passkey with no recovery codes left.'
+                    : 'Remove this passkey and sign out other devices.'
+                }
               >
-                <Trash2 size={15} aria-hidden="true" /> <span className="hidden sm:inline">Remove</span>
-              </Button>
+                <Button
+                  size="touch"
+                  variant="danger"
+                  onClick={() => setRemoving(key)}
+                  disabled={cannotRemove(key)}
+                  className="lg:h-8"
+                  aria-label={`Remove ${key.nickname || 'passkey'}`}
+                >
+                  <Trash2 size={15} aria-hidden="true" /> <span className="hidden sm:inline">Remove</span>
+                </Button>
+              </Tooltip>
             </div>
           </li>
         ))}

@@ -30,7 +30,7 @@ import {
   Table2,
   UserRound,
 } from 'lucide-react'
-import { Button, EmptyState, IconButton, Skeleton, ToggleGroup } from '../../components/ui'
+import { Button, EmptyState, IconButton, Skeleton, ToggleGroup, Tooltip as UiTooltip } from '../../components/ui'
 import { cn } from '../../lib/utils'
 import { METRIC_LABEL, METRIC_REPORTED, OUTCOME_GROUP_IDS, OUTCOME_GROUP_LABEL } from '../../../../src/shared/usage-shape.js'
 import { Card, LoadError } from '../components'
@@ -156,7 +156,13 @@ export function ChartCard({
             <IconButton label="Copy as CSV" onClick={copyCsv} disabled={!table?.rows.length} data-sw-chart-csv>
               <ClipboardCopy size={15} aria-hidden="true" />
             </IconButton>
-            <IconButton label="Copy as an image" onClick={copyImage} disabled={view !== 'chart' || empty || loading} data-sw-chart-image>
+            <IconButton
+              label="Copy as an image"
+              tooltip={view !== 'chart' ? 'Switch to Chart view to copy as an image' : 'Copy as an image'}
+              onClick={copyImage}
+              disabled={view !== 'chart' || empty || loading}
+              data-sw-chart-image
+            >
               <Image size={15} aria-hidden="true" />
             </IconButton>
           </div>
@@ -433,16 +439,17 @@ export function Legend({ items, onPick, pressed = [], className, fill = false })
         return (
           <li key={item.key ?? item.label}>
             {onPick && item.key !== OTHER && !item.fixed ? (
-              <button
-                type="button"
-                onClick={() => onPick(item.key)}
-                aria-pressed={pressed.includes(item.key)}
-                title={`Show only ${item.label}`}
-                className="inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-xs text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent"
-                data-sw-legend-item={item.key}
-              >
-                {content}
-              </button>
+              <UiTooltip content={pressed.includes(item.key) ? `Clear ${item.label} filter` : `Show only ${item.label}`}>
+                <button
+                  type="button"
+                  onClick={() => onPick(item.key)}
+                  aria-pressed={pressed.includes(item.key)}
+                  className="inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-xs text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent"
+                  data-sw-legend-item={item.key}
+                >
+                  {content}
+                </button>
+              </UiTooltip>
             ) : (
               <span className="inline-flex min-h-7 items-center gap-1.5 px-1.5 text-xs text-fg">{content}</span>
             )}

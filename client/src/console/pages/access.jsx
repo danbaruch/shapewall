@@ -18,6 +18,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  Tooltip,
 } from '../../components/ui'
 import { cn } from '../../lib/utils'
 import { Avatar, Card, CardHeader, Field, LoadError, Loading, Notice, PageHeader, RoleBadge, Time } from '../components'
@@ -30,22 +31,32 @@ import { ScopeBadges } from './tokens'
 import { useWorkspace } from './workspace'
 
 const ACCESS_TONE = { own: 'solid', manage: 'accent', comment: 'ok', view: 'neutral' }
+const ACCESS_TIP = {
+  own: 'Full workspace control, including owners, settings and deletion.',
+  manage: 'Manage projects, members, invites, tokens and share links.',
+  comment: 'View boards, comment, reply and run agents.',
+  view: 'Read-only access to boards and comments.',
+}
 
 function AccessBadge({ level }) {
   return (
-    <Badge tone={ACCESS_TONE[level]} className="px-2 py-0.5 text-[11px]" data-sw-access={level}>
-      {ACCESS_LABEL[level]}
-    </Badge>
+    <Tooltip content={ACCESS_TIP[level]}>
+      <Badge tone={ACCESS_TONE[level]} className="px-2 py-0.5 text-[11px]" data-sw-access={level}>
+        {ACCESS_LABEL[level]}
+      </Badge>
+    </Tooltip>
   )
 }
 
 // A short dash as tall as the pills beside it, from the same left edge, so
 // it sits on their line.
 const NoAccess = () => (
-  <span className="inline-flex h-[22px] items-center align-middle text-faint">
-    <span className="h-[1.5px] w-2.5 rounded-full bg-current" aria-hidden="true" />
-    <span className="sr-only">No access</span>
-  </span>
+  <Tooltip content="No access to this project">
+    <span className="inline-flex h-[22px] items-center align-middle text-faint">
+      <span className="h-[1.5px] w-2.5 rounded-full bg-current" aria-hidden="true" />
+      <span className="sr-only">No access</span>
+    </span>
+  </Tooltip>
 )
 
 export function AccessSection() {
@@ -185,10 +196,12 @@ function ByProject({ data }) {
                         <p className="flex items-center gap-1.5 truncate font-medium text-fg">
                           {row.label}
                           {row.lock ? (
-                            <>
-                              <Lock size={12} className="text-muted" aria-hidden="true" />
-                              <span className="sr-only">(passcode)</span>
-                            </>
+                            <Tooltip content="Requires a passcode to open">
+                              <span className="inline-flex items-center">
+                                <Lock size={12} className="text-muted" aria-hidden="true" />
+                                <span className="sr-only">(passcode)</span>
+                              </span>
+                            </Tooltip>
                           ) : null}
                         </p>
                         <p className={cn('truncate text-xs', row.warn ? 'text-warn' : 'text-muted')}>{row.sub}</p>
@@ -388,9 +401,11 @@ function ByPerson({ data }) {
             <div className="flex flex-wrap gap-2">
               <ShareModeBadge mode={share.mode} />
               {share.passcode ? (
-                <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
-                  <Lock size={11} aria-hidden="true" /> Passcode
-                </Badge>
+                <Tooltip content="Guests must enter the passcode to open this link.">
+                  <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
+                    <Lock size={11} aria-hidden="true" /> Passcode
+                  </Badge>
+                </Tooltip>
               ) : null}
             </div>
             <p className="text-muted">
@@ -479,14 +494,14 @@ export function RolesTable() {
         {ROLES.map((role) => (
           <div key={role} className="flex gap-2">
             <dt className="w-16 shrink-0">
-              <RoleBadge role={role} />
+              <RoleBadge role={role} showTooltip={false} />
             </dt>
             <dd className="text-muted">{ROLE_SUMMARY[role]}</dd>
           </div>
         ))}
         <div className="flex gap-2">
           <dt className="w-16 shrink-0">
-            <RoleBadge role="guest" />
+            <RoleBadge role="guest" showTooltip={false} />
           </dt>
           <dd className="text-muted">Someone with a share link: one project, no account, comments marked as a guest.</dd>
         </div>

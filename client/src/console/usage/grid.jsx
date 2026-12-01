@@ -57,6 +57,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   Spinner,
+  Tooltip,
 } from '../../components/ui'
 import { useMediaQuery } from '../../lib/hooks'
 import { cn } from '../../lib/utils'
@@ -402,23 +403,28 @@ export function DataGrid({
                   data-sw-grid-header={column.id}
                 >
                   {column.getCanSort() ? (
-                    <button
-                      type="button"
-                      onClick={() => column.toggleSorting(sorted ? sorted !== 'desc' : true)}
-                      className={cn(
-                        'inline-flex min-w-0 items-center gap-1 rounded px-1 py-1 outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent',
-                        sorted && 'text-fg',
-                      )}
-                      title={`Sort by ${meta.title || meta.header}`}
-                      data-sw-grid-sort={column.id}
-                    >
-                      <span className="truncate">{meta.header}</span>
-                      {sorted === 'desc' ? (
-                        <ArrowDown size={12} aria-hidden="true" />
-                      ) : sorted === 'asc' ? (
-                        <ArrowUp size={12} aria-hidden="true" />
-                      ) : null}
-                    </button>
+                    <Tooltip content={meta.tooltip ? `${meta.tooltip} Click to sort.` : `Sort by ${meta.title || meta.header}`}>
+                      <button
+                        type="button"
+                        onClick={() => column.toggleSorting(sorted ? sorted !== 'desc' : true)}
+                        className={cn(
+                          'inline-flex min-w-0 items-center gap-1 rounded px-1 py-1 outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent',
+                          sorted && 'text-fg',
+                        )}
+                        data-sw-grid-sort={column.id}
+                      >
+                        <span className="truncate">{meta.header}</span>
+                        {sorted === 'desc' ? (
+                          <ArrowDown size={12} aria-hidden="true" />
+                        ) : sorted === 'asc' ? (
+                          <ArrowUp size={12} aria-hidden="true" />
+                        ) : null}
+                      </button>
+                    </Tooltip>
+                  ) : meta.tooltip || meta.title ? (
+                    <Tooltip content={meta.tooltip || meta.title}>
+                      <span className="truncate px-1">{meta.header}</span>
+                    </Tooltip>
                   ) : (
                     <span className="truncate px-1">{meta.header}</span>
                   )}
@@ -606,16 +612,18 @@ function ColumnMenu({ column, meta, index, layout, onLayout, canHide, onWidth, o
   }
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={`${meta.title || meta.header}: column options`}
-          className="inline-flex h-6 w-5 shrink-0 items-center justify-center rounded text-faint opacity-0 outline-none hover:bg-surface hover:text-fg focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-accent data-[state=open]:opacity-100 [[role=columnheader]:hover_&]:opacity-100"
-          data-sw-grid-menu={column.id}
-        >
-          <MoreVertical size={13} aria-hidden="true" />
-        </button>
-      </DropdownMenuTrigger>
+      <Tooltip content="Column options">
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={`${meta.title || meta.header}: column options`}
+            className="inline-flex h-6 w-5 shrink-0 items-center justify-center rounded text-faint opacity-0 outline-none hover:bg-surface hover:text-fg focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-accent data-[state=open]:opacity-100 [[role=columnheader]:hover_&]:opacity-100"
+            data-sw-grid-menu={column.id}
+          >
+            <MoreVertical size={13} aria-hidden="true" />
+          </button>
+        </DropdownMenuTrigger>
+      </Tooltip>
       <DropdownMenuContent align="start" className="w-48">
         {column.getCanSort() ? (
           <>

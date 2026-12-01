@@ -17,6 +17,7 @@ import {
   Spinner,
   Toggle,
   ToggleGroup,
+  Tooltip,
 } from '../../components/ui'
 import {
   Card,
@@ -202,13 +203,31 @@ function ClaimTokens({ onChanged }) {
   )
 }
 
+const SCOPE_TIP = {
+  read: 'Read pages, comments, screenshots, and live HTML in this project.',
+  reply: 'Post replies to comments as an agent.',
+  status: "Update a comment's agent status (in progress, done, or needs a person).",
+  claim: 'Pick up and work on comments sent to an agent.',
+  resolve: 'Resolve and reopen comment threads.',
+  push: 'Upload board captures and screenshots to this project.',
+  import: 'One-time permission to import comments from a local board.',
+}
+
+const TOKEN_STATUS_TIP = {
+  inactive: 'Paused because the person who created this token is no longer an admin or owner here.',
+  revoked: 'Permanently cancelled; anything using this token is rejected.',
+  expired: 'Passed its expiration date and can no longer authenticate.',
+}
+
 export function ScopeBadges({ scopes }) {
   return (
     <span className="flex flex-wrap gap-1">
       {scopes.map((scope) => (
-        <Badge key={scope} tone={scope === 'push' ? 'warn' : 'neutral'} className="px-1.5 py-0.5 text-[11px]">
-          {scope}
-        </Badge>
+        <Tooltip key={scope} content={SCOPE_TIP[scope] || null}>
+          <Badge tone={scope === 'push' ? 'warn' : 'neutral'} className="px-1.5 py-0.5 text-[11px]">
+            {scope}
+          </Badge>
+        </Tooltip>
       ))}
     </span>
   )
@@ -244,9 +263,11 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
                 <p className="truncate text-sm font-medium text-fg">{token.name}</p>
                 <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted">{token.prefix}…</code>
                 {token.status !== 'active' ? (
-                  <Badge tone={STATUS_TONE[token.status]} className="px-2 py-0.5 text-[11px]">
-                    {STATUS_LABEL[token.status] || token.status}
-                  </Badge>
+                  <Tooltip content={TOKEN_STATUS_TIP[token.status] || null}>
+                    <Badge tone={STATUS_TONE[token.status]} className="px-2 py-0.5 text-[11px]">
+                      {STATUS_LABEL[token.status] || token.status}
+                    </Badge>
+                  </Tooltip>
                 ) : null}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -258,13 +279,17 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
               <p>
                 By {token.createdBy ? token.createdBy.displayName || `@${token.createdBy.handle}` : 'unknown'}{' '}
                 {token.createdBy?.left ? (
-                  <Badge tone="warn" className="ml-1 px-1.5 py-0.5 text-[10.5px]" data-sw-token-orphan>
-                    <AlertTriangle size={10} aria-hidden="true" /> Left the workspace
-                  </Badge>
+                  <Tooltip content="Tokens stop working when their creator leaves the workspace; revoke and replace it.">
+                    <Badge tone="warn" className="ml-1 px-1.5 py-0.5 text-[10.5px]" data-sw-token-orphan>
+                      <AlertTriangle size={10} aria-hidden="true" /> Left the workspace
+                    </Badge>
+                  </Tooltip>
                 ) : token.status === 'inactive' ? (
-                  <Badge tone="warn" className="ml-1 px-1.5 py-0.5 text-[10.5px]" data-sw-token-orphan>
-                    <AlertTriangle size={10} aria-hidden="true" /> No longer an admin
-                  </Badge>
+                  <Tooltip content="Tokens only work while their creator holds the admin or owner role.">
+                    <Badge tone="warn" className="ml-1 px-1.5 py-0.5 text-[10.5px]" data-sw-token-orphan>
+                      <AlertTriangle size={10} aria-hidden="true" /> No longer an admin
+                    </Badge>
+                  </Tooltip>
                 ) : null}
               </p>
               <p className="mt-0.5">
@@ -524,16 +549,30 @@ export function CreateToken({ open, onClose, projects, projectId = null, onCreat
             <Button size="touch" variant="ghost" onClick={onClose} disabled={busy} className="lg:h-10">
               Cancel
             </Button>
-            <Button
-              type="submit"
-              size="touch"
-              variant="default"
-              disabled={busy || !name.trim() || !scopes.length || !project}
-              className="lg:h-10"
-              data-sw-token-create
+            <Tooltip
+              content={
+                busy
+                  ? null
+                  : !project
+                    ? 'Pick a project first.'
+                    : !name.trim()
+                      ? 'Enter a name for this token.'
+                      : !scopes.length
+                        ? 'Select at least one scope.'
+                        : null
+              }
             >
-              {busy ? <Spinner /> : null} Create token
-            </Button>
+              <Button
+                type="submit"
+                size="touch"
+                variant="default"
+                disabled={busy || !name.trim() || !scopes.length || !project}
+                className="lg:h-10"
+                data-sw-token-create
+              >
+                {busy ? <Spinner /> : null} Create token
+              </Button>
+            </Tooltip>
           </div>
         </form>
       }

@@ -1,5 +1,5 @@
 import { CircleCheck, CircleX, Info, TriangleAlert } from 'lucide-react'
-import { Badge, Button } from '../../components/ui'
+import { Badge, Button, Tooltip } from '../../components/ui'
 import { cn } from '../../lib/utils'
 import { CATEGORIES, capitalize } from './model'
 import Disclosure from './Disclosure'
@@ -103,19 +103,25 @@ function IssueRow({ issue, title, onView, onDraft, canComment, onSeo }) {
             See in SEO
           </Button>
         ) : null}
-        <Button
-          size="xs"
-          variant="ghost"
-          className="h-11 lg:h-7"
-          disabled={!issue.canvasCapture}
-          onClick={() => onView(issue.pageId, issue.viewports[0])}
+        <Tooltip
+          content={!issue.canvasCapture ? 'This check ran on a diagnostics-only environment that is not captured on the canvas.' : null}
         >
-          View page
-        </Button>
-        {canComment && issue.canvasCapture ? (
-          <Button size="xs" variant="secondary" className="h-11 lg:h-7" onClick={() => onDraft(issue.view, issue.report, finding)}>
-            Create comment
+          <Button
+            size="xs"
+            variant="ghost"
+            className="h-11 lg:h-7"
+            disabled={!issue.canvasCapture}
+            onClick={() => onView(issue.pageId, issue.viewports[0])}
+          >
+            View page
           </Button>
+        </Tooltip>
+        {canComment && issue.canvasCapture ? (
+          <Tooltip content="Opens a prefilled comment draft on this page for you to review before posting.">
+            <Button size="xs" variant="secondary" className="h-11 lg:h-7" onClick={() => onDraft(issue.view, issue.report, finding)}>
+              Create comment
+            </Button>
+          </Tooltip>
         ) : null}
       </div>
     </article>

@@ -3,7 +3,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { AlertTriangle, Check, CircleAlert, Copy, Info, KeyRound, RefreshCw } from 'lucide-react'
-import { Badge, Button, Dialog, Input, Skeleton, Spinner, Tooltip } from '../components/ui'
+import { Badge, Button, Dialog, InfoTip, Input, Skeleton, Spinner, Tooltip } from '../components/ui'
 import { cn } from '../lib/utils'
 import { DEMO } from '../lib/demo'
 import { ROLE_LABEL, formatDateTime, formatRelative } from './lib/format'
@@ -29,7 +29,7 @@ export function Card({ className, children, ...props }) {
   )
 }
 
-export function CardHeader({ title, description, actions, icon: Icon, className }) {
+export function CardHeader({ title, description, info, actions, icon: Icon, className }) {
   return (
     <div className={cn('flex flex-wrap items-start gap-3 border-b border-line px-4 py-3.5 sm:px-5', className)}>
       {Icon ? (
@@ -38,7 +38,10 @@ export function CardHeader({ title, description, actions, icon: Icon, className 
         </span>
       ) : null}
       <div className="min-w-0 flex-[1_1_12rem]">
-        <h2 className="text-title font-semibold text-fg">{title}</h2>
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-title font-semibold text-fg">{title}</h2>
+          {info ? <InfoTip label={`About ${title}`} content={info} /> : null}
+        </div>
         {description ? <p className="mt-0.5 text-ui text-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -122,7 +125,7 @@ export function FormError({ error }) {
 
 // A label, the control, a hint and an error, wired with ids: the control is
 // described by both, and marked invalid while there is an error.
-export function Field({ label, hint, error, children, className }) {
+export function Field({ label, info, hint, error, children, className }) {
   const id = useId()
   const described = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ')
   const control =
@@ -131,9 +134,12 @@ export function Field({ label, hint, error, children, className }) {
       : children
   return (
     <div className={cn('space-y-1.5', className)}>
-      <label htmlFor={id} className="block text-ui font-medium text-fg">
-        {label}
-      </label>
+      <div className="flex items-center gap-1.5">
+        <label htmlFor={id} className="block text-ui font-medium text-fg">
+          {label}
+        </label>
+        {info ? <InfoTip label={`About ${label}`} content={info} /> : null}
+      </div>
       {control}
       {hint ? (
         <p id={`${id}-hint`} className="text-xs text-muted">
@@ -152,12 +158,20 @@ export function Field({ label, hint, error, children, className }) {
 export { Avatar } from '../components/ui/avatar'
 
 const ROLE_TONE = { owner: 'solid', admin: 'accent', member: 'neutral', viewer: 'neutral', guest: 'warn' }
-export function RoleBadge({ role }) {
-  return (
+const ROLE_TIP = {
+  owner: 'Full workspace access, including managing admins, owners, and deleting the workspace.',
+  admin: 'Manages projects, API tokens, invites, share links, and non-admin members.',
+  member: 'Can view boards, add comments, reply, and resolve threads.',
+  viewer: 'Read-only access to all projects, boards, and comments in this workspace.',
+  guest: 'Temporary share-link visitor limited to one project with no account.',
+}
+export function RoleBadge({ role, showTooltip = true }) {
+  const badge = (
     <Badge tone={ROLE_TONE[role] || 'neutral'} className="px-2 py-0.5 text-caption" data-sw-role-badge={role}>
       {ROLE_LABEL[role] || role}
     </Badge>
   )
+  return showTooltip && ROLE_TIP[role] ? <Tooltip content={ROLE_TIP[role]}>{badge}</Tooltip> : badge
 }
 
 // A time as "3 days ago", with the exact time as a tooltip. Not a tab stop:
@@ -446,15 +460,19 @@ export function Switch({ checked, onChange, disabled, label, id }) {
 }
 
 // A two-state "I did this" check, used where a checkbox would go.
-export function CheckToggle({ checked, onChange, children, id }) {
-  return (
+export function CheckToggle({ checked, onChange, children, id, info = null, ...props }) {
+  const toggle = (
     <button
       type="button"
       id={id}
       role="checkbox"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-line px-3 text-left text-sm text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent"
+      className={cn(
+        'flex min-h-11 items-center gap-3 rounded-lg border border-line px-3 text-left text-sm text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent',
+        info ? 'min-w-0 flex-1' : 'w-full',
+      )}
+      {...props}
     >
       <span
         className={cn(
@@ -467,5 +485,12 @@ export function CheckToggle({ checked, onChange, children, id }) {
       </span>
       {children}
     </button>
+  )
+  if (!info) return toggle
+  return (
+    <div className="flex items-center gap-1.5">
+      {toggle}
+      <InfoTip content={info} />
+    </div>
   )
 }

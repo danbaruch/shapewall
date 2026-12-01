@@ -34,6 +34,7 @@ import {
   SelectValue,
   Toggle,
   ToggleGroup,
+  Tooltip,
 } from '../components/ui'
 import { PanelHeader } from '../components/panel-header'
 import { cn, formatRelative } from '../lib/utils'
@@ -362,16 +363,24 @@ export default function CommentsPanel({
       ) : null}
       {journeyFilter ? (
         <div className="border-b border-line px-3 py-2">
-          <Toggle
-            variant="pill"
-            size={touch ? 'touch' : 'xs'}
-            pressed={journeyFilter.on}
-            onPressedChange={journeyFilter.onToggle}
-            data-sw-journey-filter={journeyFilter.on ? 'on' : 'off'}
+          <Tooltip
+            content={
+              journeyFilter.on
+                ? `Showing only comments on pages in ${journeyFilter.name}. Click to show all.`
+                : `Limit the list to comments on pages in ${journeyFilter.name}.`
+            }
           >
-            <Route size={12} className="shrink-0 text-warn" aria-hidden="true" />
-            <span className="truncate">Only {journeyFilter.name}</span>
-          </Toggle>
+            <Toggle
+              variant="pill"
+              size={touch ? 'touch' : 'xs'}
+              pressed={journeyFilter.on}
+              onPressedChange={journeyFilter.onToggle}
+              data-sw-journey-filter={journeyFilter.on ? 'on' : 'off'}
+            >
+              <Route size={12} className="shrink-0 text-warn" aria-hidden="true" />
+              <span className="truncate">Only {journeyFilter.name}</span>
+            </Toggle>
+          </Tooltip>
         </div>
       ) : null}
       {batchOn && filter !== 'resolved' ? (
@@ -411,30 +420,46 @@ export default function CommentsPanel({
                   Only the first {batch.max} will run (the limit on the Agents page).
                 </p>
               ) : null}
-              <Button
-                variant="default"
-                size={size}
-                className="w-full"
-                disabled={!chosen.length || batchRunning(batch.batch)}
-                onClick={() => batch.onConfirm(chosen)}
-                data-sw-batch-fix={chosen.length}
+              <Tooltip
+                content={
+                  batchRunning(batch.batch)
+                    ? 'Wait for the current batch to finish first.'
+                    : !chosen.length
+                      ? 'Tick at least one open comment above first.'
+                      : `Run ${batch.agentName} on the ${chosen.length} selected ${chosen.length === 1 ? 'comment' : 'comments'}.`
+                }
               >
-                <Sparkles size={13} aria-hidden="true" /> Fix {chosen.length || ''} with {batch.agentName}
-              </Button>
+                <Button
+                  variant="default"
+                  size={size}
+                  className="w-full"
+                  disabled={!chosen.length || batchRunning(batch.batch)}
+                  onClick={() => batch.onConfirm(chosen)}
+                  data-sw-batch-fix={chosen.length}
+                >
+                  <Sparkles size={13} aria-hidden="true" /> Fix {chosen.length || ''} with {batch.agentName}
+                </Button>
+              </Tooltip>
             </>
           ) : (
             <>
               <span className="min-w-0 flex-1">Fix several open comments in one go.</span>
-              <Button
-                variant="ghost"
-                size={size}
-                className="text-fg"
-                disabled={batchRunning(batch.batch)}
-                onClick={() => batch.setSelecting(true)}
-                data-sw-batch-select-mode="true"
+              <Tooltip
+                content={
+                  batchRunning(batch.batch) ? 'A batch is already running.' : 'Pick multiple open comments to fix together in one batch.'
+                }
               >
-                <ListChecks size={13} aria-hidden="true" /> Select
-              </Button>
+                <Button
+                  variant="ghost"
+                  size={size}
+                  className="text-fg"
+                  disabled={batchRunning(batch.batch)}
+                  onClick={() => batch.setSelecting(true)}
+                  data-sw-batch-select-mode="true"
+                >
+                  <ListChecks size={13} aria-hidden="true" /> Select
+                </Button>
+              </Tooltip>
             </>
           )}
         </div>
@@ -457,9 +482,11 @@ export default function CommentsPanel({
         <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 text-xs text-muted" data-sw-unread-bar="true">
           <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden="true" />
           <span className="min-w-0 flex-1">{unreadShown} with new activity</span>
-          <Button variant="ghost" size={touch ? 'touch' : 'xs'} className="text-fg" onClick={onMarkAllRead} data-sw-mark-all-read="true">
-            <CheckCheck size={13} aria-hidden="true" /> Mark all read
-          </Button>
+          <Tooltip content="Clear the unread indicator on every comment shown here.">
+            <Button variant="ghost" size={touch ? 'touch' : 'xs'} className="text-fg" onClick={onMarkAllRead} data-sw-mark-all-read="true">
+              <CheckCheck size={13} aria-hidden="true" /> Mark all read
+            </Button>
+          </Tooltip>
         </div>
       ) : null}
       <LayoutMotion>

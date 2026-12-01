@@ -12,6 +12,7 @@ import {
   SelectValue,
   Spinner,
   Toggle,
+  Tooltip,
 } from '../components/ui'
 import { cn } from '../lib/utils'
 import { drop, m, usePresenceProps } from '../lib/animate'
@@ -104,24 +105,30 @@ export default function CompareBar({
   )
   const toggles = (
     <>
-      <Toggle size={touch ? 'touch' : 'sm'} pressed={showDiff} onPressedChange={onShowDiff} data-sw-diff-toggle={showDiff ? 'on' : 'off'}>
-        Diff overlay
-      </Toggle>
-      <Toggle
-        size={touch ? 'touch' : 'sm'}
-        pressed={changedOnly}
-        onPressedChange={onChangedOnly}
-        data-sw-changed-only={changedOnly ? 'on' : 'off'}
-      >
-        Changed pages only
-      </Toggle>
+      <Tooltip content={touch ? null : "Highlights pixel differences in red over the second environment's screenshot."}>
+        <Toggle size={touch ? 'touch' : 'sm'} pressed={showDiff} onPressedChange={onShowDiff} data-sw-diff-toggle={showDiff ? 'on' : 'off'}>
+          Diff overlay
+        </Toggle>
+      </Tooltip>
+      <Tooltip content={touch ? null : 'Hides unchanged pages on the canvas so you only see visual differences.'}>
+        <Toggle
+          size={touch ? 'touch' : 'sm'}
+          pressed={changedOnly}
+          onPressedChange={onChangedOnly}
+          data-sw-changed-only={changedOnly ? 'on' : 'off'}
+        >
+          Changed pages only
+        </Toggle>
+      </Tooltip>
     </>
   )
   const captures = canCapture
     ? missing.map((env) => (
-        <Button key={env.id} size={touch ? 'touch' : 'sm'} disabled={captureBusy} onClick={() => onCapture(env.id)}>
-          <Camera size={14} aria-hidden="true" /> Capture {env.title}
-        </Button>
+        <Tooltip key={env.id} content={captureBusy ? 'Another capture or board job is running; try again when it finishes.' : null}>
+          <Button size={touch ? 'touch' : 'sm'} disabled={captureBusy} onClick={() => onCapture(env.id)}>
+            <Camera size={14} aria-hidden="true" /> Capture {env.title}
+          </Button>
+        </Tooltip>
       ))
     : null
   const swap = (

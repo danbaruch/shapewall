@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { ShieldCheck, Trash2 } from 'lucide-react'
+import { Tooltip } from '../../../components/ui'
 import { Card, CardHeader, ConfirmDialog, DangerButton, DangerCard, LoadError, Loading, Notice, demoNote } from '../../components'
 import { DEMO } from '../../../lib/demo'
 import { api } from '../../lib/api'
@@ -48,9 +49,11 @@ export function DeleteAccount() {
         title="Delete account"
         description={demoNote('Removes your account, passkeys and sessions. Comments you wrote keep your name.')}
         actions={
-          <DangerButton onClick={start} disabled={DEMO} data-sw-delete-account-open>
-            Delete account
-          </DangerButton>
+          <Tooltip content={DEMO ? 'Disabled in the demo.' : 'Preview what will be deleted or left before confirming.'}>
+            <DangerButton onClick={start} disabled={DEMO} data-sw-delete-account-open>
+              Delete account
+            </DangerButton>
+          </Tooltip>
         }
       />
       <ConfirmDialog

@@ -4,17 +4,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Check, CheckCircle2, Copy, Info, KeyRound, Terminal, XCircle } from 'lucide-react'
 import { cn } from '../lib/utils'
-import { Button, Dialog } from '../components/ui'
+import { Button, Dialog, IconButton, InfoTip } from '../components/ui'
 
-export function Field({ label, htmlFor, hint, problem, children, ...props }) {
+export function Field({ label, htmlFor, info, hint, problem, children, ...props }) {
   return (
     <div className="space-y-1" {...props}>
       {htmlFor ? (
-        <label htmlFor={htmlFor} className="block text-xs font-medium text-fg">
-          {label}
-        </label>
+        <div className="flex items-center gap-1.5">
+          <label htmlFor={htmlFor} className="block text-xs font-medium text-fg">
+            {label}
+          </label>
+          {info ? <InfoTip label={`About ${label}`} content={info} /> : null}
+        </div>
       ) : (
-        <p className="text-xs font-medium text-fg">{label}</p>
+        <div className="flex items-center gap-1.5">
+          <p className="text-xs font-medium text-fg">{label}</p>
+          {info ? <InfoTip label={`About ${label}`} content={info} /> : null}
+        </div>
       )}
       {children}
       {problem ? (
@@ -62,9 +68,15 @@ export function CopyLine({ text, label, touch }) {
         <code ref={line} className="min-w-0 flex-1 overflow-x-auto py-1.5 font-mono text-[11.5px] whitespace-nowrap text-fg">
           {text}
         </code>
-        <Button variant="ghost" size={touch ? 'icon' : 'icon-sm'} onClick={copy} aria-label={copied ? 'Copied' : `Copy the ${label} line`}>
+        <IconButton
+          variant="ghost"
+          size={touch ? 'icon' : 'icon-sm'}
+          onClick={copy}
+          label={copied ? 'Copied' : `Copy the ${label} line`}
+          tooltip={copied ? 'Copied' : 'Copy command to clipboard'}
+        >
           {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-        </Button>
+        </IconButton>
       </div>
       {selected ? (
         <p className="mt-1 text-xs text-muted" role="status">

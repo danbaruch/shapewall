@@ -56,12 +56,10 @@ const ROW_STATE = {
   missing: 'Not installed',
 }
 
-// Wrap a button or badge in the kit's Radix Tooltip. Disabled buttons swallow
-// pointer events in browsers, so wrapping them in an inline-flex span keeps
-// hover explanations (e.g. while a connection test is running) reachable.
-function ActionTip({ content, disabled = false, children }) {
-  if (!content) return children
-  return <Tooltip content={content}>{disabled ? <span className="inline-flex">{children}</span> : children}</Tooltip>
+const DEFAULT_TIP = 'Used automatically for new chats and Fix with agent buttons.'
+
+function ActionTip({ content, children }) {
+  return <Tooltip content={content}>{children}</Tooltip>
 }
 
 // `view`: the settings answer when the parent already has it (AgentSettings),
@@ -282,9 +280,11 @@ export function AgentsCard({
           <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-fg">
             {view.endpoint ? view.endpoint.label : 'Custom endpoint or ACP command'}
             {view.endpoint?.default ? (
-              <Badge tone="accent" data-sw-agent-default>
-                Default
-              </Badge>
+              <Tooltip content={DEFAULT_TIP}>
+                <Badge tone="accent" data-sw-agent-default>
+                  Default
+                </Badge>
+              </Tooltip>
             ) : null}
           </p>
           <p className="text-xs text-muted">
@@ -511,9 +511,11 @@ export function AgentsCard({
                     <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-fg">
                       {row.label}
                       {row.profile?.default ? (
-                        <Badge tone="accent" data-sw-agent-default>
-                          Default
-                        </Badge>
+                        <Tooltip content={DEFAULT_TIP}>
+                          <Badge tone="accent" data-sw-agent-default>
+                            Default
+                          </Badge>
+                        </Tooltip>
                       ) : null}
                     </p>
                     <p className={cn('text-xs', row.profile.state === 'login' ? 'text-fg' : 'text-muted')}>

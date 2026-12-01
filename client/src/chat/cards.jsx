@@ -242,20 +242,28 @@ export function PermissionCard({ card, onAnswer, live, touch }) {
         <div className="space-y-1.5 border-t border-line px-3 py-2">
           <div className={cn('gap-1.5', touch ? 'grid grid-cols-2' : 'flex flex-wrap')}>
             {buttons.map((item) => (
-              <Button
+              <Tooltip
                 key={item.key}
-                size={touch ? 'touch' : 'sm'}
-                variant={item.primary ? 'default' : 'secondary'}
-                className={cn(
-                  !touch && 'min-w-20',
-                  touch && ((buttons.length % 2 && item === buttons.at(-1)) || item.key === 'allow-chat') && 'col-span-2',
-                )}
-                disabled={busy}
-                onClick={item.run}
-                {...item.hook}
+                content={
+                  item.key === 'allow-chat'
+                    ? 'Approves this request and auto-approves matching ones in this chat until you remove the rule or reload.'
+                    : null
+                }
               >
-                {item.label}
-              </Button>
+                <Button
+                  size={touch ? 'touch' : 'sm'}
+                  variant={item.primary ? 'default' : 'secondary'}
+                  className={cn(
+                    !touch && 'min-w-20',
+                    touch && ((buttons.length % 2 && item === buttons.at(-1)) || item.key === 'allow-chat') && 'col-span-2',
+                  )}
+                  disabled={busy}
+                  onClick={item.run}
+                  {...item.hook}
+                >
+                  {item.label}
+                </Button>
+              </Tooltip>
             ))}
           </div>
           <p className="flex items-center gap-1 text-xs text-muted">

@@ -430,32 +430,36 @@ export function ChatHeader({
       {configured ? (
         <div className="flex items-center gap-1.5 px-3 pt-1 pb-2">
           {/* The thread on screen; opens chat history (history.jsx). */}
-          <Button
-            variant="secondary"
-            size={touch ? 'touch' : 'sm'}
-            className="min-w-0 flex-1 justify-start"
-            onClick={onOpenHistory}
-            aria-label={`Chat history. Current: ${threadTitle}`}
-            aria-haspopup="dialog"
-            data-sw-chat-thread={threadId}
-            data-sw-chat-history-open="true"
-          >
-            <History size={14} className="shrink-0 text-muted" aria-hidden="true" />
-            {threadBadge ? (
-              <Badge tone="accent" className="shrink-0 tabular-nums">
-                {threadBadge}
-              </Badge>
-            ) : null}
-            <span className="min-w-0 truncate" data-sw-chat-title="true">
-              {threadTitle}
-            </span>
-            <ChevronDown size={13} className="ml-auto shrink-0 text-faint" aria-hidden="true" />
-          </Button>
+          <Tooltip content="Open chat history to switch, search, rename, or archive chats.">
+            <Button
+              variant="secondary"
+              size={touch ? 'touch' : 'sm'}
+              className="min-w-0 flex-1 justify-start"
+              onClick={onOpenHistory}
+              aria-label={`Chat history. Current: ${threadTitle}`}
+              aria-haspopup="dialog"
+              data-sw-chat-thread={threadId}
+              data-sw-chat-history-open="true"
+            >
+              <History size={14} className="shrink-0 text-muted" aria-hidden="true" />
+              {threadBadge ? (
+                <Badge tone="accent" className="shrink-0 tabular-nums">
+                  {threadBadge}
+                </Badge>
+              ) : null}
+              <span className="min-w-0 truncate" data-sw-chat-title="true">
+                {threadTitle}
+              </span>
+              <ChevronDown size={13} className="ml-auto shrink-0 text-faint" aria-hidden="true" />
+            </Button>
+          </Tooltip>
           <IconButton
             size={touch ? 'icon' : 'icon-sm'}
             variant="secondary"
             label="New chat"
-            tooltip="New chat: starts fresh, without this chat's context"
+            tooltip={
+              onNewChat ? "New chat: starts fresh, without this chat's context" : 'Wait for or stop the current answer to start a new chat'
+            }
             onClick={onNewChat}
             disabled={!onNewChat}
             data-sw-chat-new="header"

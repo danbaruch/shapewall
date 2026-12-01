@@ -19,6 +19,7 @@ import {
   SelectValue,
   Spinner,
   ToggleGroup,
+  Tooltip,
 } from '../../components/ui'
 import { Card, CardHeader, FormError, LoadError, Loading, PageHeader, Time } from '../components'
 import { saveBlob } from '../lib/api'
@@ -94,16 +95,18 @@ export function AgentFeedbackView({ baseUrl, get, touch = false, intro = null })
         title="Agent ratings"
         description="Thumbs up and down on chat answers, with the reasons and notes people gave. Use them to tune your agent's instructions."
         actions={
-          <Button
-            size="touch"
-            variant="secondary"
-            onClick={exportAll}
-            disabled={exporting}
-            className="lg:h-9"
-            data-sw-agent-feedback-export
-          >
-            {exporting ? <Spinner /> : <Download size={15} aria-hidden="true" />} Export JSON
-          </Button>
+          <Tooltip content="Download all agent ratings with questions, excerpts and notes as JSON.">
+            <Button
+              size="touch"
+              variant="secondary"
+              onClick={exportAll}
+              disabled={exporting}
+              className="lg:h-9"
+              data-sw-agent-feedback-export
+            >
+              {exporting ? <Spinner /> : <Download size={15} aria-hidden="true" />} Export JSON
+            </Button>
+          </Tooltip>
         }
       />
       {intro}
@@ -252,12 +255,20 @@ function CountTable({ title, rows }) {
               {title === 'Per day' ? 'Day' : 'Agent'}
             </th>
             <th scope="col" className="px-2 py-2 text-right font-medium">
-              <ThumbsUp size={13} aria-hidden="true" className="ml-auto" />
-              <span className="sr-only">Thumbs up</span>
+              <Tooltip content="Thumbs up">
+                <span className="inline-flex align-middle">
+                  <ThumbsUp size={13} aria-hidden="true" />
+                  <span className="sr-only">Thumbs up</span>
+                </span>
+              </Tooltip>
             </th>
             <th scope="col" className="px-4 py-2 text-right font-medium sm:px-5">
-              <ThumbsDown size={13} aria-hidden="true" className="ml-auto" />
-              <span className="sr-only">Thumbs down</span>
+              <Tooltip content="Thumbs down">
+                <span className="inline-flex align-middle">
+                  <ThumbsDown size={13} aria-hidden="true" />
+                  <span className="sr-only">Thumbs down</span>
+                </span>
+              </Tooltip>
             </th>
           </tr>
         </thead>

@@ -17,6 +17,7 @@ import {
   Spinner,
   ToggleGroup,
   Toggle,
+  Tooltip,
 } from '../../components/ui'
 import {
   ConfirmDialog,
@@ -39,13 +40,17 @@ import { useWorkspace } from './workspace'
 
 export function ShareModeBadge({ mode }) {
   return mode === 'comment' ? (
-    <Badge tone="accent" className="px-2 py-0.5 text-[11px]">
-      <MessageSquare size={11} aria-hidden="true" /> Guests comment
-    </Badge>
+    <Tooltip content="Guests can view boards and post comments marked as a guest, but cannot edit, delete, or trigger agents.">
+      <Badge tone="accent" className="px-2 py-0.5 text-[11px]">
+        <MessageSquare size={11} aria-hidden="true" /> Guests comment
+      </Badge>
+    </Tooltip>
   ) : (
-    <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
-      <Eye size={11} aria-hidden="true" /> View only
-    </Badge>
+    <Tooltip content="Guests can view boards and existing comments, but cannot post or change anything.">
+      <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
+        <Eye size={11} aria-hidden="true" /> View only
+      </Badge>
+    </Tooltip>
   )
 }
 
@@ -147,19 +152,31 @@ export function ShareList({ shares, onChanged, projectId }) {
                 <p className="truncate text-sm font-medium text-fg">{share.name}</p>
                 <ShareModeBadge mode={share.mode} />
                 {share.includeChecks ? (
-                  <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
-                    Checks included
-                  </Badge>
+                  <Tooltip content="Guests on this link can view all retained page check reports, metrics, and findings for this project.">
+                    <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
+                      Checks included
+                    </Badge>
+                  </Tooltip>
                 ) : null}
                 {share.passcode ? (
-                  <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
-                    <Lock size={11} aria-hidden="true" /> Passcode
-                  </Badge>
+                  <Tooltip content="Guests must enter the passcode you set before opening this shared board.">
+                    <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
+                      <Lock size={11} aria-hidden="true" /> Passcode
+                    </Badge>
+                  </Tooltip>
                 ) : null}
                 {share.status !== 'active' ? (
-                  <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
-                    {share.status === 'revoked' ? 'Revoked' : 'Expired'}
-                  </Badge>
+                  <Tooltip
+                    content={
+                      share.status === 'revoked'
+                        ? 'Cancelled by an admin; this link and its guest sessions no longer work.'
+                        : 'Passed its expiration date and can no longer be opened.'
+                    }
+                  >
+                    <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
+                      {share.status === 'revoked' ? 'Revoked' : 'Expired'}
+                    </Badge>
+                  </Tooltip>
                 ) : null}
               </div>
               <p className="mt-1 text-xs text-muted">
@@ -184,26 +201,30 @@ export function ShareList({ shares, onChanged, projectId }) {
             </div>
             <div className="flex flex-wrap gap-2 md:justify-end">
               {guestsOn && (projectId || share.projectId) ? (
-                <Button
-                  size="touch"
-                  variant="secondary"
-                  onClick={() => setViewing(share)}
-                  className="lg:h-8"
-                  data-sw-share-guests={share.name}
-                >
-                  <Users size={14} aria-hidden="true" /> Guests
-                </Button>
+                <Tooltip content="View browsers that opened this link and end individual guest sessions.">
+                  <Button
+                    size="touch"
+                    variant="secondary"
+                    onClick={() => setViewing(share)}
+                    className="lg:h-8"
+                    data-sw-share-guests={share.name}
+                  >
+                    <Users size={14} aria-hidden="true" /> Guests
+                  </Button>
+                </Tooltip>
               ) : null}
               {share.status === 'active' ? (
-                <Button
-                  size="touch"
-                  variant="danger"
-                  onClick={() => setRevoking(share)}
-                  className="lg:h-8"
-                  data-sw-revoke-share={share.name}
-                >
-                  Revoke
-                </Button>
+                <Tooltip content="Stops this share link immediately and signs out all active guests; their comments stay.">
+                  <Button
+                    size="touch"
+                    variant="danger"
+                    onClick={() => setRevoking(share)}
+                    className="lg:h-8"
+                    data-sw-revoke-share={share.name}
+                  >
+                    Revoke
+                  </Button>
+                </Tooltip>
               ) : null}
             </div>
           </li>
@@ -365,16 +386,20 @@ export function CreateShare({ open, onClose, project, onCreated }) {
             <Button size="touch" variant="ghost" onClick={onClose} disabled={busy} className="lg:h-10">
               Cancel
             </Button>
-            <Button
-              type="submit"
-              size="touch"
-              variant="default"
-              disabled={busy || (passcode && passcode.length < 4)}
-              className="lg:h-10"
-              data-sw-share-create
+            <Tooltip
+              content={!busy && passcode && passcode.length < 4 ? 'Passcode must be at least 4 characters, or leave it blank.' : null}
             >
-              {busy ? <Spinner /> : null} Create link
-            </Button>
+              <Button
+                type="submit"
+                size="touch"
+                variant="default"
+                disabled={busy || (passcode && passcode.length < 4)}
+                className="lg:h-10"
+                data-sw-share-create
+              >
+                {busy ? <Spinner /> : null} Create link
+              </Button>
+            </Tooltip>
           </div>
         </form>
       }

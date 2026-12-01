@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { GitBranch } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAgentsChanged } from '../lib/agentEvents'
-import { Input } from '../components/ui'
+import { InfoTip, Input, Tooltip } from '../components/ui'
 import { cn } from '../lib/utils'
 
 const PATH = '/api/agent/settings/branch-mode'
@@ -168,30 +168,43 @@ export default function BranchModeToggle({ touch = false, disabled = false }) {
     <div className="space-y-1.5 border-t border-line pt-3 text-xs" data-sw-chat-branch-mode={on ? 'on' : 'off'}>
       <div className="flex items-center gap-2">
         <GitBranch size={13} className="shrink-0 text-muted" aria-hidden="true" />
-        <span id="sw-branch-mode-label" className="min-w-0 flex-1 font-medium text-fg">
-          Agent works on a branch
-        </span>
-        <SwitchButton
-          on={on}
-          onChange={(next) => save({ enabled: next })}
-          disabled={busy || disabled || fromEnv}
-          labelledBy="sw-branch-mode-label"
-          touch={touch}
-          data-sw-chat-branch-mode-switch="true"
-        />
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          <span id="sw-branch-mode-label" className="font-medium text-fg">
+            Agent works on a branch
+          </span>
+          <InfoTip
+            label="About branch mode"
+            content="When on, each fix runs in an isolated git branch and worktree so your working checkout stays untouched until you click Apply."
+          />
+        </div>
+        <Tooltip content={fromEnv ? 'Locked by the SHAPEWALL_AGENT_BRANCH_MODE environment variable.' : null}>
+          <SwitchButton
+            on={on}
+            onChange={(next) => save({ enabled: next })}
+            disabled={busy || disabled || fromEnv}
+            labelledBy="sw-branch-mode-label"
+            touch={touch}
+            data-sw-chat-branch-mode-switch="true"
+          />
+        </Tooltip>
       </div>
       <p className="text-muted">{explain(state, on)}</p>
       <FilterNote state={state} />
       {on ? (
         <label className="flex items-center gap-2 text-muted">
-          <span className="shrink-0">Branch prefix</span>
-          <PrefixField
-            mode={mode}
-            disabled={busy || disabled}
-            touch={touch}
-            className={touch ? 'flex-1' : 'h-7 flex-1 text-[11px]'}
-            data-sw-chat-branch-prefix="true"
-          />
+          <span className="inline-flex shrink-0 items-center gap-1">
+            <span>Branch prefix</span>
+            <InfoTip label="About branch prefix" content="Prefix added to branches the agent creates, such as shapewall/fix-12." />
+          </span>
+          <Tooltip content={state.sources?.prefix === 'env' ? 'Locked by an environment variable; unset it to edit here.' : null}>
+            <PrefixField
+              mode={mode}
+              disabled={busy || disabled}
+              touch={touch}
+              className={touch ? 'flex-1' : 'h-7 flex-1 text-[11px]'}
+              data-sw-chat-branch-prefix="true"
+            />
+          </Tooltip>
         </label>
       ) : null}
       {branches.length ? (
@@ -231,31 +244,44 @@ export function BranchModeRow({ touch = false, disabled = false }) {
       <div className="flex items-start gap-3">
         <GitBranch size={16} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <p id="sw-agents-branch-mode-label" className="text-sm font-medium text-fg">
-            Work on a branch
-          </p>
+          <div className="flex items-center gap-1.5">
+            <p id="sw-agents-branch-mode-label" className="text-sm font-medium text-fg">
+              Work on a branch
+            </p>
+            <InfoTip
+              label="About Work on a branch"
+              content="When on, each Fix with agent runs in an isolated git branch and worktree so you can review, apply, or discard changes before they touch your working checkout."
+            />
+          </div>
           <p className="mt-0.5 text-xs text-muted">{explain(state, on)}</p>
           <FilterNote state={state} className="mt-1 text-xs" />
         </div>
-        <SwitchButton
-          on={on}
-          onChange={(next) => save({ enabled: next })}
-          disabled={busy || disabled || fromEnv}
-          labelledBy="sw-agents-branch-mode-label"
-          touch={touch}
-          data-sw-agents-branch-mode-switch="true"
-        />
+        <Tooltip content={fromEnv ? 'Locked by the SHAPEWALL_AGENT_BRANCH_MODE environment variable.' : null}>
+          <SwitchButton
+            on={on}
+            onChange={(next) => save({ enabled: next })}
+            disabled={busy || disabled || fromEnv}
+            labelledBy="sw-agents-branch-mode-label"
+            touch={touch}
+            data-sw-agents-branch-mode-switch="true"
+          />
+        </Tooltip>
       </div>
       {on ? (
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-7 text-xs text-muted">
-          <span className="shrink-0">Branch prefix (optional)</span>
-          <PrefixField
-            mode={mode}
-            disabled={busy || disabled}
-            touch={touch}
-            className="w-48 max-w-full"
-            data-sw-agents-branch-prefix="true"
-          />
+          <span className="inline-flex shrink-0 items-center gap-1">
+            <span>Branch prefix (optional)</span>
+            <InfoTip label="About branch prefix" content="Prefix added to branches the agent creates, such as shapewall/fix-12." />
+          </span>
+          <Tooltip content={state.sources?.prefix === 'env' ? 'Locked by an environment variable; unset it to edit here.' : null}>
+            <PrefixField
+              mode={mode}
+              disabled={busy || disabled}
+              touch={touch}
+              className="w-48 max-w-full"
+              data-sw-agents-branch-prefix="true"
+            />
+          </Tooltip>
         </label>
       ) : null}
       {error ? (

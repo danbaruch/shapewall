@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
+  Tooltip,
 } from '../../components/ui'
 import { Card, FormError, LoadError, Loading, PageHeader, Time, demoNote } from '../components'
 import { DEMO } from '../../lib/demo'
@@ -84,16 +85,18 @@ export function AuditSection() {
         title="Audit log"
         description={demoNote('Membership, invites, projects, tokens, share links, pushes and moderation in this workspace.')}
         actions={
-          <Button
-            size="touch"
-            variant="secondary"
-            onClick={exportCsv}
-            disabled={exporter.busy || DEMO}
-            className="lg:h-9"
-            data-sw-audit-export
-          >
-            {exporter.busy ? <Spinner /> : <Download size={15} aria-hidden="true" />} Export CSV
-          </Button>
+          <Tooltip content={DEMO ? 'Disabled in the demo.' : 'Download matching audit entries as a CSV file.'}>
+            <Button
+              size="touch"
+              variant="secondary"
+              onClick={exportCsv}
+              disabled={exporter.busy || DEMO}
+              className="lg:h-9"
+              data-sw-audit-export
+            >
+              {exporter.busy ? <Spinner /> : <Download size={15} aria-hidden="true" />} Export CSV
+            </Button>
+          </Tooltip>
         }
       />
       <Card className="mb-4 p-3 sm:p-4" data-sw-audit-filters>

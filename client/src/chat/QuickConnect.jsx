@@ -159,17 +159,26 @@ export function QuickConnect({ agent, touch, onOpenSettings, onConnected }) {
                       <p className="truncate font-mono text-[11px] text-muted">{item.command}</p>
                     </Tooltip>
                   </div>
-                  <Button
-                    variant="default"
-                    size={size}
-                    onClick={() => connect(item)}
-                    disabled={Boolean(busy) || overridden || Boolean(view.testing)}
-                    title={view.testing ? 'A connection test is running. Connect is available when it finishes.' : undefined}
-                    data-sw-chat-connect-agent={item.id}
+                  <Tooltip
+                    content={
+                      view.testing
+                        ? 'A connection test is running; Connect is available when it finishes.'
+                        : overridden
+                          ? 'Overridden by --agent-acp or SHAPEWALL_AGENT_ACP.'
+                          : 'Connect this agent CLI so it can answer chats and fix comments.'
+                    }
                   >
-                    {busy === item.id ? <Spinner /> : <Plug size={13} aria-hidden="true" />}{' '}
-                    {busy === item.id ? 'Connecting...' : 'Connect'}
-                  </Button>
+                    <Button
+                      variant="default"
+                      size={size}
+                      onClick={() => connect(item)}
+                      disabled={Boolean(busy) || overridden || Boolean(view.testing)}
+                      data-sw-chat-connect-agent={item.id}
+                    >
+                      {busy === item.id ? <Spinner /> : <Plug size={13} aria-hidden="true" />}{' '}
+                      {busy === item.id ? 'Connecting...' : 'Connect'}
+                    </Button>
+                  </Tooltip>
                 </div>
                 {failed ? (
                   <div className="rounded-md border border-bad/40 bg-bad/10 p-2 text-xs" role="alert" data-sw-chat-connect-result="failed">

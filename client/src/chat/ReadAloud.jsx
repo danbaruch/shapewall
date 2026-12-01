@@ -4,7 +4,7 @@
 // run in this browser, on this device; nothing is sent to a server.
 
 import { Download, Loader2, RotateCcw, Trash2, X } from 'lucide-react'
-import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ToggleGroup } from '../components/ui'
+import { Button, InfoTip, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ToggleGroup, Tooltip } from '../components/ui'
 import { cn } from '../lib/utils'
 import { canSpeak, useNatural, useVoices } from './speech'
 import { cancelNatural, removeNatural, startNatural } from './tts/natural.js'
@@ -48,7 +48,13 @@ export function ReadAloudSettings({ settings, onChange, voiceUri, onVoice, touch
   const engine = settings.natural && supported ? 'natural' : 'system'
   return (
     <div className="space-y-2" data-sw-tts-settings="true">
-      <p className="text-[11px] font-medium tracking-wide text-faint uppercase">Read aloud</p>
+      <div className="flex items-center gap-1.5">
+        <p className="text-[11px] font-medium tracking-wide text-faint uppercase">Read aloud</p>
+        <InfoTip
+          label="About Read aloud"
+          content="System voice uses your browser's built-in speech; Natural voices download once and run locally on this device."
+        />
+      </div>
       <div data-sw-tts-engine={engine}>
         <ToggleGroup
           label="Read-aloud voice type"
@@ -173,9 +179,11 @@ function NaturalSection({ settings, onChange, natural, support, size }) {
       ) : null}
       {/* Also after a failed load, which can leave some files behind. */}
       {natural.status !== 'downloading' && (natural.downloaded || natural.status === 'error') ? (
-        <Button variant="ghost" size={size} className="w-full justify-start text-muted" onClick={removeNatural} data-sw-tts-remove="true">
-          <Trash2 size={13} aria-hidden="true" /> Remove the download from this browser
-        </Button>
+        <Tooltip content="Deletes the cached natural voice files from this browser and switches back to the system voice.">
+          <Button variant="ghost" size={size} className="w-full justify-start text-muted" onClick={removeNatural} data-sw-tts-remove="true">
+            <Trash2 size={13} aria-hidden="true" /> Remove the download from this browser
+          </Button>
+        </Tooltip>
       ) : null}
       {natural.status !== 'ready' ? <p className="text-xs text-faint">Until then the system voice reads.</p> : null}
     </div>

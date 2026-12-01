@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react'
 import { Bot, DoorOpen, Download, Globe, Link2, PencilLine, Trash2 } from 'lucide-react'
-import { Button, Input, Spinner } from '../../components/ui'
+import { Button, Input, Spinner, Tooltip } from '../../components/ui'
 import {
   Card,
   CardHeader,
@@ -123,6 +123,7 @@ export function SettingsSection() {
           <CardHeader
             icon={Link2}
             title="Share links"
+            info="Allows admins to create expiring guest links per project; turning this off pauses all active links at once."
             description="Let admins share a project's boards with people outside the workspace, view-only or with guest comments."
             actions={
               isAdmin ? (
@@ -152,6 +153,7 @@ export function SettingsSection() {
             <CardHeader
               icon={Globe}
               title="Public projects"
+              info="Allows owners to publish read-only projects on the open web; turning this off permanently clears all public URLs."
               description="Let the owner put a project on the open web: anyone with its URL can view the boards and comments, and change nothing."
               actions={
                 isOwner || (isAdmin && publicOn) ? (
@@ -181,16 +183,19 @@ export function SettingsSection() {
           <CardHeader
             icon={Bot}
             title="Member-connected agents"
+            info="Allows regular members to connect their own machine's coding agent; turning this off immediately pauses all member-connected agents."
             description="Let workspace members connect their own machine's coding agent. Each agent starts locked to its connector and obeys every project's agent policy."
             actions={
               isOwner ? (
-                <Switch
-                  checked={memberAgentsOn}
-                  label="Member-connected agents"
-                  disabled={memberAgentsSwitch.busy || DEMO}
-                  onChange={(next) => (next ? setMemberAgents(true) : setTurningOff('memberAgents'))}
-                  data-sw-settings-member-agents-toggle
-                />
+                <Tooltip content={DEMO ? 'Not available in the demo; requires a real Shapewall server.' : null}>
+                  <Switch
+                    checked={memberAgentsOn}
+                    label="Member-connected agents"
+                    disabled={memberAgentsSwitch.busy || DEMO}
+                    onChange={(next) => (next ? setMemberAgents(true) : setTurningOff('memberAgents'))}
+                    data-sw-settings-member-agents-toggle
+                  />
+                </Tooltip>
               ) : null
             }
           />
@@ -217,21 +222,23 @@ export function SettingsSection() {
                 "A zip of the workspace: members, projects, every board's pages and screenshots, comments and the audit log. No secrets.",
               )}
               actions={
-                <Button
-                  size="touch"
-                  variant="secondary"
-                  disabled={exporter.busy || DEMO}
-                  onClick={() =>
-                    exporter.run(async () => {
-                      const saved = await download('POST', wsUrl(workspaceId, '/export'), {}, 'shapewall-export.zip')
-                      toast(`Saved ${saved.name}`)
-                    })
-                  }
-                  className="lg:h-9"
-                  data-sw-export
-                >
-                  {exporter.busy ? <Spinner /> : <Download size={15} aria-hidden="true" />} Download a copy
-                </Button>
+                <Tooltip content={DEMO ? 'Not available in the demo; workspace exports require a real Shapewall server.' : null}>
+                  <Button
+                    size="touch"
+                    variant="secondary"
+                    disabled={exporter.busy || DEMO}
+                    onClick={() =>
+                      exporter.run(async () => {
+                        const saved = await download('POST', wsUrl(workspaceId, '/export'), {}, 'shapewall-export.zip')
+                        toast(`Saved ${saved.name}`)
+                      })
+                    }
+                    className="lg:h-9"
+                    data-sw-export
+                  >
+                    {exporter.busy ? <Spinner /> : <Download size={15} aria-hidden="true" />} Download a copy
+                  </Button>
+                </Tooltip>
               }
             />
             {exporter.error ? (
@@ -248,9 +255,11 @@ export function SettingsSection() {
             title="Leave workspace"
             description={lastOwner ? 'You are the only owner. Make someone else an owner first.' : 'You lose access to every project here.'}
             actions={
-              <DangerButton onClick={() => setLeaving(true)} disabled={lastOwner} data-sw-leave-workspace>
-                Leave
-              </DangerButton>
+              <Tooltip content={lastOwner ? 'You are the only owner; promote another member to owner before leaving.' : null}>
+                <DangerButton onClick={() => setLeaving(true)} disabled={lastOwner} data-sw-leave-workspace>
+                  Leave
+                </DangerButton>
+              </Tooltip>
             }
           />
         </DangerCard>
@@ -266,9 +275,11 @@ export function SettingsSection() {
                   : 'The demo keeps this workspace, so there is always something to look at. On a real server, the owner deletes a workspace here.'
               }
               actions={
-                <DangerButton disabled={!deletable} onClick={() => setDeleting(true)} data-sw-delete-workspace>
-                  Delete workspace
-                </DangerButton>
+                <Tooltip content={!deletable ? 'Disabled in the demo so the sample workspace stays available.' : null}>
+                  <DangerButton disabled={!deletable} onClick={() => setDeleting(true)} data-sw-delete-workspace>
+                    Delete workspace
+                  </DangerButton>
+                </Tooltip>
               }
             />
             {deletable ? (

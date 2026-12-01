@@ -3,18 +3,40 @@
 
 import { useState } from 'react'
 import { Bot } from 'lucide-react'
-import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Input, Spinner, Textarea } from '../../components/ui'
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  InfoTip,
+  Input,
+  Spinner,
+  Textarea,
+  Tooltip,
+} from '../../components/ui'
 import { Card, CardHeader, CheckToggle, Field, FormError, Loading, LoadError, Notice } from '../components'
 import { ROLE_LABEL } from '../lib/format'
 import { api, wsUrl } from '../lib/api'
 import { useAction, useLoad, useToast } from '../state'
 
-// [key, label, the most, what an older server that does not send it means]
+// [key, label, the most, what an older server that does not send it means, tooltip]
 const LIMITS = [
-  ['dailyClaims', 'Runs per day (UTC)', 10000, 50],
-  ['maxOpenClaims', 'Runs in progress at once', 100, 3],
+  [
+    'dailyClaims',
+    'Runs per day (UTC)',
+    10000,
+    50,
+    'Maximum comment fixes or background runs agents can start each UTC day; set to 0 to pause runs.',
+  ],
+  ['maxOpenClaims', 'Runs in progress at once', 100, 3, 'Maximum number of comments agents can work on at the same time in this project.'],
   // Chat with connected agents (`shapewall agent connect`).
-  ['dailyTurns', 'Chat turns per day (UTC)', 100000, 200],
+  [
+    'dailyTurns',
+    'Chat turns per day (UTC)',
+    100000,
+    200,
+    'Maximum board chat replies connected agents can send each UTC day; set to 0 to pause chat.',
+  ],
 ]
 
 export function AgentPolicySection({ workspaceId, projectId }) {
@@ -87,7 +109,11 @@ function PolicyForm({ policy, url, onSaved }) {
 
   return (
     <form className="space-y-4 px-4 py-4 sm:px-5" onSubmit={save} noValidate>
-      <Field label="Trusted handles (comma separated)" hint="People whose comments go to the agent, besides the roles below.">
+      <Field
+        label="Trusted handles (comma separated)"
+        info="Specific members whose comments can trigger an agent, even if their workspace role is not checked below."
+        hint="People whose comments go to the agent, besides the roles below."
+      >
         {(field) => (
           <Input
             {...field}
@@ -101,7 +127,13 @@ function PolicyForm({ policy, url, onSaved }) {
         )}
       </Field>
       <fieldset>
-        <legend className="mb-1.5 block text-ui font-medium text-fg">Trusted roles</legend>
+        <legend className="mb-1.5 flex items-center gap-1.5 text-ui font-medium text-fg">
+          <span>Trusted roles</span>
+          <InfoTip
+            label="About trusted roles"
+            content="Anyone with a checked role can send comments to this project's agents; guests are never trusted."
+          />
+        </legend>
         <div className="grid gap-2 sm:grid-cols-3">
           {['member', 'admin', 'owner'].map((role) => (
             <CheckToggle
@@ -117,10 +149,11 @@ function PolicyForm({ policy, url, onSaved }) {
         </div>
       </fieldset>
       <div className="grid items-start gap-4 sm:grid-cols-2">
-        {LIMITS.map(([key, label, max]) => (
+        {LIMITS.map(([key, label, max, , info]) => (
           <Field
             key={key}
             label={label}
+            info={info}
             hint={key === 'dailyTurns' ? '0 stops chat with connected agents.' : '0 stops new runs.'}
             error={limitProblem(key, max)}
           >
@@ -140,13 +173,26 @@ function PolicyForm({ policy, url, onSaved }) {
         ))}
       </div>
       <div className="space-y-2">
-        <CheckToggle checked={draft.onlyMentions} onChange={(checked) => set('onlyMentions', checked)}>
+        <CheckToggle
+          checked={draft.onlyMentions}
+          onChange={(checked) => set('onlyMentions', checked)}
+          info="When on, agents ignore normal comments unless someone mentions @agent or clicks Send to agent."
+        >
           Only comments that mention @agent
         </CheckToggle>
-        <CheckToggle checked={draft.approveNonAdmin} onChange={(checked) => set('approveNonAdmin', checked)}>
+        <CheckToggle
+          checked={draft.approveNonAdmin}
+          onChange={(checked) => set('approveNonAdmin', checked)}
+          info="When on, comments sent to an agent by non-admin members wait for an admin or owner to approve before any agent runs."
+        >
           An admin approves runs that other people ask for
         </CheckToggle>
-        <CheckToggle checked={draft.draftPr !== false} onChange={(checked) => set('draftPr', checked)} data-sw-agent-draft-pr>
+        <CheckToggle
+          checked={draft.draftPr !== false}
+          onChange={(checked) => set('draftPr', checked)}
+          info="When on, pull requests opened by an agent start as drafts so they cannot be merged until marked ready for review."
+          data-sw-agent-draft-pr
+        >
           Open agent pull requests as drafts
         </CheckToggle>
       </div>
@@ -158,6 +204,7 @@ function PolicyForm({ policy, url, onSaved }) {
           <div className="pt-2">
             <Field
               label="Per-board rules (JSON)"
+              info="Optional JSON map of board IDs to policy overrides when one board needs stricter limits or different trusted roles."
               hint="Keyed by board id. Leave it as {} unless one board needs different rules from the project."
               error={overridesProblem}
             >
@@ -179,9 +226,11 @@ function PolicyForm({ policy, url, onSaved }) {
       <Notice>The agent never acts on guest comments or its own comments. Editing a comment clears its approval.</Notice>
       <FormError error={action.error} />
       <div className="flex justify-end">
-        <Button type="submit" size="touch" variant="default" className="lg:h-9" disabled={action.busy || invalid}>
-          {action.busy ? <Spinner /> : null} Save agent policy
-        </Button>
+        <Tooltip content={invalid ? 'Fix the invalid limit or per-board JSON before saving.' : null}>
+          <Button type="submit" size="touch" variant="default" className="lg:h-9" disabled={action.busy || invalid}>
+            {action.busy ? <Spinner /> : null} Save agent policy
+          </Button>
+        </Tooltip>
       </div>
     </form>
   )

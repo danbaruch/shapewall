@@ -12,7 +12,7 @@
 
 import { useEffect, useState } from 'react'
 import { Network, Power, UserPlus } from 'lucide-react'
-import { Button, Spinner } from '../../components/ui'
+import { Button, Spinner, Tooltip } from '../../components/ui'
 import { Card, CardHeader, ConfirmDialog, CopyField, LoadError, Notice } from '../components'
 import { api } from '../lib/api'
 import { useAction, useLoad, useToast } from '../state'
@@ -87,6 +87,7 @@ export function TeamCard({ onInvite, onStartTeam, refreshKey = 0 }) {
           <CardHeader
             icon={Network}
             title="Only you can reach this board"
+            info="Team mode exposes this local board to invited teammates on your Tailscale network via tailscale serve -- nothing is copied to another server."
             description="It runs on this machine. Invite people to put the same board on your tailnet for them, with nothing copied."
             actions={
               <Button
@@ -128,11 +129,14 @@ export function TeamCard({ onInvite, onStartTeam, refreshKey = 0 }) {
         <CardHeader
           icon={Network}
           title="On your tailnet"
+          info="Served directly from this machine over your private Tailscale network. Only invited Tailscale logins can sign in."
           description="The people you invite open this address from their own tailnet devices. You keep using the board on this machine."
           actions={
-            <Button size="touch" variant="ghost" className="lg:h-9" onClick={() => setStopping(true)} data-sw-team-off>
-              <Power size={15} aria-hidden="true" /> Stop sharing
-            </Button>
+            <Tooltip content="Takes the board off your tailnet so only this machine can reach it. Members and comments stay.">
+              <Button size="touch" variant="ghost" className="lg:h-9" onClick={() => setStopping(true)} data-sw-team-off>
+                <Power size={15} aria-hidden="true" /> Stop sharing
+              </Button>
+            </Tooltip>
           }
         />
         <div className="space-y-3 px-4 py-3 sm:px-5">

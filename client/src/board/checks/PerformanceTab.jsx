@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Gauge } from 'lucide-react'
-import { ToggleGroup } from '../../components/ui'
+import { InfoTip, ToggleGroup, Tooltip } from '../../components/ui'
 import { BUDGET_METRICS, budgetResults } from '../../../../src/checks/budgets.js'
 import { viewRuns } from '../../../../src/checks/comparison.js'
 import { cn } from '../../lib/utils'
@@ -8,9 +8,21 @@ import { ScoreRing } from './ChecksSummary'
 import { capitalize, formatMetric } from './model'
 
 const METRICS = [
-  ['largestContentfulPaintMs', 'LCP', 2500, 4000],
-  ['totalBlockingTimeMs', 'TBT', 200, 600],
-  ['cumulativeLayoutShift', 'CLS', 0.1, 0.25],
+  [
+    'largestContentfulPaintMs',
+    'LCP',
+    2500,
+    4000,
+    'Largest Contentful Paint: how long the main visible content takes to appear (under 2.5s is good).',
+  ],
+  ['totalBlockingTimeMs', 'TBT', 200, 600, 'Total Blocking Time: how long the page stayed unresponsive during load (under 200ms is good).'],
+  [
+    'cumulativeLayoutShift',
+    'CLS',
+    0.1,
+    0.25,
+    'Cumulative Layout Shift: how much visible elements jumped around while loading (under 0.1 is good).',
+  ],
 ]
 // Lighthouse's own good / poor thresholds for the colour of each number.
 const toneFor = (value, good, poor) =>
@@ -59,11 +71,15 @@ export default function PerformanceTab({ views, pages }) {
             data-sw-checks-perf={`${view.pageId}|${view.viewport}`}
           >
             <header className="flex items-center gap-2.5">
-              <ScoreRing
-                score={report ? (m.lighthouseLabScore ?? null) : null}
-                size={40}
-                label={report ? `Lighthouse score ${m.lighthouseLabScore ?? 'unknown'}` : 'No Lighthouse run'}
-              />
+              <Tooltip content="Lighthouse lab performance score from 0 to 100 (90+ is good).">
+                <span className="inline-flex">
+                  <ScoreRing
+                    score={report ? (m.lighthouseLabScore ?? null) : null}
+                    size={40}
+                    label={report ? `Lighthouse score ${m.lighthouseLabScore ?? 'unknown'}` : 'No Lighthouse run'}
+                  />
+                </span>
+              </Tooltip>
               <div className="min-w-0 flex-1">
                 <h3 className="truncate text-sm font-semibold">{title}</h3>
                 <p className="text-xs text-muted">
@@ -75,9 +91,12 @@ export default function PerformanceTab({ views, pages }) {
             </header>
             {report ? (
               <dl className="grid grid-cols-3 gap-2">
-                {METRICS.map(([key, label, good, poor]) => (
+                {METRICS.map(([key, label, good, poor, info]) => (
                   <div key={key} className="rounded-md bg-surface-2 px-2 py-1.5">
-                    <dt className="text-[11px] text-muted">{label}</dt>
+                    <dt className="flex items-center gap-1 text-[11px] text-muted">
+                      <span>{label}</span>
+                      <InfoTip label={`About ${label}`} content={info} />
+                    </dt>
                     <dd className={cn('text-sm font-semibold tabular', toneFor(m[key], good, poor))}>
                       {formatMetric(key, m[key] ?? null)}
                     </dd>
