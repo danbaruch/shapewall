@@ -320,9 +320,22 @@ test('after a recapture the drawing shows over "before" only, with a note', asyn
     await page.waitForSelector(`${thread} [data-sw-before-drawing]`)
     // Not over the new page.
     assert.equal(await page.locator(`[data-sw-frame="pricing:desktop"] [data-sw-drawing="${posted.id}"]`).count(), 0)
-    // The before side is the old version; the ink sits in it.
-    const ink = await page.$eval(`${thread} [data-sw-before-drawing]`, (node) => node.closest('[style*="clip-path"]') !== null)
+    // Inline opens on Before with the drawing over the old capture; switching to After hides the old drawing.
+    assert.equal(await page.locator(`${thread} [data-sw-before-after-preview="before"] [data-sw-before-drawing]`).count(), 1)
+    await page.click(`${thread} [data-sw-before-after="ready"] button:has-text("After")`)
+    assert.equal(await page.locator(`${thread} [data-sw-before-drawing]`).count(), 0)
+    await page.click(`${thread} [data-sw-before-after="ready"] button:has-text("Before")`)
+    // In the expanded slider lightbox, the ink sits on the clipped Before side only.
+    await page.click(`${thread} [data-sw-before-after-expand]`)
+    await page.waitForSelector('[data-sw-before-after-dialog]')
+    await page.click('[data-sw-before-after-dialog] button:has-text("Slider")')
+    const ink = await page.$eval(
+      '[data-sw-before-after-dialog] [data-sw-before-drawing]',
+      (node) => node.closest('[style*="clip-path"]') !== null,
+    )
     assert.equal(ink, true, 'the ink is on the before side of the slider')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[data-sw-before-after-dialog]', { state: 'detached' })
     await page.click(`${thread} [data-sw-show-drawing]`)
     await shot(page, 'before-after')
     const board = setup.config.boards[0]

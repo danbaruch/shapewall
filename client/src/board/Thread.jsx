@@ -485,6 +485,9 @@ export function ThreadView({
   const chips = (comment.reopenCount > 0 && !resolved) || Boolean(agentStatus)
   const issueUrl = comment.github?.issue ? safeHttpUrl(comment.github.issue.url) : null
   const currentVersion = media?.currentVersion?.(comment) || null
+  const beforeAfterPair = beforeAfter ? beforeAfter.pairFor(comment) : null
+  const beforeAfterNative = beforeAfter ? beforeAfter.nativeFor(comment) : null
+  const hasBeforeAfter = Boolean(beforeAfterPair && beforeAfterNative && (beforeAfterPair.before || beforeAfterPair.after))
   const showBefore = () => {
     const element = scroller.current?.querySelector('[data-sw-before-after]')
     element?.scrollIntoView?.({ block: 'nearest' })
@@ -751,17 +754,19 @@ export function ThreadView({
             {comment.resolution ? <p className="mt-1.5 rounded bg-ok/10 px-2 py-1 text-xs text-fg">Fix: {comment.resolution}</p> : null}
             <FixRef value={comment.fixRef} touch={touch} />
             <GithubLinks github={comment.github} touch={touch} />
-            {beforeAfter ? (
+          </Message>
+          {hasBeforeAfter ? (
+            <li className="py-2" data-sw-before-after-item="true">
               <BeforeAfter
                 comment={comment}
-                pair={beforeAfter.pairFor(comment)}
-                native={beforeAfter.nativeFor(comment)}
+                pair={beforeAfterPair}
+                native={beforeAfterNative}
                 urlFor={beforeAfter.urlFor}
                 onImageError={beforeAfter.onImageError}
                 touch={touch}
               />
-            ) : null}
-          </Message>
+            </li>
+          ) : null}
           {(comment.replies || []).length ? (
             <li data-sw-replies="true">
               <ol className="divide-y divide-line/60" aria-label="Replies">

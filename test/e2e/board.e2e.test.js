@@ -465,29 +465,39 @@ test('a resolved comment shows before and after once the page is recaptured', as
       if (options.isMobile) await page.waitForSelector(`[data-sw-thread-sheet="${comment.id}"]`)
       const detail = `[data-sw-selected-comment="${comment.id}"]`
       await page.waitForSelector(`${detail} [data-sw-before-after="ready"]`)
-      // Both sides are real, loaded images (one at a time on a phone).
-      const loaded = async () =>
-        page.$$eval(`${detail} [data-sw-before-after="ready"] img`, (images) =>
-          images.map((img) => img.complete && img.naturalWidth > 0 && img.getAttribute('src')),
-        )
+      // Inline preview shows After first and flips cleanly to Before; Expand opens the full-size lightbox.
+      const loaded = async (scope) =>
+        page.$$eval(`${scope} img`, (images) => images.map((img) => img.complete && img.naturalWidth > 0 && img.getAttribute('src')))
       await page.waitForFunction((selector) => {
         const images = [...document.querySelectorAll(`${selector} [data-sw-before-after="ready"] img`)]
         return images.length && images.every((img) => img.complete && img.naturalWidth > 0)
       }, detail)
-      const sources = await loaded()
-      if (options.isMobile) {
-        assert.equal(sources.length, 1)
-        assert.match(sources[0], /\/captures\//, 'after first')
-        await page.click(`${detail} button:has-text("Before")`)
-        await page.waitForFunction(
-          (selector) =>
-            document.querySelector(`${selector} [data-sw-before-after="ready"] img`)?.getAttribute('src').includes('/versions/'),
-          detail,
-        )
-      } else {
-        assert.equal(sources.length, 2)
-        assert.match(sources[0], new RegExp(`/versions/features\\.desktop\\.${comment.captureVersion}\\.png`))
-        assert.match(sources[1], /\/captures\/features\.desktop\.png/)
+      const sources = await loaded(`${detail} [data-sw-before-after="ready"]`)
+      assert.equal(sources.length, 1)
+      assert.match(sources[0], /\/captures\/features\.desktop\.png/, 'after first')
+      await page.click(`${detail} [data-sw-before-after="ready"] button:has-text("Before")`)
+      await page.waitForFunction((selector) => {
+        const img = document.querySelector(`${selector} [data-sw-before-after="ready"] img`)
+        return Boolean(img?.getAttribute('src')?.includes('/versions/') && img.complete && img.naturalWidth > 0)
+      }, detail)
+      const beforeSrc = await loaded(`${detail} [data-sw-before-after="ready"]`)
+      assert.match(beforeSrc[0], new RegExp(`/versions/features\\.desktop\\.${comment.captureVersion}\\.png`))
+      if (!options.isMobile) {
+        // Desktop Expand opens the large side-by-side / slider lightbox; Escape closes only the lightbox.
+        await page.click(`${detail} [data-sw-before-after-expand]`)
+        await page.waitForSelector('[data-sw-before-after-dialog]')
+        await page.waitForFunction(() => {
+          const images = [...document.querySelectorAll('[data-sw-before-after-dialog] img')]
+          return images.length === 2 && images.every((img) => img.complete && img.naturalWidth > 0)
+        })
+        const dialogSources = await loaded('[data-sw-before-after-dialog]')
+        assert.match(dialogSources[0], new RegExp(`/versions/features\\.desktop\\.${comment.captureVersion}\\.png`))
+        assert.match(dialogSources[1], /\/captures\/features\.desktop\.png/)
+        await page.click('[data-sw-before-after-dialog] button:has-text("Slider")')
+        await page.waitForSelector('[data-sw-before-after-dialog] [data-sw-compare-handle]')
+        await page.keyboard.press('Escape')
+        await page.waitForSelector('[data-sw-before-after-dialog]', { state: 'detached' })
+        assert.equal(await page.locator(detail).count(), 1, 'Escape closes only the lightbox, keeping the thread open')
       }
       const link = page.locator(`${detail} [data-sw-fix-ref] a`)
       assert.equal(await link.getAttribute('href'), 'https://github.com/example/lumen/pull/12')

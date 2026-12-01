@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
-import { Columns2, SplitSquareHorizontal } from 'lucide-react'
-import { Tabs, TabsContent, TabsList, TabsTrigger, ToggleGroup } from '../components/ui'
+import { useEffect, useRef, useState } from 'react'
+import { Columns2, Maximize2, SplitSquareHorizontal } from 'lucide-react'
+import { Button, Dialog, Tabs, TabsContent, TabsList, TabsTrigger, ToggleGroup, Tooltip } from '../components/ui'
 import { cn } from '../lib/utils'
 import { cropAround } from './flow'
 import { DrawingSvg } from './CommentMedia'
@@ -151,13 +151,16 @@ function Ring({ native, crop, comment }) {
 }
 
 // One side on its own, with its caption.
-function Shot({ url, native, crop, comment, label, onImageError, shapes = null }) {
+function Shot({ url, native, crop, comment, label, onImageError, shapes = null, maxHeightClass = 'max-h-[68dvh]' }) {
   const box = crop || { left: 0, top: 0, width: native.width, height: native.height }
   return (
     <figure className="min-w-0 flex-1">
       <figcaption className="mb-1 text-[11px] font-medium tracking-wide text-faint uppercase">{label}</figcaption>
       <div
-        className={cn('relative w-full overflow-hidden rounded-md border border-line bg-surface-2', !crop && 'max-h-80 overflow-y-auto')}
+        className={cn(
+          'relative w-full overflow-hidden rounded-md border border-line bg-surface-2',
+          !crop && `${maxHeightClass} overflow-y-auto`,
+        )}
         style={crop ? { aspectRatio: `${box.width} / ${box.height}` } : undefined}
       >
         <Frame url={url} native={native} crop={crop} label={label} comment={comment} onImageError={onImageError} shapes={shapes} />
@@ -177,21 +180,21 @@ const DRAWN_VIEWS = [
 ]
 const LAYOUTS = [
   {
-    id: 'slider',
+    id: 'split',
     label: (
-      <>
-        <SplitSquareHorizontal size={13} aria-hidden="true" />
-        <span className="sr-only">Slider</span>
-      </>
+      <span className="inline-flex items-center gap-1.5">
+        <Columns2 size={13} aria-hidden="true" />
+        <span>Side by side</span>
+      </span>
     ),
   },
   {
-    id: 'split',
+    id: 'slider',
     label: (
-      <>
-        <Columns2 size={13} aria-hidden="true" />
-        <span className="sr-only">Side by side</span>
-      </>
+      <span className="inline-flex items-center gap-1.5">
+        <SplitSquareHorizontal size={13} aria-hidden="true" />
+        <span>Slider</span>
+      </span>
     ),
   },
 ]
@@ -200,38 +203,95 @@ const SIDES = [
   { id: 'after', label: 'After' },
 ]
 
-// Before and after of a resolved comment: on wide screens a slider over the
-// two (or side by side); on phones one at a time, switched with the tabs or
-// a swipe.
+// Before and after of a resolved comment:
+// - Inline in the narrow thread popover: one crisp Before / After flip preview
+//   cropped near the pin, plus an Expand button (or click the preview) so the
+//   popover stays readable and doesn't slice rows down the middle.
+// - Expanded in a large lightbox dialog: full-size Side by side (default on
+//   desktop) or wipe Slider, with Near the pin / Whole frame toggle.
 export default function BeforeAfter({ comment, pair, native, urlFor, touch, onImageError }) {
-  const [view, setView] = useState('near')
-  const [layout, setLayout] = useState('slider')
   const drawn = pair?.drawn || null
   // A drawing made on the old capture shows on "before": open on that side.
   const [side, setSide] = useState(drawn ? 'before' : 'after')
+  const [expanded, setExpanded] = useState(false)
+  const [view, setView] = useState('near')
+  const [layout, setLayout] = useState('split')
   const swipe = useRef(null)
+  const hasDrawn = Boolean(drawn)
+
+  // Stepping to another comment in the same thread resets the lightbox and side.
+  useEffect(() => {
+    setExpanded(false)
+    setSide(hasDrawn ? 'before' : 'after')
+    setView('near')
+  }, [comment.id, hasDrawn])
+
+  // Escape closes the lightbox, never the thread under it (same guard as
+  // MessageImages in CommentMedia.jsx).
+  useEffect(() => {
+    if (!expanded) return undefined
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      setExpanded(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [expanded])
+
   if (!pair || !native) return null
   if (!pair.before && !pair.after) return null
   if (!pair.after || !pair.before) {
     return (
-      <p className="mt-2 rounded-md bg-surface-2 px-2 py-1.5 text-xs text-muted" data-sw-before-after={pair.reason}>
+      <p className="rounded-md bg-surface-2 px-2 py-1.5 text-xs text-muted" data-sw-before-after={pair.reason}>
         {pair.reason === 'not-recaptured'
           ? 'Not recaptured since this comment. Recapture the page to see before and after.'
           : 'The capture this comment was made on is no longer kept, so there is no before to show.'}
       </p>
     )
   }
+
   // Near the drawing, when there is one on "before" (it may be far from the pin).
   const bounds = drawn ? drawingBounds({ shapes: drawn }) : null
   const center = bounds ? [(bounds.x + bounds.width / 2) * 100, (bounds.y + bounds.height / 2) * 100] : [comment.x, comment.y]
-  const crop = view === 'near' ? cropAround(native, center[0], center[1]) : null
-  const box = crop || { left: 0, top: 0, width: native.width, height: native.height }
-  const shared = { native, crop, comment, onImageError }
+  const nearCrop = cropAround(native, center[0], center[1])
+  const dialogCrop = view === 'near' ? nearCrop : null
+  const dialogBox = dialogCrop || { left: 0, top: 0, width: native.width, height: native.height }
+  const inlineShared = { native, crop: nearCrop, comment, onImageError }
+  const dialogShared = { native, crop: dialogCrop, comment, onImageError }
+
   const note = drawn ? (
     <p className="text-xs text-muted" data-sw-drawn-previous="true">
       The drawing shows on Before, over the page as it was.
     </p>
   ) : null
+
+  const renderInlineFrame = (which) => {
+    const isBefore = which === 'before'
+    return (
+      <button
+        type="button"
+        onClick={() => setExpanded(true)}
+        className="group relative block w-full overflow-hidden rounded-md border border-line bg-surface-2 text-left outline-none hover:border-line-strong focus-visible:ring-2 focus-visible:ring-accent"
+        style={{ aspectRatio: `${nearCrop.width} / ${nearCrop.height}` }}
+        aria-label={`Open full-size before and after compare (showing ${isBefore ? 'Before' : 'After'})`}
+        data-sw-before-after-preview={which}
+      >
+        <Frame
+          url={urlFor(isBefore ? pair.before : pair.after)}
+          label={isBefore ? 'Before' : 'After'}
+          shapes={isBefore ? drawn : null}
+          {...inlineShared}
+        />
+        <Ring native={native} crop={nearCrop} comment={comment} />
+        <span className="pointer-events-none absolute right-2 bottom-2 z-[3] inline-flex items-center gap-1 rounded-md bg-black/65 px-2 py-0.5 text-[11px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <Maximize2 size={11} aria-hidden="true" /> Compare full size
+        </span>
+      </button>
+    )
+  }
+
   const zoom = (
     <ToggleGroup
       label="Zoom"
@@ -242,78 +302,111 @@ export default function BeforeAfter({ comment, pair, native, urlFor, touch, onIm
       className={touch ? 'flex-1' : ''}
     />
   )
-  if (!touch) {
-    return (
-      <div className="mt-2.5 space-y-2" data-sw-before-after="ready">
+
+  return (
+    <>
+      <Tabs value={side} onValueChange={setSide} className="space-y-2" data-sw-before-after="ready">
         {note}
         <div className="flex items-center gap-2">
-          {zoom}
+          <TabsList aria-label="Before and after" className={touch ? 'flex-1' : ''}>
+            {SIDES.map((item) => (
+              <TabsTrigger key={item.id} value={item.id} large={touch}>
+                {item.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
           <span className="flex-1" />
-          <ToggleGroup label="Layout" options={LAYOUTS} value={layout} onChange={setLayout} itemClassName="px-2" />
+          <Tooltip content="Open full-size side-by-side or slider compare">
+            <Button size={touch ? 'touch' : 'xs'} variant="secondary" onClick={() => setExpanded(true)} data-sw-before-after-expand="true">
+              <Maximize2 size={12} aria-hidden="true" /> Expand
+            </Button>
+          </Tooltip>
         </div>
-        {layout === 'slider' ? (
-          <div className={cn('rounded-md border border-line bg-surface-2', !crop && 'max-h-80 overflow-y-auto')}>
-            <CompareSlider
-              key={drawn ? 'drawn' : 'plain'}
-              start={drawn ? 85 : 50}
-              className="w-full"
-              style={crop ? { aspectRatio: `${box.width} / ${box.height}` } : undefined}
-              label={`Before and after comment ${comment.id}`}
-              before={
-                <div className="relative h-full w-full bg-surface-2">
-                  <Frame url={urlFor(pair.before)} label="Before" {...shared} shapes={drawn} />
-                </div>
-              }
-              after={
-                <div className={cn('relative w-full bg-surface-2', crop && 'h-full')}>
-                  <Frame url={urlFor(pair.after)} label="After" {...shared} />
-                </div>
-              }
-            >
-              <Ring native={native} crop={crop} comment={comment} />
-            </CompareSlider>
-          </div>
-        ) : (
-          <div className="flex gap-2">
-            <Shot url={urlFor(pair.before)} label="Before" {...shared} shapes={drawn} />
-            <Shot url={urlFor(pair.after)} label="After" {...shared} />
-          </div>
-        )}
-      </div>
-    )
-  }
-  const before = <Shot url={urlFor(pair.before)} label="Before" {...shared} shapes={drawn} />
-  const after = <Shot url={urlFor(pair.after)} label="After" {...shared} />
-  // Phones: one side at a time, as tabs (or a swipe).
-  return (
-    <Tabs value={side} onValueChange={setSide} className="mt-2.5 space-y-2" data-sw-before-after="ready">
-      {note}
-      <div className="flex flex-wrap items-center gap-2">
-        <TabsList aria-label="Show" className="flex-1">
-          {SIDES.map((item) => (
-            <TabsTrigger key={item.id} value={item.id} large>
-              {item.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {zoom}
-      </div>
-      <div
-        onTouchStart={(event) => {
-          swipe.current = event.touches[0]?.clientX ?? null
-        }}
-        onTouchEnd={(event) => {
-          const start = swipe.current
-          const end = event.changedTouches[0]?.clientX
-          swipe.current = null
-          if (start === null || end === undefined || Math.abs(end - start) < 40) return
-          setSide(end < start ? 'after' : 'before')
-        }}
-        data-sw-before-after-side={side}
+        <div
+          onTouchStart={(event) => {
+            swipe.current = event.touches[0]?.clientX ?? null
+          }}
+          onTouchEnd={(event) => {
+            const start = swipe.current
+            const end = event.changedTouches[0]?.clientX
+            swipe.current = null
+            if (start === null || end === undefined || Math.abs(end - start) < 40) return
+            setSide(end < start ? 'after' : 'before')
+          }}
+          data-sw-before-after-side={side}
+        >
+          <TabsContent value="before">{renderInlineFrame('before')}</TabsContent>
+          <TabsContent value="after">{renderInlineFrame('after')}</TabsContent>
+        </div>
+      </Tabs>
+
+      <Dialog
+        open={expanded}
+        onClose={() => setExpanded(false)}
+        title={`Before & after · #${comment.id}`}
+        description={comment.resolution ? `Fix: ${comment.resolution}` : 'Compare the page before and after this fix.'}
+        size="lg"
       >
-        <TabsContent value="before">{before}</TabsContent>
-        <TabsContent value="after">{after}</TabsContent>
-      </div>
-    </Tabs>
+        <div className="space-y-3 p-4" data-sw-before-after-dialog="true">
+          {note}
+          {!touch ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                {zoom}
+                <span className="flex-1" />
+                <ToggleGroup label="Layout" options={LAYOUTS} value={layout} onChange={setLayout} />
+              </div>
+              {layout === 'slider' ? (
+                <div className={cn('rounded-md border border-line bg-surface-2', !dialogCrop && 'max-h-[68dvh] overflow-y-auto')}>
+                  <CompareSlider
+                    key={drawn ? 'drawn' : 'plain'}
+                    start={drawn ? 85 : 50}
+                    className="w-full"
+                    style={dialogCrop ? { aspectRatio: `${dialogBox.width} / ${dialogBox.height}` } : undefined}
+                    label={`Before and after comment ${comment.id}`}
+                    before={
+                      <div className="relative h-full w-full bg-surface-2">
+                        <Frame url={urlFor(pair.before)} label="Before" {...dialogShared} shapes={drawn} />
+                      </div>
+                    }
+                    after={
+                      <div className={cn('relative w-full bg-surface-2', dialogCrop && 'h-full')}>
+                        <Frame url={urlFor(pair.after)} label="After" {...dialogShared} />
+                      </div>
+                    }
+                  >
+                    <Ring native={native} crop={dialogCrop} comment={comment} />
+                  </CompareSlider>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <Shot url={urlFor(pair.before)} label="Before" {...dialogShared} shapes={drawn} />
+                  <Shot url={urlFor(pair.after)} label="After" {...dialogShared} />
+                </div>
+              )}
+            </>
+          ) : (
+            <Tabs value={side} onValueChange={setSide} className="space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <TabsList aria-label="Show" className="flex-1">
+                  {SIDES.map((item) => (
+                    <TabsTrigger key={item.id} value={item.id} large>
+                      {item.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                {zoom}
+              </div>
+              <TabsContent value="before">
+                <Shot url={urlFor(pair.before)} label="Before" {...dialogShared} shapes={drawn} />
+              </TabsContent>
+              <TabsContent value="after">
+                <Shot url={urlFor(pair.after)} label="After" {...dialogShared} />
+              </TabsContent>
+            </Tabs>
+          )}
+        </div>
+      </Dialog>
+    </>
   )
 }
