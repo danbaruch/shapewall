@@ -6,6 +6,7 @@ import { cn } from '../../lib/utils'
 import { useOverlayEntry } from '../../lib/hooks'
 import { LayoutMotion, fade, m, pop, sheet, useDragControls, useSheetLayout } from '../../lib/animate'
 import { useExitGhost } from '../../lib/exit-ghost'
+import { isKeyboardModality, suppressFocusTooltip } from './tooltip'
 
 const panelVariants = cva(
   // A bottom sheet on phones, centered from the sm breakpoint up.
@@ -39,12 +40,15 @@ export function MotionOverlay({ className, ...props }) {
   )
 }
 
-// The first field or action gets focus on open, not the close button; an
-// element marked data-autofocus (a sheet that is read first) wins.
+// The first field or action gets focus on open, not the close button or a help
+// icon; an element marked data-autofocus (a sheet that is read first) wins.
 function focusFirst(event) {
   event.preventDefault()
+  if (!isKeyboardModality()) suppressFocusTooltip()
   const panel = event.currentTarget
-  const target = panel.querySelector('[data-autofocus]') || panel.querySelector('textarea, input, button:not([data-dialog-close]), [href]')
+  const target =
+    panel.querySelector('[data-autofocus]') ||
+    panel.querySelector('textarea, input, button:not([data-dialog-close]):not([data-sw-info-tip]), [href]')
   ;(target || panel).focus()
 }
 
@@ -157,7 +161,10 @@ function DialogPanel({
     <DialogPrimitive.Content
       asChild
       onOpenAutoFocus={focusFirst}
-      onCloseAutoFocus={onCloseAutoFocus}
+      onCloseAutoFocus={(event) => {
+        if (!isKeyboardModality()) suppressFocusTooltip()
+        onCloseAutoFocus?.(event)
+      }}
       // A field that uses Escape itself (editing a message: Escape cancels
       // the edit) marks itself data-sw-own-escape: the dialog stays open.
       onEscapeKeyDown={(event) => {

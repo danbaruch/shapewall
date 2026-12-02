@@ -3,6 +3,7 @@ import { Popover as PopoverPrimitive } from 'radix-ui'
 import { cn } from '../../lib/utils'
 import { m, popPanel } from '../../lib/animate'
 import { useExitGhost } from '../../lib/exit-ghost'
+import { isKeyboardModality, suppressFocusTooltip } from './tooltip'
 import { useOverlayOpen } from './use-overlay-open'
 
 // A floating panel next to its trigger (or an Anchor). With `history`, Back
@@ -21,7 +22,7 @@ function HistoryPopover({ open, onOpenChange, defaultOpen, ...props }) {
 export const PopoverTrigger = PopoverPrimitive.Trigger
 export const PopoverAnchor = PopoverPrimitive.Anchor
 
-export function PopoverContent({ className, align = 'start', sideOffset = 4, children, ...props }) {
+export function PopoverContent({ className, align = 'start', sideOffset = 4, onOpenAutoFocus, onCloseAutoFocus, children, ...props }) {
   return (
     <PopoverPrimitive.Portal>
       <FloatingPanel
@@ -30,6 +31,14 @@ export function PopoverContent({ className, align = 'start', sideOffset = 4, chi
         align={align}
         sideOffset={sideOffset}
         collisionPadding={8}
+        onOpenAutoFocus={(event) => {
+          if (!isKeyboardModality()) suppressFocusTooltip()
+          onOpenAutoFocus?.(event)
+        }}
+        onCloseAutoFocus={(event) => {
+          if (!isKeyboardModality()) suppressFocusTooltip()
+          onCloseAutoFocus?.(event)
+        }}
         className={cn(
           'z-[60] max-w-[calc(100vw-16px)] rounded-lg border border-line bg-surface p-1 text-fg shadow-pop outline-none',
           className,

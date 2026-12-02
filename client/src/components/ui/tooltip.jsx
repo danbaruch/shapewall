@@ -1,11 +1,51 @@
-import { isValidElement, useRef, useState } from 'react'
+import { isValidElement, useEffect, useRef, useState } from 'react'
 import { HelpCircle } from 'lucide-react'
-import { Tooltip as TooltipPrimitive } from 'radix-ui'
+import { Popover as PopoverPrimitive, Tooltip as TooltipPrimitive } from 'radix-ui'
 import { cn } from '../../lib/utils'
+
+// Track touch input and programmatic overlay auto-focus so hover tooltips never
+// pop open unasked on a touch tap or when a Popover/Dialog/Sheet opens or closes
+// after a click/tap, while preserving desktop keyboard Tab and direct .focus().
+let keyboardModality = false
+let lastPointerType = 'mouse'
+let suppressFocusUntil = 0
+let modalityBound = false
+
+function bindModality() {
+  if (modalityBound || typeof document === 'undefined') return
+  modalityBound = true
+  const onPointer = (event) => {
+    keyboardModality = false
+    if (event.pointerType) lastPointerType = event.pointerType
+  }
+  const onTouch = () => {
+    keyboardModality = false
+    lastPointerType = 'touch'
+  }
+  const onKey = (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    keyboardModality = true
+    lastPointerType = 'keyboard'
+  }
+  document.addEventListener('pointerdown', onPointer, true)
+  document.addEventListener('touchstart', onTouch, true)
+  document.addEventListener('keydown', onKey, true)
+}
+
+export function isKeyboardModality() {
+  return keyboardModality
+}
+
+export function suppressFocusTooltip(ms = 80) {
+  suppressFocusUntil = Math.max(suppressFocusUntil, Date.now() + ms)
+}
 
 // One provider at the root: tooltips share the open delay and skip it when
 // moving between neighbours.
 export function TooltipProvider({ delayDuration = 400, ...props }) {
+  useEffect(() => {
+    bindModality()
+  }, [])
   return <TooltipPrimitive.Provider delayDuration={delayDuration} {...props} />
 }
 
@@ -91,7 +131,14 @@ export function Tooltip({ content, side = 'top', align, children, ...props }) {
   )
   return (
     <TooltipRoot {...props}>
-      <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+      <TooltipTrigger
+        asChild
+        onFocus={(event) => {
+          if (lastPointerType === 'touch' || Date.now() < suppressFocusUntil) event.preventDefault()
+        }}
+      >
+        {trigger}
+      </TooltipTrigger>
       <TooltipContent side={side} align={align}>
         {content}
       </TooltipContent>
@@ -99,22 +146,62 @@ export function Tooltip({ content, side = 'top', align, children, ...props }) {
   )
 }
 
+const INFOTIP_OPEN_MS = 180
+const INFOTIP_CLOSE_MS = 120
+
 // A subtle ? help trigger paired with a setting title or technical label.
-// Hovering opens it on desktop; clicking toggles it cleanly on touch without
-// tripping an enclosing <label> or submitting a form.
+// Uses PopoverPrimitive so programmatic auto-focus inside newly opened popovers
+// or dialogs never auto-opens it, and mobile taps keep the bubble open until
+// dismissed. Desktop mouse users still get hover open/close.
 export function InfoTip({ content, label = 'More info', side = 'top', align, className }) {
   const [open, setOpen] = useState(false)
+  const pinned = useRef(false)
+  const timer = useRef(0)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
   if (!content) return null
+  const clear = () => {
+    window.clearTimeout(timer.current)
+    timer.current = 0
+  }
+  const onHoverStart = (event) => {
+    if (event.pointerType !== 'mouse') return
+    clear()
+    if (!open) {
+      timer.current = window.setTimeout(() => {
+        pinned.current = false
+        setOpen(true)
+      }, INFOTIP_OPEN_MS)
+    }
+  }
+  const onHoverEnd = (event) => {
+    if (event.pointerType !== 'mouse' || pinned.current) return
+    clear()
+    timer.current = window.setTimeout(() => setOpen(false), INFOTIP_CLOSE_MS)
+  }
+  const onOpenChange = (next) => {
+    clear()
+    if (!next) pinned.current = false
+    setOpen(next)
+  }
   return (
-    <TooltipRoot open={open} onOpenChange={setOpen}>
-      <TooltipTrigger asChild>
+    <PopoverPrimitive.Root open={open} onOpenChange={onOpenChange} modal={false}>
+      <PopoverPrimitive.Trigger asChild>
         <button
           type="button"
           aria-label={label}
+          onPointerEnter={onHoverStart}
+          onPointerLeave={onHoverEnd}
           onClick={(event) => {
             event.preventDefault()
             event.stopPropagation()
-            setOpen((value) => !value)
+            clear()
+            if (open && pinned.current) {
+              pinned.current = false
+              setOpen(false)
+            } else {
+              pinned.current = true
+              setOpen(true)
+            }
           }}
           className={cn(
             'inline-flex -mx-2.5 -my-3.5 h-11 w-11 shrink-0 items-center justify-center rounded-full text-faint transition-colors hover:text-muted focus-visible:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:m-0 lg:h-4 lg:w-4',
@@ -124,10 +211,23 @@ export function InfoTip({ content, label = 'More info', side = 'top', align, cla
         >
           <HelpCircle size={13} aria-hidden="true" />
         </button>
-      </TooltipTrigger>
-      <TooltipContent side={side} align={align}>
-        {content}
-      </TooltipContent>
-    </TooltipRoot>
+      </PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          role="tooltip"
+          side={side}
+          align={align}
+          sideOffset={6}
+          collisionPadding={8}
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => event.preventDefault()}
+          onPointerEnter={onHoverStart}
+          onPointerLeave={onHoverEnd}
+          className="z-[70] max-w-64 animate-fade-in data-[state=closed]:animate-fade-out rounded-md bg-fg px-2 py-1 text-xs font-medium text-surface shadow-pop select-none outline-none"
+        >
+          {content}
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
   )
 }
