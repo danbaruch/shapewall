@@ -250,8 +250,14 @@ test('the console: a project with no agent says how to connect one; then each ag
   await shot(page, 'console-agents-5-list-1440-light')
   assert.doesNotMatch(await page.textContent('main'), /\bnull\b|\bundefined\b|NaN/)
 
-  // The project page points here.
-  await page.goto(`${hosted.origin}/w/${ws}/projects/${project.id}`)
+  // The project page points here (and clicking the Audience dialog's policy link lands directly on #agent-policy).
+  await page.click('[data-sw-agent-manage="Builder"]')
+  await page.waitForSelector('[data-sw-agent-detail]')
+  await page.click('[data-sw-agent-audience-edit="Builder"]')
+  await page.waitForSelector('[data-sw-agent-policy-dialog-link]')
+  await page.click('[data-sw-agent-policy-dialog-link]')
+  await page.waitForSelector('#agent-policy')
+  assert.ok(page.url().endsWith(`/w/${ws}/projects/${project.id}#agent-policy`), `expected #agent-policy URL, got ${page.url()}`)
   await page.waitForSelector('[data-sw-project-agents-card] [data-sw-project-agent="Scout"]')
   assert.equal(
     await page.locator('[data-sw-project-agents-card] [data-sw-project-agent="Scout"] [data-sw-project-agent-role]').textContent(),

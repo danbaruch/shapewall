@@ -61,7 +61,7 @@ import {
 } from '../components'
 import { api, serverOrigin, wsUrl } from '../lib/api'
 import { ROLE_LABEL, formatDateTime } from '../lib/format'
-import { Link } from '../lib/router'
+import { Link, navigateSoon } from '../lib/router'
 import { canChangeApprovalRoles, canChangeApprovalRule, isAudienceWidening } from '../../../../src/shared/permissions.js'
 import { useAction, useLoad, useToast } from '../state'
 import { CreateToken } from './tokens'
@@ -1314,7 +1314,12 @@ function AudienceDialog({ agent, members, meUserId = null, policyHref = null, ur
           {policyHref ? (
             <Link
               to={policyHref}
-              onClick={onClose}
+              onClick={(event) => {
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                event.preventDefault()
+                onClose()
+                navigateSoon(policyHref)
+              }}
               className="font-medium text-accent underline-offset-2 hover:underline"
               data-sw-agent-policy-dialog-link
             >
