@@ -468,6 +468,7 @@ export function ViewsMenu({ workspaceId, page, search, onOpen, layout = null }) 
   }
   const submit = async (event) => {
     event.preventDefault()
+    if (save.isPending || !name.trim()) return
     try {
       await save.mutateAsync({ name, query: current, layout: withLayout && layout ? layout : null })
       toast(withLayout && layout ? `Saved the view "${name.trim()}" with this layout` : `Saved the view "${name.trim()}"`)
@@ -508,8 +509,15 @@ export function ViewsMenu({ workspaceId, page, search, onOpen, layout = null }) 
                   <button
                     type="button"
                     aria-label={`Delete the view ${view.name}`}
-                    onClick={() => remove.mutate(view.id)}
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted outline-none hover:bg-surface-2 hover:text-bad focus-visible:outline-2 focus-visible:outline-accent"
+                    disabled={remove.isPending}
+                    onClick={async () => {
+                      try {
+                        await remove.mutateAsync(view.id)
+                      } catch (error) {
+                        toast(error.message || 'Could not delete view', 'bad')
+                      }
+                    }}
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted outline-none hover:bg-surface-2 hover:text-bad focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50 lg:h-8 lg:w-8"
                     data-sw-view-delete={view.name}
                   >
                     <Trash2 size={13} aria-hidden="true" />

@@ -5,6 +5,7 @@ import { useRef } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { ArrowDownRight, ArrowUpRight, FlaskConical, Minus, X } from 'lucide-react'
 import { InfoTip, MotionOverlay, Skeleton, Tooltip } from '../../components/ui'
+import { isKeyboardModality, suppressFocusTooltip } from '../../components/ui/tooltip'
 import { SHEET_SPRING, m, sheet, useSheetLayout } from '../../lib/animate'
 import { useExitGhost } from '../../lib/exit-ghost'
 import { DEMO } from '../../lib/demo'
@@ -169,13 +170,28 @@ export function StatTile({
 }
 
 // A panel from the right edge (a sheet from the bottom on a phone). Escape,
-// a press outside and its close button close it.
+// a press outside and its close button close it. (Open state lives in the
+// console's URL ?row= param, so browser Back already closes it without a
+// separate overlay history entry.)
 export function Drawer({ open, onClose, title, description, children, testId }) {
+  const opener = useRef(null)
+  const wasOpen = useRef(false)
+  if (open && !wasOpen.current && typeof document !== 'undefined') opener.current = document.activeElement
+  wasOpen.current = open
+  const restoreFocus = (event) => {
+    if (!isKeyboardModality()) suppressFocusTooltip()
+    const target = opener.current
+    opener.current = null
+    if (target && target !== document.body && target.isConnected) {
+      event.preventDefault()
+      target.focus({ preventScroll: true })
+    }
+  }
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => (next ? null : onClose())}>
       <DialogPrimitive.Portal>
         <MotionOverlay className="bg-black/30" />
-        <DrawerPanel title={title} description={description} testId={testId}>
+        <DrawerPanel title={title} description={description} testId={testId} onCloseAutoFocus={restoreFocus}>
           {children}
         </DrawerPanel>
       </DialogPrimitive.Portal>
@@ -190,12 +206,25 @@ const fromRight = {
   animate: { x: 0, transition: SHEET_SPRING },
 }
 
-function DrawerPanel({ title, description, testId, children }) {
+function DrawerPanel({ title, description, testId, onCloseAutoFocus, children }) {
   const phone = useSheetLayout()
   const ref = useRef(null)
   useExitGhost(ref, phone ? 'sheet' : 'right')
   return (
-    <DialogPrimitive.Content asChild {...(description ? {} : { 'aria-describedby': undefined })}>
+    <DialogPrimitive.Content
+      asChild
+      onOpenAutoFocus={(event) => {
+        event.preventDefault()
+        if (!isKeyboardModality()) suppressFocusTooltip()
+        const panel = event.currentTarget
+        const target =
+          panel.querySelector('[data-autofocus]') ||
+          panel.querySelector('textarea, input, button:not([data-sw-drawer-close]):not([data-sw-info-tip]), [href]')
+        ;(target || panel).focus()
+      }}
+      onCloseAutoFocus={onCloseAutoFocus}
+      {...(description ? {} : { 'aria-describedby': undefined })}
+    >
       <m.div
         ref={ref}
         className="fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface text-fg shadow-pop outline-none sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:max-h-none sm:w-[440px] sm:rounded-none sm:border-y-0 sm:border-r-0"

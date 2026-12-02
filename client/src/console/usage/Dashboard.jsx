@@ -201,7 +201,7 @@ function AddPanel({ hidden, onAdd, onAdded }) {
   return (
     <Popover open={open} onOpenChange={setOpen} history={false}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="secondary" data-sw-layout-add>
+        <Button size="touch" variant="secondary" className="lg:h-8" data-sw-layout-add>
           <Plus size={14} aria-hidden="true" /> Add widget
           {hidden.length ? (
             <span
@@ -675,7 +675,7 @@ export function Dashboard({ filter, isAdmin, board, editing, onEditing }) {
     // while whatever it will close is still there to be seen.
     const onEscape = (event) => {
       if (event.key !== 'Escape') return
-      if (document.querySelector('[data-radix-popper-content-wrapper] :is([role="menu"], [role="dialog"], [role="listbox"])')) return
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]')) return
       onEditing(false)
     }
     document.addEventListener('keydown', onEscape, true)
@@ -879,7 +879,14 @@ export function Dashboard({ filter, isAdmin, board, editing, onEditing }) {
           <span className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-2">
             <span className="flex flex-wrap items-center gap-1.5">
               <Tooltip content={board.canUndo ? 'Undo the last layout change.' : 'No layout changes to undo yet.'}>
-                <Button size="sm" variant="secondary" onClick={board.undo} disabled={!board.canUndo} data-sw-layout-undo>
+                <Button
+                  size="touch"
+                  variant="secondary"
+                  className="lg:h-8"
+                  onClick={board.undo}
+                  disabled={!board.canUndo}
+                  data-sw-layout-undo
+                >
                   <Undo2 size={14} aria-hidden="true" /> Undo
                 </Button>
               </Tooltip>
@@ -896,7 +903,7 @@ export function Dashboard({ filter, isAdmin, board, editing, onEditing }) {
               {board.canSetDefault ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant="secondary" data-sw-layout-reset-menu>
+                    <Button size="touch" variant="secondary" className="lg:h-8" data-sw-layout-reset-menu>
                       <RotateCcw size={14} aria-hidden="true" /> Reset
                     </Button>
                   </DropdownMenuTrigger>
@@ -939,8 +946,9 @@ export function Dashboard({ filter, isAdmin, board, editing, onEditing }) {
               ) : (
                 <Tooltip content={board.customised ? 'Restore the default dashboard layout.' : 'This is already the default layout.'}>
                   <Button
-                    size="sm"
+                    size="touch"
                     variant="secondary"
+                    className="lg:h-8"
                     disabled={!board.customised}
                     onClick={() => setConfirmReset(true)}
                     data-sw-layout-reset
@@ -949,7 +957,7 @@ export function Dashboard({ filter, isAdmin, board, editing, onEditing }) {
                   </Button>
                 </Tooltip>
               )}
-              <Button size="sm" variant="default" className="min-w-16" onClick={() => onEditing(false)} data-sw-layout-done>
+              <Button size="touch" variant="default" className="min-w-16 lg:h-8" onClick={() => onEditing(false)} data-sw-layout-done>
                 Done
               </Button>
             </span>
@@ -1115,14 +1123,14 @@ export function Dashboard({ filter, isAdmin, board, editing, onEditing }) {
                 : notice.text}
             </span>
             {failed ? (
-              <Button size="xs" variant="secondary" onClick={board.retry} data-sw-layout-retry>
+              <Button size="touch" variant="secondary" className="lg:h-7" onClick={board.retry} data-sw-layout-retry>
                 Try again
               </Button>
             ) : notice.undo && board.canUndo ? (
               <Button
-                size="xs"
+                size="touch"
                 variant="inverse"
-                className="underline underline-offset-2"
+                className="underline underline-offset-2 lg:h-7"
                 onClick={() => {
                   board.undo()
                   setNotice({ text: 'Undone' })

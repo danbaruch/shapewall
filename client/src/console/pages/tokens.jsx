@@ -329,7 +329,10 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
                 <Button
                   size="touch"
                   variant="danger"
-                  onClick={() => setRevoking(token)}
+                  onClick={() => {
+                    revoke.setError(null)
+                    setRevoking(token)
+                  }}
                   className="lg:h-8"
                   data-sw-revoke-token={token.name}
                 >
@@ -436,6 +439,7 @@ export function CreateToken({ open, onClose, projects, projectId = null, onCreat
   const projectName = useMemo(() => projects.find((item) => item.id === project)?.name, [projects, project])
   const create = (event) => {
     event.preventDefault()
+    if (busy || !project || !name.trim() || !scopes.length) return
     run(async () => {
       const days = EXPIRY.find(([id]) => id === expiry)[2]
       const made = await api.post(wsUrl(workspaceId, `/projects/${project}/tokens`), {

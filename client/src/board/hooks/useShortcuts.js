@@ -10,8 +10,9 @@ export function useJourneyKeys({ journey, builder, goStep, step, closeJourney })
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || document.querySelector('[role="dialog"]')) return
       const target = event.target
       if (target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName)) return
-      // An open select or menu owns the arrow keys.
-      if (target?.closest?.('[role="listbox"], [role="menu"]')) return
+      // An open select, menu, tablist, radiogroup, or slider owns the arrow keys.
+      if (target?.closest?.('[role="listbox"], [role="menu"], [role="tablist"], [role="radiogroup"], [role="slider"], [role="separator"]'))
+        return
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault()
         goStep(step + (event.key === 'ArrowRight' ? 1 : -1))

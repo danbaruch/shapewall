@@ -45,7 +45,8 @@ export function ReadAloudSettings({ settings, onChange, voiceUri, onVoice, touch
   const size = touch ? 'touch' : 'sm'
   const supported = support.ok && natural.status !== 'unsupported'
   if (!canSpeak && !supported) return <p className="text-xs text-muted">This browser cannot read messages aloud.</p>
-  const engine = settings.natural && supported ? 'natural' : 'system'
+  const engine = (!canSpeak || settings.natural) && supported ? 'natural' : 'system'
+  const naturalMode = !canSpeak || settings.natural
   return (
     <div className="space-y-2" data-sw-tts-settings="true">
       <div className="flex items-center gap-1.5">
@@ -59,13 +60,13 @@ export function ReadAloudSettings({ settings, onChange, voiceUri, onVoice, touch
         <ToggleGroup
           label="Read-aloud voice type"
           large={touch}
-          value={settings.natural ? 'natural' : 'system'}
+          value={naturalMode ? 'natural' : 'system'}
           onChange={(value) => onChange({ ...settings, natural: value === 'natural' })}
           options={[...(canSpeak ? [{ id: 'system', label: 'System voice' }] : []), { id: 'natural', label: 'Natural voices' }]}
         />
       </div>
 
-      {settings.natural ? (
+      {naturalMode ? (
         <NaturalSection settings={settings} onChange={onChange} natural={natural} support={support} size={size} />
       ) : (
         <Select value={voiceUri || DEFAULT_VOICE} onValueChange={(value) => onVoice(value === DEFAULT_VOICE ? '' : value)}>
@@ -179,7 +180,7 @@ function NaturalSection({ settings, onChange, natural, support, size }) {
       ) : null}
       {/* Also after a failed load, which can leave some files behind. */}
       {natural.status !== 'downloading' && (natural.downloaded || natural.status === 'error') ? (
-        <Tooltip content="Deletes the cached natural voice files from this browser and switches back to the system voice.">
+        <Tooltip content="Deletes the cached natural voice files from this browser. Until downloaded again, the system voice reads.">
           <Button variant="ghost" size={size} className="w-full justify-start text-muted" onClick={removeNatural} data-sw-tts-remove="true">
             <Trash2 size={13} aria-hidden="true" /> Remove the download from this browser
           </Button>

@@ -495,6 +495,18 @@ test('a resolved comment shows before and after once the page is recaptured', as
         assert.match(dialogSources[1], /\/captures\/features\.desktop\.png/)
         await page.click('[data-sw-before-after-dialog] button:has-text("Slider")')
         await page.waitForSelector('[data-sw-before-after-dialog] [data-sw-compare-handle]')
+        if (await page.locator('[data-sw-before-after-dialog] button:has-text("Whole frame")').count()) {
+          await page.click('[data-sw-before-after-dialog] button:has-text("Whole frame")')
+        }
+        const knobInView = await page.evaluate(() => {
+          const knob = document.querySelector('[data-sw-before-after-dialog] [data-sw-compare-knob]')
+          const scroller = knob?.closest('.overflow-y-auto') || document.querySelector('[data-sw-before-after-dialog]')
+          if (!knob || !scroller) return false
+          const k = knob.getBoundingClientRect()
+          const s = scroller.getBoundingClientRect()
+          return k.top >= s.top - 1 && k.bottom <= s.bottom + 1
+        })
+        assert.equal(knobInView, true, 'compare slider knob stays inside the visible scroll viewport')
         await page.keyboard.press('Escape')
         await page.waitForSelector('[data-sw-before-after-dialog]', { state: 'detached' })
         assert.equal(await page.locator(detail).count(), 1, 'Escape closes only the lightbox, keeping the thread open')

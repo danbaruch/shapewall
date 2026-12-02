@@ -109,7 +109,9 @@ export function BoardDialogs({
               urlFor={(entry, thumb) => fileUrl(boardId, entry.kind, thumb ? entry.thumb : entry.file, entry.version)}
               onPickComment={(comment) => {
                 closeHistory()
-                updateParams({ filter: comment.status === 'resolved' && filter === 'open' ? 'all' : null })
+                const hidden =
+                  (comment.status === 'resolved' && filter === 'open') || (comment.status !== 'resolved' && filter === 'resolved')
+                if (hidden) updateParams({ filter: 'all' })
                 focusComment(comment)
               }}
               touch={!wide}

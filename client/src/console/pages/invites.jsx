@@ -123,7 +123,16 @@ export function InvitesSection() {
                         </p>
                       </div>
                       <Tooltip content="Cancel this invite link immediately so it can no longer be used.">
-                        <Button size="touch" variant="danger" onClick={() => setRevoking(invite)} className="lg:h-8" data-sw-revoke-invite>
+                        <Button
+                          size="touch"
+                          variant="danger"
+                          onClick={() => {
+                            revoke.setError(null)
+                            setRevoking(invite)
+                          }}
+                          className="lg:h-8"
+                          data-sw-revoke-invite
+                        >
                           Revoke
                         </Button>
                       </Tooltip>

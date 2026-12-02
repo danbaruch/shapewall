@@ -68,6 +68,7 @@ function NewProject({ open, onClose, onCreated, workspaceId }) {
   }, [open, setError])
   const create = (event) => {
     event.preventDefault()
+    if (busy || !name.trim()) return
     run(async () => {
       const result = await api.post(wsUrl(workspaceId, '/projects'), { name })
       await onCreated(result.project)

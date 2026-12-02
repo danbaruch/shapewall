@@ -303,7 +303,7 @@ export function AgentSwitch({ agent, state, picker, touch, className }) {
         type="button"
         className={cn(
           'inline-flex min-w-0 items-center gap-1.5 rounded-full border border-line bg-surface-2/70 pr-1.5 pl-1.5 text-xs text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent aria-disabled:cursor-default aria-disabled:hover:bg-surface-2/70 data-[state=open]:bg-surface-2',
-          touch ? 'h-9' : 'h-6',
+          touch ? 'h-11' : 'h-6',
           className,
         )}
         aria-label={`Agent: ${label}, ${text}. Choose the agent for this chat`}

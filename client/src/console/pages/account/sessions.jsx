@@ -22,7 +22,8 @@ export function Sessions() {
   }, [passkeyCount, reloadSessions])
   const [ending, setEnding] = useState(null)
   const [allOthers, setAllOthers] = useState(false)
-  const end = useAction()
+  const endOne = useAction()
+  const endOthers = useAction()
   const list = sessions.data?.sessions || []
   const others = list.filter((item) => !item.current)
   const signOut = useSignOut()
@@ -36,7 +37,16 @@ export function Sessions() {
           <>
             {others.length ? (
               <Tooltip content="End every active session except this browser.">
-                <Button size="touch" variant="secondary" onClick={() => setAllOthers(true)} className="lg:h-9" data-sw-signout-others>
+                <Button
+                  size="touch"
+                  variant="secondary"
+                  onClick={() => {
+                    endOthers.setError(null)
+                    setAllOthers(true)
+                  }}
+                  className="lg:h-9"
+                  data-sw-signout-others
+                >
                   Sign out other devices
                 </Button>
               </Tooltip>
@@ -104,7 +114,16 @@ export function Sessions() {
             </div>
             {item.current ? null : (
               <Tooltip content="End this device's session immediately.">
-                <Button size="touch" variant="danger" onClick={() => setEnding(item)} className="lg:h-8" data-sw-end-session>
+                <Button
+                  size="touch"
+                  variant="danger"
+                  onClick={() => {
+                    endOne.setError(null)
+                    setEnding(item)
+                  }}
+                  className="lg:h-8"
+                  data-sw-end-session
+                >
                   Sign out
                 </Button>
               </Tooltip>
@@ -118,10 +137,10 @@ export function Sessions() {
         title={`Sign out ${ending?.device || 'this device'}?`}
         confirmLabel="Sign it out"
         tone="danger"
-        busy={end.busy}
-        error={end.error}
+        busy={endOne.busy}
+        error={endOne.error}
         onConfirm={() =>
-          end.run(async () => {
+          endOne.run(async () => {
             const result = await api.delete(`/auth/sessions/${ending.id}`)
             sessions.setData(result)
             setEnding(null)
@@ -137,10 +156,10 @@ export function Sessions() {
         title="Sign out every other device?"
         confirmLabel="Sign out others"
         tone="danger"
-        busy={end.busy}
-        error={end.error}
+        busy={endOthers.busy}
+        error={endOthers.error}
         onConfirm={() =>
-          end.run(async () => {
+          endOthers.run(async () => {
             const result = await api.post('/auth/sessions/revoke-others', {})
             sessions.setData(result)
             setAllOthers(false)

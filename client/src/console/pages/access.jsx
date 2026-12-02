@@ -2,7 +2,7 @@
 // which project. People get their workspace role on every project; tokens
 // and share links reach one project each.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, Eye, KeyRound, Link2, Lock, Minus, ShieldCheck, Users } from 'lucide-react'
 import {
   Badge,
@@ -63,6 +63,15 @@ export function AccessSection() {
   const { workspaceId } = useWorkspace()
   const access = useLoad(wsUrl(workspaceId, '/access'))
   const [tab, setTab] = useState(() => (currentHash() === '#roles' ? 'roles' : 'projects'))
+  useEffect(() => {
+    const sync = () => setTab(currentHash() === '#roles' ? 'roles' : 'projects')
+    window.addEventListener('hashchange', sync)
+    window.addEventListener('popstate', sync)
+    return () => {
+      window.removeEventListener('hashchange', sync)
+      window.removeEventListener('popstate', sync)
+    }
+  }, [])
   return (
     <>
       <PageHeader

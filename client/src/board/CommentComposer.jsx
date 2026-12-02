@@ -247,10 +247,10 @@ export function CommentComposer({
           data-sw-composer-discard="true"
         >
           <p className="min-w-0 flex-1 font-medium">Discard this comment?</p>
-          <Button size="xs" variant="danger" onClick={discard.onDiscard} autoFocus data-sw-composer-discard-yes="true">
+          <Button size={touch ? 'touch' : 'xs'} variant="danger" onClick={discard.onDiscard} autoFocus data-sw-composer-discard-yes="true">
             Discard
           </Button>
-          <Button size="xs" variant="secondary" onClick={discard.onKeep} data-sw-composer-discard-keep="true">
+          <Button size={touch ? 'touch' : 'xs'} variant="secondary" onClick={discard.onKeep} data-sw-composer-discard-keep="true">
             Keep
           </Button>
         </div>

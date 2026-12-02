@@ -97,15 +97,16 @@ export function BatchFixesRow({ touch = false, disabled = false }) {
         />
       </div>
       {on ? (
-        <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-7 text-xs text-muted">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-7 text-xs text-muted">
           <span className="inline-flex shrink-0 items-center gap-1">
-            <span>At most this many in one batch (1 to {ceiling})</span>
+            <label htmlFor="sw-agents-batch-max">At most this many in one batch (1 to {ceiling})</label>
             <InfoTip
               label="About the batch size limit"
               content="Caps how many selected comments can run in one batch to keep reviews manageable."
             />
           </span>
           <Input
+            id="sw-agents-batch-max"
             type="number"
             inputMode="numeric"
             min={1}
@@ -124,7 +125,7 @@ export function BatchFixesRow({ touch = false, disabled = false }) {
             className="w-20 tabular-nums"
             data-sw-agents-batch-max="true"
           />
-        </label>
+        </div>
       ) : null}
       {error ? (
         <p role="alert" className="pl-7 text-xs text-bad" data-sw-agents-batch-error="true">

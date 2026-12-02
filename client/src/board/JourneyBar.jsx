@@ -120,7 +120,8 @@ function StepRail({ route, step, pageTitle, onStep, touch }) {
 // step where the journey forks, the bar asks which way to go, and Next
 // follows it.
 export function JourneyBar({ journey, route, step, pageTitle, onStep, onChoose, onClose, onEdit, onDelete, canEdit, busy, touch }) {
-  const [confirming, setConfirming] = useState(false)
+  const [confirmingId, setConfirmingId] = useState(null)
+  const confirming = confirmingId === journey.id
   const total = route.steps.length
   const current = route.steps[step - 1]
   const forkIndex = route.forks.findIndex((item) => item.afterStep === step)
@@ -202,14 +203,25 @@ export function JourneyBar({ journey, route, step, pageTitle, onStep, onChoose, 
                 </IconButton>
               ) : null}
               {confirming ? (
-                <Button size={size} variant="danger" disabled={busy} onClick={onDelete} data-sw-journey-delete-confirm="true">
-                  <Trash2 size={14} aria-hidden="true" /> Delete
-                </Button>
+                <>
+                  <Button size={size} variant="danger" disabled={busy} onClick={onDelete} data-sw-journey-delete-confirm="true">
+                    <Trash2 size={14} aria-hidden="true" /> Delete
+                  </Button>
+                  <Button
+                    size={size}
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => setConfirmingId(null)}
+                    data-sw-journey-delete-cancel="true"
+                  >
+                    Cancel
+                  </Button>
+                </>
               ) : (
                 <IconButton
                   size={touch ? 'icon' : 'icon-sm'}
                   disabled={busy}
-                  onClick={() => setConfirming(true)}
+                  onClick={() => setConfirmingId(journey.id)}
                   label="Delete this journey"
                 >
                   <Trash2 size={14} aria-hidden="true" />
@@ -538,7 +550,7 @@ function StepChip({ number, title, touch, onRemove }) {
     <li className="inline-flex items-center gap-1 rounded-full bg-accent/10 py-0.5 pr-0.5 pl-2 text-xs font-medium text-fg">
       {number ? <span className="font-bold text-accent">{number}</span> : null} {title}
       <IconButton
-        className={cn('rounded-full', touch ? 'h-9 w-9' : 'h-5 w-5')}
+        className={cn('rounded-full', touch ? 'h-11 w-11' : 'h-5 w-5')}
         onClick={onRemove}
         label={number ? `Remove step ${number}` : `Remove ${title}`}
         tooltip="Remove"

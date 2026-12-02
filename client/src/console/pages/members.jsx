@@ -46,7 +46,8 @@ export function MembersSection() {
   const bumpTeam = useCallback(() => setTeamRefresh((count) => count + 1), [])
   const [change, setChange] = useState(null) // { member, role }
   const [removing, setRemoving] = useState(null)
-  const action = useAction()
+  const changeAction = useAction()
+  const removeAction = useAction()
   const owners = data.members.filter((item) => item.role === 'owner').length
   // Removing someone else revokes the API tokens they made; the dialog
   // lists them and can keep them instead (unchecked), inactive: a token
@@ -70,7 +71,7 @@ export function MembersSection() {
   }, [data.members, query])
 
   const confirmChange = () =>
-    action.run(async () => {
+    changeAction.run(async () => {
       await api.patch(wsUrl(workspaceId, `/members/${change.member.userId}`), { role: change.role })
       const self = change.member.userId === me.user.id
       setChange(null)
@@ -80,7 +81,7 @@ export function MembersSection() {
       if (self) await refresh()
     })
   const confirmRemove = () =>
-    action.run(async () => {
+    removeAction.run(async () => {
       const self = removing.userId === me.user.id
       const result = await api.delete(
         wsUrl(workspaceId, `/members/${removing.userId}`),
@@ -197,7 +198,11 @@ export function MembersSection() {
                     {options.length && !(lastOwner && self) ? (
                       <Select
                         value={member.role}
-                        onValueChange={(next) => (next !== member.role ? setChange({ member, role: next }) : null)}
+                        onValueChange={(next) => {
+                          if (next === member.role) return
+                          changeAction.setError(null)
+                          setChange({ member, role: next })
+                        }}
                       >
                         <SelectTrigger
                           size="touch"
@@ -248,12 +253,27 @@ export function MembersSection() {
                         </Tooltip>
                         <DropdownMenuContent>
                           {self ? (
-                            <DropdownMenuItem tone="danger" disabled={lastOwner} onSelect={() => setRemoving(member)} data-sw-leave>
+                            <DropdownMenuItem
+                              tone="danger"
+                              disabled={lastOwner}
+                              onSelect={() => {
+                                removeAction.setError(null)
+                                setRemoving(member)
+                              }}
+                              data-sw-leave
+                            >
                               <UserMinus size={14} aria-hidden="true" />{' '}
                               {lastOwner ? 'Leave (make another owner first)' : 'Leave workspace'}
                             </DropdownMenuItem>
                           ) : (
-                            <DropdownMenuItem tone="danger" onSelect={() => setRemoving(member)} data-sw-remove-member>
+                            <DropdownMenuItem
+                              tone="danger"
+                              onSelect={() => {
+                                removeAction.setError(null)
+                                setRemoving(member)
+                              }}
+                              data-sw-remove-member
+                            >
                               <UserMinus size={14} aria-hidden="true" /> Remove from workspace
                             </DropdownMenuItem>
                           )}
@@ -296,8 +316,8 @@ export function MembersSection() {
         title={change ? `Make ${change.member.displayName} ${ROLE_LABEL[change.role].toLowerCase()}?` : ''}
         confirmLabel="Change role"
         tone={change && ROLES.indexOf(change.role) < ROLES.indexOf(change.member.role) ? 'danger' : 'default'}
-        busy={action.busy}
-        error={action.error}
+        busy={changeAction.busy}
+        error={changeAction.error}
         onConfirm={confirmChange}
       >
         {change ? (
@@ -325,8 +345,8 @@ export function MembersSection() {
         title={removing?.userId === me.user.id ? `Leave ${data.workspace.name}?` : `Remove ${removing?.displayName}?`}
         confirmLabel={removing?.userId === me.user.id ? 'Leave workspace' : 'Remove'}
         tone="danger"
-        busy={action.busy}
-        error={action.error}
+        busy={removeAction.busy}
+        error={removeAction.error}
         onConfirm={confirmRemove}
       >
         {removing?.userId === me.user.id ? (

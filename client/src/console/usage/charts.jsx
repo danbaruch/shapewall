@@ -149,8 +149,8 @@ export function ChartCard({
               value={view}
               onChange={setView}
               options={[
-                { id: 'chart', label: <BarChart3 size={14} aria-label="Chart" />, tooltip: 'Chart' },
-                { id: 'table', label: <Table2 size={14} aria-label="Table" />, tooltip: 'Table' },
+                { id: 'chart', label: <BarChart3 size={14} aria-hidden="true" />, ariaLabel: 'Chart', tooltip: 'Chart' },
+                { id: 'table', label: <Table2 size={14} aria-hidden="true" />, ariaLabel: 'Table', tooltip: 'Table' },
               ]}
             />
             <IconButton label="Copy as CSV" onClick={copyCsv} disabled={!table?.rows.length} data-sw-chart-csv>

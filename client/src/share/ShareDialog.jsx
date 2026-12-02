@@ -27,6 +27,7 @@ export function ShareDialog({ open, onClose, boardId, onMoved }) {
   }, [state?.status, onMoved])
   const start = async (event) => {
     event.preventDefault()
+    if (busy || !remote.trim()) return
     setBusy(true)
     setError(null)
     try {

@@ -198,9 +198,12 @@ export function DataGrid({
   const lastPinned = ordered.filter((column) => column.getIsPinned()).length - 1
 
   // Dragging a header's right edge: the column follows, and the width is kept when the pointer lets go.
+  const resizeCleanup = useRef(null)
+  useEffect(() => () => resizeCleanup.current?.(), [])
   const startResize = (event, column) => {
     event.preventDefault()
     event.stopPropagation()
+    resizeCleanup.current?.()
     const startX = event.clientX
     const startWidth = column.getSize()
     let width = startWidth
@@ -208,13 +211,18 @@ export function DataGrid({
       width = clampWidth(startWidth + moved.clientX - startX)
       setResizing({ id: column.id, width })
     }
-    const done = () => {
+    const detach = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', done)
       window.removeEventListener('pointercancel', done)
+      if (resizeCleanup.current === detach) resizeCleanup.current = null
+    }
+    const done = () => {
+      detach()
       setResizing(null)
       if (width !== startWidth) table.setColumnSizing({ ...(layout.sizes || {}), [column.id]: width })
     }
+    resizeCleanup.current = detach
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', done)
     window.addEventListener('pointercancel', done)

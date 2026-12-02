@@ -144,6 +144,7 @@ export default function HistoryDialog({ open, onClose, page, viewport, data, com
   )
   const [pickedFor, setPickedFor] = useState(null)
   const [layout, setLayout] = useState(touch ? 'before' : 'split')
+  const activeLayout = touch ? (layout === 'split' ? 'before' : layout) : layout === 'slider' ? 'slider' : 'split'
   const key = `${page?.id}|${viewport}`
   const picked = pickedFor?.key === key ? pickedFor.version : null
   const current = history.find((entry) => entry.current) || history[0] || null
@@ -187,7 +188,7 @@ export default function HistoryDialog({ open, onClose, page, viewport, data, com
   }, [before?.version, changeAt, key])
 
   const overlay = showDiff && diff.status === 'ok' ? diff : null
-  const sliding = layout === 'slider'
+  const sliding = activeLayout === 'slider'
 
   return (
     <Dialog
@@ -264,7 +265,7 @@ export default function HistoryDialog({ open, onClose, page, viewport, data, com
               <ToggleGroup
                 label="Compare"
                 large={touch}
-                value={layout}
+                value={activeLayout}
                 onChange={setLayout}
                 className={touch ? 'w-full' : ''}
                 itemClassName="inline-flex items-center justify-center gap-1.5"
@@ -308,6 +309,7 @@ export default function HistoryDialog({ open, onClose, page, viewport, data, com
                     label="Earlier and current capture"
                     beforeLabel="Earlier"
                     afterLabel="Current"
+                    scrollable
                     before={
                       <img
                         src={urlFor(before, false)}
@@ -342,7 +344,7 @@ export default function HistoryDialog({ open, onClose, page, viewport, data, com
               </figure>
             ) : (
               <div className="flex justify-center gap-3">
-                {before && (!touch || layout === 'before') ? (
+                {before && (!touch || activeLayout === 'before') ? (
                   <Side
                     label="Earlier"
                     entry={before}
@@ -356,7 +358,7 @@ export default function HistoryDialog({ open, onClose, page, viewport, data, com
                     onScroll={follow('before', 'after')}
                   />
                 ) : null}
-                {current && (!touch || layout === 'after') ? (
+                {current && (!touch || activeLayout === 'after') ? (
                   <Side
                     label="Current"
                     entry={current}

@@ -16,6 +16,7 @@ export function CompareSlider({
   beforeLabel = 'Before',
   afterLabel = 'After',
   start = 50,
+  scrollable = false,
   className,
   children,
   ...props
@@ -31,7 +32,7 @@ export function CompareSlider({
   return (
     <div
       ref={box}
-      className={cn('relative touch-pan-y overflow-hidden select-none', className)}
+      className={cn('relative touch-pan-y select-none', scrollable ? 'overflow-x-clip' : 'overflow-hidden', className)}
       onPointerDown={(event) => {
         if (event.button !== 0) return
         dragging.current = true
@@ -54,12 +55,23 @@ export function CompareSlider({
       </div>
       {after}
       <div className="pointer-events-none absolute inset-0 z-[2]">{children}</div>
-      <span className="pointer-events-none absolute top-1.5 left-1.5 z-[3] rounded bg-black/60 px-1.5 text-[10px] leading-4 font-medium text-white">
-        {beforeLabel}
-      </span>
-      <span className="pointer-events-none absolute top-1.5 right-1.5 z-[3] rounded bg-black/60 px-1.5 text-[10px] leading-4 font-medium text-white">
-        {afterLabel}
-      </span>
+      {scrollable ? (
+        <div className="pointer-events-none absolute inset-0 z-[3]">
+          <div className="sticky top-1.5 flex items-center justify-between px-1.5">
+            <span className="rounded bg-black/60 px-1.5 text-[10px] leading-4 font-medium text-white">{beforeLabel}</span>
+            <span className="rounded bg-black/60 px-1.5 text-[10px] leading-4 font-medium text-white">{afterLabel}</span>
+          </div>
+        </div>
+      ) : (
+        <>
+          <span className="pointer-events-none absolute top-1.5 left-1.5 z-[3] rounded bg-black/60 px-1.5 text-[10px] leading-4 font-medium text-white">
+            {beforeLabel}
+          </span>
+          <span className="pointer-events-none absolute top-1.5 right-1.5 z-[3] rounded bg-black/60 px-1.5 text-[10px] leading-4 font-medium text-white">
+            {afterLabel}
+          </span>
+        </>
+      )}
       <div
         role="slider"
         tabIndex={0}
@@ -78,14 +90,26 @@ export function CompareSlider({
           event.preventDefault()
           event.stopPropagation()
         }}
-        className="group absolute inset-y-0 z-[3] w-8 -translate-x-1/2 cursor-ew-resize outline-none"
-        style={{ left: `${at}%` }}
+        className={cn('group absolute inset-y-0 z-[3] w-8 cursor-ew-resize outline-none', !scrollable && '-translate-x-1/2')}
+        style={{ left: scrollable ? `calc(${at}% - 1rem)` : `${at}%` }}
         data-sw-compare-handle="true"
       >
         <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.25)]" />
-        <span className="absolute top-1/2 left-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-pop group-focus-visible:ring-2 group-focus-visible:ring-accent">
-          <SplitSquareHorizontal size={13} aria-hidden="true" />
-        </span>
+        {scrollable ? (
+          <span
+            className="sticky top-[calc(50%-0.875rem)] mx-auto flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-pop group-focus-visible:ring-2 group-focus-visible:ring-accent"
+            data-sw-compare-knob="true"
+          >
+            <SplitSquareHorizontal size={13} aria-hidden="true" />
+          </span>
+        ) : (
+          <span
+            className="absolute top-1/2 left-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-pop group-focus-visible:ring-2 group-focus-visible:ring-accent"
+            data-sw-compare-knob="true"
+          >
+            <SplitSquareHorizontal size={13} aria-hidden="true" />
+          </span>
+        )}
       </div>
     </div>
   )
@@ -324,14 +348,18 @@ export default function BeforeAfter({ comment, pair, native, urlFor, touch, onIm
         </div>
         <div
           onTouchStart={(event) => {
-            swipe.current = event.touches[0]?.clientX ?? null
+            const point = event.touches[0]
+            swipe.current = point ? { x: point.clientX, y: point.clientY } : null
           }}
           onTouchEnd={(event) => {
             const start = swipe.current
-            const end = event.changedTouches[0]?.clientX
+            const end = event.changedTouches[0]
             swipe.current = null
-            if (start === null || end === undefined || Math.abs(end - start) < 40) return
-            setSide(end < start ? 'after' : 'before')
+            if (!start || !end) return
+            const dx = end.clientX - start.x
+            const dy = end.clientY - start.y
+            if (Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy) * 1.5) return
+            setSide(dx < 0 ? 'after' : 'before')
           }}
           data-sw-before-after-side={side}
         >
@@ -361,6 +389,7 @@ export default function BeforeAfter({ comment, pair, native, urlFor, touch, onIm
                   <CompareSlider
                     key={drawn ? 'drawn' : 'plain'}
                     start={drawn ? 85 : 50}
+                    scrollable={!dialogCrop}
                     className="w-full"
                     style={dialogCrop ? { aspectRatio: `${dialogBox.width} / ${dialogBox.height}` } : undefined}
                     label={`Before and after comment ${comment.id}`}

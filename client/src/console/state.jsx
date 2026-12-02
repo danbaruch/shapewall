@@ -19,24 +19,32 @@ const SessionContext = createContext(null)
 export function SessionProvider({ children }) {
   // anon: the signed-out answer (sign-up mode, a bot check, a server move).
   const [state, setState] = useState({ me: null, anon: null, loading: true, error: null })
+  const ticket = useRef(0)
   const refresh = useCallback(async () => {
+    const mine = ++ticket.current
     try {
       let me = await api.get('/auth/me')
+      if (mine !== ticket.current) return null
       // A tailnet login linked to an account: GET /auth/me never signs in, so the console asks for the
       // session with a POST, once. If that fails, the sign-in page shows "Continue as ...".
       if (!me.user && me.tailnet?.state === 'linked') {
         const signedIn = await api.post('/auth/tailnet/sign-in', {}).catch(() => null)
+        if (mine !== ticket.current) return null
         if (signedIn?.user) me = await api.get('/auth/me')
+        if (mine !== ticket.current) return null
       }
       setState({ me: me.user ? me : null, anon: me.user ? null : me, loading: false, error: null })
       return me.user ? me : null
     } catch (error) {
-      setState((current) => ({ ...current, loading: false, error }))
+      if (mine === ticket.current) setState((current) => ({ ...current, loading: false, error }))
       return null
     }
   }, [])
   useEffect(() => {
     refresh()
+    return () => {
+      ticket.current += 1
+    }
   }, [refresh])
   const value = useMemo(() => ({ ...state, refresh }), [state, refresh])
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
@@ -401,7 +409,10 @@ export function useLoad(url) {
   const [state, setState] = useState({ data: null, error: null, loading: Boolean(url) })
   const ticket = useRef(0)
   const load = useCallback(async () => {
-    if (!url) return null
+    if (!url) {
+      ticket.current += 1
+      return null
+    }
     const mine = ++ticket.current
     try {
       const data = await api.get(url)
@@ -412,11 +423,18 @@ export function useLoad(url) {
       return null
     }
   }, [url])
+  const setData = useCallback((data) => {
+    ticket.current += 1
+    setState((current) => ({ ...current, data }))
+  }, [])
   useEffect(() => {
     setState({ data: null, error: null, loading: Boolean(url) })
     load()
+    return () => {
+      ticket.current += 1
+    }
   }, [load, url])
-  return { ...state, reload: load, setData: (data) => setState((current) => ({ ...current, data })) }
+  return { ...state, reload: load, setData }
 }
 
 // A newest-first list read a page at a time. `urlFor(before)` builds the URL
@@ -426,9 +444,11 @@ export function useLoad(url) {
 export function usePagedLoad(urlFor, key) {
   const [state, setState] = useState({ items: [], next: null, loading: true, more: false, error: null })
   const generation = useRef(0)
+  const loadingMore = useRef(false)
   const reload = useCallback(async () => {
     const mine = ++generation.current
-    setState((current) => ({ ...current, loading: true, error: null }))
+    loadingMore.current = false
+    setState((current) => ({ ...current, loading: true, more: false, error: null }))
     try {
       const data = await api.get(urlFor())
       if (mine === generation.current) setState({ items: data[key], next: data.next, loading: false, more: false, error: null })
@@ -440,19 +460,27 @@ export function usePagedLoad(urlFor, key) {
     reload()
     return () => {
       generation.current += 1
+      loadingMore.current = false
     }
   }, [reload])
   const next = state.next
   const loadMore = useCallback(async () => {
-    if (!next) return
+    if (!next || loadingMore.current) return
+    loadingMore.current = true
     const mine = generation.current
     setState((current) => ({ ...current, more: true, error: null }))
     try {
       const data = await api.get(urlFor(next))
       if (mine !== generation.current) return
-      setState((current) => ({ ...current, items: [...current.items, ...data[key]], next: data.next, more: false }))
+      setState((current) => {
+        const seen = new Set(current.items.map((item) => item?.id).filter((id) => id !== undefined && id !== null))
+        const fresh = seen.size ? data[key].filter((item) => item?.id === undefined || item?.id === null || !seen.has(item.id)) : data[key]
+        return { ...current, items: [...current.items, ...fresh], next: data.next, more: false }
+      })
     } catch (error) {
       if (mine === generation.current) setState((current) => ({ ...current, error, more: false }))
+    } finally {
+      if (mine === generation.current) loadingMore.current = false
     }
   }, [urlFor, key, next])
   return { ...state, reload, loadMore }

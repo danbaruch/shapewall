@@ -117,7 +117,10 @@ export function Passkeys() {
                 <Button
                   size="touch"
                   variant="danger"
-                  onClick={() => setRemoving(key)}
+                  onClick={() => {
+                    remove.setError(null)
+                    setRemoving(key)
+                  }}
                   disabled={cannotRemove(key)}
                   className="lg:h-8"
                   aria-label={`Remove ${key.nickname || 'passkey'}`}
@@ -272,12 +275,16 @@ function AddPasskey({ open, onClose, onAdded }) {
 
 function RenamePasskey({ passkey, onClose, onSaved }) {
   const [nickname, setNickname] = useState('')
-  const { run, busy, error } = useAction()
+  const { run, busy, error, setError } = useAction()
   useEffect(() => {
-    if (passkey) setNickname(passkey.nickname || '')
-  }, [passkey])
+    if (passkey) {
+      setNickname(passkey.nickname || '')
+      setError(null)
+    }
+  }, [passkey, setError])
   const save = (event) => {
     event.preventDefault()
+    if (busy || !passkey) return
     run(async () => {
       await api.patch(`/auth/passkeys/${encodeURIComponent(passkey.id)}`, { nickname })
       await onSaved()

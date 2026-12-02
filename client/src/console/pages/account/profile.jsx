@@ -15,6 +15,7 @@ export function Profile() {
   const { run, busy, error } = useAction()
   const save = (event) => {
     event.preventDefault()
+    if (busy || !name.trim() || name === me.user.displayName) return
     run(async () => {
       await api.patch('/auth/me', { displayName: name })
       // The server tidies the name (trims it): show what it kept.

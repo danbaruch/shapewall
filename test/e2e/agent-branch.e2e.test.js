@@ -101,6 +101,10 @@ test('branch mode: turn on, fix, Fix ready on branch, Apply with recapture, Disc
       await page.locator('[data-sw-chat-branch-mode="on"]').textContent(),
       /Uncommitted changes in your checkout are not carried over/,
     )
+    // Clicking the Branch prefix label focuses its input instead of opening the help tooltip.
+    await page.locator('label[for="sw-chat-branch-prefix"]').click()
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-sw-chat-branch-prefix')), 'true')
+    assert.equal(await page.locator('[role="tooltip"]').count(), 0)
     await page.keyboard.press('Escape')
 
     // Fix: the checkout is untouched, the thread says where the fix waits.

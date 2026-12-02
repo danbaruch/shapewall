@@ -106,8 +106,11 @@ export function SharePage() {
     }
   }, [load, token])
 
+  const comment = preview?.mode === 'comment'
+  const needsCheck = Boolean(comment && preview?.turnstile)
   const open = async (event) => {
     event.preventDefault()
+    if (busy || !preview || (comment && !name.trim()) || (preview.needsPasscode && !passcode) || (needsCheck && !check)) return
     setBusy(true)
     setError(null)
     try {
@@ -130,9 +133,6 @@ export function SharePage() {
       }
     }
   }
-
-  const comment = preview?.mode === 'comment'
-  const needsCheck = Boolean(comment && preview?.turnstile)
   return (
     <AuthLayout>
       <Card className="p-6 sm:p-8">

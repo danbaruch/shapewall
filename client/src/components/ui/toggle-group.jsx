@@ -32,6 +32,7 @@ export function ToggleGroup({
         <Tooltip key={option.id} content={option.tooltip} side="bottom">
           <ToggleGroupPrimitive.Item
             value={option.id}
+            aria-label={option.ariaLabel}
             className={cn(tabItemClass(variant, large, 'on'), itemClassName)}
             data-sw-option={option.id}
           >

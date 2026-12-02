@@ -139,6 +139,10 @@ test('the console lists Usage and Activity; the overview draws every chart with 
 
     // Every chart drew marks, none of them empty.
     for (const id of ['time', 'breakdown', 'outcomes', 'approvals', 'latency']) await page.locator(`[data-sw-chart="${id}"]`).waitFor()
+    const chartToggleLabels = await page
+      .locator('[data-sw-chart] [data-sw-option="chart"], [data-sw-chart] [data-sw-option="table"]')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')))
+    assert.ok(chartToggleLabels.length >= 2 && chartToggleLabels.every((label) => label === 'Chart' || label === 'Table'))
     for (const id of ['time', 'outcomes', 'approvals']) {
       await page.locator(`[data-sw-chart="${id}"] .recharts-bar-rectangle`).first().waitFor()
       const heights = await page
@@ -280,8 +284,10 @@ test('the grid sorts, groups with subtotals and compares; columns change; a turn
     const text = await page.locator('[data-sw-drawer="turn"]').textContent()
     assert.ok(text.includes(first.rows[1].project.name) && text.includes(first.rows[1].id))
     await shot(page, 'turn')
-    await page.locator('[data-sw-drawer-close]').click()
+    await page.keyboard.press('Escape')
     await page.locator('[data-sw-drawer="turn"]').waitFor({ state: 'detached' })
+    const restoredToGrid = await page.evaluate(() => document.activeElement !== document.body && document.activeElement !== null)
+    assert.equal(restoredToGrid, true, 'closing the turn drawer restores focus instead of dropping to body')
 
     // A fix was asked for on a comment: its link opens that comment on the board.
     const fix = (await ask(page, api(`/usage/rows?${query}&kind=fix&outcome=completed&limit=1`))).rows[0]
@@ -873,6 +879,12 @@ test('in the demo: a view saved with its layout shows it to another person; the 
     // Their own change is theirs.
     await widget(page, 'tile_calls').locator('[data-sw-widget-hide]').click()
     await layoutSaved(page)
+    // Pressing Escape on the Reset confirmation dialog closes only the dialog and stays in Edit layout.
+    await page.locator('[data-sw-layout-reset]').click()
+    await page.getByRole('dialog', { name: 'Reset the layout?' }).waitFor()
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog', { name: 'Reset the layout?' }).waitFor({ state: 'detached' })
+    assert.equal(await page.locator('[data-sw-layout-bar]').count(), 1, 'Escape in Reset dialog keeps Edit layout open')
     await page.locator('[data-sw-layout-done]').click()
     assert.equal((await storedLayout(page)).layout.items.length, 11)
     // The link to the owner's view shows its layout, and only "Use this layout" makes it theirs.

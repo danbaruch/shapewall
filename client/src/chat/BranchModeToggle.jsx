@@ -191,21 +191,22 @@ export default function BranchModeToggle({ touch = false, disabled = false }) {
       <p className="text-muted">{explain(state, on)}</p>
       <FilterNote state={state} />
       {on ? (
-        <label className="flex items-center gap-2 text-muted">
+        <div className="flex items-center gap-2 text-muted">
           <span className="inline-flex shrink-0 items-center gap-1">
-            <span>Branch prefix</span>
+            <label htmlFor="sw-chat-branch-prefix">Branch prefix</label>
             <InfoTip content="Prefix added to branches the agent creates, such as shapewall/fix-12." />
           </span>
           <Tooltip content={state.sources?.prefix === 'env' ? 'Locked by an environment variable; unset it to edit here.' : null}>
             <PrefixField
+              id="sw-chat-branch-prefix"
               mode={mode}
-              disabled={busy || disabled}
+              disabled={busy || disabled || state.sources?.prefix === 'env'}
               touch={touch}
               className={touch ? 'flex-1' : 'h-7 flex-1 text-[11px]'}
               data-sw-chat-branch-prefix="true"
             />
           </Tooltip>
-        </label>
+        </div>
       ) : null}
       {branches.length ? (
         <div className="space-y-1" data-sw-chat-agent-branches={branches.length}>
@@ -268,21 +269,22 @@ export function BranchModeRow({ touch = false, disabled = false }) {
         </Tooltip>
       </div>
       {on ? (
-        <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-7 text-xs text-muted">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-7 text-xs text-muted">
           <span className="inline-flex shrink-0 items-center gap-1">
-            <span>Branch prefix (optional)</span>
+            <label htmlFor="sw-agents-branch-prefix">Branch prefix (optional)</label>
             <InfoTip content="Prefix added to branches the agent creates, such as shapewall/fix-12." />
           </span>
           <Tooltip content={state.sources?.prefix === 'env' ? 'Locked by an environment variable; unset it to edit here.' : null}>
             <PrefixField
+              id="sw-agents-branch-prefix"
               mode={mode}
-              disabled={busy || disabled}
+              disabled={busy || disabled || state.sources?.prefix === 'env'}
               touch={touch}
               className="w-48 max-w-full"
               data-sw-agents-branch-prefix="true"
             />
           </Tooltip>
-        </label>
+        </div>
       ) : null}
       {error ? (
         <p role="alert" className="pl-7 text-xs text-bad" data-sw-agents-branch-mode-error="true">

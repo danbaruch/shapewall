@@ -70,7 +70,7 @@ export async function exportThread({ boardId, threadId, title, comment, how, mes
   return 'Downloaded.'
 }
 
-function useSearch(boardId, query) {
+function useSearch(boardId, query, refresh = 0) {
   const [state, setState] = useState({ query: '', threads: null, loading: false, error: null })
   useEffect(() => {
     const value = query.trim()
@@ -92,7 +92,7 @@ function useSearch(boardId, query) {
       live = false
       clearTimeout(timer)
     }
-  }, [boardId, query])
+  }, [boardId, query, refresh])
   return state
 }
 
@@ -125,6 +125,7 @@ function ThreadRow({ thread, current, comment, touch, busy, onSelect, onRename, 
               setRenaming(false)
             }
           }}
+          data-sw-own-escape="true"
           data-sw-chat-rename-input="true"
         />
         {/* The limit shows as it nears, so a long name is not cut off unseen. */}
@@ -252,7 +253,8 @@ function HistoryBody({
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState(null)
   const [confirm, setConfirm] = useState(null)
-  const search = useSearch(boardId, query)
+  const [searchRev, setSearchRev] = useState(0)
+  const search = useSearch(boardId, query, searchRev)
   const commentOf = (thread) => (thread.commentId ? comments.find((item) => item.id === thread.commentId) || null : null)
   const searching = Boolean(query.trim())
   const list = searching ? search.threads || [] : threads || []
@@ -266,6 +268,7 @@ function HistoryBody({
     try {
       const result = await work()
       await onChanged()
+      if (query.trim()) setSearchRev((value) => value + 1)
       if (done) setNotice({ tone: 'ok', text: done })
       return result ?? true
     } catch (error) {

@@ -70,6 +70,7 @@ export function SignIn() {
     if (!can || recovery || me || passkeysOff) return undefined
     let stopped = false
     let timer = null
+    let retryTimer = null
     ;(async () => {
       if (!(await supportsAutofill()) || stopped || manual.current) return
       setAutofill(true)
@@ -90,10 +91,12 @@ export function SignIn() {
         await api.post('/auth/login/verify', { response })
         await finish()
       } catch (failure) {
-        if (controller.signal.aborted || failure?.name === 'AbortError') return
+        if (controller.signal.aborted || failure?.name === 'AbortError' || stopped) return
         setError(errorMessage(failure))
         setBusy(false)
-        window.setTimeout(() => setRestart((value) => value + 1), 1000)
+        retryTimer = window.setTimeout(() => {
+          if (!stopped) setRestart((value) => value + 1)
+        }, 1000)
       } finally {
         window.clearTimeout(timer)
       }
@@ -101,6 +104,7 @@ export function SignIn() {
     return () => {
       stopped = true
       window.clearTimeout(timer)
+      window.clearTimeout(retryTimer)
       stopAutofill()
     }
   }, [can, recovery, me, restart, finish, passkeysOff])
@@ -131,6 +135,7 @@ export function SignIn() {
   }
   const recover = async (event) => {
     event.preventDefault()
+    if (busy || !handle.trim() || !code.trim()) return
     stopAutofill()
     setBusy(true)
     setError(null)
@@ -553,7 +558,18 @@ export function SignUp() {
   const submit = async (event) => {
     event.preventDefault()
     setHandleTouched(true)
-    if (problem) return
+    if (
+      busy ||
+      passkeysOff ||
+      !handle ||
+      problem ||
+      taken?.handle === handle ||
+      !name.trim() ||
+      previewError ||
+      !supportsPasskeys() ||
+      (needsCheck && !turnstileToken)
+    )
+      return
     setBusy(true)
     setError(null)
     try {

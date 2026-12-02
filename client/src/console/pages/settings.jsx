@@ -76,6 +76,7 @@ export function SettingsSection() {
 
   const save = (event) => {
     event.preventDefault()
+    if (rename.busy || !isAdmin || !name.trim() || name === data.workspace.name) return
     rename.run(async () => {
       await api.patch(wsUrl(workspaceId), { name })
       await Promise.all([reload(), refresh()])
