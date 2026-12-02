@@ -5,6 +5,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.2.5 - 2026-12-02
+
+### Security
+
+- **Hardened PNG decoding, WebSocket presence, SSRF, and external URLs:** Validated PNG dimensions, interlace, and decompressed size before decoding across push, comment media, diff, and CI image paths; added WebSocket backpressure checks to presence broadcasts and SSE stream caps to local board events; restricted external links to `http`/`https` via `safeHttpUrl`; expanded egress/SSRF checks to reject link-local, unspecified, multicast, and special IPv6 ranges while keeping configured loopback dev origins; updated `ws` to `8.23.1` and `cross-spawn` to `7.1.2`.
+- **Tightened hosted agent approvals, turn revocation & chat attachments:** Enforced live agent, audience, owner, and `approvals: none` checks on hosted watch approvals; cancelled active turns and agent links immediately on policy/audience narrowing or workspace, project, board, and account deletion; cleaned hosted chat image attachments, re-checked session and thread access after async validation, and hardened sandbox CSP/CORP headers; enforced passkey checks on tailnet unlink and sliding renewal on local account cookies.
+
+### Fixed
+
+- **UI/UX, accessibility & state-machine polish:** Kept the Before/After compare slider knob and corner labels sticky inside tall scrollable captures and automatically fell back History to slider layout on narrow screens; decoupled `InfoTip` help buttons from `<label>` wrappers so clicking labels focuses their inputs; fixed Usage dashboard layout save races, Edit-layout `Escape` dismissal when confirmation dialogs are open, `TurnDrawer` focus restoration on `Escape`, and Chart/Table toggle `aria-label`s; hardened Console async loading/pagination deduplication, form submission guards, per-dialog action error isolation, chat search refresh after rename/archive/delete, Journey delete confirmation reset/cancel, and 44 px mobile touch targets.
+
 ## 1.2.4 - 2026-12-01
 
 ### Added
