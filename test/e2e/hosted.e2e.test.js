@@ -555,7 +555,7 @@ test('hosted board: the Agent control opens a panel that lists the agents and sa
   // Each agent by name, with its state (the full flows: hosted-agents.e2e.test.js).
   const row = '[data-sw-hosted-agent-row][data-sw-hosted-agent-name="Build box"]'
   assert.equal(await page.getAttribute(row, 'data-sw-agent-state'), 'online')
-  assert.match(await page.textContent(row), /Build box\s*Online/)
+  assert.match(await page.textContent(row), /Build box\s*Watcher\s*Online/)
   assert.match(await page.getAttribute(agent, 'aria-label'), /Build box online/)
   assert.doesNotMatch(await page.textContent('[data-sw-hosted-agent]'), /swp_|tk_/)
   await shot(page, 'hosted-agent-2-online')
