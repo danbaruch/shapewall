@@ -51,7 +51,7 @@ export function useDashboardLayout(workspaceId, { viewId = null } = {}) {
   }, [stored.data, own])
   useEffect(() => setTried(null), [viewId])
 
-  const latest = useRef({ own, saved: undefined, timer: null, busy: false, again: false, lastKey: null, lastAt: 0 })
+  const latest = useRef({ own, saved: undefined, timer: null, busy: false, again: false, rev: 0, lastKey: null, lastAt: 0 })
   latest.current.own = own
   const remember = useCallback((next) => client.setQueryData([url], (data) => (data ? { ...data, layout: next } : data)), [client, url])
 
@@ -61,7 +61,10 @@ export function useDashboardLayout(workspaceId, { viewId = null } = {}) {
       box.again = true
       return
     }
+    window.clearTimeout(box.timer)
+    box.timer = null
     box.busy = true
+    const rev = box.rev
     const next = box.own
     setStatus('saving')
     try {
@@ -69,11 +72,16 @@ export function useDashboardLayout(workspaceId, { viewId = null } = {}) {
       else await api.put(url, { layout: next })
       box.saved = next
       remember(next)
-      setFailure(null)
-      setStatus('saved')
+      // Keep status 'saving' if another edit arrived while this request was in flight.
+      if (box.rev === rev && !box.again) {
+        setFailure(null)
+        setStatus('saved')
+      }
     } catch (error) {
-      setFailure(error)
-      setStatus('failed')
+      if (box.rev === rev && !box.again) {
+        setFailure(error)
+        setStatus('failed')
+      }
     } finally {
       box.busy = false
       if (box.again) {
@@ -123,6 +131,7 @@ export function useDashboardLayout(workspaceId, { viewId = null } = {}) {
       box.lastKey = key
       box.lastAt = at
       if (!run) keep(before)
+      box.rev += 1
       box.own = next
       setOwn(next)
       setStatus('saving')
@@ -136,6 +145,7 @@ export function useDashboardLayout(workspaceId, { viewId = null } = {}) {
     const previous = history.current[history.current.length - 1]
     history.current = history.current.slice(0, -1)
     setUndoable(history.current.length)
+    box.rev += 1
     box.own = previous
     box.lastKey = null
     setOwn(previous)
@@ -151,6 +161,7 @@ export function useDashboardLayout(workspaceId, { viewId = null } = {}) {
     if (!next) return
     const box = latest.current
     keep(box.own)
+    box.rev += 1
     box.own = next
     box.lastKey = null
     setOwn(next)

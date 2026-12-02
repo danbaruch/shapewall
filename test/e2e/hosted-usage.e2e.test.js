@@ -1216,6 +1216,59 @@ test('edit layout by keyboard: every widget takes the focus, arrows move, Shift 
   assert.deepEqual(errors, [])
 })
 
+test('layout status stays saving when a new edit arrives while an earlier save is in flight', async () => {
+  await freshLayouts()
+  const { page, errors } = await openDashboard(s.ada)
+  await dashboard(page)
+  await page.locator('[data-sw-layout-edit]').click()
+  await page.locator('[data-sw-layout-bar]').waitFor()
+
+  let releaseFirst
+  let firstInFlight
+  const firstStarted = new Promise((resolve) => {
+    firstInFlight = resolve
+  })
+  let puts = 0
+  await page.route('**/usage/layout', async (route) => {
+    if (route.request().method() !== 'PUT') return route.continue()
+    puts += 1
+    if (puts === 1) {
+      firstInFlight()
+      await new Promise((resolve) => {
+        releaseFirst = resolve
+      })
+    }
+    return route.continue()
+  })
+
+  await widget(page, 'latency').focus()
+  await page.keyboard.press('ArrowUp')
+  await said(page, /^Turn duration moved to row 11, column 7; 6 wide, 5 tall/)
+  await firstStarted
+
+  // Make a second edit while the first PUT is still in flight.
+  await widget(page, 'tile_calls').focus()
+  await page.keyboard.press('ArrowDown')
+  await said(page, /^Turns moved to row 3, column 1; 4 wide, 2 tall/)
+
+  // Completing the stale first PUT must NOT flip status to "saved".
+  releaseFirst()
+  await page.waitForTimeout(80)
+  assert.equal(
+    await page.locator('[data-sw-usage-overview]').getAttribute('data-sw-layout-state'),
+    'saving',
+    'stale save response must not mark a newer pending edit as saved',
+  )
+
+  await layoutSaved(page)
+  assert.equal(puts, 2, 'second edit goes out in a follow-up PUT')
+  const stored = (await storedLayout(s.ada)).layout
+  assert.deepEqual([itemOf(stored, 'tile_calls').x, itemOf(stored, 'tile_calls').y], [0, 2])
+  await page.unroute('**/usage/layout')
+  await resetLayout(s.ada)
+  assert.deepEqual(errors, [])
+})
+
 test('each widget’s options are saved with it: charts, the breakdown, lists and tiles, from the header switches or the options button', async () => {
   await freshLayouts()
   const { page, errors } = await openDashboard(s.ben)
