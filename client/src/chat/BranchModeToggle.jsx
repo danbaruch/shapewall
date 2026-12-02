@@ -194,7 +194,7 @@ export default function BranchModeToggle({ touch = false, disabled = false }) {
         <label className="flex items-center gap-2 text-muted">
           <span className="inline-flex shrink-0 items-center gap-1">
             <span>Branch prefix</span>
-            <InfoTip label="About branch prefix" content="Prefix added to branches the agent creates, such as shapewall/fix-12." />
+            <InfoTip content="Prefix added to branches the agent creates, such as shapewall/fix-12." />
           </span>
           <Tooltip content={state.sources?.prefix === 'env' ? 'Locked by an environment variable; unset it to edit here.' : null}>
             <PrefixField
@@ -271,7 +271,7 @@ export function BranchModeRow({ touch = false, disabled = false }) {
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-7 text-xs text-muted">
           <span className="inline-flex shrink-0 items-center gap-1">
             <span>Branch prefix (optional)</span>
-            <InfoTip label="About branch prefix" content="Prefix added to branches the agent creates, such as shapewall/fix-12." />
+            <InfoTip content="Prefix added to branches the agent creates, such as shapewall/fix-12." />
           </span>
           <Tooltip content={state.sources?.prefix === 'env' ? 'Locked by an environment variable; unset it to edit here.' : null}>
             <PrefixField

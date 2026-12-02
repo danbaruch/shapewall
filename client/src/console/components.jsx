@@ -40,7 +40,7 @@ export function CardHeader({ title, description, info, actions, icon: Icon, clas
       <div className="min-w-0 flex-[1_1_12rem]">
         <div className="flex items-center gap-1.5">
           <h2 className="text-title font-semibold text-fg">{title}</h2>
-          {info ? <InfoTip label={`About ${title}`} content={info} /> : null}
+          {info ? <InfoTip content={info} /> : null}
         </div>
         {description ? <p className="mt-0.5 text-ui text-muted">{description}</p> : null}
       </div>
@@ -138,7 +138,7 @@ export function Field({ label, info, hint, error, children, className }) {
         <label htmlFor={id} className="block text-ui font-medium text-fg">
           {label}
         </label>
-        {info ? <InfoTip label={`About ${label}`} content={info} /> : null}
+        {info ? <InfoTip content={info} /> : null}
       </div>
       {control}
       {hint ? (

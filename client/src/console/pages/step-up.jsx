@@ -29,7 +29,7 @@ function Row({ id, title, info, children, control }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <p className="text-sm font-medium text-fg">{title}</p>
-          {info ? <InfoTip label={`About ${title}`} content={info} /> : null}
+          {info ? <InfoTip content={info} /> : null}
         </div>
         <p className="mt-0.5 text-ui text-muted">{children}</p>
       </div>

@@ -14,12 +14,12 @@ export function Field({ label, htmlFor, info, hint, problem, children, ...props 
           <label htmlFor={htmlFor} className="block text-xs font-medium text-fg">
             {label}
           </label>
-          {info ? <InfoTip label={`About ${label}`} content={info} /> : null}
+          {info ? <InfoTip content={info} /> : null}
         </div>
       ) : (
         <div className="flex items-center gap-1.5">
           <p className="text-xs font-medium text-fg">{label}</p>
-          {info ? <InfoTip label={`About ${label}`} content={info} /> : null}
+          {info ? <InfoTip content={info} /> : null}
         </div>
       )}
       {children}

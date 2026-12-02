@@ -181,7 +181,7 @@ export function WidgetOptions({ item, options, onChange, title, className }) {
             <li key={row.key} className="flex min-h-8 items-center justify-between gap-3" data-sw-widget-option={row.key}>
               <span className="inline-flex items-center gap-1 text-xs text-muted" id={`option-${item.id}-${row.key}`}>
                 {row.label}
-                {row.info ? <InfoTip label={`About ${row.label}`} content={row.info} /> : null}
+                {row.info ? <InfoTip content={row.info} /> : null}
               </span>
               {row.choices ? (
                 row.choices.length <= 2 ? (
