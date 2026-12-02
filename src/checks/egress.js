@@ -43,9 +43,9 @@ export async function checkResolver(baseUrl, lookup = dns.lookup) {
   if (internalHostname(originHost)) return null
   const originPort = Number(base.port || (base.protocol === 'https:' ? 443 : 80))
   const initial = await addresses(originHost, lookup)
-  // Link-local (e.g. cloud metadata 169.254.169.254), unspecified, multicast,
-  // and public names pointing at loopback are never valid development origins.
-  if (initial.some((address) => ['link-local', 'unspecified', 'multicast', 'loopback'].includes(addressKind(address)))) {
+  // Link-local (e.g. cloud metadata 169.254.169.254), unspecified, and multicast
+  // addresses are never valid development origins.
+  if (initial.some((address) => ['link-local', 'unspecified', 'multicast'].includes(addressKind(address)))) {
     throw new Error('Page check origin has a non-public address')
   }
   const devOrigin = initial.every((address) => internalHostname(address))

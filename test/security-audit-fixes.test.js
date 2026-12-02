@@ -97,11 +97,15 @@ test('H3: safeHttpUrl and safeUrlPart reject non-http(s) schemes and malformed U
   assert.equal(safeUrlPart('https://example.com:8443/path', 'host'), 'example.com:8443')
 })
 
-test('M3 & L3: checkResolver rejects cloud metadata/loopback/multicast public names and addressKind classifies IPv6 special ranges', async () => {
+test('M3 & L3: checkResolver rejects cloud metadata/unspecified/multicast origins and addressKind classifies IPv6 special ranges', async () => {
   const lookupOf = (ip) => async () => [{ address: ip, family: ip.includes(':') ? 6 : 4 }]
-  for (const ip of ['169.254.169.254', 'fe80::1', '0.0.0.0', '::', '127.0.0.1', '::1', '224.0.0.1', 'ff02::1']) {
+  for (const ip of ['169.254.169.254', 'fe80::1', '0.0.0.0', '::', '224.0.0.1', 'ff02::1']) {
     await assert.rejects(checkResolver('https://public-rebind.example', lookupOf(ip)), /non-public/, `blocked ${ip}`)
   }
+  // Custom DNS dev origins (/etc/hosts -> loopback) remain allowed on their exact origin only.
+  const devResolve = await checkResolver('http://preview.example:3000', lookupOf('127.0.0.1'))
+  assert.deepEqual(await devResolve('preview.example', 3000, 'http:'), { address: '127.0.0.1' })
+  assert.equal((await devResolve('other.example', 3000, 'http:')).reason, 'not a permitted address')
   for (const ip of ['64:ff9b:1::1', '2002:7f00:0001::', '2001:0::1', 'fec0::1', '224.0.0.1', 'ff02::1']) {
     assert.ok(addressKind(ip), `${ip} must not be classified as public`)
   }
