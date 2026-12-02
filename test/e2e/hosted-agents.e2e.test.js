@@ -253,6 +253,10 @@ test('the console: a project with no agent says how to connect one; then each ag
   // The project page points here.
   await page.goto(`${hosted.origin}/w/${ws}/projects/${project.id}`)
   await page.waitForSelector('[data-sw-project-agents-card] [data-sw-project-agent="Scout"]')
+  assert.equal(
+    await page.locator('[data-sw-project-agents-card] [data-sw-project-agent="Scout"] [data-sw-project-agent-role]').textContent(),
+    'Watcher',
+  )
   assert.match(await page.getAttribute('[data-sw-project-agents-open]', 'href'), new RegExp(`/w/${ws}/agents/${project.id}$`))
   assert.deepEqual(errors, [])
 })
@@ -351,6 +355,11 @@ test('the board lists the agents with their state; the toolbar says which are on
   const builderRow = page.locator('[data-sw-hosted-agent-name="Builder"]')
   assert.match(await builderRow.textContent(), /Online/)
   assert.equal(await builderRow.locator('[data-sw-agent-default]').count(), 1)
+  assert.equal(await builderRow.locator('[data-sw-agent-role-badge="watcher"]').textContent(), 'Watcher')
+  assert.match(
+    await builderRow.locator('[data-sw-hosted-agent-mode="watcher"]').textContent(),
+    /Picks up queued comments in the background/,
+  )
   assert.match(await builderRow.locator('[data-sw-hosted-agent-audience]').textContent(), /everyone this project's agent policy trusts/)
   const scoutRow = page.locator('[data-sw-hosted-agent-name="Scout"]')
   assert.match(await scoutRow.textContent(), /Offline, never connected/)
@@ -487,7 +496,7 @@ test('sent to a named agent, only that watcher gets it; its reply wears its new 
   await shot(page, 'board-panel-3-working-1440-light')
   // The agent answers on the thread (its token, as a wrapper script would).
   const reply = await tokenCall(hosted, scout.token, 'POST', `/api/v1/boards/sample/comments/${forScout.id}/replies`, {
-    body: { body: 'Fixed the heading.' },
+    body: { body: 'Fixed the heading in `site/index.html:12`.' },
   })
   assert.equal(reply.status, 201, reply.text)
   await until(async () => (await seen(forScout.id)).agentStatus === 'done', 'Scout to finish')
@@ -500,6 +509,8 @@ test('sent to a named agent, only that watcher gets it; its reply wears its new 
   const message = page.locator(`[data-sw-thread-popover="${forScout.id}"] [data-sw-reply]`).first()
   await message.waitFor()
   assert.match(await message.textContent(), /Scout/)
+  assert.equal(await message.locator('[data-sw-agent-role]').getAttribute('data-sw-agent-role'), 'watcher')
+  assert.equal(await message.locator('[data-sw-inline-code]').textContent(), 'site/index.html:12')
   assert.equal(await message.locator('[data-sw-agent-avatar]').getAttribute('data-sw-agent-avatar'), 'owl')
   await shot(page, 'board-reply-1440-light')
 

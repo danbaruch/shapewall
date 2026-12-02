@@ -8,8 +8,10 @@ import {
   NONE_ONLINE,
   NO_AGENTS,
   agentOptions,
+  agentRoleTag,
   agentsSummary,
   anyOnline,
+  isInteractiveAgent,
   sendDefault,
   sentState,
   stateWords,
@@ -119,4 +121,22 @@ test("the project in one sentence, and the toolbar's activity with it", () => {
   assert.equal(agentActivity({ comments: [], agents: { agents: [] }, listening: { online: true, name: 'x' } }).text, NO_AGENTS)
   assert.equal(agentActivity({ comments: [], listening: { online: true, name: 'Build box' } }).text, 'Agent online: Build box')
   assert.equal(agentActivity({ comments: [] }).listening, null)
+})
+
+test('agent role helpers distinguish interactive chat & fix agents from background watchers', () => {
+  const watcher = agent({ kind: 'watcher' })
+  const interactiveByKind = agent({ kind: 'claude' })
+  const interactiveByLink = agent({ kind: 'watcher', link: { connected: true, chats: true } })
+  assert.equal(isInteractiveAgent(watcher), false)
+  assert.equal(agentRoleTag(watcher), 'Watcher')
+  assert.equal(isInteractiveAgent(interactiveByKind), true)
+  assert.equal(agentRoleTag(interactiveByKind), 'Chat & fix')
+  assert.equal(isInteractiveAgent(interactiveByLink), true)
+  assert.equal(agentRoleTag(interactiveByLink), 'Chat & fix')
+  assert.equal(agentRoleTag(null), '')
+  const mixed = agentOptions({ agents: [watcher, interactiveByKind] })
+  assert.deepEqual(
+    mixed.map((item) => item.role),
+    ['Watcher', 'Chat & fix'],
+  )
 })

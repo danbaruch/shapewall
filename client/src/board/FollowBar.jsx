@@ -2,6 +2,7 @@ import { Crosshair, Layers, X } from 'lucide-react'
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Tooltip } from '../components/ui'
 import { cn } from '../lib/utils'
 import { ANY_AGENT } from './followAgent'
+import { isInteractiveAgent } from './hostedAgents'
 import { viewportLabel } from './viewports'
 
 // Follow an agent (hooks/useFollowAgent.js), over the canvas at the top left.
@@ -18,28 +19,37 @@ export function FollowBar({ following, candidates, touch, titleOf, belowPresence
   const size = touch ? 'touch' : 'xs'
   if (state.mode === 'off') {
     if (!candidates.length) return null
+    const shown = candidates.slice(0, 3)
+    const showRole = shown.length > 1 && shown.some((agent) => agent.id !== ANY_AGENT && (agent.kind || agent.link))
     return (
       <div
         className={cn('absolute left-2 z-30 flex max-w-[calc(100%-1rem)] flex-wrap gap-1 transition-[top] duration-150', top)}
         data-sw-follow-bar="off"
       >
-        {candidates.slice(0, 3).map((agent) => (
-          <Tooltip
-            key={agent.id}
-            content="Automatically pans the canvas to follow where the agent is working and shows before-and-after changes."
-          >
-            <Button
-              size={size}
-              variant="secondary"
-              className="shadow-pop"
-              onClick={() => following.follow(agent.id)}
-              data-sw-follow-agent={agent.id}
-            >
-              <Crosshair size={13} aria-hidden="true" />
-              {agent.id === ANY_AGENT ? 'Follow agent' : `Follow ${agent.name}`}
-            </Button>
-          </Tooltip>
-        ))}
+        {shown.map((agent) => {
+          const hosted = agent.id !== ANY_AGENT && Boolean(agent.kind || agent.link)
+          const interactive = hosted && isInteractiveAgent(agent)
+          const roleShort = hosted ? (interactive ? 'Chat' : 'Watcher') : ''
+          const tip = hosted
+            ? `Follow ${agent.name} (${interactive ? 'interactive chat & fix agent' : 'background watcher'}). Automatically pans the canvas to follow where it is working and shows before-and-after changes.`
+            : 'Automatically pans the canvas to follow where the agent is working and shows before-and-after changes.'
+          return (
+            <Tooltip key={agent.id} content={tip}>
+              <Button
+                size={size}
+                variant="secondary"
+                className="shadow-pop"
+                onClick={() => following.follow(agent.id)}
+                data-sw-follow-agent={agent.id}
+                data-sw-follow-role={hosted ? (interactive ? 'chat' : 'watcher') : undefined}
+              >
+                <Crosshair size={13} aria-hidden="true" />
+                {agent.id === ANY_AGENT ? 'Follow agent' : `Follow ${agent.name}`}
+                {showRole && roleShort ? <span className="text-muted">· {roleShort}</span> : null}
+              </Button>
+            </Tooltip>
+          )
+        })}
       </div>
     )
   }

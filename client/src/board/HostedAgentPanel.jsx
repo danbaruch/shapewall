@@ -13,7 +13,7 @@ import { PanelHeader } from '../components/panel-header'
 import { AgentMark } from '../chat/AgentPicker'
 import { useState } from 'react'
 import { cn, formatRelative } from '../lib/utils'
-import { STATE_MARK, editsLine, instructionsLine, stateWords } from './hostedAgents'
+import { STATE_MARK, agentRoleTag, editsLine, instructionsLine, isInteractiveAgent, stateWords } from './hostedAgents'
 
 const DOCS_URL = 'https://shapewall.com/docs/where-to-run#where-the-work-happens'
 const WHY = { approval: 'needs your OK', 'needs-human': 'needs a person', 'branch-ready': 'fix ready on a branch' }
@@ -70,14 +70,13 @@ function Chips({ label, ids, nameOf, onOpen, hook, tone }) {
   )
 }
 
-const isInteractive = (agent) => Boolean(agent?.link?.chats || (agent?.kind && agent.kind !== 'watcher'))
-
-function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null }) {
+function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null, showRole = false }) {
   const waiting = agent.state === 'offline' && agent.queued.length > 0
   // Connected with `shapewall agent connect`: it chats.
   const chats = Boolean(onChat && agent.link?.connected && agent.link.chats)
   const [opening, setOpening] = useState(false)
   // How its edits are allowed, as its own machine set it (hostedAgents.js).
+  const interactive = isInteractiveAgent(agent)
   const mode = agent.edits?.mode || 'none'
   const modeLine = editsLine(agent)
   // Its instruction files, as its machine said (names only here; hashes in the console).
@@ -94,12 +93,20 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null }) {
         className="mt-0.5"
       />
       <div className="min-w-0 flex-1">
-        <p className="flex min-w-0 items-center gap-1.5 text-sm">
+        <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
           <span
             className={cn('truncate font-medium text-fg', manageHref && 'group-hover:text-accent group-hover:underline underline-offset-2')}
           >
             {agent.name}
           </span>
+          {showRole ? (
+            <span
+              className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-4 font-medium text-muted"
+              data-sw-agent-role-badge={interactive ? 'chat' : 'watcher'}
+            >
+              {agentRoleTag(agent)}
+            </span>
+          ) : null}
           {agent.isDefault ? (
             <span
               className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-4 font-medium text-muted"
@@ -117,6 +124,11 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null }) {
           <p className="flex min-w-0 items-start gap-1 text-xs text-muted" data-sw-hosted-agent-mode={mode}>
             <ModeIcon mode={mode} />
             <span className="min-w-0">{mode === 'none' ? `${modeLine}. No edits, no commands.` : modeLine}</span>
+          </p>
+        ) : !interactive ? (
+          <p className="flex min-w-0 items-start gap-1 text-xs text-muted" data-sw-hosted-agent-mode="watcher">
+            <Bot size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0">Picks up queued comments in the background</span>
           </p>
         ) : null}
         {rules ? (
@@ -293,8 +305,9 @@ export function HostedAgentPanel({
             </div>
             {online ? null : <p className="text-xs text-muted">Comments sent to an agent wait until it is back. Nothing is lost.</p>}
             {(() => {
-              const interactive = list.filter(isInteractive)
-              const watchers = list.filter((agent) => !isInteractive(agent))
+              const interactive = list.filter(isInteractiveAgent)
+              const watchers = list.filter((agent) => !isInteractiveAgent(agent))
+              const split = interactive.length > 0 && watchers.length > 0
               const rowOf = (agent) => (
                 <AgentRow
                   key={agent.id}
@@ -303,9 +316,10 @@ export function HostedAgentPanel({
                   onOpen={onOpenComment}
                   onChat={onChat}
                   manageHref={manageUrl && (admin || agent.mine) ? `${manageUrl}/${agent.id}` : null}
+                  showRole={!split}
                 />
               )
-              if (interactive.length && watchers.length) {
+              if (split) {
                 return (
                   <div className="space-y-3" data-sw-hosted-agent-rows>
                     <div className="space-y-1.5" data-sw-hosted-agent-group="interactive">

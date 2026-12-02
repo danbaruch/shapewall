@@ -31,8 +31,15 @@ export function stateWords(agent, { relative = formatRelative } = {}) {
 
 const byId = (agents, id) => (id ? (agents || []).find((agent) => agent.id === id) || null : null)
 
+// Interactive agents (`shapewall agent connect`) chat and make branch fixes;
+// background watchers (`shapewall watch --remote`) only pick up queued comments.
+export const isInteractiveAgent = (agent) => Boolean(agent?.link?.chats || (agent?.kind && agent.kind !== 'watcher'))
+
+// Short role badge for an agent ("Chat & fix" vs "Watcher").
+export const agentRoleTag = (agent) => (agent ? (isInteractiveAgent(agent) ? 'Chat & fix' : 'Watcher') : '')
+
 // The rows of the agent menu on a thread, the default agent first:
-// { id, label, icon, tint, logo, state, mark, line, isDefault, disabled,
+// { id, label, icon, tint, logo, state, mark, role, line, isDefault, disabled,
 // reason }. `line` is what stands under the name: the reason this person
 // cannot use it, else its state.
 export function agentOptions(list, options = {}) {
@@ -45,6 +52,7 @@ export function agentOptions(list, options = {}) {
     logo: agent.logo || null,
     state: agent.state,
     mark: STATE_MARK[agent.state] || 'unavailable',
+    role: agentRoleTag(agent),
     line: agent.canSend ? stateWords(agent, options) : agent.reason || 'You cannot send work to this agent.',
     isDefault: Boolean(agent.isDefault),
     disabled: !agent.canSend,

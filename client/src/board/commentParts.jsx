@@ -124,9 +124,11 @@ export function isAgentAuthor({ name, handle, agent }) {
 }
 
 // Who wrote a comment or reply: `handle` for a person (shown beside the
-// display name, which anyone can choose) and an "agent" tag for a token.
-export function AuthorLabel({ name, handle, agent, className }) {
+// display name, which anyone can choose) and an "agent" tag for a token
+// (with "watcher" or "chat" when the project's agent list identifies its role).
+export function AuthorLabel({ name, handle, agent, agentRole = null, className }) {
   const isAgent = isAgentAuthor({ name, handle, agent })
+  const tagText = agentRole === 'watcher' ? 'agent · watcher' : agentRole === 'chat' ? 'agent · chat' : 'agent'
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-1', className)}>
       <span className="truncate font-semibold text-fg" data-sw-author={isAgent ? 'agent' : 'person'}>
@@ -134,8 +136,8 @@ export function AuthorLabel({ name, handle, agent, className }) {
       </span>
       {handle ? <span className="shrink-0 text-faint">@{handle}</span> : null}
       {agent === true ? (
-        <Badge shape="tag" className="bg-line text-fg">
-          agent
+        <Badge shape="tag" className="bg-line text-fg" data-sw-agent-role={agentRole || 'agent'}>
+          {tagText}
         </Badge>
       ) : null}
     </span>

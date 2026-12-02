@@ -30,6 +30,7 @@ const ADMINS = ['admin', 'owner']
 
 function AgentMenu({ comment, list, onChoose, touch, align = 'end', heading, children }) {
   const options = agentOptions(list)
+  const mixedRoles = new Set(options.map((option) => option.role).filter(Boolean)).size > 1
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
@@ -63,6 +64,11 @@ function AgentMenu({ comment, list, onChoose, touch, align = 'end', heading, chi
             <span className="min-w-0 flex-1">
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className={cn('truncate font-medium', option.disabled ? 'text-muted' : 'text-fg')}>{option.label}</span>
+                {mixedRoles && option.role ? (
+                  <span className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-4 font-medium text-muted">
+                    {option.role}
+                  </span>
+                ) : null}
                 {option.isDefault ? (
                   <span
                     className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-4 font-medium text-muted"

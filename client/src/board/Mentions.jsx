@@ -10,17 +10,47 @@ import { isAgentHandle, isKnownMention, splitMentions } from '../../../src/menti
 // shown as mentions. Board provides it once.
 export const BoardPeople = createContext([])
 
-// Comment text with each @mention as a chip: people in the accent colour,
-// agents with a robot. A handle nobody on the board goes by ("@ag", a typo)
-// stays plain text, and so does everything a share link guest wrote: a guest
-// cannot reach anyone, so "@agent" from one is just text.
+// Split single-line inline `code` spans so backticks render as monospace code
+// chips instead of raw backticks (matching agent chat). Mentions inside code
+// stay code, matching src/agent/triggers.js addressableText.
+export function splitInlineCode(text) {
+  const raw = String(text ?? '')
+  const out = []
+  const re = /`([^`\n]+)`/g
+  let last = 0
+  let match
+  while ((match = re.exec(raw))) {
+    if (match.index > last) out.push({ text: raw.slice(last, match.index), code: false })
+    out.push({ text: match[1], code: true })
+    last = match.index + match[0].length
+  }
+  if (last < raw.length || !out.length) out.push({ text: raw.slice(last), code: false })
+  return out
+}
+
+// Comment text with each @mention as a chip and inline `code` as monospace:
+// people in the accent colour, agents with a robot. A handle nobody on the
+// board goes by ("@ag", a typo) stays plain text, and so do mentions a share
+// link guest wrote: a guest cannot reach anyone, so "@agent" from one is just text.
 export function MentionText({ text, className, plain = false }) {
   const people = useContext(BoardPeople)
-  const parts = useMemo(() => (plain ? [{ text: String(text ?? '') }] : splitMentions(text)), [text, plain])
+  const segments = useMemo(() => {
+    const out = []
+    for (const chunk of splitInlineCode(text)) {
+      if (chunk.code) out.push(chunk)
+      else if (plain) out.push({ text: chunk.text })
+      else out.push(...splitMentions(chunk.text))
+    }
+    return out
+  }, [text, plain])
   return (
     <span className={className}>
-      {parts.map((part, index) =>
-        part.handle && isKnownMention(part.handle, people) ? (
+      {segments.map((part, index) =>
+        part.code ? (
+          <code key={index} className="rounded bg-surface-2 px-1 py-0.5 font-mono text-[0.9em] text-fg" data-sw-inline-code="true">
+            {part.text}
+          </code>
+        ) : part.handle && isKnownMention(part.handle, people) ? (
           <span
             key={index}
             className={cn(

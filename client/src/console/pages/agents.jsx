@@ -1582,6 +1582,9 @@ export function ProjectAgentsCard({ workspaceId, projectId }) {
               >
                 <Face agent={agent} size="md" />
                 <span className="min-w-0 flex-1 truncate font-medium text-fg">{agent.name}</span>
+                <Badge tone="neutral" className="px-1.5 py-0.5 text-[10.5px]" data-sw-project-agent-role>
+                  {isInteractiveAgent(agent) ? 'Chat & fix' : 'Watcher'}
+                </Badge>
                 {agent.isDefault ? (
                   <Badge tone="neutral" className="px-1.5 py-0.5 text-[10.5px]">
                     Default

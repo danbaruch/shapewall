@@ -52,6 +52,7 @@ import { useResolvedAnchorName } from './anchorNames'
 import SendToAgent from './SendToAgent'
 import FixWithAgent from './FixWithAgent'
 import HostedFix from './HostedFix'
+import { isInteractiveAgent } from './hostedAgents'
 import { MentionText, MentionTextarea } from './Mentions'
 import {
   AgentStatusChip,
@@ -458,6 +459,12 @@ export function ThreadView({
   // not be tapped. On a desktop it stays on the canvas and this is null.
   notice = null,
 }) {
+  const agentRoleFor = (agentId) => {
+    if (!agentId || !Array.isArray(agents?.agents)) return null
+    const match = agents.agents.find((item) => item.id === agentId)
+    if (!match) return null
+    return isInteractiveAgent(match) ? 'chat' : 'watcher'
+  }
   const [editing, setEditing] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const pinnedTo = useResolvedAnchorName(media?.boardId, comment) || anchorLabel(comment.anchor)
@@ -774,7 +781,7 @@ export function ThreadView({
                 {comment.replies.map((reply) => (
                   <Message
                     key={reply.id}
-                    author={replyAuthor(reply)}
+                    author={{ ...replyAuthor(reply), agentRole: agentRoleFor(reply.agentId) }}
                     at={reply.createdAt}
                     reactions={reply.reactions}
                     canReact={can.react}
