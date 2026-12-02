@@ -118,7 +118,18 @@ test('inside the OS sandbox: the app loads, an off-list host fails at the proxy,
     // the route refuses it first; the view above shows it would find nothing.
     const p = await agent.page()
     await assert.rejects(p.goto('file://' + marker), /ERR_BLOCKED_BY_CLIENT|ERR_FILE_NOT_FOUND|interrupted/)
-    await p.goto(appOrigin + '/').catch(() => {})
+    // Chromium can commit chrome-error://chromewebdata/ right after the blocked
+    // file: navigation rejects, interrupting an immediate goto.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const recovered = await agent.navigate(appOrigin + '/')
+        assert.equal(recovered.status, 200)
+        break
+      } catch (err) {
+        if (attempt === 2) throw err
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      }
+    }
 
     // An off-list host: a redirect from the app (the route never sees it) is
     // refused by the egress proxy, and never reaches the other server.
