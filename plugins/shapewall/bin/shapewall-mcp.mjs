@@ -30,7 +30,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 // The plugin's version, kept equal to the package version by
 // scripts/build-plugin-skills.mjs.
-export const PINNED = '1.2.3'
+export const PINNED = '1.2.4'
 
 const PACKAGE = 'shapewall'
 

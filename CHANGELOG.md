@@ -5,6 +5,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.2.4 - 2026-12-01
+
+### Added
+
+- **App-wide contextual tooltips & `InfoTip` helper:** Added concise hover/focus tooltips and subtle `?` `InfoTip` help triggers across Settings & Agents (including Project defaults), Board & Checks (Web Vitals `LCP`/`TBT`/`CLS`, category summaries, SEO, batch fixes, compare/history/journey bars, network warnings, presence), Chat (Respond, Read aloud, run summary actions, permissions), Share, and Console/Account/Usage/Activity. Upgraded `<Tooltip>` to keep disabled-button hover explanations reachable everywhere and prevented tooltips from auto-opening on overlay focus or touch taps while keeping mobile `?` taps open until dismissed.
+
+### Changed
+
+- **Full-width Before/After comment preview & compare lightbox:** Expanded resolved-comment Before/After previews to full width inside the comment popover with a clean **Before** / **After** flip toggle and **Expand** button opening a large **Before & after** modal with **Side by side** and **Slider** modes plus **Near the pin / Whole frame** (`Esc` closes only the lightbox). Unified the connected-agent rename/icon button label to **Name & icon**.
+
 ## 1.2.3 - 2026-11-30
 
 ### Changed
