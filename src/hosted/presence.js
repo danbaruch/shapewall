@@ -223,6 +223,10 @@ export function createPresenceHub({ events = null, limits = {}, now = () => Date
     for (const room of [...rooms.values()])
       for (const peer of [...room.peers]) {
         if (!live(peer)) continue
+        if (peer.ws.bufferedAmount > limit.bufferBytes) {
+          peer.drop(1008, 'Slow connection')
+          continue
+        }
         if (at - peer.seenAt >= limit.idleMs) {
           peer.drop(1001, 'Idle connection')
           continue
@@ -322,6 +326,10 @@ export function createPresenceHub({ events = null, limits = {}, now = () => Date
         ws.on('close', () => drop())
         const check = () => {
           if (!live(peer)) return false
+          if (ws.bufferedAmount > limit.bufferBytes) {
+            drop(1008, 'Slow connection')
+            return false
+          }
           const at = now()
           if (at - peer.windowAt >= 1000) {
             peer.messages = 0

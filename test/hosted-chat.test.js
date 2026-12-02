@@ -290,7 +290,7 @@ test('read and answer only: the machine refuses writes, commands and permission 
   })
   assert.equal(badImage.status, 400)
   assert.equal(badImage.json.error.code, 'bad_attachment')
-  const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8X8AAAAASUVORK5CYII='
+  const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4AWP4DwQACfsD/c8LaHIAAAAASUVORK5CYII='
   const noVision = await chat(ada, chatUrl(thread, '/messages'), {
     text: 'x',
     attachments: [{ name: 'a.png', mediaType: 'image/png', data: TINY_PNG }],
@@ -967,7 +967,7 @@ test('watch --remote and MCP are unchanged beside a connected agent: a watcher s
 })
 
 test('connected agent vision & model/thinking options: images stored privately, safe choices forwarded, unsafe mode stripped', async () => {
-  const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8X8AAAAASUVORK5CYII='
+  const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4AWP4DwQACfsD/c8LaHIAAAAASUVORK5CYII='
   const visionAgentConn = await connectAgent(hosted, ada, {
     workspaceId: ws,
     projectId: project.id,

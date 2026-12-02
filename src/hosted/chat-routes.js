@@ -64,7 +64,7 @@ import { CARD_HASH_RE, CARD_ID_RE, cardSubjectHash } from '../agent/card-hash.js
 import { permissionView } from './chat-permissions.js'
 import { BatchError, createBatchQueue } from '../agent/batch-queue.js'
 import { threadRespond } from './chat-store.js'
-import { checkStorageQuota } from './comment-files.js'
+import { checkStorageQuota, cleanImages } from './comment-files.js'
 import { transaction } from './db.js'
 import { HttpError, fail } from './http.js'
 import { roleAtLeast } from './permissions.js'
@@ -127,6 +127,7 @@ export function mountChatRoutes(
     // (src/hosted/guards.js stillSignedIn). Without it a stream ends at its
     // first event: never a stream that outlives the access it started with.
     stillSignedIn = null,
+    cleaner = null,
     now = () => new Date(),
   },
 ) {
@@ -827,13 +828,15 @@ export function mountChatRoutes(
       const found = store.findAttachment(req.project.id, ctx.board.id, req.params.file, req.user.id)
       if (!found) throw new HttpError(404, 'not_found', 'Image not found.')
       res.setHeader('Content-Type', found.mediaType)
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox")
+      res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
       res.setHeader('X-Content-Type-Options', 'nosniff')
       res.setHeader('Cache-Control', 'private, max-age=3600')
       res.end(found.buffer)
     }),
   )
 
-  router.post('/boards/:bid/threads/:thread/messages', express.json({ limit: '10mb' }), (req, res) => {
+  router.post('/boards/:bid/threads/:thread/messages', express.json({ limit: '10mb' }), async (req, res) => {
     let live
     try {
       const at = open(req)
@@ -863,11 +866,26 @@ export function mountChatRoutes(
         throw new HttpError(error.status || 400, error.code || 'bad_attachment', error.message)
       }
       const { text } = validated
-      const totalAttachBytes = validated.attachments.reduce((sum, item) => sum + item.buffer.length, 0)
+      let cleanedAttachments = validated.attachments
+      if (validated.attachments.length) {
+        try {
+          const cleaned = await cleanImages(cleaner, validated.attachments)
+          cleanedAttachments = cleaned.map((item, i) => ({
+            ...item,
+            ...(validated.attachments[i].source ? { source: validated.attachments[i].source } : {}),
+          }))
+        } catch (error) {
+          throw new HttpError(error.statusCode || error.status || 400, error.code || 'bad_attachment', error.message)
+        }
+        // Re-check session and board/thread existence after awaiting async image cleaning.
+        if (stillSignedIn && !stillSignedIn(req)) throw new HttpError(401, 'signed_out', 'Sign in first.')
+        open(req)
+      }
+      const totalAttachBytes = cleanedAttachments.reduce((sum, item) => sum + item.buffer.length, 0)
       if (totalAttachBytes > ATTACHMENTS_TOTAL_MAX)
         throw new HttpError(413, 'attachment_too_big', 'Attached images together are at most 5 MB.')
       const attachmentData = {}
-      const attachments = validated.attachments.map(({ name, mediaType, buffer, source }) => {
+      const attachments = cleanedAttachments.map(({ name, mediaType, buffer, source }) => {
         const ext = ATTACHMENT_EXT[mediaType] || 'png'
         const id = randomBytes(12).toString('hex')
         const file = `${id}.${ext}`
@@ -1056,7 +1074,7 @@ export function mountChatRoutes(
       board: at.ctx.board.id,
       thread: CHAT_RE.test(at.threadId) ? 'chat' : at.threadId,
     })
-    live.cancelAt = Date.now()
+    live.cancelAt = now().getTime()
     hub.push(live, 'status', { text: 'Stopping' })
     // Stop cancels what waits for an answer: no card of a stopped turn is answered.
     if (row) transaction(db, () => chat.cancelCards(req.t, row, live))
@@ -1075,11 +1093,11 @@ export function mountChatRoutes(
     const t = tenant(db, workspaceId)
     let stopped = 0
     for (const live of hub.list()) {
-      if (live.workspaceId !== workspaceId || live.cancel || !live.startedBy || !shouldStop(live.startedBy, live)) continue
+      if (live.workspaceId !== workspaceId || live.cancel || !shouldStop(live.startedBy ?? null, live)) continue
       const row = chatFor(t).turn(live.id)
       const agent = agentsFor(t).get(live.projectId, live.agentId)
       live.cancel = true
-      live.cancelAt = Date.now()
+      live.cancelAt = now().getTime()
       hub.push(live, 'status', { text: 'Stopping' })
       if (row) transaction(db, () => chat.cancelCards(t, row, live))
       if (!links.send(workspaceId, live.agentId, 'cancel', { turn: live.id }) && row)

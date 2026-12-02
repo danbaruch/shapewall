@@ -442,7 +442,15 @@ export function mountConsoleRoutes(consoleApi, deps) {
       if (deletesSoloBinding(db, { projectId: req.project.id })) throw new HttpError(409, 'solo_project', SOLO_BOUND_DELETE_MESSAGE.project)
       await req.app.locals.soloCapture?.cancel(req.project.id)
       await req.app.locals.soloChecks?.cancel(req.project.id)
+      const projectAgentIds = req.t.all('SELECT id FROM agents WHERE workspace_id = :ws AND project_id = :project', {
+        project: req.project.id,
+      })
+      req.app.locals.chat?.stopTurnsOf?.(req.t.workspaceId, (_id, live) => Boolean(live && live.projectId === req.project.id))
+      for (const row of projectAgentIds) req.app.locals.chat?.links?.disconnect?.(req.t.workspaceId, row.id, 'deleted')
       req.projects.remove(req.project.id)
+      for (const live of req.app.locals.chat?.hub?.list?.() || []) {
+        if (live.workspaceId === req.t.workspaceId && live.projectId === req.project.id) req.app.locals.chat.hub.close(live)
+      }
       auditOf(req, 'project_deleted', req.project.id, { name: req.project.name })
       res.json({ ok: true })
     }),
@@ -470,7 +478,14 @@ export function mountConsoleRoutes(consoleApi, deps) {
         const job = readBoardJob({ outputDir: projectDir(deps.dataDir, req.t.workspaceId, req.project.id) }, bid)
         if (job) throw new HttpError(409, 'board_busy', boardJobBusyMessage(job.kind, bid))
       }
+      req.app.locals.chat?.stopTurnsOf?.(req.t.workspaceId, (_id, live) =>
+        Boolean(live && live.projectId === req.project.id && live.boardId === bid),
+      )
       const gone = req.projects.removeBoard(req.project.id, req.params.bid)
+      for (const live of req.app.locals.chat?.hub?.list?.() || []) {
+        if (live.workspaceId === req.t.workspaceId && live.projectId === req.project.id && live.boardId === gone.board)
+          req.app.locals.chat.hub.close(live)
+      }
       auditOf(req, 'board_removed', `${req.project.id}/${gone.board}`, { project: req.project.name, comments: gone.comments })
       res.json({ ok: true, board: gone.board, comments: gone.comments, bytes: gone.bytes })
     }),
@@ -536,6 +551,11 @@ export function mountConsoleRoutes(consoleApi, deps) {
         after: Object.fromEntries(changed.map((key) => [key, shown(policy[key])])),
         ...(changed.includes('boards') ? { boardsChanged: boardKeys } : {}),
       })
+      // Narrowing agent trust stops any in-flight turns whose asker is no longer trusted.
+      const agents = agentsFor(tenant(db, req.t.workspaceId))
+      req.app.locals.chat?.stopTurnsOf?.(req.t.workspaceId, (id, live) =>
+        Boolean(live && live.projectId === req.project.id && !agents.trusted(req.project.id, live.boardId, id)),
+      )
       res.json({ policy })
     }),
   )

@@ -484,6 +484,7 @@ export function ThreadView({
   const fixable = Boolean(actions.onFixAgent) && comment.status === 'open'
   const chips = (comment.reopenCount > 0 && !resolved) || Boolean(agentStatus)
   const issueUrl = comment.github?.issue ? safeHttpUrl(comment.github.issue.url) : null
+  const pageUrl = safeHttpUrl(page?.url)
   const currentVersion = media?.currentVersion?.(comment) || null
   const beforeAfterPair = beforeAfter ? beforeAfter.pairFor(comment) : null
   const beforeAfterNative = beforeAfter ? beforeAfter.nativeFor(comment) : null
@@ -521,7 +522,7 @@ export function ThreadView({
     actions.onHistory && page
       ? { id: 'history', label: 'Page history', icon: History, run: () => actions.onHistory(comment), hook: 'data-sw-comment-history' }
       : null,
-    page?.url ? { id: 'page', label: 'Open the page', icon: ExternalLink, href: page.url, hook: 'data-sw-open-page' } : null,
+    pageUrl ? { id: 'page', label: 'Open the page', icon: ExternalLink, href: pageUrl, hook: 'data-sw-open-page' } : null,
   ].filter(Boolean)
 
   return (

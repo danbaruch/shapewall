@@ -119,6 +119,12 @@ export function mountAgentRoutes(consoleApi, { db, publicOrigin, handle, inWorks
       requireAgentScope(req)
       const { audience, users } = req.body || {}
       const agent = transaction(db, () => agentsFor(req.t).setAudience(actorOf(req), req.project.id, req.params.aid, { audience, users }))
+      // Narrowing an agent's audience stops any in-flight turns whose asker is no longer in it.
+      const agents = agentsFor(req.t)
+      const row = agents.get(req.project.id, req.params.aid)
+      req.app.locals.chat?.stopTurnsOf?.(req.t.workspaceId, (id, live) =>
+        Boolean(live && live.agentId === req.params.aid && (!row || !agents.inAudience(row, id))),
+      )
       res.json({ agent })
     }),
   )

@@ -305,6 +305,7 @@ export function mountBoardRoutes(
           policyFor,
           stepUpOrThrow,
           stillSignedIn,
+          cleaner,
           now,
         })
       : null

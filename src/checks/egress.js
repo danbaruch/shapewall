@@ -4,6 +4,7 @@
 import dns from 'node:dns/promises'
 import { once } from 'node:events'
 import { isIP } from 'node:net'
+import { addressKind } from '../agent/browser-egress.js'
 import { createForwardProxy, privateAddress } from '../agent/starter/egress-proxy.js'
 import { internalHostname } from '../capture/live.js'
 
@@ -42,6 +43,11 @@ export async function checkResolver(baseUrl, lookup = dns.lookup) {
   if (internalHostname(originHost)) return null
   const originPort = Number(base.port || (base.protocol === 'https:' ? 443 : 80))
   const initial = await addresses(originHost, lookup)
+  // Link-local (e.g. cloud metadata 169.254.169.254), unspecified, multicast,
+  // and public names pointing at loopback are never valid development origins.
+  if (initial.some((address) => ['link-local', 'unspecified', 'multicast', 'loopback'].includes(addressKind(address)))) {
+    throw new Error('Page check origin has a non-public address')
+  }
   const devOrigin = initial.every((address) => internalHostname(address))
   if (!devOrigin && initial.some(privateAddress)) throw new Error('Page check origin has a non-public address')
   return async (hostname, port, protocol) => {

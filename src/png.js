@@ -6,6 +6,99 @@ import zlib from 'node:zlib'
 
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 const CHANNELS = { 0: 1, 2: 3, 4: 2, 6: 4 }
+const ALL_CHANNELS = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }
+const BIT_DEPTHS = {
+  0: new Set([1, 2, 4, 8, 16]),
+  2: new Set([8, 16]),
+  3: new Set([1, 2, 4, 8]),
+  4: new Set([8, 16]),
+  6: new Set([8, 16]),
+}
+const ADAM7_PASSES = [
+  [0, 8, 0, 8],
+  [4, 8, 0, 8],
+  [0, 4, 4, 8],
+  [2, 4, 0, 4],
+  [0, 2, 2, 4],
+  [1, 2, 0, 2],
+  [0, 1, 1, 2],
+]
+
+function expectedInflatedBytes({ width, height, bitDepth, colorType, interlace }) {
+  const channels = ALL_CHANNELS[colorType]
+  if (!channels || !BIT_DEPTHS[colorType]?.has(bitDepth)) return null
+  const bpp = channels * bitDepth
+  if (interlace === 0) return (Math.ceil((width * bpp) / 8) + 1) * height
+  if (interlace === 1) {
+    let total = 0
+    for (const [x0, dx, y0, dy] of ADAM7_PASSES) {
+      const pw = Math.ceil(Math.max(0, width - x0) / dx)
+      const ph = Math.ceil(Math.max(0, height - y0) / dy)
+      if (pw > 0 && ph > 0) total += (Math.ceil((pw * bpp) / 8) + 1) * ph
+    }
+    return total
+  }
+  return null
+}
+
+// Validates PNG chunk structure, header bounds, and exact inflated IDAT byte
+// count before passing bytes to `pngjs` (whose Adam7 interlaced path calls
+// zlib.inflateSync with no output limit). Returns `{ header, buffer }` sliced
+// cleanly to the end of IEND.
+export function validatePngForDecode(
+  buffer,
+  { maxWidth = 20000, maxHeight = 40000, maxPixels = 40_000_000, maxInflatedBytes = 128 * 1024 * 1024 } = {},
+) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 33 || !buffer.subarray(0, 8).equals(SIGNATURE)) throw new Error('not a PNG')
+  let offset = 8
+  let header = null
+  let expected = 0
+  let sawIdat = false
+  let idatEnded = false
+  let iendEnd = 0
+  const idats = []
+  while (offset + 12 <= buffer.length) {
+    const length = buffer.readUInt32BE(offset)
+    const end = offset + 12 + length
+    if (length > 0x7fffffff || end > buffer.length) throw new Error('truncated PNG chunk')
+    const type = buffer.toString('latin1', offset + 4, offset + 8)
+    if (!/^[A-Za-z]{4}$/.test(type)) throw new Error('invalid PNG chunk')
+    const data = buffer.subarray(offset + 8, end - 4)
+    if (!header) {
+      if (type !== 'IHDR' || length !== 13) throw new Error('PNG without a header')
+      const width = data.readUInt32BE(0)
+      const height = data.readUInt32BE(4)
+      const bitDepth = data[8]
+      const colorType = data[9]
+      const compression = data[10]
+      const filter = data[11]
+      const interlace = data[12]
+      if (compression !== 0 || filter !== 0 || (interlace !== 0 && interlace !== 1)) throw new Error('unsupported PNG header')
+      if (!width || !height || width > maxWidth || height > maxHeight || width * height > maxPixels) throw new Error('PNG too large')
+      header = { width, height, bitDepth, colorType, interlace }
+      expected = expectedInflatedBytes(header)
+      if (!expected || !Number.isSafeInteger(expected) || expected > maxInflatedBytes) throw new Error('PNG too large')
+    } else if (type === 'IHDR') {
+      throw new Error('duplicate PNG header')
+    } else if (type === 'IDAT') {
+      if (idatEnded) throw new Error('non-contiguous PNG IDAT')
+      sawIdat = true
+      idats.push(data)
+    } else if (type === 'IEND') {
+      if (!sawIdat || length !== 0) throw new Error('invalid PNG end')
+      iendEnd = end
+      break
+    } else if (sawIdat) {
+      idatEnded = true
+    }
+    offset = end
+  }
+  if (!header || !iendEnd) throw new Error('truncated PNG')
+  const compressed = idats.length === 1 ? idats[0] : Buffer.concat(idats)
+  const raw = zlib.inflateSync(compressed, { maxOutputLength: expected })
+  if (raw.length !== expected) throw new Error('invalid PNG image data')
+  return { header, buffer: buffer.subarray(0, iendEnd) }
+}
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let c = n
@@ -55,8 +148,9 @@ function inflateRows(buffer, { maxPixels = Infinity } = {}) {
   if (!header.width || !header.height || expected > 128 * 1024 * 1024) throw new Error('PNG too large')
   const data = []
   let offset = 8
-  while (offset + 8 <= buffer.length) {
+  while (offset + 12 <= buffer.length) {
     const length = buffer.readUInt32BE(offset)
+    if (length > 0x7fffffff || offset + 12 + length > buffer.length) throw new Error('truncated PNG')
     const type = buffer.toString('latin1', offset + 4, offset + 8)
     if (type === 'IDAT') data.push(buffer.subarray(offset + 8, offset + 8 + length))
     else if (type === 'IEND') break

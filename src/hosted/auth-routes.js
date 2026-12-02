@@ -419,7 +419,7 @@ export function mountAuthRoutes(authRouter, deps) {
       const ip = clientIp(req)
       // The plan is made inside the transaction that carries it out, so a
       // member joining or an owner leaving in between cannot change it.
-      const { plan, removeFiles } = transaction(db, () => {
+      const { plan, removeFiles, deletedAgents } = transaction(db, () => {
         const plan = accountDeletionPlan(user.id)
         // The solo engine's owner stays (rev63 R1-L1), with the workspace the engine serves.
         if (deletesSoloBinding(db, { userId: user.id })) throw new HttpError(409, 'solo_owner', SOLO_BOUND_DELETE_MESSAGE.account)
@@ -429,6 +429,11 @@ export function mountAuthRoutes(authRouter, deps) {
             'sole_owner',
             `You are the only owner of ${plan.blocked.map((item) => item.name).join(', ')}. Make someone else an owner there first.`,
           )
+        const deletedAgents = plan.deleted.flatMap((item) =>
+          tenant(db, item.id)
+            .all('SELECT id FROM agents WHERE workspace_id = :ws')
+            .map((row) => ({ workspaceId: item.id, agentId: row.id })),
+        )
         const removeFiles = plan.deleted.map((item) => deleteWorkspaceRows(tenant(db, item.id), dataDir))
         for (const item of plan.left) {
           const t = tenant(db, item.id)
@@ -446,11 +451,17 @@ export function mountAuthRoutes(authRouter, deps) {
           at: iso(),
           detail: { workspacesDeleted: plan.deleted.length, workspacesLeft: plan.left.length },
         })
-        return { plan, removeFiles }
+        return { plan, removeFiles, deletedAgents }
       })
       for (const remove of removeFiles) remove()
       // The account is gone: its running turns end, in every workspace it was in (C R1-4).
-      for (const item of [...plan.deleted, ...plan.left]) req.app.locals.chat?.stopTurnsOf?.(item.id, (id) => id === user.id)
+      for (const item of plan.deleted) req.app.locals.chat?.stopTurnsOf?.(item.id, () => true)
+      for (const item of plan.left) req.app.locals.chat?.stopTurnsOf?.(item.id, (id) => id === user.id)
+      for (const { workspaceId, agentId } of deletedAgents) req.app.locals.chat?.links?.disconnect?.(workspaceId, agentId, 'deleted')
+      const deletedIds = new Set(plan.deleted.map((item) => item.id))
+      for (const live of req.app.locals.chat?.hub?.list?.() || []) {
+        if (deletedIds.has(live.workspaceId)) req.app.locals.chat.hub.close(live)
+      }
       setCookie(res, SESSION_COOKIE, '', 0)
       res.json({ ok: true, deleted: plan.deleted.length, left: plan.left.length })
     }),

@@ -85,6 +85,9 @@ function boardWatcher(dir, notify) {
   }
 }
 
+const MAX_STREAMS = 64
+const MAX_BACKPRESSURE_BYTES = 256 * 1024
+
 // The route: GET /api/boards/:id/events. `dirFor(board)` is the board's folder.
 export function boardEvents({ dirFor }) {
   const boards = new Map()
@@ -105,27 +108,49 @@ export function boardEvents({ dirFor }) {
     }
   }
   const handler = (req, res, board) => {
+    if (req.destroyed || res.writableEnded || res.destroyed) return
+    if (streams.size >= MAX_STREAMS) {
+      res.status(429).json({ error: { code: 'too_many_streams', message: 'Too many open board event streams.' } })
+      return
+    }
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-store',
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
     })
-    // A retry hint, and a first event so the page knows the stream is up.
-    res.write('retry: 3000\nevent: ready\ndata: {}\n\n')
-    const send = (names) => res.write(`event: changed\ndata: ${JSON.stringify({ files: names.slice(0, 20) })}\n\n`)
-    const stop = listen(board, send)
-    // Proxies close an idle stream; a comment line keeps it open.
-    const ping = setInterval(() => res.write(': ping\n\n'), PING_MS)
-    ping.unref?.()
+    let ended = false
+    let stop = () => {}
+    let ping = null
     const end = () => {
-      clearInterval(ping)
+      if (ended) return
+      ended = true
+      if (ping) clearInterval(ping)
       stop()
       streams.delete(res)
     }
+    const safeWrite = (chunk) => {
+      if (ended || res.writableEnded || res.destroyed) {
+        end()
+        return
+      }
+      if (res.writableLength > MAX_BACKPRESSURE_BYTES) {
+        end()
+        res.destroy()
+        return
+      }
+      res.write(chunk)
+    }
+    const send = (names) => safeWrite(`event: changed\ndata: ${JSON.stringify({ files: names.slice(0, 20) })}\n\n`)
+    stop = listen(board, send)
+    // Proxies close an idle stream; a comment line keeps it open.
+    ping = setInterval(() => safeWrite(': ping\n\n'), PING_MS)
+    ping.unref?.()
     streams.add(res)
     req.on('close', end)
     res.on('error', end)
+    // A retry hint, and a first event so the page knows the stream is up.
+    safeWrite('retry: 3000\nevent: ready\ndata: {}\n\n')
   }
   // Server stop: end every stream, so server.close() is not held open by them.
   const close = () => {

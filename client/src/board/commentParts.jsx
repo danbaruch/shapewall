@@ -2,19 +2,10 @@
 // comment list and the pins: chips, links, author labels and colours.
 import { Bot, CircleDot, GitMerge, GitPullRequest, GitPullRequestClosed, RotateCcw } from 'lucide-react'
 import { Avatar, Badge } from '../components/ui'
-import { cn, formatRelative, shownTime } from '../lib/utils'
+import { cn, formatRelative, safeHttpUrl, shownTime } from '../lib/utils'
 import { anchorName } from '../../../src/capture/element-name.js'
 
-// A fix reference is linked only when it is an http(s) URL; anything else
-// (a commit, a ticket id) is shown as text.
-export function safeHttpUrl(value) {
-  try {
-    const url = new URL(value)
-    return ['http:', 'https:'].includes(url.protocol) ? url.href : null
-  } catch {
-    return null
-  }
-}
+export { safeHttpUrl }
 
 export function FixRef({ value, touch }) {
   if (!value) return null

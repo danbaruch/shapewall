@@ -23,6 +23,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { PNG } from 'pngjs'
+import { validatePngForDecode } from '../png.js'
 import { ID_RE, frameSize, normalizeConfig } from '../config.js'
 import { FILE_MAX as HTML_MAX, withCspMeta } from '../capture/live.js'
 import { CssTooLargeError, sanitizeDocument } from '../capture/sanitize.js'
@@ -177,7 +178,12 @@ export function cleanPng(buffer) {
   }
   let image
   try {
-    image = PNG.sync.read(buffer)
+    const safe = validatePngForDecode(buffer, {
+      maxWidth: PNG_MAX_WIDTH,
+      maxHeight: PNG_MAX_HEIGHT,
+      maxPixels: PUSH_LIMITS.pixels,
+    })
+    image = PNG.sync.read(safe.buffer)
   } catch {
     throw new PushError(400, 'invalid_png', 'The PNG could not be decoded.')
   }

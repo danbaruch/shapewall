@@ -2,7 +2,7 @@ import { viewportLabel } from './viewports'
 import { useContext, useEffect, useLayoutEffect, useState } from 'react'
 import { useStore } from '@xyflow/react'
 import { Camera, ExternalLink, Flag, History, MessageSquarePlus, MonitorPlay, MoreHorizontal, TextSelect, X } from 'lucide-react'
-import { cn } from '../lib/utils'
+import { cn, safeHttpUrl } from '../lib/utils'
 import {
   Button,
   DropdownMenu,
@@ -569,7 +569,7 @@ export function FocusedFrameBar({
       ready={readyKeys.has(focusedKey)}
       selecting={selectingKey === focusedKey}
       touch={touch}
-      href={page?.url || (variant?.source && /^https?:/.test(variant.source) ? variant.source : null)}
+      href={safeHttpUrl(page?.url) || safeHttpUrl(variant?.source)}
       onOpenLive={() => onOpenLive(targetId, viewport)}
       onToggleSelect={() => onToggleSelect(focusedKey)}
       onClose={onClose}

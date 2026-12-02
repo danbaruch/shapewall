@@ -3,6 +3,7 @@
 import dns from 'node:dns'
 import http from 'node:http'
 import https from 'node:https'
+import { addressKind } from '../agent/browser-egress.js'
 import { privateAddress } from '../agent/starter/egress-proxy.js'
 import { internalHostname } from './live.js'
 import { isIP } from 'node:net'
@@ -37,6 +38,15 @@ export async function linkRequester(context, baseUrl, { pin = null } = {}) {
     originAddresses = [{ address: pin.address, family: isIP(pin.address) }]
   } else {
     originAddresses = isIP(host) ? [{ address: host, family: isIP(host) }] : await dns.promises.lookup(host, { all: true })
+    const hostIsInternal = internalHostname(host)
+    if (
+      originAddresses.some(({ address }) => {
+        const kind = addressKind(address)
+        return kind === 'link-local' || kind === 'unspecified' || kind === 'multicast' || (!hostIsInternal && kind === 'loopback')
+      })
+    ) {
+      throw new Error('Link check origin has a non-public address')
+    }
     if (
       originAddresses.some(({ address }) => nonPublicAddress(address)) &&
       !originAddresses.every(({ address }) => internalHostname(address))

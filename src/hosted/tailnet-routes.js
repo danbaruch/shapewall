@@ -67,6 +67,7 @@ export function mountTailnetAuth(authRouter, deps) {
     publicUser,
     createWorkspace,
     acceptInvite,
+    passkeys = { on: () => true },
     cutTailnetSessions = () => {},
   } = deps
   const OUT_COOKIE = tailnetOutCookie(secure)
@@ -283,9 +284,14 @@ export function mountTailnetAuth(authRouter, deps) {
     '/tailnet/link',
     needSession,
     (req, res, next) => {
-      if (auth.passkeyCount(req.user.id) > 0) return next()
+      if (passkeys.on() && auth.passkeyCount(req.user.id) > 0) return next()
       res.status(409).json({
-        error: { code: 'no_passkey', message: 'Your tailnet login is the only way into this account. Add a passkey first, then unlink.' },
+        error: {
+          code: 'no_passkey',
+          message: passkeys.on()
+            ? 'Your tailnet login is the only way into this account. Add a passkey first, then unlink.'
+            : 'Passkey sign-in is disabled on this server, so your tailnet login is the only way into this account.',
+        },
       })
     },
     needFresh,

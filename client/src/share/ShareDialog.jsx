@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button, Dialog, InfoTip, Input, Spinner, Tooltip } from '../components/ui'
 import { api } from '../lib/api'
+import { safeHttpUrl, safeUrlPart } from '../lib/utils'
 import { useResource } from '../lib/hooks'
 
 export function ShareDialog({ open, onClose, boardId, onMoved }) {
@@ -80,10 +81,10 @@ export function ShareDialog({ open, onClose, boardId, onMoved }) {
             </Button>
           </form>
         ) : null}
-        {verificationUrl && running ? (
+        {safeHttpUrl(verificationUrl) && running ? (
           <p className="text-sm">
             Open{' '}
-            <a className="text-accent underline" href={verificationUrl} target="_blank" rel="noopener noreferrer">
+            <a className="text-accent underline" href={safeHttpUrl(verificationUrl)} target="_blank" rel="noopener noreferrer">
               the server's sign-in page
             </a>
             , enter the code below, pick or create a project, and check Import local comments once.
@@ -130,17 +131,20 @@ export function ShareDialog({ open, onClose, boardId, onMoved }) {
                 ? "Some comments were changed on the shared board too. We kept the shared board's version of the comments listed above."
                 : "Moved. These comments won't go to an agent until a teammate sends them."}
             </p>
-            {state.result?.urls?.map((url) => (
-              <a
-                key={url}
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center break-all text-sm text-accent underline"
-              >
-                Open on {new URL(url).host}
-              </a>
-            ))}
+            {state.result?.urls
+              ?.map((url) => safeHttpUrl(url))
+              .filter(Boolean)
+              .map((href) => (
+                <a
+                  key={href}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center break-all text-sm text-accent underline"
+                >
+                  Open on {safeUrlPart(href, 'host')}
+                </a>
+              ))}
           </div>
         ) : null}
       </div>
@@ -175,9 +179,13 @@ export function MigrationBanner({ marker, boardId, editable, onChange }) {
         ) : (
           <>
             Comments for this board now live at{' '}
-            <a className="break-all text-accent underline" href={marker.url} target="_blank" rel="noopener noreferrer">
-              {new URL(marker.url).origin}
-            </a>
+            {safeHttpUrl(marker.url) ? (
+              <a className="break-all text-accent underline" href={safeHttpUrl(marker.url)} target="_blank" rel="noopener noreferrer">
+                {safeUrlPart(marker.url, 'origin')}
+              </a>
+            ) : (
+              <span className="break-all">{marker.url}</span>
+            )}
             . {marker.readOnly ? 'Local comments are read-only.' : 'This local copy is independent.'}
           </>
         )}

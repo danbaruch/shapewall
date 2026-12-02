@@ -28,6 +28,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { PNG } from 'pngjs'
+import { validatePngForDecode } from './png.js'
 import { sniffImage } from './image-sniff.js'
 import {
   COMMENT_FILE_RE,
@@ -89,7 +90,12 @@ function cleanPng(buffer) {
   const size = checkSize(buffer.readUInt32BE(16), buffer.readUInt32BE(20))
   let image
   try {
-    image = PNG.sync.read(buffer, { checkCRC: true })
+    const safe = validatePngForDecode(buffer, {
+      maxWidth: IMAGE_SIDE_MAX,
+      maxHeight: IMAGE_SIDE_MAX,
+      maxPixels: IMAGE_PIXELS_MAX,
+    })
+    image = PNG.sync.read(safe.buffer, { checkCRC: true })
   } catch {
     throw unreadable()
   }
@@ -466,7 +472,7 @@ export function renderMarkup(screenshot, drawing) {
   if (!bounds) return null
   let source
   try {
-    source = PNG.sync.read(screenshot)
+    source = PNG.sync.read(validatePngForDecode(screenshot).buffer)
   } catch {
     return null
   }

@@ -140,6 +140,9 @@ export function createLocalAccounts({
       req.localAccountChecked = true
       const token = cookie(req, sessionCookie)
       req.localAccount = token && peerAllowed(req) ? auth.readSession(token) : null
+      if (req.localAccount?.renewedUntil && req.res && !req.res.headersSent) {
+        setCookie(req.res, sessionCookie, token, Math.max(0, Math.floor((req.localAccount.renewedUntil - now().getTime()) / 1000)))
+      }
     }
     return req.localAccount
   }

@@ -49,11 +49,17 @@ export function mountHostedApprovals({
     return row
   }
   // Who may answer an agent's approvals is a setting of that agent (admin by
-  // default, or owner): the same rule connected agents' cards will use
-  // (src/hosted/permissions.js canAnswerApproval).
+  // default, or owner), plus its audience and machine policy (same rules as
+  // connected agents' permission cards in src/hosted/agents.js).
   const mayAnswer = (req, row) => {
-    const agent = agentsFor?.(req.t).forToken(req.project.id, row.token_id) || null
-    return canAnswerApproval(req.role, agent ? { approvalAnswerRole: agent.approval_answer_role } : null)
+    const agents = agentsFor?.(req.t)
+    const agent = agents?.forToken(req.project.id, row.token_id) || null
+    if (!agent) return canAnswerApproval(req.role, null)
+    if (!agents.live(agent)) return false
+    if (agents.linked(agent) && agents.machinePolicy(agent).approvals === 'none') return false
+    if (!agents.inAudience(agent, req.user.id)) return false
+    if (agents.machinePolicy(agent).approvals === 'owner' && (!agent.created_by || agent.created_by !== req.user.id)) return false
+    return canAnswerApproval(req.role, { approvalAnswerRole: agent.approval_answer_role })
   }
   const byId = (req) =>
     req.t.get('SELECT * FROM agent_approvals WHERE workspace_id = :ws AND project_id = :project AND board_id = :board AND id = :id', {
@@ -175,7 +181,7 @@ export function mountHostedApprovals({
       if (!['approved', 'denied'].includes(req.body?.state)) throw error(400, 'invalid_approval', 'Choose approved or denied.')
       const row = transaction(db, () => {
         const row = validate(req, byId(req))
-        if (!mayAnswer(req, row)) throw error(403, 'forbidden', "Answering this agent's approvals needs the owner role.")
+        if (!mayAnswer(req, row)) throw error(403, 'forbidden', "You are not allowed to answer this agent's approvals.")
         if (row.state !== 'pending' || req.body?.hash !== row.command_hash)
           throw error(409, 'approval_changed', 'This exact command is no longer pending.')
         req.t.run(

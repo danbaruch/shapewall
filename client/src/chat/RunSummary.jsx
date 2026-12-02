@@ -26,7 +26,7 @@ import {
 } from 'lucide-react'
 import { useHostedPush } from './hostedPermissions.js'
 import { Badge, Button, Dialog, Tooltip } from '../components/ui'
-import { cn } from '../lib/utils'
+import { cn, safeHttpUrl } from '../lib/utils'
 import { DiffView } from './DiffCards'
 import { RefChip, useRefs } from './RefChip'
 import { resolveToken } from './refs'
@@ -340,7 +340,7 @@ function RemoteBranch({ summary, touch }) {
           </Button>
         </Tooltip>
       ) : null}
-      {summary.pr?.url && summary.pr.link === false ? (
+      {summary.pr?.url && (summary.pr.link === false || !safeHttpUrl(summary.pr.url)) ? (
         <p className="flex items-start gap-1.5" data-sw-chat-summary-pr-text="true">
           <GitPullRequest size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-all">Pull request: {summary.pr.url}</span>
@@ -349,7 +349,7 @@ function RemoteBranch({ summary, touch }) {
         <p className="flex items-center gap-1.5">
           <GitPullRequest size={12} className="shrink-0" aria-hidden="true" />
           <a
-            href={summary.pr.url}
+            href={safeHttpUrl(summary.pr.url)}
             target="_blank"
             rel="noreferrer noopener"
             className={cn('inline-flex min-w-0 items-center gap-1 text-accent underline underline-offset-2', touch && 'min-h-11')}
@@ -526,11 +526,16 @@ export default function RunSummary({ message, owner = false, touch = false, onUn
               </span>
             </p>
           ) : null}
-          {summary.pr?.url ? (
+          {summary.pr?.url && (summary.pr.link === false || !safeHttpUrl(summary.pr.url)) ? (
+            <p className="flex items-start gap-1.5" data-sw-chat-summary-pr-text="true">
+              <GitPullRequest size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-all">Pull request: {summary.pr.url}</span>
+            </p>
+          ) : summary.pr?.url ? (
             <p className="flex items-center gap-1.5">
               <GitPullRequest size={12} className="shrink-0" aria-hidden="true" />
               <a
-                href={summary.pr.url}
+                href={safeHttpUrl(summary.pr.url)}
                 target="_blank"
                 rel="noreferrer noopener"
                 className="inline-flex min-w-0 items-center gap-1 text-accent underline underline-offset-2"

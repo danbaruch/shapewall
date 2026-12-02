@@ -3,7 +3,7 @@ import { Handle, Position } from '@xyflow/react'
 import { ExternalLink, Lightbulb } from 'lucide-react'
 import { pageChangeAt } from './flow'
 import { CaptureWarnings, LandedChip } from './CaptureWarnings'
-import { cn } from '../lib/utils'
+import { cn, safeHttpUrl } from '../lib/utils'
 import { CardTip } from './CardTip'
 import { BoardContext } from './boardContext'
 import { CompareFrame, Frame } from './Frame'
@@ -113,10 +113,10 @@ export const PageNode = memo(function PageNode({ data, width }) {
             </span>
             <LandedChip pageId={page.id} title={page.title} entries={status} viewports={Object.keys(board.viewports)} />
             <HistoryBadge pageId={page.id} />
-            {page.url ? (
+            {safeHttpUrl(page.url) ? (
               <CardTip content="Open the page in a new tab">
                 <a
-                  href={page.url}
+                  href={safeHttpUrl(page.url)}
                   target="_blank"
                   rel="noreferrer"
                   tabIndex={-1}

@@ -794,7 +794,13 @@ export function mountAdmin(router, deps) {
       }
       const projects = req.projects.list().length
       const members = req.t.get('SELECT COUNT(*) AS n FROM memberships WHERE workspace_id = :ws').n
+      const agentIds = req.t.all('SELECT id FROM agents WHERE workspace_id = :ws')
+      req.app.locals.chat?.stopTurnsOf?.(workspace.id, () => true)
+      for (const row of agentIds) req.app.locals.chat?.links?.disconnect?.(workspace.id, row.id, 'deleted')
       deleteWorkspaceData(db, req.t, dataDir)
+      for (const live of req.app.locals.chat?.hub?.list?.() || []) {
+        if (live.workspaceId === workspace.id) req.app.locals.chat.hub.close(live)
+      }
       auditAccount(db, {
         userId: req.user.id,
         action: 'workspace_deleted',

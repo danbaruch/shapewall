@@ -9,6 +9,7 @@ import { regularOutputFile } from './output-path.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { PNG } from 'pngjs'
+import { validatePngForDecode } from './png.js'
 import { withFileLock } from './lock.js'
 import { DIFF_THRESHOLD, diffPixels } from './pixeldiff.js'
 import { resolveFile, diffsDir, readJson, readManifest, writeFileAtomic, writeJsonAtomic } from './store.js'
@@ -20,7 +21,11 @@ const CACHE_FORMAT = 2
 // changed, total, percent, png } where png is the diff mask (red where
 // changed, transparent elsewhere).
 export function diffPngs(bufferA, bufferB, { threshold = DIFF_THRESHOLD } = {}) {
-  const { data, ...result } = diffPixels(PNG.sync.read(bufferA), PNG.sync.read(bufferB), { threshold })
+  const { data, ...result } = diffPixels(
+    PNG.sync.read(validatePngForDecode(bufferA).buffer),
+    PNG.sync.read(validatePngForDecode(bufferB).buffer),
+    { threshold },
+  )
   const mask = new PNG({ width: result.width, height: result.height })
   mask.data.set(data)
   return { ...result, png: PNG.sync.write(mask) }

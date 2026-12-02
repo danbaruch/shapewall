@@ -44,6 +44,7 @@ function ipv4Kind([a, b]) {
   if (a === 169 && b === 254) return 'link-local'
   if (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) return 'private'
   if (a === 100 && b >= 64 && b <= 127) return 'private' // CGNAT 100.64/10 (tailnets too)
+  if (a >= 224) return 'multicast' // 224.0.0.0/4 multicast + 240.0.0.0/4 reserved
   return null
 }
 
@@ -89,7 +90,12 @@ export function addressKind(address) {
   const compatible = zero(0, 12)
   if (mapped || nat64 || compatible) return ipv4Kind(bytes.slice(12)) || (compatible && !mapped ? 'unspecified' : null)
   if (bytes[0] === 0xfe && (bytes[1] & 0xc0) === 0x80) return 'link-local'
+  if (bytes[0] === 0xfe && (bytes[1] & 0xc0) === 0xc0) return 'private' // deprecated site-local fec0::/10
   if ((bytes[0] & 0xfe) === 0xfc) return 'private'
+  if (bytes[0] === 0xff) return 'multicast' // ff00::/8
+  if (bytes[0] === 0 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b && bytes[4] === 0 && bytes[5] === 1) return 'private' // NAT64 local-use 64:ff9b:1::/48
+  if (bytes[0] === 0x20 && bytes[1] === 0x02) return ipv4Kind(bytes.slice(2, 6)) || 'private' // 6to4 2002::/16
+  if (bytes[0] === 0x20 && bytes[1] === 0x01 && bytes[2] === 0 && bytes[3] === 0) return 'private' // Teredo 2001:0::/32
   return null
 }
 
@@ -141,7 +147,7 @@ export async function pinHost(host, { lookup = dns.promises.lookup, own = null, 
   const name = bare(host).toLowerCase()
   if (net.isIP(name)) {
     const kind = addressKind(name)
-    if (kind === 'link-local' || kind === 'unspecified') return { refused: `${name} is a ${kind} address` }
+    if (kind === 'link-local' || kind === 'unspecified' || kind === 'multicast') return { refused: `${name} is a ${kind} address` }
     return { address: name }
   }
   if (name === 'localhost' || name.endsWith('.localhost')) return { address: '127.0.0.1' }
@@ -155,7 +161,8 @@ export async function pinHost(host, { lookup = dns.promises.lookup, own = null, 
   if (!list.length) return { refused: `${name} does not resolve` }
   for (const address of list) {
     const kind = addressKind(address)
-    if (kind === 'link-local' || kind === 'unspecified') return { refused: `${name} resolves to a ${kind} address (${address})` }
+    if (kind === 'link-local' || kind === 'unspecified' || kind === 'multicast')
+      return { refused: `${name} resolves to a ${kind} address (${address})` }
     // A public name pointing inside (this machine, a private network, a
     // tailnet) is the rebinding move; a local name may do it on purpose.
     // The owner who means it writes the address itself as the origin.

@@ -330,7 +330,7 @@ export function createChatService({ db, hub, links, events, chatFor, now = () =>
       for (const row of due) hub.push(turn, 'tool', permissionView(row, { name: nameOf(t) }))
     }
     for (const turn of hub.all()) {
-      if (!turn.cancel || Date.now() - (turn.cancelAt || 0) < LINK_LIMITS.stopGraceMs) continue
+      if (!turn.cancel || now().getTime() - (turn.cancelAt || 0) < LINK_LIMITS.stopGraceMs) continue
       const t = tenant(db, turn.workspaceId)
       const row = chatFor(t).turn(turn.id)
       if (row) interrupt(t, row, { state: 'stopped' })

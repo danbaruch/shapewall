@@ -72,3 +72,25 @@ export function saveAuthor(value) {
     /* private mode */
   }
 }
+
+// Only allow http(s) URLs in external links; anything else (javascript:, data:,
+// malformed text) returns null.
+export function safeHttpUrl(value) {
+  if (typeof value !== 'string' || !value) return null
+  try {
+    const url = new URL(value)
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : null
+  } catch {
+    return null
+  }
+}
+
+export function safeUrlPart(value, part = 'host') {
+  const href = safeHttpUrl(value)
+  if (!href) return ''
+  try {
+    return new URL(href)[part] || href
+  } catch {
+    return href
+  }
+}
