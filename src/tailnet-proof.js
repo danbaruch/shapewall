@@ -527,12 +527,20 @@ export function whoisAnswer(stdout, now = Date.now()) {
   // A node whose key expired is no longer that person's device as far as the tailnet goes.
   const expiry = typeof data.Node.KeyExpiry === 'string' ? Date.parse(data.Node.KeyExpiry) : Number.NaN
   const expired = data.Node.Expired === true || (Number.isFinite(expiry) && expiry > Date.parse('1970-01-02T00:00:00Z') && expiry <= now)
+  const rawNode =
+    typeof data.Node.ComputedName === 'string' && data.Node.ComputedName.trim()
+      ? data.Node.ComputedName
+      : typeof data.Node.Name === 'string'
+        ? data.Node.Name.split('.')[0]
+        : ''
+  const nodeName = stripControl(rawNode).replace(/\s+/g, ' ').trim().slice(0, 40) || null
   return {
     login,
     userId,
     expired,
     tagged: Array.isArray(data.Node.Tags) && data.Node.Tags.length > 0,
     stableId: typeof data.Node.StableID === 'string' && data.Node.StableID ? data.Node.StableID : null,
+    nodeName,
     addresses: (Array.isArray(data.Node.Addresses) ? data.Node.Addresses : [])
       .map((value) => canonicalAddress(String(value).replace(/\/\d+$/, '')))
       .filter(Boolean),
@@ -753,7 +761,7 @@ export function createTailnetGate({
     // Which user: the login is a name, and a name can be given to someone else later. Accounts are held
     // to Tailscale's own id of the user (src/hosted/tailnet.js), so an answer without one names nobody.
     if (!answer.userId) return { is: 'no-user' }
-    return { is: 'yes', userId: answer.userId, nodeId: answer.stableId }
+    return { is: 'yes', userId: answer.userId, nodeId: answer.stableId, nodeName: answer.nodeName || null }
   }
 
   async function admit(req, res = null) {
@@ -802,7 +810,7 @@ export function createTailnetGate({
               const vouched = await vouch(socket, address, parsed.login)
               if (suspendedFor) refused(suspendedFor)
               else if (vouched.is === 'yes') {
-                answer = { ...parsed, userId: vouched.userId }
+                answer = { ...parsed, userId: vouched.userId, ...(vouched.nodeName ? { nodeName: vouched.nodeName } : {}) }
                 admittedNodes.set(req, { address, login: parsed.login, userId: vouched.userId, nodeId: vouched.nodeId })
               } else if (vouched.is === 'self') {
                 fromHere.add(req)

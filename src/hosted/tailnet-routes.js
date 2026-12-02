@@ -31,8 +31,11 @@ import { tailnetOutCookie } from './tailnet.js'
 import { auditAccount, findInviteByHash, findInvitesForTailnetLogin, inviteUsable, roleIn, seenDevice, tenant } from './tenancy.js'
 
 const OUT_DAYS = 30
-// Live tailnet sessions an account keeps per login (each browser and each CLI run is one).
+// Live tailnet sessions an account keeps per login (each browser and each CLI run is one),
+// and at most TAILNET_DEVICE_SESSIONS for the exact same (device, ip) so repeat ephemeral
+// visits from one machine do not clutter the Signed-in devices list.
 export const TAILNET_SESSIONS = 20
+export const TAILNET_DEVICE_SESSIONS = 3
 const OWN_MACHINE =
   'This is the server’s own machine: a tailnet identity is never taken from here, because any program on this machine could ask the same way. Use a passkey, or another tailnet device.'
 
@@ -98,9 +101,21 @@ export function mountTailnetAuth(authRouter, deps) {
   function signIn(req, res, user, identity) {
     const previous = sessionOf(req)
     if (previous) auth.deleteSession(previous.session.hash)
-    const device = deviceLabel(req.headers['user-agent'])
+    const browser = deviceLabel(req.headers['user-agent'])
+    const device = identity.nodeName ? `${browser} · ${identity.nodeName}`.slice(0, 80) : browser
     const ip = clientIp(req)
     const token = auth.createSession(user.id, { via: 'tailnet', tailnetLogin: identity.login, device, ip })
+    // Keep at most TAILNET_DEVICE_SESSIONS for the same (device, ip) so repeated fresh
+    // browser contexts from one tailnet machine do not pile up duplicate rows.
+    if (ip) {
+      q.run(
+        `DELETE FROM sessions WHERE token_hash IN (
+           SELECT token_hash FROM sessions
+           WHERE user_id = :user AND tailnet_login = :login AND user_agent = :device AND ip = :ip
+           ORDER BY last_seen_at DESC, created_at DESC LIMIT -1 OFFSET :keep)`,
+        { user: user.id, login: identity.login, device, ip, keep: TAILNET_DEVICE_SESSIONS },
+      )
+    }
     // A client that signs in again and again (a script in a loop) never piles up sessions: an account keeps its
     // newest TAILNET_SESSIONS for a login, and the oldest beyond that end.
     q.run(

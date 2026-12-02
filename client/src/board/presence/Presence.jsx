@@ -2,16 +2,17 @@ import { useViewport } from '@xyflow/react'
 import { MousePointer2, Users } from 'lucide-react'
 import { memo } from 'react'
 import { Avatar, Button, Tooltip } from '../../components/ui'
+import { cn } from '../../lib/utils'
 import { usePresence } from './usePresence'
 
 // Owns the presence connection, so peer updates re-render only this layer,
 // not the whole board.
-export function PresenceLayer({ touch, ...options }) {
+export function PresenceLayer({ touch, belowNote = false, ...options }) {
   const presence = usePresence(options)
   return (
     <>
       <PresenceCursors presence={presence} />
-      <PresenceBar presence={presence} touch={touch} />
+      <PresenceBar presence={presence} touch={touch} belowNote={belowNote} />
     </>
   )
 }
@@ -24,6 +25,7 @@ function sameBar(before, after) {
   const b = after.presence
   return (
     before.touch === after.touch &&
+    before.belowNote === after.belowNote &&
     a.status === b.status &&
     a.count === b.count &&
     a.following === b.following &&
@@ -32,12 +34,15 @@ function sameBar(before, after) {
   )
 }
 
-export const PresenceBar = memo(function PresenceBar({ presence, touch }) {
+export const PresenceBar = memo(function PresenceBar({ presence, touch, belowNote = false }) {
   if (presence.status !== 'online') return null
   const followed = presence.peers.find((peer) => peer.id === presence.following)
   return (
     <div
-      className="absolute top-14 right-2 z-30 flex max-w-[calc(100%-1rem)] flex-wrap items-center justify-end gap-1 rounded-xl border border-line bg-surface/95 p-1 shadow-pop"
+      className={cn(
+        'absolute right-2 z-30 flex max-w-[calc(100%-1rem)] flex-wrap items-center justify-end gap-1 rounded-xl border border-line bg-surface/95 p-1 shadow-pop transition-[top] duration-150',
+        belowNote ? 'top-14' : 'top-3',
+      )}
       aria-label="Who is viewing"
       data-sw-presence="true"
     >

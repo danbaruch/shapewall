@@ -107,6 +107,10 @@ for (const [label, options] of [
         assert.ok(box && heading, 'chip and heading on screen')
         assert.ok(!overlaps(box, heading), `chip ${JSON.stringify(box)} over the heading ${JSON.stringify(heading)}`)
         assert.ok(heading.y >= box.y + box.height - 2, `heading y=${heading.y} should sit below Follow chip bottom=${box.y + box.height}`)
+        if (label !== 'phone' && tip === 'tip closed') {
+          const canvasBox = await page.locator('[data-sw-canvas]').boundingBox()
+          assert.ok(box.y - canvasBox.y <= 24, `without a top note, Follow chip should sit near top-3 (offset=${box.y - canvasBox.y})`)
+        }
         // F26: Fit (Shift+1) on desktop preserves top clearance for FollowBar/PresenceBar too.
         if (label !== 'phone') {
           await page.locator('[data-sw-canvas]').focus()

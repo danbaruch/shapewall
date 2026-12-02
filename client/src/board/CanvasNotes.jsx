@@ -36,6 +36,40 @@ export function RevealNotice({ notice, onUndo, modeLabel, compact = false, inShe
   )
 }
 
+export function hasCanvasNote({
+  wide,
+  covered = false,
+  lead = null,
+  showLinks,
+  activePage,
+  shownSteps,
+  data,
+  presentPages,
+  hiddenLinkTargets,
+  showAllLinks,
+  tipOpen,
+  hideTip = false,
+  tryOpen,
+  commentMode,
+  composing = false,
+  journey,
+  builder,
+  parkedDraft = null,
+  viewNotice,
+  noticeInSheet = false,
+  modes,
+}) {
+  if (!wide && covered) return false
+  if (lead) return true
+  if (showLinks && !activePage && !shownSteps && countLinks(data?.links, presentPages, hiddenLinkTargets) > IDLE_LINKS_MAX) return true
+  if (showLinks && (hiddenLinkTargets?.size || showAllLinks)) return true
+  const modeLabel = (id) => modes.find((item) => item.id === id)?.label || id
+  const revealed = revealNotice(viewNotice, modeLabel)
+  if (tipOpen && !hideTip && !tryOpen && data && !commentMode && !composing && !showLinks && !journey && !builder && !revealed) return true
+  if (parkedDraft) return true
+  return Boolean(revealed) && !noticeInSheet
+}
+
 // The notes along the top of the canvas, about what the canvas shows: the
 // links hints, the first-visit tip, a draft put aside and the viewport switch
 // notice. The note for the tool in use (the comment hint, the drawing bar)

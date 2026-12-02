@@ -1,7 +1,7 @@
 // A project's agent policy: who may send comments to an agent, and how much
 // the agent may run. The server checks and enforces all of it.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Bot } from 'lucide-react'
 import {
   Button,
@@ -17,6 +17,7 @@ import {
 import { Card, CardHeader, CheckToggle, Field, FormError, Loading, LoadError, Notice } from '../components'
 import { ROLE_LABEL } from '../lib/format'
 import { api, wsUrl } from '../lib/api'
+import { currentHash } from '../lib/router'
 import { useAction, useLoad, useToast } from '../state'
 
 // [key, label, the most, what an older server that does not send it means, tooltip]
@@ -42,8 +43,12 @@ const LIMITS = [
 export function AgentPolicySection({ workspaceId, projectId }) {
   const url = wsUrl(workspaceId, `/projects/${projectId}/agent`)
   const load = useLoad(url)
+  useEffect(() => {
+    if (currentHash() !== '#agent-policy') return
+    document.getElementById('agent-policy')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [load.loading])
   return (
-    <Card data-sw-agent-policy>
+    <Card id="agent-policy" className="scroll-mt-20" data-sw-agent-policy>
       <CardHeader
         icon={Bot}
         title="Agent policy"

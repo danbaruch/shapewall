@@ -89,7 +89,8 @@ export function fakeTailscale() {
           Node: {
             ID: 1,
             StableID: who.self ? SELF_NODE : `n-${args.at(-1)}`,
-            Name: 'device.example.ts.net.',
+            Name: who.nodeName ? `${who.nodeName}.example.ts.net.` : 'device.example.ts.net.',
+            ...(who.computedName ? { ComputedName: who.computedName } : {}),
             Addresses: [`${args.at(-1)}/32`],
             KeyExpiry: who.expired ? '2001-01-01T00:00:00Z' : '0001-01-01T00:00:00Z',
             ...(who.tagged ? { Tags: ['tag:server'] } : {}),

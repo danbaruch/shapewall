@@ -29,7 +29,7 @@ import { selfFromStatus, systemdMainPid } from '../src/tailnet-proof.js'
 import { handleFromLogin } from '../src/hosted/tailnet.js'
 import { createProject, invite, reauth, signUp } from './hosted-helpers.js'
 import { tempDir } from './helpers.js'
-import { TAILNET_SESSIONS } from '../src/hosted/tailnet-routes.js'
+import { TAILNET_DEVICE_SESSIONS, TAILNET_SESSIONS } from '../src/hosted/tailnet-routes.js'
 import { tailnetClient, whoAmI } from '../src/remote/tailnet-cli.js'
 import {
   TAILNET_HOST,
@@ -646,7 +646,7 @@ test('a tailscaled whose connections cannot be believed: userspace networking, a
   assert.deepEqual(
     whoisAnswer(
       JSON.stringify({
-        Node: { ID: 1, StableID: 'nADA', Addresses: ['100.64.0.7/32', 'FD7A:115C:A1E0::7/128'] },
+        Node: { ID: 1, StableID: 'nADA', ComputedName: 'surface', Addresses: ['100.64.0.7/32', 'FD7A:115C:A1E0::7/128'] },
         UserProfile: { LoginName: 'Ada@Example.com' },
       }),
     ),
@@ -656,6 +656,7 @@ test('a tailscaled whose connections cannot be believed: userspace networking, a
       expired: false,
       tagged: false,
       stableId: 'nADA',
+      nodeName: 'surface',
       addresses: ['100.64.0.7', 'fd7a:115c:a1e0:0:0:0:0:7'],
     },
   )
@@ -695,8 +696,14 @@ test('a tailscaled whose connections cannot be believed: userspace networking, a
     expired: false,
     tagged: false,
     stableId: null,
+    nodeName: null,
     addresses: [],
   })
+  assert.equal(
+    whoisAnswer(JSON.stringify({ Node: { ID: 1, Name: 'ibuypower.tail1234.ts.net.' }, UserProfile: { LoginName: 'ada@example.com' } }))
+      .nodeName,
+    'ibuypower',
+  )
   assert.equal(
     whoisAnswer(JSON.stringify({ Node: { ID: 1, Tags: ['tag:ci'] }, UserProfile: { LoginName: 'ada@example.com' } })).tagged,
     true,
@@ -2034,10 +2041,31 @@ test('GET /auth/me never makes a session: the console and the CLI sign in with a
   await client.signOut()
   assert.equal(tailnetSessions(), 1)
 
-  // Even an explicit sign-in in a loop keeps at most TAILNET_SESSIONS for the login; the newest still works.
+  // Repeated sign-ins from the exact same device and browser cap at TAILNET_DEVICE_SESSIONS;
+  // across distinct devices/browsers an account still keeps at most TAILNET_SESSIONS.
   let last = null
-  for (let i = 0; i < TAILNET_SESSIONS + 5; i += 1) {
+  for (let i = 0; i < TAILNET_DEVICE_SESSIONS + 2; i += 1) {
     last = adaDevice.browser()
+    const posted = await last.post('/auth/tailnet/sign-in', {})
+    assert.equal(posted.status, 200, posted.text)
+  }
+  assert.equal(tailnetSessions(), TAILNET_DEVICE_SESSIONS)
+  assert.equal((await me(last)).json.user.handle, 'ada')
+
+  // A second tailnet device gets its own session with its node name in the device label.
+  const surfaceDevice = await server.device({ ...ADA, computedName: 'surface' })
+  const surfaceBrowser = surfaceDevice.browser()
+  assert.equal((await surfaceBrowser.post('/auth/tailnet/sign-in', {})).status, 200)
+  assert.equal(tailnetSessions(), TAILNET_DEVICE_SESSIONS + 1)
+  const listed = await surfaceBrowser.get('/auth/sessions')
+  assert.equal(listed.status, 200)
+  const currentSession = listed.json.sessions.find((s) => s.current)
+  assert.ok(currentSession, 'current tailnet session is listed')
+  assert.match(currentSession.device, /· surface$/)
+
+  for (let i = 0; i < TAILNET_SESSIONS - 2; i += 1) {
+    const dev = await server.device({ ...ADA, computedName: `box-${i}` })
+    last = dev.browser()
     const posted = await last.post('/auth/tailnet/sign-in', {})
     assert.equal(posted.status, 200, posted.text)
   }

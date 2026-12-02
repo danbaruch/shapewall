@@ -294,7 +294,7 @@ test('a member joins by invite and connects their machine; nobody picks their ow
   assert.match((await admin(owner.device, ['nope'])).error.message, /^Usage: shapewall admin/)
   // The sessions the commands used are gone, and each was a tailnet sign-in from the command line.
   assert.equal(server.db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 0)
-  assert.ok(audit(server, 'signed_in').every((entry) => entry.via === 'tailnet' && entry.device === 'Shapewall CLI'))
+  assert.ok(audit(server, 'signed_in').every((entry) => entry.via === 'tailnet' && entry.device === 'Shapewall CLI · device'))
 })
 
 test('a workspace can keep the browser approval; and a workspace that asks for a passkey for machines gets one', async () => {

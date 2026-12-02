@@ -10,15 +10,19 @@ import { viewportLabel } from './viewports'
 // On: who is followed, what it is doing, the quiet "2 more screens changed"
 // (a menu of those screens' before and after) and Stop following.
 // Presses here never count as moving the canvas (data-sw-follow-bar).
-export function FollowBar({ following, candidates, touch, titleOf, belowPresence = false }) {
+export function FollowBar({ following, candidates, touch, titleOf, belowPresence = false, belowNote = false }) {
   // On a narrow hosted board the presence bar has the top row: this goes under it.
-  const top = belowPresence ? 'top-28' : 'top-14'
+  // When no CanvasNotes banner/tip is open, both bars sit near the top edge (top-3).
+  const top = belowPresence ? (belowNote ? 'top-28' : 'top-16') : belowNote ? 'top-14' : 'top-3'
   const { state } = following
   const size = touch ? 'touch' : 'xs'
   if (state.mode === 'off') {
     if (!candidates.length) return null
     return (
-      <div className={cn('absolute left-2 z-30 flex max-w-[calc(100%-1rem)] flex-wrap gap-1', top)} data-sw-follow-bar="off">
+      <div
+        className={cn('absolute left-2 z-30 flex max-w-[calc(100%-1rem)] flex-wrap gap-1 transition-[top] duration-150', top)}
+        data-sw-follow-bar="off"
+      >
         {candidates.slice(0, 3).map((agent) => (
           <Tooltip
             key={agent.id}
@@ -43,7 +47,7 @@ export function FollowBar({ following, candidates, touch, titleOf, belowPresence
   return (
     <div
       className={cn(
-        'absolute left-2 z-30 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-1 rounded-xl border border-line bg-surface/95 p-1 shadow-pop',
+        'absolute left-2 z-30 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-1 rounded-xl border border-line bg-surface/95 p-1 shadow-pop transition-[top] duration-150',
         top,
       )}
       role="status"

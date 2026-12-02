@@ -40,9 +40,11 @@ import { TryThis, useTryThis } from './TryThis'
 import {
   FIT_OPTIONS,
   FOLLOW_ROOM,
+  FOLLOW_ROOM_COMPACT,
   MAX_ZOOM,
   MIN_ZOOM,
   PHONE_FOLLOW_ROOM,
+  PHONE_FOLLOW_ROOM_COMPACT,
   PHONE_TIP_ROOM,
   TIP_ROOM,
   clusterBounds,
@@ -60,7 +62,7 @@ import { useSidebarExpanded } from '../components/app-rail'
 import { BrokenLinks } from './BrokenLinks'
 import { BoardToolbar } from './BoardToolbar'
 import { BoardMenu } from './BoardMenu'
-import { CanvasNotes } from './CanvasNotes'
+import { CanvasNotes, hasCanvasNote } from './CanvasNotes'
 import { DrawingBar, DrawingMode, useDrawingMode } from './DrawingMode'
 import { BoardTools, ToolDock, ToolNote, useCanvasRoom, useCanvasWidth, useKeyboardUp } from './BoardTools'
 import { DOCK, NOTE_ROOM, placeTools, toolsWidth } from './toolDock'
@@ -411,7 +413,21 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // Room above the board for CanvasNotes (first-run tip or ImportedOk banner) and, on hosted/solo boards,
   // the Follow and Presence bars.
   const noteRow = (tipOpen && !tryOpen) || importedOkShown
-  const topRoom = wide ? (followRow ? FOLLOW_ROOM : noteRow ? TIP_ROOM : 0) : followRow ? PHONE_FOLLOW_ROOM : noteRow ? PHONE_TIP_ROOM : 0
+  const topRoom = wide
+    ? followRow
+      ? noteRow
+        ? FOLLOW_ROOM
+        : FOLLOW_ROOM_COMPACT
+      : noteRow
+        ? TIP_ROOM
+        : 0
+    : followRow
+      ? noteRow
+        ? PHONE_FOLLOW_ROOM
+        : PHONE_FOLLOW_ROOM_COMPACT
+      : noteRow
+        ? PHONE_TIP_ROOM
+        : 0
   const fitBoard = useCallback(() => {
     clearFocus()
     setSettledZoom(null)
@@ -1916,6 +1932,31 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     busy,
     setCaptureConfirm,
   }
+  const canvasNoteOpen =
+    !drawingOn &&
+    hasCanvasNote({
+      wide,
+      covered: phoneCovered,
+      lead: importedOkShown,
+      showLinks,
+      activePage,
+      shownSteps,
+      data,
+      presentPages,
+      hiddenLinkTargets,
+      showAllLinks,
+      tipOpen,
+      hideTip: importedOkShown,
+      tryOpen,
+      commentMode,
+      composing: commentState === 'composing',
+      journey,
+      builder,
+      parkedDraft: draft && draftParked ? true : null,
+      viewNotice,
+      noticeInSheet: !wide && threadSheet && viewNotice?.id === selectedCommentId,
+      modes,
+    })
   return (
     <BoardProviders board={boardContext} view={boardView} people={people}>
       <div
@@ -2264,6 +2305,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                 {info?.hosted && !DEMO ? (
                   <PresenceLayer
                     touch={!wide}
+                    belowNote={canvasNoteOpen}
                     enabled={Boolean(data) && !STATIC}
                     boardId={boardId}
                     canvasRef={canvasRef}
@@ -2288,6 +2330,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                       candidates={followCandidates}
                       touch={!wide}
                       belowPresence={Boolean(info?.hosted) && !wide}
+                      belowNote={canvasNoteOpen}
                       titleOf={titleOfPage}
                       enabled={followEnabled}
                       hosted={Boolean(info?.hosted)}

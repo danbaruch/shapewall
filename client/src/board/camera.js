@@ -80,14 +80,15 @@ const START_LEFT = 40
 // While the first-run tip or ImportedOk banner sits at the top of the canvas (CanvasNotes.jsx), the first view leaves
 // this much more room above the board, so it never covers the first section's name.
 export const TIP_ROOM = 48
-// While the Follow bar (FollowBar.jsx, top-14 at the left, under CanvasNotes) and PresenceBar (top-14 at the right)
-// share the row under CanvasNotes, leave enough extra room above START_TOP_BASE (72 + 60 = 132px; label top 104px)
-// so neither bar covers the first section's name (IC4).
+// While the Follow bar (FollowBar.jsx) and PresenceBar share the row under CanvasNotes (top-14 when a note is open,
+// top-3 when no note is open), leave enough extra room above START_TOP_BASE so neither bar covers the first section's name (IC4).
 export const FOLLOW_ROOM = 60
-// On phones (390x844), CanvasNotes sits at top-3 (~12..68px), PresenceBar at top-14 (~56..110px),
-// and FollowBar below PresenceBar at top-28 (~112..156px).
+export const FOLLOW_ROOM_COMPACT = 20
+// On phones (390x844), CanvasNotes sits at top-3 (~12..68px), PresenceBar at top-14 (or top-3 with no note),
+// and FollowBar below PresenceBar at top-28 (or top-16 with no note).
 export const PHONE_TIP_ROOM = 28
 export const PHONE_FOLLOW_ROOM = 120
+export const PHONE_FOLLOW_ROOM_COMPACT = 72
 // A group's label sits above its frame (nodes.jsx GroupFrameNode): a centred fit keeps this much above the frames.
 const LABEL_ROOM = 28
 

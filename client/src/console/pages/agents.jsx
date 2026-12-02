@@ -647,11 +647,54 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
               </dt>
               <dd className="mt-1 text-muted">
                 <span className="text-fg">{agent.audience.text}.</span>{' '}
-                {agent.audience.inherited
-                  ? 'This agent was connected on an older version of Shapewall, when the agent policy alone decided who could use it. It keeps that setting so nothing changed when you updated. New agents start with only the person who connected them.'
-                  : agent.audience.kind === 'trusted'
-                    ? ''
-                    : "They must also be trusted by this project's agent policy (on the project page)."}
+                {agent.audience.inherited ? (
+                  <>
+                    This agent was connected on an older version of Shapewall, when the{' '}
+                    {isAdmin ? (
+                      <Link
+                        to={`/w/${workspaceId}/projects/${projectId}#agent-policy`}
+                        className="font-medium text-accent underline-offset-2 hover:underline"
+                        data-sw-agent-policy-link
+                      >
+                        project's agent policy
+                      </Link>
+                    ) : (
+                      "project's agent policy"
+                    )}{' '}
+                    alone decided who could use it. It keeps that setting so nothing changed when you updated. New agents start with only
+                    the person who connected them.
+                  </>
+                ) : agent.audience.kind === 'trusted' ? (
+                  isAdmin ? (
+                    <>
+                      Managed in the{' '}
+                      <Link
+                        to={`/w/${workspaceId}/projects/${projectId}#agent-policy`}
+                        className="font-medium text-accent underline-offset-2 hover:underline"
+                        data-sw-agent-policy-link
+                      >
+                        project's agent policy
+                      </Link>
+                      .
+                    </>
+                  ) : null
+                ) : (
+                  <>
+                    They must also be trusted by{' '}
+                    {isAdmin ? (
+                      <Link
+                        to={`/w/${workspaceId}/projects/${projectId}#agent-policy`}
+                        className="font-medium text-accent underline-offset-2 hover:underline"
+                        data-sw-agent-policy-link
+                      >
+                        this project's agent policy
+                      </Link>
+                    ) : (
+                      "this project's agent policy (on the project page)"
+                    )}
+                    .
+                  </>
+                )}
               </dd>
               {canManageThis ? (
                 <dd className="mt-2">
@@ -894,6 +937,7 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
         agent={audience}
         members={load.data?.members || []}
         meUserId={meUserId}
+        policyHref={isAdmin ? `/w/${workspaceId}/projects/${projectId}#agent-policy` : null}
         url={audience ? `${base(audience)}/audience` : null}
         onClose={() => setAudience(null)}
         onSaved={async () => {
@@ -1134,7 +1178,7 @@ function EditAgentDialog({ agent, kinds, url, onClose, onSaved }) {
 }
 
 // Who may send the agent work. Saving asks for a passkey check.
-function AudienceDialog({ agent, members, meUserId = null, url, onClose, onSaved }) {
+function AudienceDialog({ agent, members, meUserId = null, policyHref = null, url, onClose, onSaved }) {
   const [kind, setKind] = useState('owner')
   const [users, setUsers] = useState([])
   const save = useAction()
@@ -1266,9 +1310,21 @@ function AudienceDialog({ agent, members, meUserId = null, url, onClose, onSaved
           </fieldset>
         ) : null}
         <Notice>
-          An audience only narrows who may use this agent. The project's agent policy still decides who may send work to an agent at all,
-          and the machine that runs the agent has the last word. It also decides whose replies the agent reads. A comment the agent is
-          already working on stays with it until it is done.
+          An audience only narrows who may use this agent. The{' '}
+          {policyHref ? (
+            <Link
+              to={policyHref}
+              onClick={onClose}
+              className="font-medium text-accent underline-offset-2 hover:underline"
+              data-sw-agent-policy-dialog-link
+            >
+              project's agent policy
+            </Link>
+          ) : (
+            "project's agent policy"
+          )}{' '}
+          still decides who may send work to an agent at all, and the machine that runs the agent has the last word. It also decides whose
+          replies the agent reads. A comment the agent is already working on stays with it until it is done.
         </Notice>
         <FormError error={save.error} />
       </div>

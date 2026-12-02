@@ -216,9 +216,14 @@ test('the console: a project with no agent says how to connect one; then each ag
 
   // Builder is for the team: everyone the agent policy trusts. Saving asks
   // for a passkey check in the last ten minutes (the session is fresh).
+  assert.match(await page.getAttribute('[data-sw-agent-policy-link]', 'href'), new RegExp(`/w/${ws}/projects/${project.id}#agent-policy$`))
   fresh()
   await page.click('[data-sw-agent-audience-edit="Builder"]')
   await page.waitForSelector('[data-sw-agent-audience-dialog]')
+  assert.match(
+    await page.getAttribute('[data-sw-agent-policy-dialog-link]', 'href'),
+    new RegExp(`/w/${ws}/projects/${project.id}#agent-policy$`),
+  )
   await page.click('[data-sw-agent-audience-option="members"]')
   await page.waitForSelector('[data-sw-agent-audience-member="cyd"]')
   await shot(page, 'console-agents-3-audience-1440-light')
