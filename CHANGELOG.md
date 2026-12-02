@@ -5,6 +5,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.2.6 - 2026-12-02
+
+### Changed
+
+- **Clearer multi-agent role labels across board and console:** Added `Chat & fix` vs `Watcher` role badges on the Project page Agents card, unsplit Board Agents panels, and mixed Send-to-agent menus; added a `Picks up queued comments in the background` capability line on background watcher cards; appended `· Chat` / `· Watcher` to multi-agent Follow chips with role-specific tooltips; and labeled hosted agent comment replies `AGENT · WATCHER` or `AGENT · CHAT` when the project's agent list identifies their role.
+- **Tailscale Signed-in devices polish:** Extracted Tailscale peer node names (`ComputedName` / short `Name`) from `whois` and appended them to tailnet session device labels (e.g. `Chrome on Linux · surface`), while capping repeated fresh sessions from the same `(device, ip)` at `3` without lowering the `20`-session cap across distinct devices.
+- **Direct Project Agent Policy links:** Added an `#agent-policy` anchor with smooth scroll on the Project page and linked directly to it from the Manage Agent **Who may send it work** card and audience dialog.
+
+### Fixed
+
+- **Board top bar spacing & inline code in comments:** Snapped the `Follow <agent>` and `<N> viewing` bars up to `top-3` (phone `Follow` at `top-16`) when no canvas tip or banner is visible; rendered single-line `` `code` `` spans in comment threads as monospace code chips instead of raw backticks; and fixed `agent-browser-sandbox` E2E test resilience when Chromium commits `chrome-error://` asynchronously after blocked navigation.
+
 ## 1.2.5 - 2026-12-02
 
 ### Security
