@@ -70,104 +70,149 @@ function Header() {
   const location = useLocation()
   useEffect(() => setOpen(false), [location.pathname])
   useEffect(() => {
-    if (!open) return
+    if (!open) return undefined
     const onKey = (event) => event.key === 'Escape' && setOpen(false)
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKey)
+    }
   }, [open])
   return (
-    <header className="sticky top-0 z-40 border-b border-hairline bg-paper/85 backdrop-blur-md supports-[backdrop-filter]:bg-paper/75">
-      <Container className="flex h-16 items-center gap-6">
-        <Link to="/" className="inline-flex shrink-0 items-center gap-2 rounded-lg" aria-label="Shapewall home">
-          <Logo />
-        </Link>
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                cx('rounded-lg px-3 py-2 text-[14.5px] font-medium transition-colors', isActive ? 'text-ink' : 'text-slate hover:text-ink')
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-          <a
-            href={DEMO_URL}
-            onClick={() => track('live-demo', { where: 'nav' })}
-            className="rounded-lg px-3 py-2 text-[14.5px] font-medium text-slate transition-colors hover:text-ink"
-          >
-            Live demo
-          </a>
-        </nav>
-        <div className="ml-auto flex items-center gap-2">
-          <a
-            href={GITHUB_URL}
-            className="hidden h-10 items-center gap-2 rounded-xl px-3 text-[14.5px] font-medium text-slate transition-colors hover:text-ink md:inline-flex"
-          >
-            <GitHubIcon className="size-[18px]" />
-            {GITHUB_LABEL}
-          </a>
-          <span className="hidden sm:inline-flex">
-            <GetStarted where="header" size="md" />
-          </span>
-          <ThemeMenu className="hidden lg:block" />
-          <IconButton
-            variant="ghost"
-            size="icon"
-            className="lg:hidden"
-            aria-expanded={open}
-            aria-controls="mobile-nav"
-            label={open ? 'Close menu' : 'Open menu'}
-            onClick={() => setOpen((value) => !value)}
-          >
-            <AnimatePresence initial={false} mode="popLayout">
-              <m.span
-                key={open ? 'close' : 'open'}
-                className="grid place-items-center"
-                initial={{ opacity: 0, rotate: open ? -90 : 90, scale: 0.8 }}
-                animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                exit={{ opacity: 0, rotate: open ? 90 : -90, scale: 0.8 }}
-                transition={{ duration: DURATION.base, ease: EASE.standard }}
+    <>
+      <header className="sticky top-0 z-50 border-b border-hairline bg-paper/85 backdrop-blur-md supports-[backdrop-filter]:bg-paper/75">
+        <Container className="flex h-16 items-center gap-6">
+          <Link to="/" className="inline-flex shrink-0 items-center gap-2 rounded-lg" aria-label="Shapewall home">
+            <Logo />
+          </Link>
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
+            {NAV.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  cx(
+                    'rounded-lg px-3 py-2 text-[14.5px] font-medium transition-colors',
+                    isActive ? 'text-ink' : 'text-slate hover:text-ink',
+                  )
+                }
               >
-                {open ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}
-              </m.span>
-            </AnimatePresence>
-          </IconButton>
-        </div>
-      </Container>
+                {item.label}
+              </NavLink>
+            ))}
+            <a
+              href={DEMO_URL}
+              onClick={() => track('live-demo', { where: 'nav' })}
+              className="rounded-lg px-3 py-2 text-[14.5px] font-medium text-slate transition-colors hover:text-ink"
+            >
+              Live demo
+            </a>
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            <a
+              href={GITHUB_URL}
+              className="hidden h-10 items-center gap-2 rounded-xl px-3 text-[14.5px] font-medium text-slate transition-colors hover:text-ink md:inline-flex"
+            >
+              <GitHubIcon className="size-[18px]" />
+              {GITHUB_LABEL}
+            </a>
+            <span className="hidden sm:inline-flex">
+              <GetStarted where="header" size="md" />
+            </span>
+            <ThemeMenu className="hidden lg:block" />
+            <IconButton
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              aria-expanded={open}
+              aria-controls="mobile-nav"
+              label={open ? 'Close menu' : 'Open menu'}
+              onClick={() => setOpen((value) => !value)}
+            >
+              <AnimatePresence initial={false} mode="popLayout">
+                <m.span
+                  key={open ? 'close' : 'open'}
+                  className="grid place-items-center"
+                  initial={{ opacity: 0, rotate: open ? -90 : 90, scale: 0.8 }}
+                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                  exit={{ opacity: 0, rotate: open ? 90 : -90, scale: 0.8 }}
+                  transition={{ duration: DURATION.base, ease: EASE.standard }}
+                >
+                  {open ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}
+                </m.span>
+              </AnimatePresence>
+            </IconButton>
+          </div>
+        </Container>
+      </header>
       <AnimatePresence initial={false}>
         {open ? (
-          <m.div key="mobile-nav" id="mobile-nav" className="border-t border-hairline bg-paper lg:hidden" {...drop}>
-            <Container className="flex flex-col gap-1 py-3">
-              {NAV.map((item) => (
-                <Link key={item.to} to={item.to} className="rounded-xl px-3 py-3 text-[16px] font-medium text-ink hover:bg-ink/5">
-                  {item.label}
-                </Link>
-              ))}
-              <a
-                href={DEMO_URL}
-                onClick={() => track('live-demo', { where: 'mobile-menu' })}
-                className="rounded-xl px-3 py-3 text-[16px] font-medium text-ink hover:bg-ink/5"
-              >
-                Live demo
-              </a>
-              <a href={GITHUB_URL} className="flex items-center gap-2 rounded-xl px-3 py-3 text-[16px] font-medium text-ink hover:bg-ink/5">
-                <GitHubIcon className="size-[18px]" /> {GITHUB_LABEL}
-              </a>
-              <div className="px-1 pt-2 pb-1 [&>a]:w-full">
-                <GetStarted where="mobile-menu" />
-              </div>
-              <div className="flex items-center justify-between gap-3 border-t border-line px-3 pt-3 pb-1">
-                <span className="text-[14.5px] font-medium text-slate">Theme</span>
-                <ThemeSwitch />
-              </div>
-            </Container>
-          </m.div>
+          <div key="mobile-nav-overlay" className="fixed inset-x-0 top-16 bottom-0 z-40 lg:hidden">
+            <m.button
+              type="button"
+              aria-label="Close menu"
+              tabIndex={-1}
+              onClick={() => setOpen(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: DURATION.base, ease: EASE.standard }}
+              className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
+            />
+            <m.nav
+              id="mobile-nav"
+              aria-label="Mobile navigation"
+              className="relative max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-line bg-paper shadow-2xl shadow-black/20"
+              {...drop}
+            >
+              <Container className="flex flex-col gap-1 py-3">
+                {NAV.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => setOpen(false)}
+                    className={({ isActive }) =>
+                      cx(
+                        'rounded-xl px-3 py-3 text-[16px] font-medium transition-colors',
+                        isActive ? 'bg-wall-wash text-wall-deep' : 'text-ink hover:bg-ink/5',
+                      )
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                ))}
+                <a
+                  href={DEMO_URL}
+                  onClick={() => {
+                    setOpen(false)
+                    track('live-demo', { where: 'mobile-menu' })
+                  }}
+                  className="rounded-xl px-3 py-3 text-[16px] font-medium text-ink hover:bg-ink/5"
+                >
+                  Live demo
+                </a>
+                <a
+                  href={GITHUB_URL}
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-2 rounded-xl px-3 py-3 text-[16px] font-medium text-ink hover:bg-ink/5"
+                >
+                  <GitHubIcon className="size-[18px]" /> {GITHUB_LABEL}
+                </a>
+                <div className="px-1 pt-2 pb-1 [&>a]:w-full" onClick={() => setOpen(false)}>
+                  <GetStarted where="mobile-menu" />
+                </div>
+                <div className="flex items-center justify-between gap-3 border-t border-line px-3 pt-3 pb-1">
+                  <span className="text-[14.5px] font-medium text-slate">Theme</span>
+                  <ThemeSwitch />
+                </div>
+              </Container>
+            </m.nav>
+          </div>
         ) : null}
       </AnimatePresence>
-    </header>
+    </>
   )
 }
 

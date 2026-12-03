@@ -169,6 +169,18 @@ export function DocsLayout() {
   const [open, setOpen] = useState(false)
   const location = useLocation()
   const current = DOCS.find((doc) => doc.path === location.pathname.replace(/\/+$/, ''))
+  useEffect(() => setOpen(false), [location.pathname])
+  useEffect(() => {
+    if (!open) return undefined
+    const onKey = (event) => event.key === 'Escape' && setOpen(false)
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open])
   return (
     <Container className="max-w-7xl lg:grid lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[230px_minmax(0,1fr)_200px]">
       <aside className="hidden lg:block" aria-label="Docs navigation">
@@ -177,6 +189,15 @@ export function DocsLayout() {
           <Sidebar />
         </div>
       </aside>
+      {open ? (
+        <button
+          type="button"
+          aria-label="Close docs menu"
+          tabIndex={-1}
+          onClick={() => setOpen(false)}
+          className="fixed inset-x-0 top-16 bottom-0 z-20 bg-black/40 backdrop-blur-[2px] lg:hidden"
+        />
+      ) : null}
       <div className="sticky top-16 z-30 -mx-5 border-b border-line bg-paper/95 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:hidden">
         <DocsSearch onPick={() => setOpen(false)} />
         <button
@@ -192,7 +213,11 @@ export function DocsLayout() {
           </span>
           <ChevronDown className={cx('size-4 transition-transform', open && 'rotate-180')} aria-hidden="true" />
         </button>
-        <div id="docs-mobile-nav" hidden={!open} className="max-h-[60dvh] overflow-y-auto pt-3 pb-2">
+        <div
+          id="docs-mobile-nav"
+          hidden={!open}
+          className="absolute inset-x-0 top-full max-h-[min(65dvh,calc(100dvh-11rem))] overflow-y-auto border-b border-line bg-paper px-5 pt-3 pb-4 shadow-2xl shadow-black/20 sm:px-8"
+        >
           <Sidebar onPick={() => setOpen(false)} />
         </div>
       </div>
