@@ -14,7 +14,7 @@ people when you are ready. Pick by who needs the board and when, not by how big 
 The first two are the local board: the solo engine, the hosted server's engine run for one project on your own machine, alone
 or with the people you invite. The last three are the same hosted server, reached in different ways. Moving between the local
 board and a hosted server changes nothing about the project's config: `shapewall push` sends captures to a server. Coming from
-1.x? The first `shapewall serve` of 2.0 moves the project's board into the engine, with a backup first
+1.1 or earlier? The first `shapewall serve` of 1.2 moves the project's board into the engine, with a backup first
 ([upgrading from 1.x](upgrading.md)).
 
 ## The local board
@@ -30,14 +30,14 @@ It lives in the project folder, runs while you work and stops when you close it,
 all happen on this machine. There is no account to make and nothing to host. Details: [Running and sharing a board](deployment.md).
 
 `serve` runs the solo engine: the same engine as the hosted server, for one project and one owner, on this machine only, with its
-data in `.shapewall/.engine/` ([the solo engine](#the-solo-engine-experimental)). `serve --open` signs the browser in from the terminal.
+data in `.shapewall/.engine/` ([the solo engine](hosted.md#the-solo-engine)). `serve --open` signs the browser in from the terminal.
 `shapewall capture` writes into the engine's board folder, and `comments`, `watch` and `mcp` in the project folder go to the engine
 (and start it for themselves when it is not running). When you want other people on the board, turn on
 [team mode](#inviting-people-to-the-engine): the same board, nothing copied.
 
 ### Upgrading a 1.x project
 
-The first `shapewall serve` of 2.x in a project that has 1.x board data in `.shapewall/` moves that data into the engine, then starts:
+The first `shapewall serve` of 1.2+ in a project that has 1.1 or earlier board data in `.shapewall/` moves that data into the engine, then starts:
 
 1. It says which boards move and where the backup goes.
 2. It runs `shapewall migrate`: a full backup in `.shapewall/backup-1x-<time>/` (hard links where it can), then the comments, replies,
@@ -46,7 +46,7 @@ The first `shapewall serve` of 2.x in a project that has 1.x board data in `.sha
 3. It starts the engine. Later starts find nothing to move.
 
 `shapewall migrate --dry-run` shows the same plan without changing anything, and `shapewall migrate --rollback` puts the folder back
-from the backup (run the old version pinned afterwards: `npx shapewall@1 serve`). Paired devices are not moved: they sign in again.
+from the backup (run the old version pinned afterwards: `npx shapewall@1.1.0 serve`). Paired devices are not moved: they sign in again.
 Anything that would stop the move (a 1.x `serve` or `watch` still running for the project, a migration that was stopped midway, a board
 the engine cannot take yet) stops `serve` with the reason, and nothing changes.
 
@@ -118,7 +118,7 @@ the public internet: for that, run a team server on your own domain. The board i
 that needs it around the clock wants a team server on a machine that stays on.
 Details: [team mode](hosted.md#inviting-people-team-mode).
 
-Every detail (sign-in, tokens, the board's own agent, capturing, what it refuses): [the solo engine](hosted.md#the-solo-engine-experimental).
+Every detail (sign-in, tokens, the board's own agent, capturing, what it refuses): [the solo engine](hosted.md#the-solo-engine).
 
 ## The hosted server
 
@@ -247,7 +247,7 @@ The hosted server never captures a page and never edits code. Those happen on a 
 4. **Chat with your coding agent on the board (optional).** `shapewall agent connect --remote https://your-server`, run in the
    project's folder, connects that machine's Claude Code. An admin approves it in the console (a name, an icon, who may use it),
    and members then ask it questions from the board's Agents panel. By default it reads the project and answers; it does not
-   change files or run commands from the board. Codex, goose and Gemini CLI are not offered by `agent connect` in this
+   change files or run commands from the board. Codex, Gemini CLI, Antigravity and goose are not offered by `agent connect` in this
    release: for them, `watch` is the way. Leave it running, or run it as a service.
    [Connected agents](hosted.md#connected-agents) has the details.
 

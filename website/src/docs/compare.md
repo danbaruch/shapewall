@@ -22,7 +22,7 @@ Comment on the variant like on any screen.
 
 A recapture keeps the shot it replaces (the newest 5 per page and viewport by default, see `keepVersions` in the
 [config](/docs/config#versions)), and every comment remembers the capture it was made on. Once a comment is resolved and its page
-recaptured, open the comment: the panel shows before and after around the pin, side by side on a desktop and one at a time on a phone.
+recaptured, open the comment: the thread shows a full-width preview around the pin with a **Before** / **After** toggle and an **Expand** button that opens a large **Before & after** modal (**Side by side** and **Slider** modes, **Near the pin** or **Whole frame**).
 If the fix was recorded with `shapewall comments resolve ID --ref URL`, the pull request or commit is linked as "Fixed in".
 
 | Before                                                     | After                                                    |
@@ -34,7 +34,7 @@ If the change is not right, reopen the comment with a note; the agent picks it u
 ## Page history
 
 Every kept capture of a page and viewport is in its history (the clock badge on a card, or History on a selected frame). Pick an
-earlier one to see it beside the current capture, with the changed pixels in red over the current one and the changed share, as in
+earlier one to compare it with the current capture -- side by side on wide screens or with a sticky interactive slider (the default on narrow screens) -- with the changed pixels highlighted in red and the changed share, as in
 compare mode. **Diff overlay** turns the red off. The diff is computed in your browser, so it works in a static export too.
 
 ## Staging beside production

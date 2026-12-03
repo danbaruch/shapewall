@@ -1,6 +1,6 @@
 # Architecture
 
-Shapewall is three parts that share one project folder: capture, the board server and the React client. From 2.0 the board
+Shapewall is three parts that share one project folder: capture, the board server and the React client. From 1.2 the board
 server is the solo engine (the hosted server's code, `src/hosted`, run for one project), which keeps comments and chat in SQLite
 and the captures as files ([Storage](#storage)). The diagram shows the files capture writes, which both engines read; the 1.x
 board server (`serve --engine legacy`, deprecated) keeps everything as the plain files below.
@@ -280,7 +280,7 @@ and the other way round, and threads with activity since you last opened them ca
 
 ## Storage
 
-**The solo engine (the default from 2.0).** Its data lives in `.shapewall/.engine/` (0700, with a `.gitignore` of `*`; the
+**The solo engine (the default from 1.2).** Its data lives in `.shapewall/.engine/` (0700, with a `.gitignore` of `*`; the
 engine refuses to start while git tracks anything there):
 
 | Path in `.shapewall/.engine/`                    | What                                                                                                                 |

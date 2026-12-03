@@ -6,8 +6,8 @@
 // Build-time environment:
 //   SHAPEWALL_STEALTH   "1" (the default) = noindex,nofollow on every page and robots.txt "Disallow: /".
 //                       "0" = indexable.
-//   SHAPEWALL_LAUNCHED  "0" (the default) = private early access: no install command, GitHub marked invite only.
-//                       "1" = launched: install command, public GitHub links, a free Offer in the structured data.
+//   SHAPEWALL_LAUNCHED  "1" (the default) = launched: install command, public GitHub links, a free Offer in the structured data.
+//                       "0" = private early access: no install command, GitHub marked invite only.
 //                       Read by src/launch.js (through vite.config.js for the bundles, the environment here).
 //   SHAPEWALL_UMAMI_ID  Umami website id (a uuid). Empty = no analytics script at all. When set, a small loader adds
 //                       the cookieless tracker from the same-origin /umami/ proxy, on the shapewall.com hostname only.

@@ -38,7 +38,7 @@ comment: on a new branch, never in the checkout, each edit allowed on the board 
 ([Edits from the board](hosted.md#edits-from-the-board-the-trust-decision)). It runs only the commands its machine allows (the
 project's named commands, or a shell in the OS sandbox: [what an agent can do](agent-capabilities.md)), so keep a `watch` recipe
 for fixes that need more, such as a recapture. Only Claude Code can be connected in this release.
-Codex, goose and Gemini CLI are refused with a message: their read-only behaviour could not be shown to hold, so for them the
+Codex, Gemini CLI, Antigravity and goose are refused with a message: their read-only behaviour could not be shown to hold, so for them the
 `watch` recipes below, with `--remote`, stay the way.
 See [Connected agents](hosted.md#connected-agents).
 
@@ -94,12 +94,13 @@ Add `--mention agent` to hand out only comments that say `@agent`, and `--once` 
 npm install -g @agentclientprotocol/claude-agent-acp
 claude                       # once, if this machine is not signed in: /login, then quit
 npx shapewall doctor --agent-acp "claude-agent-acp"
-npx shapewall serve --agent-acp "claude-agent-acp"
+npx shapewall serve --open   # open Agents in the Console and click Connect on Claude Code
 ```
 
 `doctor` says `handshake ok, login not checked`: the handshake does not test the login. If the first chat message fails with an
 authentication error, the panel says how to sign in (`claude` and `/login`, or `claude-agent-acp --cli`). The agent runs with your Claude
 Code settings, including its permission mode: keep it on `default` or `plan` for the board chat, never `bypassPermissions`.
+(On a legacy 1.x server with `--engine legacy`, `npx shapewall serve --agent-acp "claude-agent-acp"` is still accepted with a deprecation warning.)
 
 ## Codex
 
@@ -131,8 +132,10 @@ Remove it with `codex mcp remove shapewall`.
 ```sh
 npm install -g @agentclientprotocol/codex-acp
 codex login                  # once
-npx shapewall serve --agent-acp "codex-acp"
+npx shapewall serve --open   # open Agents in the Console and click Connect on Codex
 ```
+
+(On a legacy 1.x server with `--engine legacy`, `npx shapewall serve --agent-acp "codex-acp"` is still accepted with a deprecation warning.)
 
 ## goose
 
@@ -153,11 +156,11 @@ npx shapewall watch --exec "goose run --no-session --no-profile --with-builtin d
 
 ```sh
 goose configure              # once: provider and model
-npx shapewall serve --agent-acp "goose acp --with-builtin developer"
+npx shapewall serve --open   # open Agents in the Console and connect goose (or add custom command `goose acp --with-builtin developer`)
 ```
 
 `goose acp` has no `--no-profile`; it still loads the extensions enabled in your goose config. Check them (`goose configure`, Toggle
-Extensions) and turn off what the board chat should not have, such as browser control.
+Extensions) and turn off what the board chat should not have, such as browser control. (On a legacy 1.x server with `--engine legacy`, `npx shapewall serve --agent-acp "goose acp --with-builtin developer"` is still accepted with a deprecation warning.)
 
 ## Ollama and OpenAI-compatible servers
 

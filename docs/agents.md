@@ -6,8 +6,8 @@ panel talks to an agent you connect. That is either:
 
 - any endpoint that speaks the OpenAI chat completions API, with your own key or no key at all for a local model: OpenAI, DeepSeek,
   xAI, OpenRouter, Ollama, LM Studio, vLLM and others ([Connect an endpoint](#connect-an-endpoint)), or
-- an agent CLI on your machine that speaks the Agent Client Protocol, with its own subscription login: Claude Code, Codex, goose,
-  Gemini CLI ([Connect an agent CLI over ACP](#connect-an-agent-cli-over-acp)).
+- an agent CLI on your machine that speaks the Agent Client Protocol, with its own subscription login: Claude Code, Codex,
+  Gemini CLI, Antigravity and goose ([Connect an agent CLI over ACP](#connect-an-agent-cli-over-acp)).
 
 Without an agent the panel says how to connect one (on your own machine: the agent CLIs it finds, each with **Connect**,
 [Connect in one click](#connect-in-one-click)), and nothing else changes. Read-only boards (`serve --read-only`) and static exports
@@ -18,7 +18,7 @@ have no chat, and `shapewall serve` leaves it off for boards shared beyond your 
 
 On a board served on your machine and opened from the link `shapewall serve` prints (or started with `shapewall serve --open`, which
 opens that link for you), an unconnected chat panel lists the agent CLIs it finds on `PATH`: Claude Code (`claude-agent-acp`), Codex
-(`codex-acp`), goose and Gemini CLI. Each has **Connect**, which shows the same **Allow this?** dialog as any new command
+(`codex-acp`), Gemini CLI, Antigravity and goose. Each has **Connect**, which shows the same **Allow this?** dialog as any new command
 ([Who may change them](#who-may-change-them)), then saves that agent's restricted command (the same as the buttons in Settings >
 Agent), runs **Test connection** and opens the chat: no file edit, no restart. The board sends only the agent's id
 (`POST /api/agent/settings/connect`, behind the settings token); the command comes from the server's own list, and only for an agent
@@ -69,7 +69,7 @@ stop another instance's work. Overlapping connection tests in the same managemen
 ## Several native agents, one choice per thread
 
 The home for your agents is the **Agents** page in the local Workspace Console (**Workspace > Agents**, `/console?section=agents`;
-[Agents in the Workspace Console](#agents-in-the-workspace-console)). Connect Claude Code, Codex, goose, or Gemini CLI from the CLIs found on
+[Agents in the Workspace Console](#agents-in-the-workspace-console)). Connect Claude Code, Codex, Gemini CLI, Antigravity, or goose from the CLIs found on
 this server's `PATH`. Each Connect shows the exact fixed command for confirmation, saves it in your private agent settings file, and
 tests an ACP handshake. A failed handshake restores the previous settings. It does not send a prompt or verify your provider login. No
 CLI, adapter, subscription, or background service is installed for you.
@@ -106,23 +106,22 @@ instead, see the optional, experimental [Buzz bridge](buzz.md).
 ## Agents in the Workspace Console
 
 The local Workspace Console's **Agents** page (`/console?section=agents`, **Workspace** in the board's sidebar, listed before **Usage**,
-**Agent ratings** and **Settings**) is the one place for everything about agents: the **Connected agents** card to manage them, and below it
-the connection details and the OpenAI-compatible endpoint form. The console's **Settings** page keeps only this browser's appearance and
+**Agent ratings** and **Settings**) is the one place for everything about agents: the **Connected agents** card to manage them, a collapsible **Add another agent** drawer for unconnected CLIs (auto-open when no agent is connected), a **Custom endpoint or ACP command** modal dialog for OpenAI-compatible endpoints or custom commands, and **Project defaults** (Work on a branch, Batch fixes, and the fixed **Source folder**). The console's **Settings** page keeps only this browser's appearance and
 the installation details. An old `/console?section=settings#agents` link opens **Agents**. The chat's agent dialog (**Connect another
 agent...**) and the host-only settings window (`shapewall settings`) show the same card; the board's general **Settings > Agent** tab and
 the agent picker's **Agent settings** item link to the Agents page.
 
-- **Every agent Shapewall knows how to run** (Claude Code, Codex, goose, Gemini CLI) with its state on this machine: **Connected**
-  (with its state, **Test connection**, **Edit** for its [name and icon](#name-and-icon), **Remove**, and how to sign in when it is not signed in); **Found, not connected**
+- **Every agent Shapewall knows how to run** (Claude Code, Codex, Gemini CLI, Antigravity, goose) with its state on this machine: **Connected**
+  (with its state, **Default** badge or inline **Set default** action, **Test connection**, **Name & icon** for its [name and icon](#name-and-icon), **Remove**, and how to sign in when it is not signed in); **Found, not connected**
   (**Connect**, with the same **Allow this?** dialog as anywhere else); **Found, but its adapter is missing** (the exact install line to
   copy and **Check again**; Shapewall never runs an install for you); **Not installed** (where to get it). The list comes from the same
   `PATH` lookup as one-click Connect: nothing is started, installed or downloaded.
-- **Default agent for new chats and fixes**: a radio list of the connected agents (and the saved endpoint, when there is one). It saves
+- **Default agent for new chats and fixes**: click **Set default** on any connected agent row (or saved endpoint) to move the `Default` badge. It saves
   with `POST /api/agent/settings/profiles/:id/default` (`endpoint` for the endpoint). The default is stored as the default connection
   itself (`backend: "acp"` with that agent's `acpCommand` in `agents.json`), so there is no second marker to fall out of step. Settings
   that hold profiles but no default connection of their own use the first profile, unless the config's own endpoint is in effect.
   Chats that chose another agent keep theirs. Every command here was confirmed when it was connected, so this asks nothing new.
-- **Other**: an OpenAI-compatible endpoint, in the existing form.
+- **Custom endpoint or ACP command**: opens a modal dialog to configure an OpenAI-compatible endpoint or custom ACP command.
 
 Connecting, removing, testing and choosing the default run commands as the machine's owner, so they need the settings token (the owner
 link `shapewall serve` prints). Without it the card is read-only and says how to open that link; it asks nothing of the agent routes.
@@ -166,7 +165,7 @@ twice. Both are display only: they change nothing an agent runs with.
 - **At Connect.** The **Allow this?** confirmation of a one-click Connect (in the Agent panel and on the Agents page) has a **Name**
   field, filled in with the agent's built-in name ("Claude Code", "Codex", ...). Type another, or leave it. Under **Icon (optional)**,
   folded away, you can pick an icon and a colour at the same time.
-- **Later.** On the Agents page (and the same card in `shapewall settings`) each connected agent has **Edit**: a dialog with the name,
+- **Later.** On the Agents page (and the same card in `shapewall settings`) each connected agent has **Name & icon**: a dialog with the name,
   the icon and the colour. Saving does not restart the agent, runs no connection test and needs no confirmation; it also works while
   the agent is answering, and the new name shows on what it says next. Right after Connect, while the agent's connection test is
   still running (a real agent takes several seconds to start), Save waits for the test and then saves ("Saving when the connection
@@ -196,7 +195,7 @@ Who may change it: the owner, on the machine that runs Shapewall, with the setti
 other agent setting (`POST /api/agent/settings/identity` with `{ id, name?, icon?, tint? }`, and `POST
 /api/agent/settings/identity/icon` with `{ id, png }` for a picture). `id` is a connected agent, `endpoint`, or `default`. A command
 fixed with `--agent-acp` or `SHAPEWALL_AGENT_ACP` still wins over which agent runs, but does not block its name or icon: they are
-saved for that fixed agent (`fixedAgent` in `agents.json`) and the Agents page shows it with **Edit**. Everyone who can see the board
+saved for that fixed agent (`fixedAgent` in `agents.json`) and the Agents page shows it with **Name & icon**. Everyone who can see the board
 gets the name, the icon's id and the colour in the agent info they already receive (`/api/agent/status`, `/api/info`); nothing else
 about the agent is added to it. In the public demo you can rename the two scripted agents and give them built-in icons (no upload);
 **Reset** puts them back. On a hosted board an agent is a project API token that may take work: an admin gives it a name, one of the
@@ -214,7 +213,7 @@ board says what is going on instead of answering an error:
   connection**, and `GET /api/agent/settings` carries `testing: { id }` (the agent's `state` is `testing` there and in
   `/api/agent/status`). A page reloaded mid-test, or another tab, shows the same and follows when the test ends.
 - **Test connection**, **Remove**, **Connect** for another agent and the default-agent choice are off until it ends, each with the
-  reason as its tooltip. **Edit** stays on (see [Name and icon](#name-and-icon)).
+  reason as its tooltip. **Name & icon** stays on (see [Name and icon](#name-and-icon)).
 - A chat message or a **Fix** sent meanwhile waits, with "Waiting for the connection test to finish" as the answer's status, and
   runs when the test ends. The board waits 45 seconds, a little longer than a test can last. Other settings changes sent in that
   window (the settings form, Work on a branch) wait the same way behind their own busy state.
@@ -308,7 +307,7 @@ With **Agent works on a branch** on, an ACP agent (Claude Code, Codex, ...) neve
 runs in a folder of its own, and Shapewall commits what it changed on a new branch. You look at the diff, then apply it or throw it
 away. It is off by default, per project, and changes nothing while off.
 
-**Turn it on** on the Agents page of the Workspace Console (Work on a branch, under How fixes run) or in the chat's settings (the
+**Turn it on** on the Agents page of the Workspace Console (Work on a branch, under **Project defaults**) or in the chat's settings (the
 sliders button in the chat header), or set it for a project:
 
 - `"agent": { "branchMode": true, "branchPrefix": "shapewall/" }` in `shapewall.config.json`, or
@@ -378,7 +377,7 @@ project, and while off nothing on the board changes. Each item is an ordinary [F
 own thread and run record, its own approvals, its own recapture and its own Undo. In [branch mode](#work-on-a-branch) each comment
 gets its own branch.
 
-**Turn it on** on the Agents page of the Workspace Console (Fix several comments at once, under How fixes run), with the most
+**Turn it on** on the Agents page of the Workspace Console (Fix several comments at once, under **Project defaults**), with the most
 comments one batch may take (1 to 20, 5 by default), or for a project:
 
 - `"agent": { "batchFixes": { "enabled": true, "max": 5 } }` in `shapewall.config.json`.
@@ -405,7 +404,7 @@ the next comment's agent sees the page as it is now; captures are not saved up f
 
 **Who may run one:** the same people as a single fix (the project owner on the computer running Shapewall, from the board's own
 page). One batch runs per board at a time; starting a second one is refused with a message. A team server (`shapewall hosted`)
-does not offer batch fixes; the [solo engine](hosted.md#the-solo-engine-experimental) does, for its owner. The demo runs batches
+does not offer batch fixes; the [solo engine](hosted.md#the-solo-engine) does, for its owner. The demo runs batches
 with its scripted agent.
 
 ## Agent settings on the board
@@ -420,15 +419,15 @@ settings token, see [Who may change them](#who-may-change-them)), the toolbar ha
 - For an endpoint: the **base URL**, the **model**, and the **API key variable**: the _name_ of the environment variable that holds the
   key, checked with the same rule as `agent.apiKeyEnv` (below). The screen says whether that variable is set and **which host the key
   goes to**.
-- For an ACP agent: the **agent command** (one program and its arguments, no shell), with buttons for Claude Code, Codex, goose and
-  Gemini CLI in their restricted forms. Every time an ACP agent is picked, the screen says what each one brings: Claude Code gets
+- For an ACP agent: the **agent command** (one program and its arguments, no shell), with presets for Claude Code, Codex, Gemini CLI,
+  Antigravity and goose in their restricted forms. Every time an ACP agent is picked, the screen says what each one brings: Claude Code gets
   the restricted session (read and edit tools plus Shapewall's own tools, never a shell of its own or your Claude settings files),
-  while Codex, goose and Gemini CLI bring their own tools and extensions, which Shapewall does not sandbox (see
+  while Codex, Gemini CLI, Antigravity and goose bring their own tools and extensions, which Shapewall does not sandbox (see
   [Restrict the agent's own tools](#restrict-the-agents-own-tools)). The chat's Connect note says the same for the agents it found. When
   `--agent-acp` or `SHAPEWALL_AGENT_ACP` wins over the saved command, the screen shows the command in use, read-only, and says where it
   comes from.
-- **This model takes images**: turn it off for a text-only model. Images are then left out of the request, and the chat says so, instead
-  of the endpoint answering with an error. Unset, an endpoint is assumed to take images and an ACP agent says itself.
+- **This model takes images** (OpenAI-compatible endpoints only): turn it off for a text-only model so images are left out with a note instead
+  of the endpoint answering with an error. ACP adapters advertise image capability automatically, so the manual toggle is hidden on the ACP tab.
 - An optional name for the panel.
 
 **Test connection** tries what is saved: an endpoint gets `GET {baseUrl}/models` (and, when the model is not in that list or there is no
@@ -607,46 +606,45 @@ their docs, and the key in `SHAPEWALL_AGENT_API_KEY` or the variable you name.
 
 ## Connect an agent CLI over ACP
 
-Subscription agents (Claude Code, Codex, goose, Gemini CLI) talk to editors over the
+Subscription agents (Claude Code, Codex, Gemini CLI, Antigravity, goose) talk to editors over the
 [Agent Client Protocol](https://agentclientprotocol.com) (ACP): JSON-RPC on stdin and stdout. Shapewall speaks it too, so the chat
 panel can drive the agent on your machine with **its own login**. The subscription and its credentials never leave your machine, and
 Shapewall never sees them.
 
-> **Claude Code gets a restricted session; other ACP agents bring their own tools.** From 1.4.0 a local board starts Claude Code
+> **Claude Code gets a restricted session; other ACP agents bring their own tools.** From 1.2.0 a local board starts Claude Code
 > with its read and edit tools plus Shapewall's own tools for commands, the sandboxed shell and the browser: no shell of its own,
 > none of your `~/.claude` settings, hooks, plugins or `.mcp.json`, no auto memory
-> ([the restricted session](#claude-codes-restricted-session)). Codex, goose and Gemini CLI still run with their own built-in tools
+> ([the restricted session](#claude-codes-restricted-session)). Codex, Gemini CLI, Antigravity and goose still run with their own built-in tools
 > and whatever extensions and MCP servers their own config loads (a shell, file edits, browser control, ...), which Shapewall does
 > not sandbox, and Shapewall's approval cards cover only what the agent asks Shapewall to do. Run them in a restricted profile:
 > [Restrict the agent's own tools](#restrict-the-agents-own-tools).
 
-Give the command to `shapewall serve`, or put it in `SHAPEWALL_AGENT_ACP`:
+Start the board and connect any detected CLI from the **Agent** panel or **Workspace > Agents** in the Console (no flag needed):
 
 ```sh
-shapewall serve --agent-acp "claude-agent-acp"   # installed with npm install -g
-# or
-export SHAPEWALL_AGENT_ACP="codex-acp"
-shapewall serve
+shapewall serve --open
 ```
+
+_(On the legacy 1.x server with `--engine legacy`, `shapewall serve --agent-acp "<command>"` or `SHAPEWALL_AGENT_ACP="<command>"` is still accepted with a deprecation warning.)_
 
 The command never comes from `shapewall.config.json`. A config is usually committed, and a command in it would run on the machine of
 anyone who opens a chat in that repo, so Shapewall refuses a config with `agent.command` (or `exec`, `args`, `acp`, ...) in it.
 `"agent": { "backend": "acp" }` in a config only says that the project expects an ACP agent: chat stays off, with a message, until you
-pass the command yourself.
+connect or pass the command yourself.
 
 `shapewall doctor --agent-acp "<command>"` (or with `SHAPEWALL_AGENT_ACP` set) prints the command, starts the agent, does the ACP
 handshake (`initialize` and `session/new`, no prompt, so nothing is spent) and stops it again. It says **handshake ok, login not
 checked**, since a handshake works without a login, and prints how to log that agent in. When the first message then fails because
 the agent is not logged in (ACP's `auth_required`, or an answer that only says "please run /login"), the chat error and the server log
 say how to fix it for that agent: Claude Code: run `claude` and use `/login`, or `claude-agent-acp --cli` and `/login` there; Codex:
-`codex login`; goose: `goose configure`.
+`codex login`; Gemini CLI: `gemini`; Antigravity: `agy acp --login`; goose: `goose configure`.
 
 ### Claude Code
 
 ```sh
 npm install -g @agentclientprotocol/claude-agent-acp
 claude-agent-acp --cli        # once: the Claude Code terminal UI; sign in with /login, then quit
-shapewall serve --agent-acp "claude-agent-acp"
+shapewall serve --open        # then connect Claude Code in Agents
 ```
 
 Prefer a global install over `npx`: an installed binary runs the version you chose, while `npx` resolves and may download a package
@@ -674,7 +672,7 @@ For headless Claude Code setups that already supply `CLAUDE_CODE_OAUTH_TOKEN`, e
 board:
 
 ```sh
-SHAPEWALL_AGENT_ACP_ENV=CLAUDE_CODE_OAUTH_TOKEN shapewall serve --agent-acp "claude-agent-acp"
+SHAPEWALL_AGENT_ACP_ENV=CLAUDE_CODE_OAUTH_TOKEN shapewall serve --open
 ```
 
 The token must already be present in the server's environment; this command names it without printing its value. The default
@@ -703,7 +701,7 @@ config refuses it with a one-line error. Other ACP adapters take no such options
 ```sh
 npm install -g @agentclientprotocol/codex-acp
 npx -y @openai/codex login    # once, if Codex is not signed in on this machine yet (ChatGPT login)
-shapewall serve --agent-acp "codex-acp"
+shapewall serve --open        # then connect Codex in Agents
 ```
 
 `codex-acp` bundles a matching Codex. It reads the login in `~/.codex` (or `CODEX_HOME`). To use an API key instead, name it:
@@ -714,11 +712,11 @@ shapewall serve --agent-acp "codex-acp"
 ```sh
 # install goose: https://block.github.io/goose/docs/getting-started/installation
 goose configure               # once: pick a provider and model
-shapewall serve --agent-acp "goose acp"
+shapewall serve --open        # then connect goose in Agents
 ```
 
 goose keeps provider keys in your keyring or its config file, which it reads as usual. If you set a provider key in the environment
-instead (`OPENAI_API_KEY`, ...), name it in `SHAPEWALL_AGENT_ACP_ENV`. The **goose** button in Settings > Agent uses
+instead (`OPENAI_API_KEY`, ...), name it in `SHAPEWALL_AGENT_ACP_ENV`. The **goose** preset in **Agents** uses
 `goose acp --with-builtin developer`; give goose a profile of its own for Shapewall so it loads nothing else (see
 [Restrict the agent's own tools](#restrict-the-agents-own-tools)).
 
@@ -726,10 +724,10 @@ instead (`OPENAI_API_KEY`, ...), name it in `SHAPEWALL_AGENT_ACP_ENV`. The **goo
 
 ```sh
 agy acp --login               # once: sign in with Google
-shapewall serve --agent-acp "agy acp --sandbox"
+shapewall serve --open        # then connect Antigravity in Agents
 ```
 
-The **Antigravity** button in Settings > Agent uses `agy acp --sandbox`, which enables terminal restrictions. Keep Antigravity in
+The **Antigravity** preset in **Agents** uses `agy acp --sandbox`, which enables terminal restrictions. Keep Antigravity in
 `default` or `plan` mode (never `--dangerously-skip-permissions`).
 
 ### Gemini CLI
@@ -737,7 +735,7 @@ The **Antigravity** button in Settings > Agent uses `agy acp --sandbox`, which e
 ```sh
 npm install -g @google/gemini-cli
 gemini                        # once: sign in with Google, then quit
-shapewall serve --agent-acp "gemini --acp"
+shapewall serve --open        # then connect Gemini CLI in Agents
 ```
 
 Older Gemini CLI versions call the flag `--experimental-acp` (still accepted, deprecated). Keep default approval prompts (or pass
@@ -827,11 +825,13 @@ full of other people's text:
   ```sh
   export GOOSE_PATH_ROOT="$HOME/.config/shapewall/goose"   # passed to the agent
   goose configure                                           # in that profile: a provider, and turn off every extension but developer
-  shapewall serve --agent-acp "goose acp --with-builtin developer"
+  shapewall serve --open                                    # then connect goose in Agents
   ```
 
   `goose acp` has no flag that turns the profile's extensions off; `GOOSE_PATH_ROOT` keeps a separate config, sessions and logs.
 
+- **Antigravity** (`agy acp --sandbox`) keeps terminal restrictions on; keep it in `default` or `plan` mode and never pass `--dangerously-skip-permissions`.
+- **Gemini CLI** (`gemini --acp`) should keep default approval prompts (or `--sandbox`); never pass `--yolo`.
 - Check what the agent loads from its own config: MCP servers in `~/.claude.json` or `.mcp.json`, Codex's `[mcp_servers]`, goose's
   extensions. Shapewall adds only its own board-scoped `shapewall` server on owner turns, and it does not
   remove the agent's.
@@ -1015,7 +1015,7 @@ The same rules hold on a local board, a hosted board, in chat and for `watch` (`
 - **What an answer ran with.** Under "Worked for 59s, 12 steps" a quiet line names the model and level the turn used, for example
   "Sonnet 5.5 · Medium". Older answers' "Configured model" notes show the same way.
 - **Not signed in.** When a native agent's CLI is not signed in, the answer is a short card: "Claude Code is not signed in", the
-  command that signs it in to copy (`claude auth login`, `codex login`, `goose configure`), **Check again** (starts the agent afresh
+  command that signs it in to copy (`claude auth login`, `codex login`, `gemini`, `agy acp --login`, `goose configure`), **Check again** (starts the agent afresh
   and sends the message again once it is signed in), **Try with** another agent, and **Edit and retry**.
 - **Usage.** When the agent reports it, a small ring shows how full the context window is, and its popover the last answer's tokens
   (in and out). ACP agents report it through `usage_update`; endpoints are asked with `stream_options.include_usage` (an endpoint that

@@ -48,7 +48,7 @@ website differs from the tool.
 
 ## Which coding agents does it work with?
 
-Any agent that can run a shell command and read JSON, including Claude Code, Codex and goose. Agents that speak MCP can use
+Any agent that can run a shell command and read JSON, including Claude Code, Codex, Gemini CLI, Antigravity and goose. Agents that speak MCP can use
 `shapewall mcp` instead, and `shapewall watch` starts any command-line agent for each new comment. Shapewall includes no model of
 its own. `shapewall init` adds a short section to your project's `AGENTS.md`, so an agent finds the board without a plugin, and
 `shapewall agent setup` registers the MCP server with Claude Code and Codex. There is also an experimental

@@ -17,7 +17,7 @@ npm test          # builds each state and checks titles, descriptions, canonical
 | Variable             | Default | Effect                                                                                                         |
 | -------------------- | ------- | -------------------------------------------------------------------------------------------------------------- |
 | `SHAPEWALL_STEALTH`  | `1`     | `1`: every page gets `noindex,nofollow` and `robots.txt` is `Disallow: /`. `0`: indexable, sitemap advertised. |
-| `SHAPEWALL_LAUNCHED` | `0`     | `0`: private early access (no install command, GitHub marked invite only). `1`: launched. See the runbook.     |
+| `SHAPEWALL_LAUNCHED` | `1`     | `1`: launched (public GitHub + install command, the default). `0`: private early access mode.                  |
 | `SHAPEWALL_UMAMI_ID` | empty   | Umami website id (a uuid). Empty: no analytics script at all.                                                  |
 
 The two switches are independent: `SHAPEWALL_LAUNCHED` decides what the pages say, `SHAPEWALL_STEALTH` decides whether search engines

@@ -139,7 +139,7 @@ screen size (`--comment`, which wins over `--page`), at one screen size (`--view
 (`--compare staging_prod`). `--follow` opens it following an agent: the board flies to each comment the agent takes and shows the
 before and after of that comment's screen when the agent recaptures it (`--follow` alone: any agent; on a hosted board `--follow ID`
 follows one agent; see [Follow an agent](/docs/agent-workflow#follow-an-agent)). `--print` only prints the link; `--json` prints
-`{ url, board, page, comment, viewport, compare, follow, running }` and opens nothing, for agents. On a 2.0 solo-engine project, it
+`{ url, board, page, comment, viewport, compare, follow, running }` and opens nothing, for agents. On a 1.2+ solo-engine project, it
 uses the running `shapewall serve` address (`http://<project>-<random>.shapewall.localhost:<port>`) and resolves `--comment` through
 the engine (starting it headless for the lookup when no `serve` is running, with `running: false` and a reminder to run
 `shapewall serve`). With `SHAPEWALL_ENGINE=legacy` (or `SHAPEWALL_BOARD_URL`), it uses the 1.x server address. With `--remote URL` it
@@ -231,7 +231,7 @@ stay the owner) and `--team off` takes it back to this machine; while the engine
 ([team mode](/docs/hosted#inviting-people-team-mode)).
 The engine is the hosted server's code, under its Functional Source License (Apache 2.0 two years after each release), not the
 core's Apache 2.0. An existing `.shapewall/` moves into it with [`shapewall migrate`](#shapewall-migrate).
-Details: [the solo engine](/docs/hosted#the-solo-engine-experimental).
+Details: [the solo engine](/docs/hosted#the-solo-engine).
 
 ```sh
 shapewall serve --team [on|off] [--team-port 443]
@@ -594,8 +594,8 @@ shapewall migrate --rollback [--all] [--dry-run] [--json]
 shapewall migrate --rollback --give-up | --abandon
 ```
 
-Moves this project's `.shapewall/` into the [solo engine](/docs/hosted#the-solo-engine-experimental) (`.shapewall/.engine/`), so
-`shapewall serve` serves it (the first `serve` of 2.x runs it for you; [upgrading from 1.x](/docs/upgrading)): captures, versions, environments and journeys as files, comments and chat threads as
+Moves this project's `.shapewall/` into the [solo engine](/docs/hosted#the-solo-engine) (`.shapewall/.engine/`), so
+`shapewall serve` serves it (the first `serve` of 1.2+ runs it for you; [upgrading from 1.x](/docs/upgrading)): captures, versions, environments and journeys as files, comments and chat threads as
 engine rows, and a `serve --accounts` owner with their passkeys. A hard-link backup goes to `.shapewall/backup-1x-<time>/` first,
 and a failed run puts the folder back. `--dry-run` prints the counts and every item that would not come along, and writes nothing.
 It refuses while `serve` (either engine), a capture, `watch` or an agent runs. After a migration the plain `serve` and `watch`
@@ -636,7 +636,7 @@ shapewall hosted [--data DIR] [--origin URL] [--port 4700] [--signup invite|open
       --trust-proxy         behind a reverse proxy on this host (client IPs from X-Forwarded-For)
 ```
 
-These are the hosted v0: a server you run yourself with `shapewall hosted` (passkey accounts, workspaces, pushed boards, project
+These are the self-hosted team server (beta): a server you run yourself with `shapewall hosted` (passkey accounts, workspaces, pushed boards, project
 tokens), and the clients that talk to it. Its console covers user management: invites (copy the link, or email it when
 `RESEND_API_KEY` and `SHAPEWALL_EMAIL_FROM` are set), members and roles (owner, admin, member, viewer), an access overview of who
 reaches which project, API tokens, an audit log, signed-in devices, and share links that give one project's boards to people without
@@ -660,36 +660,39 @@ Both of those are in [the hosted operator guide](/docs/hosted), and `shapewall <
 
 ## Environment variables
 
-| Variable                                                       | Effect                                                                                                                      |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `SHAPEWALL_ACCOUNTS`, `SHAPEWALL_ACCOUNTS_ORIGIN`              | Optional local passkey account gate and fixed origin; [guide](/docs/local-accounts).                                        |
-| `SHAPEWALL_UPDATE_HELPER`, `SHAPEWALL_UPDATE_RESTART`          | Operator-managed manual update helper and explicit restart support; [guide](/docs/updates).                                 |
-| `SHAPEWALL_CONFIG`                                             | Config file to use when `--config` is not given.                                                                            |
-| `SHAPEWALL_ENGINE`                                             | Engine for `serve` and local commands: `hosted` (default) or `legacy` (deprecated 1.x server and files).                    |
-| `SHAPEWALL_PRINT_OWNER_LINK`                                   | `1` prints the solo engine's private owner sign-in link in full, as `serve --print-owner-link`.                             |
-| `SHAPEWALL_ALLOWED_HOSTS`                                      | Extra Host names for `serve`, comma-separated.                                                                              |
-| `SHAPEWALL_BROWSER_CHANNEL`                                    | Browser channel, e.g. `chrome`. Overrides the config.                                                                       |
-| `SHAPEWALL_BROWSER_PATH`                                       | Path to a Chromium-based browser. Overrides the config.                                                                     |
-| `SHAPEWALL_BOARD_URL`                                          | Where people open the board, for links in notifications and GitHub issues (wins over `boardUrl`).                           |
-| `SHAPEWALL_ERROR_DSN`, `SHAPEWALL_ERROR_ENVIRONMENT`           | Opt-in error reports to your own error tracker; [monitoring](/docs/monitoring).                                             |
-| `SHAPEWALL_USER_NAME`                                          | The name your comments on a local board are signed with, instead of `git config user.name`.                                 |
-| `SHAPEWALL_AGENT_ACP`                                          | The agent CLI to chat with over ACP, as `--agent-acp`. Never read from the config.                                          |
-| `SHAPEWALL_AGENT_ACP_ENV`                                      | Extra variables (comma-separated names) passed to the ACP agent, such as its login token; [chat with an agent](/docs/chat). |
-| `SHAPEWALL_AGENT_BASE_URL`, `SHAPEWALL_AGENT_MODEL`            | The board chat's endpoint and model. Each wins over the config's `agent`.                                                   |
-| `SHAPEWALL_AGENT_API_KEY`, `SHAPEWALL_AGENT_KEY_HOSTS`         | The chat model's key (the default variable), and the extra hosts a key may be sent to.                                      |
-| `SHAPEWALL_SLACK_WEBHOOK_URL`, `SHAPEWALL_DISCORD_WEBHOOK_URL` | A Slack or Discord channel without any config.                                                                              |
-| `SHAPEWALL_TELEGRAM_BOT_TOKEN`, `SHAPEWALL_TELEGRAM_CHAT_ID`   | A Telegram bot channel without any config.                                                                                  |
-| `SHAPEWALL_WEBHOOK_URL`, `SHAPEWALL_WEBHOOK_SECRET`            | A signed webhook without any config.                                                                                        |
-| `RESEND_API_KEY`, `SHAPEWALL_EMAIL_FROM`, `SHAPEWALL_EMAIL_TO` | Email through Resend without any config.                                                                                    |
-| `SHAPEWALL_GITHUB_TOKEN`, `GITHUB_TOKEN`                       | The GitHub token for GitHub connect (the first one set wins).                                                               |
-| `SHAPEWALL_GITHUB_REPO`                                        | The GitHub repo, `owner/name`. Wins over the config.                                                                        |
-| `SHAPEWALL_GITHUB_API_URL`                                     | GitHub Enterprise API URL. A config's `github.apiUrl` gets your token only when this matches.                               |
-| `SHAPEWALL_GITHUB_GH`                                          | `0` drops the `gh auth token` fallback, so only the token variables above are used.                                         |
-| `SHAPEWALL_GITHUB_WEBHOOK_SECRET`                              | Turns on the GitHub webhook endpoint, with this secret.                                                                     |
-| `SHAPEWALL_REMOTE`, `SHAPEWALL_TOKEN`                          | Hosted URL and project token for `push` and `--remote`.                                                                     |
-| `SHAPEWALL_HOSTED_DATA`                                        | Data folder for `shapewall hosted`.                                                                                         |
-| `SHAPEWALL_BUZZ_SIGNER_CODEX`, `SHAPEWALL_BUZZ_SIGNER_CLAUDE`  | Signer files for the optional, experimental [Buzz bridge](/docs/buzz).                                                      |
-| The other `SHAPEWALL_HOSTED_*`                                 | Settings for `shapewall hosted` (several flags have one); [the hosted guide](/docs/hosted).                                 |
+| Variable                                                                    | Effect                                                                                                                      |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `SHAPEWALL_ACCOUNTS`, `SHAPEWALL_ACCOUNTS_ORIGIN`                           | Optional local passkey account gate and fixed origin; [guide](/docs/local-accounts).                                        |
+| `SHAPEWALL_UPDATE_HELPER`, `SHAPEWALL_UPDATE_RESTART`                       | Operator-managed manual update helper and explicit restart support; [guide](/docs/updates).                                 |
+| `SHAPEWALL_CONFIG`                                                          | Config file to use when `--config` is not given.                                                                            |
+| `SHAPEWALL_ENGINE`                                                          | Engine for `serve` and local commands: `hosted` (default) or `legacy` (deprecated 1.x server and files).                    |
+| `SHAPEWALL_PRINT_OWNER_LINK`                                                | `1` prints the solo engine's private owner sign-in link in full, as `serve --print-owner-link`.                             |
+| `SHAPEWALL_ALLOWED_HOSTS`                                                   | Extra Host names for `serve`, comma-separated.                                                                              |
+| `SHAPEWALL_BROWSER_CHANNEL`                                                 | Browser channel, e.g. `chrome`. Overrides the config.                                                                       |
+| `SHAPEWALL_BROWSER_PATH`                                                    | Path to a Chromium-based browser. Overrides the config.                                                                     |
+| `SHAPEWALL_BOARD_URL`                                                       | Where people open the board, for links in notifications and GitHub issues (wins over `boardUrl`).                           |
+| `SHAPEWALL_ERROR_DSN`, `SHAPEWALL_ERROR_ENVIRONMENT`                        | Opt-in error reports to your own error tracker; [monitoring](/docs/monitoring).                                             |
+| `SHAPEWALL_USER_NAME`                                                       | The name your comments on a local board are signed with, instead of `git config user.name`.                                 |
+| `SHAPEWALL_AGENT_ACP`                                                       | The agent CLI to chat with over ACP, as `--agent-acp`. Never read from the config.                                          |
+| `SHAPEWALL_AGENT_ACP_ENV`                                                   | Extra variables (comma-separated names) passed to the ACP agent, such as its login token; [chat with an agent](/docs/chat). |
+| `SHAPEWALL_AGENT_BASE_URL`, `SHAPEWALL_AGENT_MODEL`                         | The board chat's endpoint and model. Each wins over the config's `agent`.                                                   |
+| `SHAPEWALL_AGENT_API_KEY`, `SHAPEWALL_AGENT_KEY_HOSTS`                      | The chat model's key (the default variable), and the extra hosts a key may be sent to.                                      |
+| `SHAPEWALL_SLACK_WEBHOOK_URL`, `SHAPEWALL_DISCORD_WEBHOOK_URL`              | A Slack or Discord channel without any config.                                                                              |
+| `SHAPEWALL_TELEGRAM_BOT_TOKEN`, `SHAPEWALL_TELEGRAM_CHAT_ID`                | A Telegram bot channel without any config.                                                                                  |
+| `SHAPEWALL_WEBHOOK_URL`, `SHAPEWALL_WEBHOOK_SECRET`                         | A signed webhook without any config.                                                                                        |
+| `RESEND_API_KEY`, `SHAPEWALL_EMAIL_FROM`, `SHAPEWALL_EMAIL_TO`              | Email through Resend without any config.                                                                                    |
+| `SHAPEWALL_GITHUB_TOKEN`, `GITHUB_TOKEN`                                    | The GitHub token for GitHub connect (the first one set wins).                                                               |
+| `SHAPEWALL_GITHUB_REPO`                                                     | The GitHub repo, `owner/name`. Wins over the config.                                                                        |
+| `SHAPEWALL_GITHUB_API_URL`                                                  | GitHub Enterprise API URL. A config's `github.apiUrl` gets your token only when this matches.                               |
+| `SHAPEWALL_GITHUB_GH`                                                       | `0` drops the `gh auth token` fallback, so only the token variables above are used.                                         |
+| `SHAPEWALL_GITHUB_WEBHOOK_SECRET`                                           | Turns on the GitHub webhook endpoint, with this secret.                                                                     |
+| `SHAPEWALL_GITHUB_APP_ID`, `SHAPEWALL_GITHUB_APP_INSTALLATION_ID`           | Self-hosted GitHub App id and optional installation id; [GitHub connect](/docs/github).                                     |
+| `SHAPEWALL_GITHUB_APP_PRIVATE_KEY_FILE`, `SHAPEWALL_GITHUB_APP_PRIVATE_KEY` | Path to the GitHub App PEM private key (or inline PEM) for minting short-lived installation tokens.                         |
+| `SHAPEWALL_GITHUB_DRAFT_PR`                                                 | `1` (default) opens agent pull requests as drafts; `0` opens ready-for-review PRs.                                          |
+| `SHAPEWALL_REMOTE`, `SHAPEWALL_TOKEN`                                       | Hosted URL and project token for `push` and `--remote`.                                                                     |
+| `SHAPEWALL_HOSTED_DATA`                                                     | Data folder for `shapewall hosted`.                                                                                         |
+| `SHAPEWALL_BUZZ_SIGNER_CODEX`, `SHAPEWALL_BUZZ_SIGNER_CLAUDE`               | Signer files for the optional, experimental [Buzz bridge](/docs/buzz).                                                      |
+| The other `SHAPEWALL_HOSTED_*`                                              | Settings for `shapewall hosted` (several flags have one); [the hosted guide](/docs/hosted).                                 |
 
 ## Exit codes
 

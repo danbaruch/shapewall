@@ -31,8 +31,8 @@ function media({ ssr }) {
 // scripts/prerender.mjs writes one HTML file per route into dist/. Docs pages are markdown in src/docs/, turned
 // into HTML at build time by the markdown plugin, so no markdown parser ships to the browser. Guides that also
 // live in the repository's docs/ folder are read from there (see scripts/markdown.mjs).
-const launched = (process.env.SHAPEWALL_LAUNCHED ?? '0').trim() || '0'
-if (!['0', '1'].includes(launched)) throw new Error('SHAPEWALL_LAUNCHED must be 0 (early access, the default) or 1 (launched)')
+const launched = (process.env.SHAPEWALL_LAUNCHED ?? '1').trim() || '1'
+if (!['0', '1'].includes(launched)) throw new Error('SHAPEWALL_LAUNCHED must be 1 (launched, the default) or 0 (early access)')
 // Error reports for this site (src/errors.js): only in a build made with SHAPEWALL_ERROR_DSN (deploy/deploy.sh sets ours).
 const errorDsn = (process.env.SHAPEWALL_ERROR_DSN || '').trim()
 if (errorDsn && !/^https:\/\/[^@/\s]+@[^/\s]+\/\d+$/.test(errorDsn))

@@ -479,7 +479,7 @@ with a message: free text such as "last week" never reaches a date parser.
 Who "me" is: on a local board, the comments the server saw the board's owner make: from this machine's own browser on a board not
 shared beyond it, the owner account under `serve --accounts`, or `shapewall comments add` outside an agent's run. The server stamps
 them (`byOwner` on the comment); the request cannot set it, so a paired device or a LAN visitor signing with the owner's name is not
-"me". Comments from before 1.3.0 have no stamp and match by the name this machine signs comments with (`SHAPEWALL_USER_NAME`, else
+"me". Comments from before 1.2.0 have no stamp and match by the name this machine signs comments with (`SHAPEWALL_USER_NAME`, else
 `git config user.name`, else the OS user name) or the owner account's name and handle; the answer then says
 `author.meMatch: "owner+name"` and lists them in `author.matchedByName` (`"owner"` when the stamp decided every match). On a hosted
 board, the account that made the token (`GET /api/v1/project` says who, in `token.createdBy`). Filters only narrow: they never show a guest's
@@ -584,7 +584,7 @@ Moving the canvas, opening another comment or pressing **Stop following** ends i
 - `shapewall open --follow` prints and opens the board following any agent (`follow=any`); `--follow ID` follows one hosted agent
   (its id from the board's agent list). An agent can open this link in its own browser pane before it starts.
 - On the board: **Follow agent** shows at the top left of the canvas while an agent works on a local board; a hosted board has
-  **Follow &lt;name&gt;** for each of the project's agents that is online.
+  **Follow &lt;name&gt;** for each of the project's agents that is online (appending `· Chat` or `· Watcher` when multiple agents are online so interactive and background agents are easy to tell apart).
 
 Follow mode reads only what the viewer already sees: the comments' agent status (`working`, from `set_comment_status` or a claim),
 the capture history, and on a hosted board the agents list. Nothing new is sent to the board. On a local board any tab works, the

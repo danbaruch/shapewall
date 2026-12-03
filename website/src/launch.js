@@ -1,9 +1,9 @@
 // The launch switch: one place that says whether Shapewall is public yet. Every page, the head tags and the docs
 // read it, so flipping it changes the whole site at once.
 //
-//   SHAPEWALL_LAUNCHED=0 (the default)  private early access: the repository is invite only, no install command.
-//   SHAPEWALL_LAUNCHED=1                launched: the public repository, a real install command, a free Offer in
+//   SHAPEWALL_LAUNCHED=1 (the default)  launched: the public repository, a real install command, a free Offer in
 //                                       the structured data, Changelog and Security links to GitHub.
+//   SHAPEWALL_LAUNCHED=0                private early access: the repository is invite only, no install command.
 //
 // It is a build-time setting (see README.md, "Launch runbook"). Vite replaces __SHAPEWALL_LAUNCHED__ in the client
 // and the prerender bundle (vite.config.js); plain Node (scripts, tests) reads the environment variable itself.
@@ -11,7 +11,7 @@
 /* global __SHAPEWALL_LAUNCHED__ */
 const flag = typeof __SHAPEWALL_LAUNCHED__ !== 'undefined' ? __SHAPEWALL_LAUNCHED__ : process.env.SHAPEWALL_LAUNCHED
 
-export const LAUNCHED = String(flag ?? '').trim() === '1'
+export const LAUNCHED = String(flag ?? '1').trim() !== '0'
 
 // True once `shapewall` is on the npm registry: the install command and the docs then use the registry.
 export const NPM_PUBLISHED = true

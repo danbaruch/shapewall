@@ -8,8 +8,8 @@ Not sure whether you want the local board or a hosted server? Start with [Where 
 shapewall serve --open     # the solo engine, http://<project>-<random>.shapewall.localhost:4600/
 ```
 
-From 2.0 `serve` runs the solo engine: the hosted server's engine for this one project, on 127.0.0.1 only, one owner signed
-in by a one-time page from the terminal (`--open`), data in `.shapewall/.engine/` ([the solo engine](#the-solo-engine-experimental)).
+From 1.2 `serve` runs the solo engine: the hosted server's engine for this one project, on 127.0.0.1 only, one owner signed
+in by a one-time page from the terminal (`--open`), data in `.shapewall/.engine/` ([the solo engine](#the-solo-engine)).
 `--read-only`, `--no-chat` and `--no-capture` work as below. To let people in, turn on team mode (`shapewall serve --team`):
 the same board on your tailnet, nothing copied. A 1.x project moves into the engine on the first start, with a backup first
 ([upgrading from 1.x](upgrading.md)).
@@ -57,7 +57,7 @@ Tailscale HTTPS link for phone access; the desktop project list is intentionally
 shapewall serve --open     # the same as shapewall serve --engine hosted --open
 ```
 
-The default board server from 2.0 (opt-in and experimental in 1.5.0): the
+The default board server from 1.2: the
 hosted server's engine for this project, on 127.0.0.1 only, at `http://<project>-<random>.shapewall.localhost:<port>` (the port defaults to 4600, as for
 `serve`), one owner signed in by a one-time page from the terminal, data in `.shapewall/.engine/`. It refuses to start when git
 tracks that folder, and refuses every flag that reaches beyond this machine (`--host`, `--lan`, `--tailscale`, `--tls-cert`,
@@ -69,7 +69,7 @@ hosted server's license (Functional Source License, Apache 2.0 two years after e
 `shapewall comments`, `watch` and `mcp` in the project folder go to the engine, not to the 1.x board files, and start it for
 themselves when it is not running. The first `serve` moves a 1.x board in with `shapewall migrate` (with `--dry-run`
 and `--rollback`).
-Everything else: [the solo engine](hosted.md#the-solo-engine-experimental).
+Everything else: [the solo engine](hosted.md#the-solo-engine).
 
 ## For a team
 
@@ -151,7 +151,7 @@ docker run --rm --ipc=host --network host --user "$(id -u):$(id -g)" -e HOME=/tm
 ## In Docker
 
 No Shapewall image is published to a registry. The Dockerfiles in the repository (`Dockerfile`, `Dockerfile.hosted`,
-`Dockerfile.agent`) and `docker-compose.example.yml` are examples you build yourself, and they are not covered by the 2.x
+`Dockerfile.agent`) and `docker-compose.example.yml` are examples you build yourself, and they are not covered by the 1.x
 [stability promise](stability.md): what is in them can change in a minor release.
 
 The repository has a `Dockerfile` based on the official Playwright image (Chromium and its system libraries included), pinned to the

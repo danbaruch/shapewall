@@ -19,7 +19,7 @@
 # files are still there), and release retention never touches media/ (it only removes release folders; a symlink inside
 # one is removed as a link). A release never deletes a media file; only "deploy.sh media-prune --yes" does.
 #
-# Env: SHAPEWALL_LAUNCHED (default 0: private early access; 1: launched, see website/README.md "Launch runbook"),
+# Env: SHAPEWALL_LAUNCHED (default 1: launched; 0: private early access, see website/README.md "Launch runbook"),
 #      SHAPEWALL_STEALTH (default 1: noindex; 0: indexable), SHAPEWALL_UMAMI_ID (required for analytics),
 #      DEPLOY_HOST (the ssh host to release to),
 #      SHAPEWALL_ERROR_DSN (optional build-time endpoint for the site and demo),
@@ -300,7 +300,7 @@ if [ -n "$DRY_RUN" ]; then
   STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short HEAD)"
   [ -n "$(git status --porcelain -- ..)" ] && echo "[dry-run] note: the repo has uncommitted changes; a real release would stop here"
   if [ "$TARGET" = staging ]; then echo "[dry-run] staging copy: lane $ROOT, site $SITE"; fi
-  echo "[dry-run] build: SHAPEWALL_STEALTH=${SHAPEWALL_STEALTH:-1} SHAPEWALL_LAUNCHED=${SHAPEWALL_LAUNCHED:-0} npm run build (fails if a media file is missing)"
+  echo "[dry-run] build: SHAPEWALL_STEALTH=${SHAPEWALL_STEALTH:-1} SHAPEWALL_LAUNCHED=${SHAPEWALL_LAUNCHED:-1} npm run build (fails if a media file is missing)"
   [ "${SHAPEWALL_DEMO:-1}" = 1 ] && echo "[dry-run] demo: npm run build && npm run build:demo in the repo root, then scripts/demo-export.js into dist/demo"
   media_read
   media_plan "$STAMP"

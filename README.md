@@ -32,7 +32,7 @@ npx shapewall serve --open                            # the wall, on this machin
 
 Start alone, invite when ready: `serve` runs the board for you on this machine, with no account to make, and
 `npx shapewall serve --team` puts the same board on your tailnet for the people you invite, with nothing copied
-([where to run](docs/where-to-run.md)). Coming from 1.x? The first `serve` of 2.0 moves the project's board into the new
+([where to run](docs/where-to-run.md)). Coming from 1.1 or earlier? The first `serve` of 1.2 moves the project's board into the new
 engine, with a backup and a rollback: read [upgrading from 1.x](docs/upgrading.md) first.
 
 Answer `y` when npx asks to download the package, and use your app's address instead of `http://localhost:3000`. `init` reads
@@ -62,7 +62,7 @@ To close the loop without typing commands, `shapewall watch --exec "<agent comma
 board also has a chat panel: connect an agent CLI and press **Fix with agent** on a comment. In a shared thread the agent answers
 when someone @mentions it or presses **Send to agent** ([when an agent answers](docs/agents.md#when-an-agent-answers)).
 
-**Works with** Claude Code, Codex, goose, Gemini CLI and any agent that can run a shell command and read JSON, or speak MCP.
+**Works with** Claude Code, Codex, Gemini CLI, Antigravity, goose and any agent that can run a shell command and read JSON, or speak MCP.
 `shapewall init` adds a short Shapewall section to the project's `AGENTS.md`, so an agent opened there finds the board on its own
 ([how](docs/agent-workflow.md#your-agent-finds-the-board)). To give Claude Code and Codex the board's tools:
 
@@ -137,7 +137,7 @@ Shapewall has two licenses:
 - **Apache 2.0** ([LICENSE](LICENSE)) for everything except `src/hosted`: the CLI, capture, the board's client, local accounts, shared helpers,
   MCP, the agents and the clients of the team server (`push`, `share`, `--remote`, in `src/remote`). Open source.
 - **Functional Source License 1.1, Apache 2.0 future license** ([src/hosted/LICENSE.md](src/hosted/LICENSE.md)) for the self-hosted
-  team server in `src/hosted`, which also holds the solo engine that `shapewall serve` runs from 2.0.
+  team server in `src/hosted`, which also holds the solo engine that `shapewall serve` runs from 1.2.
   Source-available: you can read, modify and run it for yourself or your company, but not offer it as a competing commercial
   service. Each release becomes Apache 2.0 two years later.
 

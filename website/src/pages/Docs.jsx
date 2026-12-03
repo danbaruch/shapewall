@@ -306,7 +306,7 @@ export function DocPage({ doc }) {
       </article>
       <aside className="hidden xl:block" aria-label="On this page">
         {toc.length ? (
-          <div className="sticky top-16 py-12">
+          <div className="sticky top-16 max-h-[calc(100vh-4rem)] overflow-y-auto py-12">
             <h2 className="text-[12px] font-semibold tracking-wide text-faint uppercase">On this page</h2>
             <ul className="mt-3 space-y-2 border-l border-line">
               {toc.map((heading) => (

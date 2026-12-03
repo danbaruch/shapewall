@@ -115,7 +115,7 @@ Notes:
 ## Live board presence
 
 Yjs 13.6.33 and y-protocols 1.0.7 provide transient awareness state; lib0 is their shared utility dependency. These are MIT-licensed and
-bundled in the board client. The hosted WebSocket transport uses ws 8.22.1 (MIT) on the server. No Yjs document content or hosted
+bundled in the board client. The hosted WebSocket transport uses ws 8.23.1 (MIT) on the server. No Yjs document content or hosted
 collaboration service is used. Licences ship with the corresponding npm packages.
 
 ### Presence dependency notices

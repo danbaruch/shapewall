@@ -38,7 +38,7 @@ hosted boards and static exports always use an opaque frame. Hosted live HTML ca
 
 ## The board server
 
-From 2.0, `shapewall serve` runs the [solo engine](/docs/hosted#the-solo-engine) on `127.0.0.1` for one owner, with no passkey to set up:
+From 1.2, `shapewall serve` runs the [solo engine](/docs/hosted#the-solo-engine) on `127.0.0.1` for one owner, with no passkey to set up:
 
 - **Per-project host isolation.** The engine listens on `127.0.0.1` at a random `http://<project>-<random>.shapewall.localhost:<port>`
   name (live HTML on `uc.<that name>`), so cookies stay isolated per project and web pages cannot guess the host. Requests on any

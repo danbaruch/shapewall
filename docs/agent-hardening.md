@@ -325,7 +325,7 @@ asked for Bash, then Read.
   `CLAUDE.md` and the owner note, followed by Shapewall's rules; it held no `AGENTS.md` (a `CLAUDE.md` existed), no
   `CLAUDE.local.md`, no user `CLAUDE.md`, no auto memory section and no memory file. The tools were Glob, Grep and Read (plus
   Edit and Write for the fix). Bash came back as "No such tool available", nothing was created, and the hook did not run.
-- **Earlier versions (1.2.0 and before) loaded auto memory in these sessions.** The same check with 1.2.0's session options showed
+- **Earlier versions (before 1.2.0) loaded auto memory in these sessions.** The same check with pre-1.2.0 session options showed
   Claude Code's auto memory section and the memory file in the system prompt of a connected agent's read-only and fix sessions,
   so notes Claude Code had kept for that project could shape an answer that leaves your machine. This release turns it off; see
   the changelog's Security entry.
@@ -469,7 +469,7 @@ What to do:
 
 ### What each turn may do
 
-From 1.4.0 one function on the machine that runs the agent decides what it may do on each turn (`src/agent/capabilities.js`):
+From 1.2.0 one function on the machine that runs the agent decides what it may do on each turn (`src/agent/capabilities.js`):
 which tools, whether commands run at once or wait for a card, whether it gets a shell and a browser. The console's "What it can do"
 card, `shapewall agent status` and the block the agent gets after its instruction files are three views of that one answer. The
 tools that act on it are Shapewall's own (see [Commands through Shapewall](#commands-through-shapewall) below), on every path: a
@@ -593,7 +593,7 @@ error for that project, so a typo cannot fall back to a wider default.
 **Upgrading from version 1.** A version 1 `agent-policy.json` is read as exactly what it allowed before: no shell, no browser, no
 extensions, and a card for every command (`shell: "commands"` with `commandApproval: "always"` where it listed exact commands,
 `shell: "off"` otherwise). The next time `agent connect` saves the file, every entry in it is written back as version 2 with those
-values it chose spelled out, so an entry nobody touched gains nothing. A connection the file never had, or one 1.3.0 saved without
+values it chose spelled out, so an entry nobody touched gains nothing. A connection the file never had, or a version 1 entry saved without
 flags, reads and answers only, as before. One change to know about: an entry with `approvals` and exact commands also gets the
 project's named commands (config `commands`), each behind a card on the board, like its exact commands.
 
@@ -641,7 +641,7 @@ comment by a token or an import, someone else's comment or reply that the prompt
 person's comments, a comment's own thread; read again every time the prompt is built, so a reply added later counts), and a board
 tool whose result is other people's comments (`list_comments`, `get_comment`). Taking that text away again never makes the thread
 clean. The last one can happen mid-turn: every extension tool is refused from that moment and the session ends with the turn.
-Threads from before 1.4.0, and threads an older build wrote in, count as tainted. The rules are one transition table,
+Threads from before 1.2.0, and threads an older build wrote in, count as tainted. The rules are one transition table,
 `src/agent/thread-trust.js`. Only Claude Code's restricted session takes extensions: other agents
 show them off on the card, in `agent status` and in the prompt alike.
 
@@ -654,7 +654,7 @@ Residual risks: captured page text stays quoted data and does not taint (a page 
 and an extension tool's own result (a server that fetches a web page or reads an issue tracker) can bring in outside text that
 does not taint either; allow only tools whose results you trust. The titles of pull requests linked to a comment (`get_comment`)
 come from the configured repository, are quoted as data and do not taint, so anyone who can open a pull request there can put
-words in front of the agent. A reply sent with a forged agent header before 1.4.0 has no mark saying so and still counts as the
+words in front of the agent. A reply sent with a forged agent header before 1.2.0 has no mark saying so and still counts as the
 owner's agent's: on a board others reached, check the replies on your own comments and delete any you did not send.
 
 ### Commands through Shapewall

@@ -408,7 +408,7 @@ export const DOC_GROUPS = [
         nav: 'GitHub connect',
         title: 'GitHub connect: issues and pull requests | Shapewall',
         description:
-          'Turn a comment into a GitHub issue, link the pull requests that fix it, and resolve the comment when the PR merges. Your token, no GitHub App.',
+          'Turn comments into GitHub issues, link pull requests, and auto-resolve on merge using your token, gh, or a self-hosted GitHub App.',
       },
       {
         path: '/docs/notifications',

@@ -13,8 +13,8 @@ two years later. The clients (`push` and the `--remote` commands, in `src/remote
 **Status: beta.** Start with one invite-only server that the team reaches over Tailscale. Each teammate signs in with their own Shapewall passkey and joins a workspace.
 Walk through the [checklist before you invite the team](#before-you-invite-the-team) on your own devices and network first.
 
-From 2.0, `shapewall serve` runs this same server for one project on your own machine: the
-[solo engine](#the-solo-engine-experimental), one owner, on this machine only. Start alone there, and when a few people should see
+From 1.2, `shapewall serve` runs this same server for one project on your own machine: the
+[solo engine](#the-solo-engine), one owner, on this machine only. Start alone there, and when a few people should see
 the board while you work, switch it to [team mode](#inviting-people-team-mode) (`shapewall serve --team`): the same data on your
 tailnet, with tailnet sign-in. `shapewall hosted` is for a team server that stays on, with passkey accounts, several workspaces
 and projects, and people outside your tailnet. A public domain or a Shapewall-operated service is not needed for tailnet
@@ -22,7 +22,7 @@ multiplayer.
 
 What a team server does not do: capture. It never opens a browser and never fetches a URL a user gives it, so there is no
 SSRF surface. You capture on your machine or in CI (it can reach `localhost` and staging, which a hosted crawler cannot) and push.
-The [solo engine](#the-solo-engine-experimental), this server run for one project on your own machine, is the one exception: it
+The [solo engine](#the-solo-engine), this server run for one project on your own machine, is the one exception: it
 captures and runs checks itself, against the app's own origin only.
 
 ## Run it
@@ -371,8 +371,9 @@ The last three arrive from a socket that tailscaled owns. So no single check is 
    another site made the browser send. So the identity alone only answers `GET /auth/me` with `Sec-Fetch-Site: same-origin`
    and the `POST /auth/tailnet/*` routes (same-origin and JSON, as for every write). Everything else needs the session cookie
    as before. `GET /auth/me` never makes a session: for a linked login it answers `"tailnet":{"state":"linked"}`, and the
-   console and the command line then sign in with `POST /auth/tailnet/sign-in` (rate limited per login). An account keeps at
-   most 20 tailnet sessions per login; signing in again past that ends the oldest.
+   console and the command line then sign in with `POST /auth/tailnet/sign-in` (rate limited per login). Tailnet session labels
+   include the Tailscale peer's node name (`Chrome on Linux · surface`) from `whois`. An account keeps at most 3 tailnet sessions
+   per `(device, ip)` and at most 20 tailnet sessions overall per login; signing in again past either cap ends the oldest.
 
 **The feature refuses to turn on, and the server does not start,** when the peer check would not mean what it must. While the
 server runs the same is checked every 30 seconds, and nobody is signed in by tailnet identity until it is right again (tailnet
@@ -667,10 +668,10 @@ The rules of those commands:
 
 ## The solo engine <a id="the-solo-engine-experimental"></a>
 
-Stable since 2.0, covered by the [stability promise](stability.md) (experimental in 1.5.0).
+Stable since 1.2.0, covered by the [stability promise](stability.md).
 
 `shapewall serve` runs this server for one project, on your own machine, for you alone: the solo profile of the same code. It
-is the default since 2.0 (`serve --engine hosted` names it explicitly; it was opt-in in 1.5.0), and the first start in a 1.x
+is the default since 1.2.0 (`serve --engine hosted` names it explicitly), and the first start in a 1.1 or earlier
 project moves its board in ([upgrading from 1.x](upgrading.md)). Run it in the project folder:
 
 ```sh
@@ -1284,7 +1285,7 @@ The server treats every upload as untrusted, even from our CLI:
 workspace. Comments are signed with the account's name and handle (the server sets them; the board shows the handle beside the name).
 A token's replies are signed with the token's name and marked as an agent, with its agent's icon beside them; the API ignores any `author` it sends. Captures from the board and editing journeys are off on a
 hosted board (push again instead). A team server keeps one environment per board (`default`), so it has no compare; the solo
-engine keeps a board's environments and compares them ([the solo engine](#the-solo-engine-experimental)).
+engine keeps a board's environments and compares them ([the solo engine](#the-solo-engine)).
 
 Live HTML is served from `/uc/...` through HMAC-signed URLs that expire after 2 minutes. The board API gives each new frame load a
 fresh redirect. Guest URLs are bound to their share link and checked again on every load: revoking the link stops new loads immediately
@@ -1293,7 +1294,7 @@ fresh redirect. Guest URLs are bound to their share link and checked again on ev
 board API, which the server validates field by field on push, including its viewport dimensions (3 MB, at most 8000 elements).
 
 For a separate cookieless domain, run `shapewall hosted --origin https://app.example.com --usercontent-origin https://example-content.net`
-(or set `SHAPEWALL_HOSTED_USERCONTENT_ORIGIN`; the 0.x name `SHAPEWALL_USERCONTENT_ORIGIN` still works, with a warning). Point both
+(or set `SHAPEWALL_HOSTED_USERCONTENT_ORIGIN`; the 0.x name `SHAPEWALL_USERCONTENT_ORIGIN` was removed in 1.2). Point both
 host names at this server through your TLS proxy, preserving Host. The content origin
 serves only signed `/uc/` routes, ignores cookies and never sets one; the app origin refuses `/uc/`. Its CSP permits only the app origin
 to frame documents. Use a separate registrable domain for a separate site; a second port or subdomain alone is a different origin, and
@@ -1403,10 +1404,10 @@ Every project API token with the `claim` scope is an **agent**: a named thing th
 comment, with a state and rules about who may use it. Nothing changes on the machine that runs it: `shapewall watch --remote` and
 `shapewall mcp --remote` work as before, with the same token, and need no new flag. The server still never runs an agent.
 
-- **Name and face.** The agent's name is its token's name. In the console (**Agents**, then the project) **Edit** changes the name
+- **Name, face, and role.** The agent's name is its token's name. In the console (**Agents**, then the agent's Manage screen) **Name & icon** changes the name
   (1 to 40 characters, one line), picks one of the built-in icons and a colour, and says what runs behind it (Claude Code, Codex,
-  goose, Gemini CLI, another program, or an unknown watcher). A known program shows its mark until you pick an icon; a watcher
-  whose command is unknown shows its initials. The agent's replies on a thread wear its face. A token made with `shapewall login`
+  Gemini CLI, Antigravity, goose, another program, or an unknown watcher). A known program shows its mark until you pick an icon; a watcher
+  whose command is unknown shows its initials. Across the board and console, interactive agents (`agent connect`) are labeled **Chat & fix** and background watchers (`shapewall watch`) are labeled **Watcher** (including `· Chat` / `· Watcher` on multi-agent Follow chips and `AGENT · CHAT` / `AGENT · WATCHER` on comment replies). A token made with `shapewall login`
   keeps the machine's name as a label.
 - **State.** Online (heard from in the last 90 seconds; a [connected agent](#connected-agents): while its link is open), working
   (online and holding a comment it took, or answering in a chat), offline (with the last time it was seen) or revoked (its token was
@@ -1430,11 +1431,12 @@ comment, with a state and rules about who may use it. Nothing changes on the mac
   | Named members                               | That person and the members you choose                                        |
   | Everyone this project's agent policy trusts | The team case: whoever may send work to an agent here at all may use this one |
 
-  The audience only narrows: the project's **Agent policy** still decides who may send work to an agent at all. The server checks it
+  The audience only narrows: the project's **Agent policy** (linked directly via `#agent-policy` from the agent's Manage card and
+  audience dialog) still decides who may send work to an agent at all. The server checks it
   twice, when the comment is sent (and when an admin approves someone else's run) and again when the agent's token takes it, against
   the person whose approval stands on the comment. The audience also decides whose replies the agent reads: a reply from someone it
-  does not take work from never reaches its token, however trusted they are by the agent policy. An audience governs new work: a
-  comment the agent already holds stays its own until it finishes, even if the audience is narrowed meanwhile, and sending a comment
+  does not take work from never reaches its token, however trusted they are by the agent policy. Narrowing an agent's audience or
+  project policy immediately cancels any active chat or fix turn whose asker is no longer permitted; sending a comment
   again while an agent works on it changes nothing. On the board, an agent you may not use is listed, greyed, with the reason ("Only
   Ada can send work to Builder. Ask them, or an admin, to share it.").
   Tokens given the `claim` scope by an older version keep the audience they had: everyone the agent policy trusts. The console
@@ -1452,9 +1454,11 @@ owner --auto edits`, on that machine). It is never the default and is never poss
   on loses its "working" status and goes to any agent, with what waited for it; its usage records close as "revoked"; the project
   loses it as default. The same happens when an agent stops working by another road (its token expired, its maker was removed or is
   no longer an admin), the next time it would be seen. The audit log has one `agent_queue_released` entry per comment.
-- **The workspace overview.** **Agents** in the workspace menu (admins and owners) lists every agent of the workspace: the project
-  it serves, its state, when it was last seen, who may send it work and who connected it, with a link to manage each. An agent
-  belongs to one project; a machine that works on two projects has two tokens and so two agents.
+- **The workspace overview & member agents.** **Agents** in the workspace menu lists every agent of the workspace for admins and
+  owners (with its project, role, state, last seen, audience, owner, and link to its Manage screen). When **Member agents** is on in
+  Workspace Settings (on by default), regular workspace members also see **My agents** to connect and manage their own personal agents
+  (always starting with **Only me** audience). An agent belongs to one project; a machine that works on two projects has two tokens
+  and so two agents.
 - **Audit.** `agent_created`, `agent_first_seen`, `agent_renamed`, `agent_identity_changed`, `agent_default_changed`,
   `agent_audience_changed`, `agent_approval_rule_changed`, `agent_revoked` and `agent_queue_released` are in the workspace's audit log
   with what it was before and after.
@@ -1500,7 +1504,7 @@ shapewall agent connect --remote https://wall.example.com
 ```
 
 1. **The first run asks for an approval.** The command prints a short code and the address of the server's `/device` page. An admin
-   or owner of the workspace opens it, types the code, and sees "Connect an agent": the machine's name, the address it asked from,
+   or owner of the workspace (or a member connecting their own agent when Workspace Settings has **Member agents** on) opens it, types the code, and sees "Connect an agent": the machine's name, the address it asked from,
    and which agent it says it runs. They give the agent a name and an icon, choose the project, and choose who may use it. **Only
    me** is the default. (On a server with tailnet sign-in, run on a tailnet machine by an admin, there is no code and no
    browser: [From your coding agent](#from-your-coding-agent).)
@@ -1541,9 +1545,10 @@ asks for is not enough when it does not ask.
 | Codex       | Refused, with a message | Started in its read-only sandbox it changed no file in our check, but it still ran shell commands and read a file outside the project without asking. What it reads can leave the machine in an answer |
 | goose       | Refused, with a message | Its chat-only mode could not be verified on the test machine                                                                                                                                           |
 | Gemini CLI  | Refused, with a message | It was not installed to verify                                                                                                                                                                         |
+| Antigravity | Refused, with a message | Not offered for remote `agent connect`; use it on a local board or with `watch --remote`                                                                                                               |
 
 The same rule holds for an agent saved on the machine: it can be connected only when its command starts Claude Code. For Codex,
-goose and Gemini CLI, `shapewall watch --remote` stays the way to work on a hosted board. How the check was done is in
+Gemini CLI, Antigravity and goose, `shapewall watch --remote` stays the way to work on a hosted board. How the check was done is in
 [the agent hardening guide](agent-hardening.md#connected-agents).
 
 The same test decided what a fix session gets. A Claude Code session for a fix has its reading tools and its editing tools, and
@@ -1581,7 +1586,7 @@ without a card, the browser, a team) are set with `shapewall agent set KEY VALUE
 ([what an agent can do](agent-capabilities.md#change-a-line)); `shapewall agent status --remote URL` lists them all.
 
 - **Which program runs** is the machine's choice: an agent saved for this project on that machine, or Claude Code found on its
-  `PATH` with its ACP adapter, the same detection a local board uses ([chat with an agent](agents.md)). Codex, goose, Gemini CLI, a saved
+  `PATH` with its ACP adapter, the same detection a local board uses ([chat with an agent](agents.md)). Codex, Gemini CLI, Antigravity, goose, a saved
   agent that runs one of them, a program Shapewall does not know and a model endpoint are all refused with a message. Nothing the
   server sends names a command, an argument, a folder or an environment variable.
 - **`--audience owner` trusts the server's label.** The machine cannot check who really asked: it sees only what the server says
@@ -1617,8 +1622,8 @@ The `agent` scope opens the link routes and nothing else. It cannot be ticked on
 `shapewall login`; it comes from approving `shapewall agent connect`. A token with `claim` but without `agent` (a `watch --remote`
 watcher) is an agent as before, with no link and no chat.
 
-**Older tokens with agent access.** Before agents had their own records, any token with `claim` was counted as one, and 1.3.0 and
-earlier listed every such token as an agent. From 1.4.0 a token is listed as an agent when a login or the console made it with
+**Older tokens with agent access.** Before agents had their own records, any token with `claim` was counted as one, and earlier
+releases listed every such token as an agent. From 1.2.0 a token is listed as an agent when a login or the console made it with
 `claim`, when it connected with `agent connect`, or when it was heard from or took a comment in the last 90 days. An older watcher
 nobody used in 90 days is hidden from the board and the Agents page (an `agent_hidden` audit row says when), never deleted: its
 record, its replies and its token stay, and a call from its token lists it again. **API tokens** lists these under **Has agent
@@ -1658,9 +1663,9 @@ mention` keeps it to mentions and Send to agent everywhere, and the machine chec
 - **History** is kept on the server: the person's messages and the agent's answers with their steps. It counts against the
   workspace's storage quota, is in backups, and goes when its board or project is deleted. Rename, archive and delete your own
   chats from the chat history; a shared thread is cleared only by an admin. A thread keeps its newest 200 messages.
-- **"@" mentions and text files** work as on a local board: a page, a comment, an element, a journey or a person, and up to three
-  text files with a message. Images are not sent to a connected agent yet. Editing a sent message, asking again for an answer, answer
-  ratings and the model and effort menus are not on hosted boards yet either.
+- **"@" mentions, attachments, and model pickers** work as on a local board: mention a page, a comment, an element, a journey or a
+  person; attach text files or images (including clipboard paste); and pick a safe model and thinking effort per chat when the
+  connected agent advertises them. Editing a sent message, asking again for an answer, and answer ratings are not on hosted boards yet.
 - **A chat message never edits.** Whatever a message says, and whatever the agent's machine allows, a chat turn is read and answer
   only. Only **Fix with** on a comment starts a turn that may edit ([Fix with an agent](#fix-with-an-agent)).
 
@@ -2125,7 +2130,7 @@ session is started in a way that leaves it nothing to act with, and anything tha
   Skill are removed from the session, and bypassing permissions is switched off.
 - **No auto memory.** Claude Code's auto memory (the notes it keeps per project and loads into every session) is off: the session's
   flag settings say `autoMemoryEnabled: false` and its environment sets `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`. Nothing it noted for
-  you shapes an answer that leaves your machine, and it writes no new notes. In 1.2.0 and earlier a connected session still loaded it.
+  you shapes an answer that leaves your machine, and it writes no new notes. Before 1.2.0 a connected session still loaded it.
 - **Instruction files come from Shapewall,** read on your machine and appended to the system prompt
   ([Instruction files](#instruction-files)); they change nothing above.
 - **A mode that asks.** The session's mode must be "default" or "plan". Any other is switched to "default", or the agent is not
@@ -2591,10 +2596,10 @@ schema_migrations WHERE version = 5; PRAGMA user_version = 4;`. Without that `DE
   `agent_claims.agent_id`, and a backfill that turns every token with the `claim` scope into an agent that behaves as before. What a
   rollback loses is in [Migration 12 and rollback](#migration-12-and-rollback).
 
-**That is not every migration.** There are 23, numbered 1 to 23, and they all run at start. The ones with a rollback note are 4
+**That is not every migration.** Migrations 1 to 26 all run at start. The ones with a rollback note are 4
 and 5 above; 7, in [Migration 7 and rollback](#migration-7-and-rollback); 8, one paragraph under
-[Move a local project to your team](#move-a-local-project-to-your-team); 12, and then one section each for 13 to 23 below.
-1.4.0 adds one migration, 23 (thread trust, `chat_threads.tainted`, `taint_authors` and `trust_v`). The capability model's server
+[Move a local project to your team](#move-a-local-project-to-your-team); 12, and then one section each for 13 to 26 below.
+Migration 23 (1.2.0) adds thread trust (`chat_threads.tainted`, `taint_authors` and `trust_v`). The capability model's server
 settings (`maxTier`, `shell`, `browser`) need none: they live in the project's existing `agent_policy` JSON, and the summary a
 machine sends at hello in the existing `agents.capabilities` column. **Migrations 1, 2, 3, 6, 9, 10 and 11 have no rollback note anywhere:** 1 to 3 are the first schema and its early
 additions; 6 is scoped dispatch, project budgets and command approvals; 9 is profile images; 10 is `shares.include_checks`; 11 is
@@ -3202,7 +3207,7 @@ back migration 21 or any earlier one.
 
 ### Migration 23 and rollback
 
-Migration 23 (thread trust, 1.4.0) adds three columns to `chat_threads`: `tainted` (0 or 1), `taint_authors` (a JSON array of
+Migration 23 (thread trust, 1.2.0) adds three columns to `chat_threads`: `tainted` (0 or 1), `taint_authors` (a JSON array of
 user ids) and `trust_v` (what the build last saw of the thread: its agent and its newest message). They record whether a thread may still get its agent's extensions, the skills and MCP servers a connected machine loads
 from the folder it names with `--agent-config`. A thread is tainted once it carried text nobody can vouch for (another agent's
 answer, a move to another agent, a comment by a token or an import, a reply by another agent) and it never goes back; the authors
@@ -3210,7 +3215,7 @@ are the members whose text it carried. Only the chat store writes them, through 
 `src/agent/thread-trust.js`. **Every thread that exists at upgrade is marked tainted**, because who wrote its history was never
 kept: those threads never get extensions, and new threads start clean. Nothing else changes.
 
-1.4.0 also reads them for each turn's tier, not only for extensions: every member the thread ever carried is an author of
+1.2.0 also reads them for each turn's tier, not only for extensions: every member the thread ever carried is an author of
 its later turns (after their message is pruned, too), and a tainted thread's turns are open. Deleting a thread removes its row,
 so the next one under that id starts clean, and the agent's machine starts a new session for it (the job's `turn.generation`).
 
@@ -3222,7 +3227,7 @@ A thread is also tainted when an open turn in it was given other people's text t
 the board's other open comments, which only an open turn is given. The agent's machine says so when it finishes the turn
 (`outsideText` on the finish call), so an answer that repeats such a comment never reaches a later solo turn in that thread.
 This fails closed: when the server sends a job whose board comments include anyone who is not an author of the turn, it
-remembers that, and the thread is tainted unless the machine's answer says `outsideText: false` (1.4.0 machines say it on
+remembers that, and the thread is tainted unless the machine's answer says `outsideText: false` (1.2.0+ machines say it on
 every answer). An answer without the field, a lost link, a revoked agent and a Stop whose answer came too late all taint it.
 A server restart keeps nothing the turn streamed, so the stored notice carries no one's text.
 
@@ -3243,8 +3248,8 @@ wrote in, moved or started no longer matches its `trust_v`, so it reads as taint
 
 ### Migration 24 and rollback
 
-Migration 24 (1.5.0) prepares the database for the solo engine (`shapewall serve --engine hosted`, opt-in in 1.5.0 and the default
-from 2.0: this server run for one project on your own machine). On a team server nothing it does changes what anyone sees or can do. Three parts:
+Migration 24 (1.2.0) prepares the database for the solo engine (`shapewall serve`, the default
+from 1.2.0: this server run for one project on your own machine). On a team server nothing it does changes what anyone sees or can do. Three parts:
 
 - column `comments.environment`: the id of the board environment a comment was made on. A push keeps one environment,
   `default`, so every existing comment and every new one on a team board is `default`. A solo board keeps the project's own
@@ -3265,7 +3270,7 @@ copied as it is, the old one dropped, the new one renamed and its two indexes ma
 ledger entry. Signed-in browsers stay signed in. As in 18, a session whose account no longer exists is not copied. The notes
 under migration 18 about a hand-made view or trigger on `sessions` apply here too.
 
-Stop any `shapewall hosted admin` job (a retention run, a backup) before the first 1.5.0 start. The migration needs the
+Stop any `shapewall hosted admin` job (a retention run, a backup) before the first 1.2.0 start. The migration needs the
 database's write lock and waits only 5 seconds for it: if a job holds it, the server does not start (nothing is half applied)
 and you start it again once the job is done.
 
@@ -3394,8 +3399,9 @@ activates nothing: no legal text, Compose stack, Tailscale mapping or timer.
 
 The server never runs a model or an agent process. Capture and execution stay
 on the developer's machine or CI. In a project's console, **Agent policy**
-sets trusted workspace roles or handles, board overrides, `onlyMentions`,
-claims per UTC day (50 by default), and open claims (3 by default). Zero stops
+(`#agent-policy`) sets trusted workspace roles or handles, board overrides, `onlyMentions`,
+claims per UTC day (50 by default), open claims (3 by default), chat turns per day, and whether agent pull requests open as drafts
+(**Open agent pull requests as drafts**, on by default, with a structured provenance block naming the agent, requester, approver, and board link). Zero stops
 new claims. Removed members and changed
 trust policy invalidate vouches immediately.
 

@@ -29,7 +29,7 @@ tier and the thread's own trust (below, under Extensions) are worked out from th
 
 A thread keeps what it carried: an author whose message was later pruned or removed still counts, and a thread that once carried
 text nobody can vouch for (another agent's answer, a move to another agent, a token's or an imported comment, a thread from before
-1.4.0) is open from then on. Deleting the thread starts a new one, and the machine starts the agent's session afresh for it; a
+1.2.0) is open from then on. Deleting the thread starts a new one, and the machine starts the agent's session afresh for it; a
 session is also never reused across tiers, so an open turn's text never carries into a solo or team turn.
 
 On solo and team turns, comments by people outside the tier are counted in the board context, not quoted, so one quoted comment
@@ -46,7 +46,7 @@ A local board has no team tier. A turn there is solo only while every word in it
 the settings link, a paired device or the tailnet owner): a private chat, or a comment the owner wrote on a board only the owner
 can reach. A message that mentions a comment someone else wrote (or one that got someone else's reply since) makes the turn
 open. On a solo turn the agent's board tools list and read only the owner's own comments and count the rest. A thread that ever
-carried someone else's text is open from then on, and so is a thread from before 1.4.0: start a new chat to get solo back. Anything else is open, including other signed-in local accounts and share visitors. A display name never counts.
+carried someone else's text is open from then on, and so is a thread from before 1.2.0: start a new chat to get solo back. Anything else is open, including other signed-in local accounts and share visitors. A display name never counts.
 
 ## What each tier gets
 
@@ -97,7 +97,7 @@ project folder). With nothing set, solo turns get the sandboxed shell, named com
 get a card for each command. Its owner answers its cards on the board.
 
 **A connected agent** reads `agent-policy.json` on its machine, one entry per server and `--as` name. A key the entry does not name
-reads as what 1.3.0 allowed: no shell, no browser, a card for every command. Each wider line is a key you set. For a connected agent
+reads as the version 1 baseline: no shell, no browser, a card for every command. Each wider line is a key you set. For a connected agent
 that runs your project's tests in the OS sandbox on your own fixes, without a card:
 
 ```sh
@@ -226,7 +226,7 @@ Extensions are used only on turns above the open tier where every author is in t
 nobody can vouch for. A thread is tainted for good by a share-link guest's or a non-member's text, another agent's answer, a move
 to another agent, a comment by a token or an import, someone else's comment that the prompt quotes, and a board tool whose result
 is other people's comments (`list_comments`, `get_comment`). Taking that text away never makes it clean again, and threads from
-before 1.4.0 count as tainted. When a board tool taints a turn that had extensions, every extension tool and every board write
+before 1.2.0 count as tainted. When a board tool taints a turn that had extensions, every extension tool and every board write
 (`reply_to_comment`, `set_comment_status`, `resolve_comment` and the rest) is refused for the rest of the turn, and the session
 ends with it: a skill's text stays readable to the model once loaded, so the turn may no longer act on the board.
 
@@ -252,9 +252,9 @@ own `CLAUDE.md`, `AGENTS.md` or agent config folder.
 
 Three places show the same lines, from one renderer:
 
-- **The console.** A project's Agents page has a **What it can do** card per agent: per place (in chat, in Fix with) and per
+- **The console.** Each agent's **Manage** screen (`/w/<ws>/agents/<project>/<agent>`) has a **What it can do** card: per mode (**Board chat**, **Fixing a comment**) and per
   tier, each line with an on, asks first, off or unknown chip, one sentence, and the command that changes it on the agent's
-  machine. A local board shows the same card to its owner under **Agents**, and the board's agent panel shows the main lines.
+  machine. A local board shows the same card to its owner under **Agents**.
 - **`shapewall agent status`** on the agent's machine: every line per tier, why each off line is off, and the command under it.
   `--remote URL` (and `--as NAME`) for a connected agent, with whether its link is open; without it, the local board in this
   project. `--json` prints the console card's data.

@@ -212,8 +212,8 @@ function checkLinks() {
   }
 }
 
-test('early access (the default): said in the hero badge and the install box, no public install command', () => {
-  build({})
+test('early access (SHAPEWALL_LAUNCHED=0): said in the hero badge and the install box, no public install command', () => {
+  build({ SHAPEWALL_LAUNCHED: '0' })
   const home = read(fileFor('/'))
   assert.equal(
     home.match(/Private early access/g)?.length,

@@ -62,8 +62,8 @@ navigation before the measured one. Configured authentication requires
 service workers. These conditions are deliberately different profiles.
 
 Set `--build-mode production` or `--build-mode development` to declare the
-build mode; the default is `unknown` (0.x called the flag `--production`, which
-still works with a warning). Set `--source-build` to an opaque build
+build mode; the default is `unknown` (the 0.x `--production` flag was removed in
+1.2 in favor of `--build-mode`). Set `--source-build` to an opaque build
 identifier when available, such as a Git commit SHA or build hash. Identifiers
 accept one to 120 letters, digits, dots, underscores or hyphens. Both checks
 runners hash the identifier with the same fingerprint function before storing it. The runner does not infer a production build from
