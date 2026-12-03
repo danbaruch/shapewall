@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ChevronDown, Pencil, Search } from 'lucide-react'
-import { Container, cx } from '../components/ui.jsx'
+import { ArrowLeft, ArrowRight, ChevronDown, FileText, Pencil, Search } from 'lucide-react'
+import { AgentSetupPrompt, Container, cx } from '../components/ui.jsx'
 import { track } from '../analytics.js'
 import { DOCS, DOC_GROUPS, GITHUB_URL } from '../routes.js'
 import { LAUNCHED } from '../launch.js'
@@ -256,6 +256,7 @@ export function DocPage({ doc }) {
           {doc.path === '/docs' ? 'Shapewall docs' : doc.nav}
         </h1>
         <p className="mt-4 max-w-2xl text-[17px] leading-7 text-slate">{doc.description}</p>
+        {doc.path === '/docs/getting-started' ? <AgentSetupPrompt where="getting-started" className="mt-7 max-w-3xl" /> : null}
         {doc.video ? (
           <div className="mt-8 max-w-3xl" data-doc-video={doc.video}>
             <FilmFrame
@@ -295,14 +296,22 @@ export function DocPage({ doc }) {
             </Link>
           ) : null}
         </div>
-        {LAUNCHED ? (
-          <a
-            href={`${GITHUB_URL}/blob/main/${doc.repo ? `docs/${doc.repo}.md` : `website/src/docs/${doc.file}.md`}`}
-            className="mt-6 inline-flex items-center gap-1.5 text-[13.5px] text-faint hover:text-ink"
-          >
-            <Pencil className="size-3.5" aria-hidden="true" /> Edit on GitHub
+        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13.5px] text-faint">
+          {LAUNCHED ? (
+            <a
+              href={`${GITHUB_URL}/blob/main/${doc.repo ? `docs/${doc.repo}.md` : `website/src/docs/${doc.file}.md`}`}
+              className="inline-flex items-center gap-1.5 hover:text-ink"
+            >
+              <Pencil className="size-3.5" aria-hidden="true" /> Edit on GitHub
+            </a>
+          ) : null}
+          <a href={doc.path === '/docs' ? '/docs.md' : `${doc.path}.md`} className="inline-flex items-center gap-1.5 hover:text-ink">
+            <FileText className="size-3.5" aria-hidden="true" /> View Markdown
           </a>
-        ) : null}
+          <a href="/llms.txt" className="hover:text-ink">
+            llms.txt
+          </a>
+        </div>
       </article>
       <aside className="hidden xl:block" aria-label="On this page">
         {toc.length ? (

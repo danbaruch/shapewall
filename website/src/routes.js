@@ -283,16 +283,6 @@ export const DOC_GROUPS = [
         og: 'docs-self-hosting',
       },
       {
-        path: '/docs/upgrading',
-        file: 'upgrading',
-        repo: 'upgrading',
-        nav: 'Upgrading to 1.2',
-        title: 'Upgrading to Shapewall 1.2 | Shapewall',
-        description:
-          'What the first 1.2 start moves into the solo engine, where the backup goes, how to roll back or use the legacy server, and what changed.',
-        og: 'docs-self-hosting',
-      },
-      {
         path: '/docs/self-hosting',
         file: 'self-hosting',
         repo: 'deployment',
@@ -310,16 +300,6 @@ export const DOC_GROUPS = [
         description:
           'Understand API failures and rate limits beside usable screenshots, safe aggregate network counts, and bounded foreground capture pacing settings.',
         og: 'docs-config',
-      },
-      {
-        path: '/docs/local-accounts',
-        file: 'local-accounts',
-        repo: 'local-accounts',
-        nav: 'Local accounts and photos',
-        title: 'Local accounts and profile photos | Shapewall',
-        description:
-          'Set up an optional local owner account with passkeys, recovery codes, sessions and a cropped profile photo, while keeping your existing board files.',
-        og: 'docs-getting-started',
       },
       {
         path: '/docs/updates',

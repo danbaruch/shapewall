@@ -670,9 +670,8 @@ The rules of those commands:
 
 Stable since 1.2.0, covered by the [stability promise](stability.md).
 
-`shapewall serve` runs this server for one project, on your own machine, for you alone: the solo profile of the same code. It
-is the default since 1.2.0 (`serve --engine hosted` names it explicitly), and the first start in a 1.1 or earlier
-project moves its board in ([upgrading from 1.x](upgrading.md)). Run it in the project folder:
+`shapewall serve` runs this server for one project, on your own machine, for you alone: the solo profile of the same code
+(`serve --engine hosted` names it explicitly). Run it in the project folder:
 
 ```sh
 shapewall serve --open             # alone, on this machine
@@ -957,7 +956,7 @@ The exit code is 0 when it is done or there is nothing to do, 1 when it refused 
   delete `MIGRATING-TO-2` by hand: a run whose journal is gone is found again from its backup, and `--rollback` puts back
   that run only. Nothing is deleted on the way: what is there now,
   with anything made on the engine since, moves aside into `<backup>/replaced-<time>/`. The backups stay until you delete them. To go back to an older Shapewall, roll back
-  every run with this version first, then run the older one pinned (`npx shapewall@1 serve`). The whole upgrade: [upgrading from 1.x](upgrading.md).
+  every run with this version first, then run the older one pinned (`npx shapewall@1.1.0 serve`).
 - **License.** The planner, the backup and the rollback are part of the Apache 2.0 core (`src/migrate`); only the writer of the
   engine's database (`src/hosted/migrate`) is under this server's license, and `--rollback` never needs it.
 

@@ -240,9 +240,7 @@ invite people when you are ready:
 at the bottom of the board opens **About & Updates**. Updates are manual: see [manual updates](/docs/updates).
 
 The board has one owner account, yours, made on the first start with your name (`SHAPEWALL_USER_NAME`, else `git config user.name`):
-there is nothing to sign up for and no passkey to set up. Upgrading from 1.0 or 1.1? The first `shapewall serve` of 1.2 moves the project's
-board into the solo engine, with a backup and a rollback, and a `serve --accounts` owner comes along with their passkeys: see
-[upgrading to 1.2](/docs/upgrading).
+there is nothing to sign up for and no passkey to set up.
 
 ## Other ways to install
 

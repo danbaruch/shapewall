@@ -13,9 +13,7 @@ people when you are ready. Pick by who needs the board and when, not by how big 
 
 The first two are the local board: the solo engine, the hosted server's engine run for one project on your own machine, alone
 or with the people you invite. The last three are the same hosted server, reached in different ways. Moving between the local
-board and a hosted server changes nothing about the project's config: `shapewall push` sends captures to a server. Coming from
-1.1 or earlier? The first `shapewall serve` of 1.2 moves the project's board into the engine, with a backup first
-([upgrading from 1.x](upgrading.md)).
+board and a hosted server changes nothing about the project's config: `shapewall push` sends captures to a server.
 
 ## The local board
 
@@ -35,25 +33,9 @@ data in `.shapewall/.engine/` ([the solo engine](hosted.md#the-solo-engine)). `s
 (and start it for themselves when it is not running). When you want other people on the board, turn on
 [team mode](#inviting-people-to-the-engine): the same board, nothing copied.
 
-### Upgrading a 1.x project
+### How CLI commands work with the local board
 
-The first `shapewall serve` of 1.2+ in a project that has 1.1 or earlier board data in `.shapewall/` moves that data into the engine, then starts:
-
-1. It says which boards move and where the backup goes.
-2. It runs `shapewall migrate`: a full backup in `.shapewall/backup-1x-<time>/` (hard links where it can), then the comments, replies,
-   reactions, images, drawings and chat threads become engine rows, and the captures, history, variants, journeys and checks move as
-   they are. `.shapewall/MIGRATED-TO-2` records the run. A run that fails puts the folder back as it was.
-3. It starts the engine. Later starts find nothing to move.
-
-`shapewall migrate --dry-run` shows the same plan without changing anything, and `shapewall migrate --rollback` puts the folder back
-from the backup (run the old version pinned afterwards: `npx shapewall@1.1.0 serve`). Paired devices are not moved: they sign in again.
-Anything that would stop the move (a 1.x `serve` or `watch` still running for the project, a migration that was stopped midway, a board
-the engine cannot take yet) stops `serve` with the reason, and nothing changes.
-
-Once a board has moved, the 1.x writers refuse it: a `shapewall mcp`, `watch` or starter agent started before the move, and the 1.x
-server. Once the engine holds the project (after the move, or in a project whose first board was the engine's):
-
-- `comments`, `watch`, `mcp` and `export` go to the engine. When no `shapewall serve` runs, they start the engine for
+- `comments`, `watch`, `mcp` and `export` talk to the solo engine. When no `shapewall serve` runs, they start the engine for
   themselves, on this machine only and without the project's agent, and stop it when they end, so an agent's `shapewall mcp`
   works with or without `serve` running. A running engine is used, never a second one on the same data.
 - `capture`, `links`, `push`, `journeys`, `variant` and `checks` work on the engine's board folders
@@ -61,8 +43,7 @@ server. Once the engine holds the project (after the move, or in a project whose
 - `export` writes the engine's comments and their images (through its token API) next to its captures; `--no-comments` exports
   the captures only.
 - `github` (`issue`, `link`, `sync`) works on the engine's comments, running or not: it asks GitHub itself, with this machine's
-  token, and records the issue and pull request links through the engine's token API. `migrate` carries a 1.x board's links
-  over. The webhook is the 1.x server's only (`sync` does the same by polling).
+  token, and records the issue and pull request links through the engine's token API.
 - `share --remote` refuses an engine board. To bring people to it, run `shapewall serve --team`: the same board on your tailnet,
   nothing copied. Moving an engine board to a team server is not in 1.2.
 - `comments add --selector` and `comments selectors` read the engine's latest captures.
@@ -292,8 +273,7 @@ One process holds an agent's link: a second `agent connect` on the same token is
 
 ## Which one should I start with?
 
-Start local. It takes four commands and nothing to maintain. Coming from 1.x, keep the migration's backup until you are sure
-(`shapewall migrate --rollback` puts the 1.x board back; [upgrading from 1.x](upgrading.md)). When a few people should see the
+Start local. It takes four commands and nothing to maintain. When a few people should see the
 board while you work, turn on team mode (`shapewall serve --team`). Move to the hosted server when one of these is true:
 
 - people need the board when your laptop is closed;

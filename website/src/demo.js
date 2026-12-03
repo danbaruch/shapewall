@@ -24,3 +24,7 @@ export const QUICKSTART = [
   { command: 'npx shapewall capture', note: 'every screen, desktop and phone' },
   { command: 'npx shapewall serve --open', note: 'opens the wall' },
 ]
+
+// Plain-Markdown setup checklist and ready-to-paste prompt for coding agents.
+export const AGENT_SETUP_URL = 'https://shapewall.com/setup.md'
+export const AGENT_SETUP_PROMPT = `Read ${AGENT_SETUP_URL} and set up Shapewall in this project. Inspect the repo first and ask me if anything is unclear before installing or changing files.`

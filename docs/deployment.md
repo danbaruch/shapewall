@@ -11,8 +11,7 @@ shapewall serve --open     # the solo engine, http://<project>-<random>.shapewal
 From 1.2 `serve` runs the solo engine: the hosted server's engine for this one project, on 127.0.0.1 only, one owner signed
 in by a one-time page from the terminal (`--open`), data in `.shapewall/.engine/` ([the solo engine](#the-solo-engine)).
 `--read-only`, `--no-chat` and `--no-capture` work as below. To let people in, turn on team mode (`shapewall serve --team`):
-the same board on your tailnet, nothing copied. A 1.x project moves into the engine on the first start, with a backup first
-([upgrading from 1.x](upgrading.md)).
+the same board on your tailnet, nothing copied.
 
 The rest of this section, and [Legacy local-board proxy access](#legacy-local-board-proxy-access) and
 [Your own other devices](#your-own-other-devices-local-mode) below, describe the 1.x board server: `serve --engine legacy`

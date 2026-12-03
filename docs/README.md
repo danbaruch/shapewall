@@ -8,13 +8,13 @@ A few pages are written for the site and live only there; they are linked below 
 
 ## 1. Getting started
 
-| Guide                                                         | What it covers                                                                                   |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| [Getting started](https://shapewall.com/docs/getting-started) | Install, write a config, capture every screen, open the wall. (On the site.)                     |
-| [where-to-run.md](where-to-run.md)                            | Local board or a team server: who can reach each, and where the work happens.                    |
-| [upgrading.md](upgrading.md)                                  | Upgrading a 1.1 project to 1.2: what moves, the backup, rollback, legacy mode, what was removed. |
-| [deployment.md](deployment.md#linux-system-libraries)         | Linux system libraries for Chromium, and capturing inside the Playwright image.                  |
-| [FAQ](https://shapewall.com/docs/faq)                         | Single-page apps, signed-in screens, where the data lives, teams, licenses. (On the site.)       |
+| Guide                                                         | What it covers                                                                             |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [Getting started](https://shapewall.com/docs/getting-started) | Install, write a config, capture every screen, open the wall. (On the site.)               |
+| [Agent setup guide](https://shapewall.com/setup.md)           | Plain-Markdown checklist to hand your coding agent so it sets up Shapewall with you.       |
+| [where-to-run.md](where-to-run.md)                            | Local board or a team server: who can reach each, and where the work happens.              |
+| [deployment.md](deployment.md#linux-system-libraries)         | Linux system libraries for Chromium, and capturing inside the Playwright image.            |
+| [FAQ](https://shapewall.com/docs/faq)                         | Single-page apps, signed-in screens, where the data lives, teams, licenses. (On the site.) |
 
 ## 2. Capture your app
 
@@ -49,13 +49,12 @@ A few pages are written for the site and live only there; they are linked below 
 
 ## 5. Teams and self-hosting
 
-| Guide                                  | What it covers                                                                                   |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| [deployment.md](deployment.md)         | Run the board, reach it from your other devices, Docker, a static export, captures on CI.        |
-| [hosted.md](hosted.md)                 | The team server (beta): accounts, workspaces, roles, connected agents, quotas, backups, restore. |
-| [local-accounts.md](local-accounts.md) | The optional local owner account: passkeys, recovery codes, sessions, profile images.            |
-| [updates.md](updates.md)               | Which version is running, updating a clone or a project install, the optional update helper.     |
-| [monitoring.md](monitoring.md)         | The health check for uptime probes, where the logs go, opt-in error reports, a triage checklist. |
+| Guide                          | What it covers                                                                                   |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| [deployment.md](deployment.md) | Run the board, reach it from your other devices, Docker, a static export, captures on CI.        |
+| [hosted.md](hosted.md)         | The team server (beta): accounts, workspaces, roles, connected agents, quotas, backups, restore. |
+| [updates.md](updates.md)       | Which version is running, updating a clone or a project install, the optional update helper.     |
+| [monitoring.md](monitoring.md) | The health check for uptime probes, where the logs go, opt-in error reports, a triage checklist. |
 
 ## 6. Reference
 

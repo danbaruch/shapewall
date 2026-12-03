@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Indicator, Reveal, useIndicator } from './motion.jsx'
-import { ArrowRight, Check, Copy, MousePointerClick } from 'lucide-react'
+import { ArrowRight, Bot, Check, Copy, MousePointerClick } from 'lucide-react'
 import { track } from '../analytics.js'
 import { DEMO_URL } from '../routes.js'
-import { ACCESS_LABEL, INSTALL_COMMAND } from '../launch.js'
-import { QUICKSTART } from '../demo.js'
+import { ACCESS_LABEL, INSTALL_COMMAND, LAUNCHED } from '../launch.js'
+import { AGENT_SETUP_PROMPT, QUICKSTART } from '../demo.js'
 
 export const cx = (...parts) => parts.filter(Boolean).join(' ')
 
@@ -235,6 +235,100 @@ export function Quickstart({ where, className, dark = false }) {
         </code>
       </pre>
     </div>
+  )
+}
+
+// Ready-to-paste prompt pointing a coding agent at /setup.md. Hidden before launch (SHAPEWALL_LAUNCHED=0).
+export function AgentSetupPrompt({ where, className }) {
+  const [copied, setCopied] = useState(false)
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  if (!LAUNCHED) return null
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(AGENT_SETUP_PROMPT)
+      setCopied(true)
+      clearTimeout(timer.current)
+      timer.current = setTimeout(() => setCopied(false), 1800)
+      track('copy-agent-setup-prompt', { where })
+    } catch {
+      // Clipboard blocked: the prompt text is still selectable.
+    }
+  }
+  return (
+    <div data-agent-setup="" className={cx('rounded-2xl border border-wall/30 bg-card p-5 shadow-sm shadow-black/[0.03]', className)}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="inline-flex items-center gap-2 text-[14.5px] font-semibold text-ink">
+          <Bot className="size-4 text-wall" aria-hidden="true" /> Set up with your coding agent
+        </p>
+        <div className="flex items-center gap-3 text-[13px]">
+          <a href="/setup.md" className="font-medium text-wall hover:text-wall-deep">
+            Read setup.md
+          </a>
+          <a href="/llms.txt" className="text-faint hover:text-ink">
+            llms.txt
+          </a>
+        </div>
+      </div>
+      <p className="mt-1.5 text-[14px] leading-6 text-slate">
+        Paste this into Claude Code, Codex, Cursor or Antigravity. It inspects your repo, asks what is not obvious, configures Shapewall and
+        opens the wall.
+      </p>
+      <div className="mt-3 flex flex-col gap-2.5 rounded-xl border border-line bg-sunk px-3.5 py-2.5 sm:flex-row sm:items-start sm:gap-3">
+        <code className="min-w-0 flex-1 font-mono text-[13px] leading-6 break-words text-ink select-all">{AGENT_SETUP_PROMPT}</code>
+        <Button
+          variant="secondary"
+          size="md"
+          onClick={copy}
+          className="h-9 w-full shrink-0 px-3 text-[13px] sm:w-auto"
+          aria-label={copied ? 'Copied agent setup prompt' : 'Copy agent setup prompt'}
+        >
+          {copied ? <Check className="size-3.5 text-wall" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+          <span>{copied ? 'Copied' : 'Copy'}</span>
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+// Compact one-line variant under the home page Quickstart box.
+export function AgentSetupLine({ where, className }) {
+  const [copied, setCopied] = useState(false)
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  if (!LAUNCHED) return null
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(AGENT_SETUP_PROMPT)
+      setCopied(true)
+      clearTimeout(timer.current)
+      timer.current = setTimeout(() => setCopied(false), 1800)
+      track('copy-agent-setup-prompt', { where })
+    } catch {
+      // Clipboard blocked: setup.md link stays available.
+    }
+  }
+  return (
+    <p data-agent-setup="" className={cx('flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[13px] text-slate', className)}>
+      <span className="inline-flex items-center gap-1.5">
+        <Bot className="size-3.5 text-wall" aria-hidden="true" />
+        Or let your coding agent set it up:
+      </span>
+      <button
+        type="button"
+        onClick={copy}
+        className="inline-flex items-center gap-1 font-medium text-wall hover:text-wall-deep focus-visible:outline-2 focus-visible:outline-wall"
+      >
+        {copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+        {copied ? 'Prompt copied' : 'Copy setup prompt'}
+      </button>
+      <span className="text-faint" aria-hidden="true">
+        ·
+      </span>
+      <a href="/setup.md" className="font-medium text-slate underline-offset-4 hover:text-ink hover:underline">
+        setup.md
+      </a>
+    </p>
   )
 }
 

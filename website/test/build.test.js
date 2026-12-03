@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { DEMO_SITE_PATHS, NOT_FOUND, ROUTES, SITE_URL } from '../src/routes.js'
+import { DEMO_SITE_PATHS, DOCS, NOT_FOUND, ROUTES, SITE_URL } from '../src/routes.js'
 import { FAQ } from '../src/faq-data.js'
 import { DEMO_SITES } from '../../scripts/demo-publish.js'
 import { THEME_KEY } from '../src/theme.js'
@@ -240,6 +240,8 @@ test('early access (SHAPEWALL_LAUNCHED=0): said in the hero badge and the instal
   assert.match(install, /npm install --save-dev shapewall\b/)
   assert.match(install, /npm install --save-dev github:danbaruch\/shapewall/, 'GitHub stays the install for unreleased builds')
   assert.doesNotMatch(install, /Edit on GitHub/)
+  assert.doesNotMatch(install, /data-agent-setup/)
+  assert.doesNotMatch(home, /data-agent-setup/)
   checkBetaTag()
   checkLinks()
 })
@@ -282,6 +284,10 @@ test('launched: install command, plain GitHub links, a free Offer, no early acce
   assert.match(read(fileFor('/docs/config')), /blob\/main\/docs\/config\.md"/)
   assert.match(read(fileFor('/docs/config')), /Edit on GitHub/)
   assert.match(read(fileFor('/docs/getting-started')), /npm install --save-dev shapewall\b/)
+  assert.match(read(fileFor('/docs/getting-started')), /data-agent-setup=""/)
+  assert.match(read(fileFor('/docs/getting-started')), /https:\/\/shapewall\.com\/setup\.md/)
+  assert.match(home, /data-agent-setup=""/)
+  assert.match(home, /href="\/setup\.md"/)
   for (const route of ['/', '/features', '/open-source', '/docs', '/docs/hosted', '/docs/faq']) {
     assert.match(read(fileFor(route)), /\bbeta\b/i, `${route}: self-hosted multiplayer is labelled beta`)
   }
@@ -360,12 +366,16 @@ test('the two licenses are stated wherever the site names a license', () => {
 })
 
 test('the docs are discoverable and come from one source', () => {
-  for (const name of ['capture-warnings', 'local-accounts', 'updates', 'hosted', 'stability', 'buzz']) {
+  for (const name of ['capture-warnings', 'updates', 'hosted', 'stability', 'buzz']) {
     assert.ok(
       ROUTES.some((route) => route.path === `/docs/${name}`),
       name,
     )
     assert.match(read(fileFor(`/docs/${name}`)), /<nav aria-label="Docs"/)
+  }
+  for (const retired of ['/docs/upgrading', '/docs/local-accounts']) {
+    assert.ok(!ROUTES.some((route) => route.path === retired), `${retired} is retired from site docs`)
+    assert.ok(!fs.existsSync(fileFor(retired)), `${retired} is not emitted`)
   }
   // Guides that also live in the repository's docs/ folder are read from there, never copied into the site.
   for (const route of ROUTES.filter((item) => item.repo)) {
@@ -378,6 +388,31 @@ test('the docs are discoverable and come from one source', () => {
   }
   assert.match(read(fileFor('/docs/cli')), /shapewall auth record/)
   assert.match(read(fileFor('/docs/cli')), /hosted setup-link/)
+})
+
+test('agent setup guide, llms.txt and raw Markdown docs are emitted', () => {
+  const setup = read(path.join(DIST, 'setup.md'))
+  assert.match(setup, /^# Set up Shapewall in this project/)
+  assert.match(setup, /npx shapewall init --base-url/)
+  assert.match(setup, /npm install --save-dev shapewall\b/)
+  assert.ok(!/[–—]/.test(setup), 'setup.md has no en or em dashes')
+
+  const llms = read(path.join(DIST, 'llms.txt'))
+  assert.match(llms, /^# Shapewall/)
+  assert.ok(llms.includes(`${SITE_URL}/setup.md`), 'llms.txt links setup.md')
+  assert.ok(!llms.includes('/docs/upgrading'), 'llms.txt omits retired upgrading doc')
+  assert.ok(!llms.includes('/docs/local-accounts'), 'llms.txt omits retired local-accounts doc')
+  assert.ok(!/[–—]/.test(llms), 'llms.txt has no en or em dashes')
+
+  for (const doc of DOCS) {
+    const mdRel = `${doc.path.slice(1)}.md`
+    const mdPath = path.join(DIST, mdRel)
+    assert.ok(fs.existsSync(mdPath), `${mdRel} is emitted`)
+    const md = read(mdPath)
+    assert.match(md, /^# /, `${mdRel} starts with an H1 heading`)
+    assert.ok(llms.includes(`${SITE_URL}/${mdRel}`), `llms.txt lists ${mdRel}`)
+    assert.ok(read(fileFor(doc.path)).includes(`href="/${mdRel}"`), `${doc.path} links to /${mdRel}`)
+  }
 })
 
 test('a bad Umami id fails the build', () => {

@@ -27,7 +27,6 @@ const SAME_NAME = [
   'hosted',
   'interaction-audits',
   'journeys',
-  'local-accounts',
   'monitoring',
   'notifications',
   'page-checks',
@@ -37,13 +36,64 @@ const SAME_NAME = [
   'stability',
   'starter-agent',
   'updates',
-  'upgrading',
   'where-to-run',
 ]
 const SITE_PATHS = {
   'agents.md': '/docs/chat',
   'deployment.md': '/docs/self-hosting',
   ...Object.fromEntries(SAME_NAME.map((name) => [`${name}.md`, `/docs/${name}`])),
+}
+
+const DOC_MD_PATHS = new Set([
+  '/docs',
+  ...Object.values(SITE_PATHS),
+  '/docs/getting-started',
+  '/docs/cli',
+  '/docs/compare',
+  '/docs/faq',
+  '/docs/security',
+])
+
+function docMdHref(sitePath, siteUrl) {
+  const [base, hash] = sitePath.split('#')
+  const anchor = hash ? `#${hash}` : ''
+  const clean = base.replace(/\/+$/, '') || '/'
+  if (DOC_MD_PATHS.has(clean)) return `${siteUrl}${clean}.md${anchor}`
+  return `${siteUrl}${base}${anchor}`
+}
+
+function rawDocLink(href, { fromRepo, siteUrl }) {
+  if (/^[a-z]+:/i.test(href) || href.startsWith('#')) {
+    if (href.startsWith(`${siteUrl}/`)) return docMdHref(href.slice(siteUrl.length), siteUrl)
+    return href
+  }
+  if (href.startsWith('/')) return docMdHref(href, siteUrl)
+  if (!fromRepo) return href
+  const [file, hash] = href.replace(/^\.\//, '').split('#')
+  const anchor = hash ? `#${hash}` : ''
+  if (SITE_PATHS[file]) return `${siteUrl}${SITE_PATHS[file]}.md${anchor}`
+  return `${GITHUB_URL}/blob/main/${path.posix.normalize(path.posix.join('docs', file))}${anchor}`
+}
+
+// Plain Markdown for /docs/*.md (and /docs.md): clean, agent-readable, with launch flags applied and doc links pointing
+// at the absolute .md endpoints so an agent stays in plain Markdown.
+export function rawDocMarkdown(source, { title, fromRepo = false, siteUrl = 'https://shapewall.com', launched = LAUNCHED } = {}) {
+  let body = applyLaunch(source, launched)
+  body = body
+    .split(/(^```[\s\S]*?^```$)/m)
+    .map((part) => {
+      if (part.startsWith('```')) return part
+      let out = fromRepo ? part.replace(/^!\[[^\]]*\]\(images\/[^)]*\)\n+/gm, '') : part
+      out = out.replace(
+        /\]\(([^)\s]+)(\s+"[^"]*")?\)/g,
+        (all, href, linkTitle = '') => `](${rawDocLink(href, { fromRepo, siteUrl })}${linkTitle})`,
+      )
+      return out
+    })
+    .join('')
+    .trim()
+  if (title && !/^#\s/.test(body)) body = `# ${title}\n\n${body}`
+  return `${body}\n`
 }
 
 function siteHref(href) {

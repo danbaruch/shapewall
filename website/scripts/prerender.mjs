@@ -23,9 +23,10 @@ const SSR = path.join(SITE, '.ssr')
 
 const { prepare, render } = await import(pathToFileURL(path.join(SSR, 'entry-server.js')).href)
 await prepare()
-const { NOT_FOUND, ROUTES, SITE_HOST } = await import(pathToFileURL(path.join(SITE, 'src/routes.js')).href)
+const { DOCS, DOC_GROUPS, NOT_FOUND, ROUTES, SITE_HOST, SITE_URL } = await import(pathToFileURL(path.join(SITE, 'src/routes.js')).href)
 const { headTags, robotsTxt, sitemapXml } = await import(pathToFileURL(path.join(SITE, 'src/seo.js')).href)
 const { LAUNCHED } = await import(pathToFileURL(path.join(SITE, 'src/launch.js')).href)
+const { applyLaunch, rawDocMarkdown } = await import(pathToFileURL(path.join(SITE, 'scripts/markdown.mjs')).href)
 
 const stealthEnv = (process.env.SHAPEWALL_STEALTH ?? '1').trim()
 if (!['0', '1', ''].includes(stealthEnv)) throw new Error('SHAPEWALL_STEALTH must be 1 (noindex, the default) or 0 (indexable)')
@@ -95,6 +96,48 @@ export const fileFor = (routePath) => (routePath === '/' ? 'index.html' : `${rou
 for (const route of ROUTES) out(fileFor(route.path), page(route, route.path))
 out('404.html', page(NOT_FOUND, '/__not_found__'))
 out('robots.txt', robotsTxt({ stealth }))
+
+// Agent-readable Markdown endpoints: /setup.md, /docs.md, /docs/<slug>.md, and /llms.txt.
+const mdFileFor = (routePath) => `${routePath.slice(1)}.md`
+const setupSource = fs.readFileSync(path.join(SITE, 'src/setup.md'), 'utf8')
+out('setup.md', applyLaunch(setupSource, LAUNCHED))
+for (const doc of DOCS) {
+  const sourcePath = doc.repo ? path.join(SITE, '..', 'docs', `${doc.repo}.md`) : path.join(SITE, 'src/docs', `${doc.file}.md`)
+  const title = doc.path === '/docs' ? 'Shapewall docs' : doc.nav
+  out(
+    mdFileFor(doc.path),
+    rawDocMarkdown(fs.readFileSync(sourcePath, 'utf8'), { title, fromRepo: Boolean(doc.repo), siteUrl: SITE_URL, launched: LAUNCHED }),
+  )
+}
+const llmsLines = [
+  '# Shapewall',
+  '',
+  '> Shapewall captures every screen of your web app at desktop and phone width, maps the flows between them, and lets you comment directly on screens so your coding agents know what to build. Free, local-first, and self-hostable.',
+  '',
+  '## Quick setup for coding agents',
+  '',
+  `- [Agent setup guide](${SITE_URL}/setup.md): Step-by-step checklist for a coding agent to inspect a repo, ask only what is not obvious, configure Shapewall, capture every screen, and open the wall.`,
+  '',
+  '## Docs',
+  '',
+]
+for (const group of DOC_GROUPS) {
+  llmsLines.push(`### ${group.title}`, '')
+  for (const doc of group.docs) {
+    llmsLines.push(`- [${doc.nav}](${SITE_URL}/${mdFileFor(doc.path)}): ${doc.description}`)
+  }
+  llmsLines.push('')
+}
+llmsLines.push(
+  '## Other pages',
+  '',
+  `- [Home](${SITE_URL}/): Overview, tour video, and four-command quickstart.`,
+  `- [Features](${SITE_URL}/features): Whole-app wall, journeys, before and after, comments as instructions, and team workspaces.`,
+  `- [Changelog](${SITE_URL}/changelog): Every release, newest first.`,
+  `- [Licenses and self-hosting](${SITE_URL}/open-source): Apache 2.0 core and Functional Source License board engine and team server.`,
+  '',
+)
+out('llms.txt', llmsLines.join('\n'))
 
 // Sitemap lastmod: the last commit that touched what the page shows. Without git the date is left out.
 function lastCommit(paths) {

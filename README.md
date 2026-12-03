@@ -32,8 +32,8 @@ npx shapewall serve --open                            # the wall, on this machin
 
 Start alone, invite when ready: `serve` runs the board for you on this machine, with no account to make, and
 `npx shapewall serve --team` puts the same board on your tailnet for the people you invite, with nothing copied
-([where to run](docs/where-to-run.md)). Coming from 1.1 or earlier? The first `serve` of 1.2 moves the project's board into the new
-engine, with a backup and a rollback: read [upgrading from 1.x](docs/upgrading.md) first.
+([where to run](docs/where-to-run.md)). Want your coding agent to set it up for you? Point it at
+[shapewall.com/setup.md](https://shapewall.com/setup.md).
 
 Answer `y` when npx asks to download the package, and use your app's address instead of `http://localhost:3000`. `init` reads
 `sitemap.xml` if there is one, else follows the links from the home page. To pin the version for the project, run

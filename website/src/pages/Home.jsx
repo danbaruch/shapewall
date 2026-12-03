@@ -17,7 +17,7 @@ import {
   Smartphone,
   Users,
 } from 'lucide-react'
-import { Badge, Button, Container, GetStarted, LiveDemo, Quickstart, SectionHead, Shot } from '../components/ui.jsx'
+import { AgentSetupLine, Badge, Button, Container, GetStarted, LiveDemo, Quickstart, SectionHead, Shot } from '../components/ui.jsx'
 import { BeforeAfter, CaptureIllustration, JourneyIllustration, MapIllustration } from '../components/illustrations.jsx'
 import { AgentTerminal } from '../components/terminal.jsx'
 import { Reveal, stagger } from '../components/motion.jsx'
@@ -166,12 +166,15 @@ function Hero() {
           <div className="mt-6 flex flex-col items-center gap-2">
             <Quickstart where="hero" />
             {LAUNCHED ? (
-              <p className="text-[13px] text-faint">
-                Needs Node.js 22.19 or newer.{' '}
-                <Link to="/docs/getting-started#install" className="font-medium text-wall hover:text-wall-deep">
-                  Install steps
-                </Link>
-              </p>
+              <>
+                <p className="text-[13px] text-faint">
+                  Needs Node.js 22.19 or newer.{' '}
+                  <Link to="/docs/getting-started#install" className="font-medium text-wall hover:text-wall-deep">
+                    Install steps
+                  </Link>
+                </p>
+                <AgentSetupLine where="hero" className="mt-1" />
+              </>
             ) : null}
           </div>
         </div>

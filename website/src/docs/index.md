@@ -55,12 +55,19 @@ docs cover installing it, configuring your screens, steering your agents and run
 - [GitHub connect](/docs/github), [capture on pull requests](/docs/pull-requests) and [notifications](/docs/notifications).
 - [Deployment and self-hosting](/docs/self-hosting) and [monitoring your server](/docs/monitoring).
 
-### Reference & upgrades
+### Reference
 
 - [Capture warnings and pacing](/docs/capture-warnings): API failures and rate limits alongside usable screenshots.
-- [Upgrading to 1.2](/docs/upgrading): moving an earlier 1.0/1.1 board into the solo engine, backups and rollback.
-- [Manual updates](/docs/updates), [stability and versioning](/docs/stability), and
-  [local accounts (legacy 1.x server)](/docs/local-accounts).
+- [Manual updates](/docs/updates) and [stability and versioning](/docs/stability).
+
+<!-- launched -->
+
+### For coding agents
+
+- [Agent setup guide](/setup.md): paste `https://shapewall.com/setup.md` into Claude Code, Codex, Cursor or Antigravity to inspect your repo and set up Shapewall with you.
+- [llms.txt](/llms.txt): machine-readable index of all docs with plain Markdown links (`/docs/*.md`).
+
+<!-- /launched -->
 
 ## Versions and licenses
 

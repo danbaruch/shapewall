@@ -154,9 +154,9 @@ http://127.0.0.1:4600/?board=site&c=12&filter=all&vp=phone
 
 ## shapewall serve
 
-From 1.2, `shapewall serve` runs the solo engine ([below](#shapewall-serve-engine-hosted)): start alone on this machine, and
-invite people when you are ready with `serve --team`. Coming from 1.1, read [upgrading from 1.x](/docs/upgrading). The rest of
-this section is the 1.x board server, `shapewall serve --engine legacy` (deprecated, removed in 2.0), which any flag only it
+`shapewall serve` runs the solo engine ([below](#shapewall-serve-engine-hosted)): start alone on this machine, and
+invite people when you are ready with `serve --team`. The rest of
+this section is the legacy 1.x board server, `shapewall serve --engine legacy` (deprecated, removed in 2.0), which any flag only it
 takes also runs:
 
 ```text
@@ -191,19 +191,16 @@ the board asks on the first comment. A board shared beyond this machine never se
 
 That table is the everyday subset, not the whole list. The flags for reaching the board from another device
 (`--tailscale`, `--lan`, `--tls-cert`, `--tls-key`, `--no-identity`, `--no-remote-chat`, `--approve-on-host`) are in
-[self-hosting](/docs/self-hosting), `--accounts` and `--accounts-origin` in [local accounts](/docs/local-accounts), and the
-experimental `--buzz-bridge` in [the Buzz bridge](/docs/buzz). `shapewall serve --help` prints every one of them.
+[self-hosting](/docs/self-hosting), `--accounts` and `--accounts-origin` apply only to the deprecated legacy server, and the
+experimental `--buzz-bridge` is in [the Buzz bridge](/docs/buzz). `shapewall serve --help` prints every one of them.
 
-`serve --open` also opens the board's agent settings: it opens the board with its private owner link. With a fixed account origin
-(`serve --tailscale --accounts`) the browser opens the account board instead, and the terminal prints the one command that opens the
-host-only agent settings on this computer ([local accounts](/docs/local-accounts#tailscale-account-origin)). That command,
-`shapewall settings`, still works but is no longer listed in the help.
+`serve --open` also opens the board's agent settings: it opens the board with its private owner link. With the deprecated legacy
+account mode (`serve --tailscale --accounts`), the terminal prints a `shapewall settings` command to open host-only agent settings.
 
 ### shapewall serve --engine hosted
 
-From 1.2 this is what `shapewall serve` runs by default; the first start in a project with 1.x board data runs
-`shapewall migrate` first, with a backup ([upgrading a 1.x project](/docs/where-to-run#upgrading-a-1x-project)).
-`shapewall serve --engine legacy` (or `SHAPEWALL_ENGINE=legacy`) runs the 1.x board server, deprecated and removed in 2.0, and
+This is what `shapewall serve` runs by default.
+`shapewall serve --engine legacy` (or `SHAPEWALL_ENGINE=legacy`) runs the deprecated 1.x board server (removed in 2.0), and
 so does any flag only it takes (`--host`, `--lan`, `--tailscale`, `--accounts`, `--agent-acp`, ...).
 
 ```sh
@@ -594,8 +591,8 @@ shapewall migrate --rollback [--all] [--dry-run] [--json]
 shapewall migrate --rollback --give-up | --abandon
 ```
 
-Moves this project's `.shapewall/` into the [solo engine](/docs/hosted#the-solo-engine) (`.shapewall/.engine/`), so
-`shapewall serve` serves it (the first `serve` of 1.2+ runs it for you; [upgrading from 1.x](/docs/upgrading)): captures, versions, environments and journeys as files, comments and chat threads as
+Moves an earlier 1.x project's `.shapewall/` into the [solo engine](/docs/hosted#the-solo-engine) (`.shapewall/.engine/`), so
+`shapewall serve` serves it: captures, versions, environments and journeys as files, comments and chat threads as
 engine rows, and a `serve --accounts` owner with their passkeys. A hard-link backup goes to `.shapewall/backup-1x-<time>/` first,
 and a failed run puts the folder back. `--dry-run` prints the counts and every item that would not come along, and writes nothing.
 It refuses while `serve` (either engine), a capture, `watch` or an agent runs. After a migration the plain `serve` and `watch`
@@ -662,7 +659,7 @@ Both of those are in [the hosted operator guide](/docs/hosted), and `shapewall <
 
 | Variable                                                                    | Effect                                                                                                                      |
 | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `SHAPEWALL_ACCOUNTS`, `SHAPEWALL_ACCOUNTS_ORIGIN`                           | Optional local passkey account gate and fixed origin; [guide](/docs/local-accounts).                                        |
+| `SHAPEWALL_ACCOUNTS`, `SHAPEWALL_ACCOUNTS_ORIGIN`                           | Legacy 1.x server passkey account gate and fixed origin (deprecated).                                                       |
 | `SHAPEWALL_UPDATE_HELPER`, `SHAPEWALL_UPDATE_RESTART`                       | Operator-managed manual update helper and explicit restart support; [guide](/docs/updates).                                 |
 | `SHAPEWALL_CONFIG`                                                          | Config file to use when `--config` is not given.                                                                            |
 | `SHAPEWALL_ENGINE`                                                          | Engine for `serve` and local commands: `hosted` (default) or `legacy` (deprecated 1.x server and files).                    |
