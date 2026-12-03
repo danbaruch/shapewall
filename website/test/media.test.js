@@ -42,9 +42,14 @@ test('the manifest: every film and clip has hashed sources, an MP4, posters with
     assert.ok(video.poster.jpg.file.endsWith('.jpg') && video.poster.webp.length >= 1, `${id}: poster`)
     if (video.kind === 'clip') assert.equal(video.audio, false, `${id}: clips are silent`)
   }
-  for (const id of ['launch-film', 'tour', 'docs-quickstart']) assert.ok(manifest.videos[id], id)
-  assert.equal(manifest.videos.tour.tracks?.[0]?.kind, 'subtitles')
-  assert.equal(manifest.videos.tour.tracks[0].srclang, 'en')
+  for (const id of ['launch-film', 'tour', 'docs-quickstart', 'docs-agent-loop', 'docs-auth-states', 'docs-team-mode']) {
+    assert.ok(manifest.videos[id], id)
+  }
+  for (const id of ['tour', 'docs-quickstart', 'docs-agent-loop', 'docs-auth-states', 'docs-team-mode']) {
+    assert.ok(manifest.videos[id].audio, `${id}: narrated with sound`)
+    assert.equal(manifest.videos[id].tracks?.[0]?.kind, 'subtitles', `${id}: subtitles track`)
+    assert.equal(manifest.videos[id].tracks[0].srclang, 'en', `${id}: English subtitles`)
+  }
   assert.ok(manifest.videos['launch-film'].audio, 'the launch film has sound')
 })
 
@@ -163,7 +168,14 @@ test('prerendered pages: posters only, with sizes; real, labelled play buttons; 
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const read = (name) => fs.readFileSync(path.join(DIST, name), 'utf8')
-  const pages = { home: read('index.html'), features: read('features.html'), start: read('docs/getting-started.html') }
+  const pages = {
+    home: read('index.html'),
+    features: read('features.html'),
+    start: read('docs/getting-started.html'),
+    chat: read('docs/chat.html'),
+    config: read('docs/config.html'),
+    whereToRun: read('docs/where-to-run.html'),
+  }
   for (const [name, html] of Object.entries(pages)) {
     assert.ok(!/<video/.test(html), `${name}: no <video> before a click or a scroll`)
     assert.ok(!/<source[^>]+\.(mp4|webm)/.test(html), `${name}: no video source in the HTML`)
@@ -173,10 +185,10 @@ test('prerendered pages: posters only, with sizes; real, labelled play buttons; 
   // Home: the narrated tour, the site's one film. The screenshot stays the poster (and the largest paint); the button
   // names the film, its length and sound, and is described as narrated with English subtitles.
   const tourLength = clock(MEDIA.tour.duration)
-  assert.equal(tourLength, '1:46')
+  assert.equal(tourLength, '1:40')
   const pill = pages.home.match(/<button type="button"[^>]*data-film="tour"[^>]*>/)?.[0]
   assert.ok(pill, 'home: the play pill on the screenshot is the tour')
-  assert.match(pill, /aria-label="Play Shapewall product tour, 1:46, with sound"/)
+  assert.match(pill, /aria-label="Play Shapewall product tour, 1:40, with sound"/)
   const noteId = pill.match(/aria-describedby="([^"]+)"/)?.[1]
   assert.ok(noteId, 'home: the pill has an accessible description')
   assert.match(pages.home, new RegExp(`<span id="${noteId}"[^>]*>Narrated, with English subtitles\\.</span>`))
@@ -189,7 +201,7 @@ test('prerendered pages: posters only, with sizes; real, labelled play buttons; 
   for (const where of ['desktop', 'phone']) {
     const control = pages.home.match(new RegExp(`<button type="button"[^>]*data-film-link="${where}"[^>]*>([\\s\\S]*?)</button>`))
     assert.ok(control, `home: the ${where} "Watch the tour" control is a real button`)
-    assert.match(control[0], /aria-label="Watch the tour, 1:46, with sound"/, `${where}: names the film, length and sound`)
+    assert.match(control[0], /aria-label="Watch the tour, 1:40, with sound"/, `${where}: names the film, length and sound`)
     assert.match(control[0], new RegExp(`aria-describedby="${noteId}"`), `${where}: described as narrated, with subtitles`)
     assert.match(control[1], /Watch the tour/)
     assert.match(control[1], new RegExp(tourLength))
@@ -202,7 +214,7 @@ test('prerendered pages: posters only, with sizes; real, labelled play buttons; 
   const homeVideos = ld(pages.home).filter((item) => item['@type'] === 'VideoObject')
   assert.equal(homeVideos.length, 1, 'home: one VideoObject')
   assert.equal(homeVideos[0].name, FILMS.tour.name)
-  assert.equal(homeVideos[0].duration, 'PT1M46S')
+  assert.equal(homeVideos[0].duration, 'PT1M40S')
   assert.match(homeVideos[0].contentUrl, /\/media\/tour-1080\.[0-9a-f]{10}\.mp4$/)
   assert.ok(homeVideos[0].thumbnailUrl.every((url) => url.includes('/media/tour-poster')))
   // Features: no tour (it stays in the manifest for later, but the page neither shows nor names it). A still hero
@@ -230,12 +242,20 @@ test('prerendered pages: posters only, with sizes; real, labelled play buttons; 
   }
   assert.match(pages.features, /role="tablist" aria-label="Videos for this feature"/)
   assert.equal((pages.features.match(/role="tab"/g) || []).length, 6, 'tabs: two for Comments, four for Teams')
-  // Getting started: the quickstart above the steps, with the line that says the steps are the same.
-  assert.match(pages.start, /data-doc-video="docs-quickstart"/)
-  assert.match(pages.start, /aria-label="Play Shapewall quickstart, 1:27, silent"/)
-  assert.match(pages.start, /shows the same steps as the text below/)
-  // Every page keeps its frame size: each video frame declares its aspect ratio.
-  assert.match(pages.start, /aspect-ratio:1920 \/ 1080/)
+  // Docs walkthroughs: narrated, with English subtitles, above the steps.
+  for (const [pageKey, id] of [
+    ['start', 'docs-quickstart'],
+    ['chat', 'docs-agent-loop'],
+    ['config', 'docs-auth-states'],
+    ['whereToRun', 'docs-team-mode'],
+  ]) {
+    const html = pages[pageKey]
+    const len = clock(MEDIA[id].duration)
+    assert.match(html, new RegExp(`data-doc-video="${id}"`), `${pageKey}: doc video ${id}`)
+    assert.match(html, new RegExp(`aria-label="Play ${FILMS[id].name}, ${len}, with sound"`), `${pageKey}: play label`)
+    assert.match(html, /Narrated, with English subtitles\./, `${pageKey}: narrated note`)
+    assert.match(html, /aspect-ratio:1920 \/ 1080/, `${pageKey}: 16:9 aspect ratio`)
+  }
   assert.equal((pages.features.match(/aspect-ratio:1440 \/ 900/g) || []).length, 8, 'features: each clip frame')
 })
 

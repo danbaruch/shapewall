@@ -241,6 +241,7 @@ test('early access (SHAPEWALL_LAUNCHED=0): said in the hero badge and the instal
   assert.match(install, /npm install --save-dev github:danbaruch\/shapewall/, 'GitHub stays the install for unreleased builds')
   assert.doesNotMatch(install, /Edit on GitHub/)
   assert.doesNotMatch(install, /data-agent-setup/)
+  assert.doesNotMatch(read(fileFor('/docs')), /data-agent-setup/)
   assert.doesNotMatch(home, /data-agent-setup/)
   checkBetaTag()
   checkLinks()
@@ -286,6 +287,7 @@ test('launched: install command, plain GitHub links, a free Offer, no early acce
   assert.match(read(fileFor('/docs/getting-started')), /npm install --save-dev shapewall\b/)
   assert.match(read(fileFor('/docs/getting-started')), /data-agent-setup=""/)
   assert.match(read(fileFor('/docs/getting-started')), /https:\/\/shapewall\.com\/setup\.md/)
+  assert.match(read(fileFor('/docs')), /data-agent-setup=""/)
   assert.match(home, /data-agent-setup=""/)
   assert.match(home, /href="\/setup\.md"/)
   for (const route of ['/', '/features', '/open-source', '/docs', '/docs/hosted', '/docs/faq']) {

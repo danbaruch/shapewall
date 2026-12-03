@@ -22,9 +22,31 @@ export const FILMS = {
   },
   'docs-quickstart': {
     name: 'Shapewall quickstart',
+    cta: 'Watch the quickstart',
     description:
       'Install Shapewall, capture every screen of a running app, open the wall and hand an instruction to your agent, step by step.',
-    uploadDate: '2026-11-18',
+    uploadDate: '2026-12-03',
+  },
+  'docs-agent-loop': {
+    name: 'Steering coding agents from Shapewall',
+    cta: 'Watch the agent loop',
+    description:
+      'Connect Claude Code, Codex, Antigravity or goose, pin an instruction on a live screen, approve branch edits, and review before and after.',
+    uploadDate: '2026-12-03',
+  },
+  'docs-auth-states': {
+    name: 'Capturing signed-in apps and page states',
+    cta: 'Watch auth and actions',
+    description:
+      'Record a browser sign-in with auth record, configure groups, waitFor and click actions in shapewall.config.json, and compare builds.',
+    uploadDate: '2026-12-03',
+  },
+  'docs-team-mode': {
+    name: 'Solo to team in one command',
+    cta: 'Watch solo to team',
+    description:
+      'Start alone on localhost with serve, switch to tailnet team mode with --team, invite teammates with roles, and scale to shapewall hosted.',
+    uploadDate: '2026-12-03',
   },
 }
 

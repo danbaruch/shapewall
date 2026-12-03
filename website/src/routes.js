@@ -148,6 +148,7 @@ export const DOC_GROUPS = [
         file: 'config',
         repo: 'config',
         nav: 'Config reference',
+        video: 'docs-auth-states',
         title: 'Config reference: shapewall.config.json | Shapewall',
         description:
           'Every key in shapewall.config.json: pages, viewports, actions before a shot, setup, localStorage seeds, request blocking, signed-in pages and boards.',
@@ -198,6 +199,7 @@ export const DOC_GROUPS = [
         file: 'chat',
         repo: 'agents',
         nav: 'Chat with an agent',
+        video: 'docs-agent-loop',
         title: 'Chat with an agent: connect a model | Shapewall',
         description:
           'Connect the board chat to a model or an agent CLI, let it fix comments on a branch or several at once, with images, voice and board text kept as data.',
@@ -277,6 +279,7 @@ export const DOC_GROUPS = [
         file: 'where-to-run',
         repo: 'where-to-run',
         nav: 'Where to run Shapewall',
+        video: 'docs-team-mode',
         title: 'Where to run Shapewall: local or hosted | Shapewall',
         description:
           'Choose between the local board in your project and a hosted server for a team: who can reach each, what Tailscale adds, and where the work happens.',

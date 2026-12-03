@@ -7,7 +7,7 @@ import { DOCS, DOC_GROUPS, GITHUB_URL } from '../routes.js'
 import { LAUNCHED } from '../launch.js'
 import { hashId, routerHref } from '../links.js'
 import { FilmFrame } from '../components/video.jsx'
-import { FILMS } from '../videos.js'
+import { FILMS, MEDIA } from '../videos.js'
 
 import { loadDoc, loadSearchIndex, loadedDoc } from '../docs-content.js'
 
@@ -281,19 +281,25 @@ export function DocPage({ doc }) {
           {doc.path === '/docs' ? 'Shapewall docs' : doc.nav}
         </h1>
         <p className="mt-4 max-w-2xl text-[17px] leading-7 text-slate">{doc.description}</p>
-        {doc.path === '/docs/getting-started' ? <AgentSetupPrompt where="getting-started" className="mt-7 max-w-3xl" /> : null}
+        {doc.path === '/docs' || doc.path === '/docs/getting-started' ? (
+          <AgentSetupPrompt where={doc.path === '/docs' ? 'docs-intro' : 'getting-started'} className="mt-7 max-w-3xl" />
+        ) : null}
         {doc.video ? (
           <div className="mt-8 max-w-3xl" data-doc-video={doc.video}>
             <FilmFrame
               id={doc.video}
               title={FILMS[doc.video].name}
-              cta="Watch the quickstart"
+              cta={FILMS[doc.video].cta || 'Watch the walkthrough'}
               sizes="(min-width: 1024px) 768px, 100vw"
               // The poster is this page's largest paint: load it at once, not lazily.
               eager
               alt=""
             />
-            <p className="mt-3 text-[14px] text-slate">The video is silent and shows the same steps as the text below.</p>
+            <p className="mt-3 text-[14px] text-slate">
+              {MEDIA[doc.video]?.audio
+                ? 'Narrated, with English subtitles. Shows the same steps as the text below.'
+                : 'The video is silent and shows the same steps as the text below.'}
+            </p>
           </div>
         ) : null}
         {md ? (
