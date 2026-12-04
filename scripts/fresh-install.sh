@@ -109,7 +109,7 @@ npm install --no-audit --no-fund "$tarball" >"$work/install.log" 2>&1 || { tail 
 npx --no -- shapewall --version
 npx --no -- shapewall --help >"$work/help.log"
 npx --no -- shapewall auth record --help >"$work/auth-help.log"
-node -e "const fs=require('fs');for(const guide of ['config','agents','local-accounts','updates','hosted','capture-warnings'])if(!fs.existsSync('node_modules/shapewall/docs/'+guide+'.md'))throw Error('missing guide: '+guide)"
+node -e "const fs=require('fs');for(const guide of ['config','agents','updates','hosted','capture-warnings'])if(!fs.existsSync('node_modules/shapewall/docs/'+guide+'.md'))throw Error('missing guide: '+guide)"
 
 step "Chromium for capture"
 npx --no -- shapewall doctor --install-browser >"$work/browser.log" 2>&1 || { tail -20 "$work/browser.log"; fail "doctor --install-browser"; }

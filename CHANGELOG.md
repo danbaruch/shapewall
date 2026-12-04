@@ -77,7 +77,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 Shapewall 1.2 makes the solo engine the default local board: `shapewall serve` runs the same engine as the team server, for
 one project and one owner, on this machine only, with its data in `.shapewall/.engine/`. Start alone with
 `npx shapewall init && npx shapewall capture && npx shapewall serve --open` (no account to make), and invite people over your
-tailnet when you are ready with `shapewall serve --team`. See [Upgrading to 1.2](docs/upgrading.md).
+tailnet when you are ready with `shapewall serve --team`.
 
 - **Start alone, invite when ready (`shapewall serve --team`):** One command (or **Invite people** in the console) puts your
   local board on your tailnet via `tailscale serve` with tailnet sign-in, on the same data with nothing copied; `--team-port`

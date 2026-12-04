@@ -29,7 +29,6 @@ export const USER_GUIDES = [
   'docs/hosted.md',
   'docs/interaction-audits.md',
   'docs/journeys.md',
-  'docs/local-accounts.md',
   'docs/monitoring.md',
   'docs/notifications.md',
   'docs/page-checks.md',
@@ -39,7 +38,6 @@ export const USER_GUIDES = [
   'docs/stability.md',
   'docs/starter-agent.md',
   'docs/updates.md',
-  'docs/upgrading.md',
   'docs/where-to-run.md',
 ]
 

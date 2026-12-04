@@ -292,7 +292,7 @@ engine refuses to start while git tracks anything there):
 `shapewall capture`, `links`, `push`, `journeys`, `variant` and `checks` write and read `files/` directly; comments, chat and
 everything people do on the board go through the engine's API, so `comments`, `watch` and `mcp` talk to the running engine (and
 start it for themselves when none runs). `shapewall migrate` moves a 1.x `.shapewall/<board>/` into this layout, after a backup
-in `.shapewall/backup-1x-<time>/`, and `.shapewall/MIGRATED-TO-2` records each run ([upgrading from 1.x](upgrading.md)).
+in `.shapewall/backup-1x-<time>/`, and `.shapewall/MIGRATED-TO-2` records each run.
 `.shapewall/events.jsonl` stays beside it, and the engine writes it as the 1.x board did.
 
 **The 1.x files** (`serve --engine legacy`, and the board folders capture writes):
