@@ -66,7 +66,11 @@ export function MentionText({ text, className, plain = false }) {
               key={index}
               className={cn(
                 'inline-flex items-baseline gap-0.5 rounded px-1 font-medium',
-                isAgent ? 'bg-warn/15 text-fg' : isMe ? 'bg-accent font-semibold text-accent-fg' : 'bg-accent/10 text-accent',
+                isAgent
+                  ? 'bg-warn/15 text-fg'
+                  : isMe
+                    ? 'bg-ok/15 font-semibold text-ok ring-1 ring-ok/35 ring-inset'
+                    : 'bg-accent/10 text-accent',
               )}
               data-sw-mention={part.handle}
               data-sw-mention-me={isMe ? 'true' : undefined}

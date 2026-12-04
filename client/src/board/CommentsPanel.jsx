@@ -158,7 +158,7 @@ function Row({ comment, title, selected, unread, mentionsMe = false, touch, onFo
             <span className="shrink-0 text-xs text-faint">{formatRelative(comment.createdAt)}</span>
             <span className="ml-auto flex shrink-0 items-center gap-1.5">
               {mentionsMe && unread ? (
-                <Badge tone="accent" data-sw-mention-me-badge="true">
+                <Badge tone="ok" className="bg-ok/15 text-ok" data-sw-mention-me-badge="true">
                   @you
                 </Badge>
               ) : null}
