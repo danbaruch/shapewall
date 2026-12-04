@@ -713,37 +713,43 @@ function NotificationsCard({ workspaceId, projectId = null, boards = [] }) {
                   const meta = KIND_META[ch.kind] || KIND_META.webhook
                   const Icon = meta.icon
                   return (
-                    <li key={ch.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm sm:px-5" data-sw-notify-channel={ch.id}>
-                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted">
-                        <Icon size={15} aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium text-fg">{ch.name}</span>
-                          <Badge tone="neutral">{meta.label}</Badge>
-                          {ch.config?.supportsDm ? <Badge tone="accent">Channel + DMs</Badge> : null}
-                          {ch.lastStatus === 'ok' ? (
-                            <Badge tone="ok">
-                              <CheckCircle2 size={10} aria-hidden="true" /> Delivered
-                            </Badge>
-                          ) : ch.lastStatus === 'error' ? (
-                            <Badge tone="bad">
-                              <XCircle size={10} aria-hidden="true" /> Failed
-                            </Badge>
-                          ) : null}
+                    <li
+                      key={ch.id}
+                      className="flex flex-col gap-3 px-4 py-3 text-sm sm:flex-row sm:items-center sm:px-5"
+                      data-sw-notify-channel={ch.id}
+                    >
+                      <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted">
+                          <Icon size={15} aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium text-fg">{ch.name}</span>
+                            <Badge tone="neutral">{meta.label}</Badge>
+                            {ch.config?.supportsDm ? <Badge tone="accent">Channel + DMs</Badge> : null}
+                            {ch.lastStatus === 'ok' ? (
+                              <Badge tone="ok">
+                                <CheckCircle2 size={10} aria-hidden="true" /> Delivered
+                              </Badge>
+                            ) : ch.lastStatus === 'error' ? (
+                              <Badge tone="bad">
+                                <XCircle size={10} aria-hidden="true" /> Failed
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <div className="mt-0.5 text-xs text-muted">
+                            {channelSubtitle(ch)}
+                            {ch.lastSentAt ? (
+                              <>
+                                {' · last '}
+                                <Time value={ch.lastSentAt} />
+                              </>
+                            ) : null}
+                          </div>
+                          {ch.lastError ? <div className="mt-0.5 text-xs text-bad">{ch.lastError}</div> : null}
                         </div>
-                        <div className="mt-0.5 text-xs text-muted">
-                          {channelSubtitle(ch)}
-                          {ch.lastSentAt ? (
-                            <>
-                              {' · last '}
-                              <Time value={ch.lastSentAt} />
-                            </>
-                          ) : null}
-                        </div>
-                        {ch.lastError ? <div className="mt-0.5 text-xs text-bad">{ch.lastError}</div> : null}
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center justify-end gap-1.5 sm:shrink-0">
                         <Switch
                           checked={ch.enabled}
                           onChange={(next) => toggleEnabled(ch, next)}
