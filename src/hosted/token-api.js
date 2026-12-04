@@ -1179,6 +1179,90 @@ export function mountTokenApi({
     }),
   )
   v1.use(v1Json)
+  if (notifier) {
+    const CHANNEL_ID_RE = /^nc_[a-f0-9]{24}$/
+    const cleanChannelId = (raw) => {
+      const id = String(raw || '')
+      if (!CHANNEL_ID_RE.test(id)) throw new HttpError(404, 'unknown_channel', 'That notification channel does not exist.')
+      return id
+    }
+    const limitNotifyTest = (req, res, next) => {
+      if (!rateLimiter) return next()
+      const result = rateLimiter.hit('notifyTest', `token:${req.token.id}`, { limit: 15, windowMs: 10 * 60_000 })
+      if (result.ok) return next()
+      res.setHeader('Retry-After', String(result.retryAfter))
+      return fail(res, 429, 'rate_limited', 'Too many test notifications. Wait a few minutes and try again.')
+    }
+
+    // Opt-in `notify` scope: lets an authorized CLI or MCP setup agent list,
+    // configure, and test this project's notification channels (synced 1:1 with
+    // the Console UI). Writes stay strictly bound to the token's project;
+    // inherited workspace-global channels are returned read-only on GET.
+    v1.get(
+      '/notifications',
+      scope('notify'),
+      handle((req, res) => {
+        res.json({
+          channels: notifier.listChannels(req.t, req.project.id),
+          workspaceChannels: notifier.listWorkspaceChannels(req.t),
+        })
+      }),
+    )
+    v1.post(
+      '/notifications',
+      scope('notify'),
+      handle((req, res) => {
+        const channel = notifier.createChannel(req.t, req.project.id, req.body, { userId: req.token.createdBy || null })
+        auditOf(req, 'notification_channel_created', channel.id, {
+          project: req.project.id,
+          kind: channel.kind,
+          name: channel.name,
+          via: 'token',
+        })
+        res.status(201).json({ channel })
+      }),
+    )
+    v1.patch(
+      '/notifications/:nid',
+      scope('notify'),
+      handle((req, res) => {
+        const id = cleanChannelId(req.params.nid)
+        const channel = notifier.updateChannel(req.t, req.project.id, id, req.body)
+        auditOf(req, 'notification_channel_updated', channel.id, {
+          project: req.project.id,
+          kind: channel.kind,
+          enabled: channel.enabled,
+          via: 'token',
+        })
+        res.json({ channel })
+      }),
+    )
+    v1.delete(
+      '/notifications/:nid',
+      scope('notify'),
+      handle((req, res) => {
+        const id = cleanChannelId(req.params.nid)
+        const removed = notifier.deleteChannel(req.t, req.project.id, id)
+        auditOf(req, 'notification_channel_deleted', removed.id, {
+          project: req.project.id,
+          kind: removed.kind,
+          name: removed.name,
+          via: 'token',
+        })
+        res.json({ ok: true })
+      }),
+    )
+    v1.post(
+      '/notifications/:nid/test',
+      scope('notify'),
+      limitNotifyTest,
+      handle(async (req, res) => {
+        const id = cleanChannelId(req.params.nid)
+        const result = await notifier.testProjectChannel(req.t, req.project, id)
+        res.json(result)
+      }),
+    )
+  }
   mountHostedApprovals({
     v1,
     boardApi: approvalApi,

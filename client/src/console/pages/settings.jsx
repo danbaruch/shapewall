@@ -23,6 +23,7 @@ import { api, download, wsUrl } from '../lib/api'
 import { useAction, useSession, useToast } from '../state'
 import { useWorkspace } from './workspace'
 import { leaveTo } from '../lib/router'
+import { WorkspaceNotificationsCard } from './notifications'
 import { StepUpCard } from './step-up'
 
 export function SettingsSection() {
@@ -211,6 +212,8 @@ export function SettingsSection() {
             {turningOff === 'memberAgents' ? null : <FormError error={memberAgentsSwitch.error} />}
           </div>
         </Card>
+
+        {isAdmin ? <WorkspaceNotificationsCard workspaceId={workspaceId} /> : null}
 
         <StepUpCard />
 

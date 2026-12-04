@@ -315,8 +315,11 @@ export const SECTIONS = {
   mcp: `  mcp                       MCP server on stdio for coding agents: find comments, reply, recapture, compare
                             before and after, and links to the board. shapewall agent setup registers it
       --read-only | --no-capture   only the reading tools | everything but recapture_pages`,
-  notify: `  notify list               notification channels, their events and what each still needs   [--json]
-  notify test CHANNEL       send a test message to one channel   [--to EMAIL for email channels]`,
+  notify: `  notify list               notification channels, their events and what each still needs   [--remote URL] [--json]
+  notify add KIND           add a local (shapewall.config.json) or hosted (--remote URL) channel
+                            secrets stay in env vars: --url-env, --token-env, --secret-env, --chat-id-env, --smtp-pass-env, --resend-key-env
+  notify remove CHANNEL     remove a local or hosted notification channel by id   [--remote URL]
+  notify test CHANNEL       send a test message to one channel   [--remote URL] [--to EMAIL for local email channels]`,
   doctor: `  doctor                    check Node, the browser, the config, the port, the output folder, notifications and chat
       --install-browser     download the Chromium this Shapewall needs first (no config needed for this)
       --port N              port to check (default ${DEFAULT_PORT})

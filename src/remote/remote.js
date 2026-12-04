@@ -299,6 +299,12 @@ export function createRemote({
     importComments: (boardId, json) => call('POST', `${board(boardId)}/import`, { json }),
     // One image of an imported comment, before the batch that lists it.
     importImage: (boardId, json) => call('POST', `${board(boardId)}/import/images`, { json }),
+    // Notification channel management (requires the opt-in `notify` token scope).
+    listNotifications: () => call('GET', '/api/v1/notifications'),
+    createNotification: (payload) => call('POST', '/api/v1/notifications', { json: payload }),
+    updateNotification: (channelId, payload) => call('PATCH', `/api/v1/notifications/${enc(channelId)}`, { json: payload }),
+    deleteNotification: (channelId) => call('DELETE', `/api/v1/notifications/${enc(channelId)}`),
+    testNotification: (channelId) => call('POST', `/api/v1/notifications/${enc(channelId)}/test`, { json: {} }),
     download,
   }
 }

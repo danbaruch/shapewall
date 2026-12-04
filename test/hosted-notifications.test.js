@@ -623,6 +623,162 @@ test('unified hosted notifications: project channels, personal DMs (Slack/Discor
     assert.equal(removedDiscord.status, 200)
     assert.equal(removedDiscord.json.notifications.personalEndpoints.length, 2)
 
+    // 9. Workspace-global channels: apply to ALL projects in workspace and power workspace-wide bot DMs.
+    const wsBase = `/api/workspaces/${wsA}/notifications`
+    assert.equal((await httpJson(origin, 'GET', wsBase, { cookie: joCookie })).status, 403)
+    assert.equal((await httpJson(origin, 'GET', wsBase, { cookie: samCookie })).status, 404)
+
+    const wsBuzz = await httpJson(origin, 'POST', wsBase, {
+      cookie: danCookie,
+      body: {
+        name: '#ws-all-boards',
+        kind: 'buzz',
+        secrets: { url: `${sink.origin}/ws-buzz`, signingSecret: 'ws-buzz-sec' },
+        events: ['comment.created'],
+      },
+    })
+    assert.equal(wsBuzz.status, 201)
+    assert.equal(wsBuzz.json.channel.scope, 'workspace')
+    assert.equal(wsBuzz.json.channel.projectId, null)
+
+    const wsSlackBot = await httpJson(origin, 'POST', wsBase, {
+      cookie: danCookie,
+      body: {
+        name: '#ws-slack',
+        kind: 'slack',
+        config: { mode: 'bot', channelId: 'C09WSGLOBAL' },
+        secrets: { botToken: 'xoxb-ws-global-token-123456' },
+        events: ['comment.created'],
+      },
+    })
+    assert.equal(wsSlackBot.status, 201)
+
+    // Create a second project with ZERO project-specific channels: inherits both workspace channels & Slack bot DMs!
+    const proj2 = projectsA.create({ name: 'Mobile App', createdBy: 'us_dan', now })
+    const proj2List = await httpJson(origin, 'GET', `/api/workspaces/${wsA}/projects/${proj2.id}/notifications`, { cookie: danCookie })
+    assert.equal(proj2List.status, 200)
+    assert.equal(proj2List.json.channels.length, 0)
+    assert.equal(proj2List.json.workspaceChannels.length, 2)
+
+    sink.received.length = 0
+    app.locals.notifications.notify({
+      type: 'comment.created',
+      workspaceId: wsA,
+      projectId: proj2.id,
+      projectName: 'Mobile App',
+      boardId: 'ios',
+      commentId: 1,
+      actorUserId: 'us_dan',
+      actorName: 'Dan Baruch',
+      quote: '@jo check the iOS nav bar',
+      mentions: ['jo'],
+    })
+    await app.locals.notifications.flush()
+    assert.ok(
+      sink.received.some((r) => r.url === '/ws-buzz' && (r.json.project === 'Mobile App' || r.json.text?.includes('Mobile App'))),
+      'Workspace-global Buzz channel received Mobile App event',
+    )
+    assert.ok(
+      sink.received.some((r) => r.url === '/slack/chat.postMessage' && r.json.channel === 'C09WSGLOBAL'),
+      'Workspace-global Slack bot channel received Mobile App event',
+    )
+    assert.ok(
+      sink.received.some((r) => r.url === '/slack/chat.postMessage' && r.json.channel === 'D_SLACK_DM_1'),
+      'Workspace-global Slack bot delivered direct DM to @jo on Mobile App',
+    )
+
+    // 10. Opt-in `notify` token scope + MCP setup tools (strictly hidden on standard agent tokens, synced 1:1 with Console UI).
+    const regularTokenRes = await httpJson(origin, 'POST', `/api/workspaces/${wsA}/projects/${proj2.id}/tokens`, {
+      cookie: danCookie,
+      body: { name: 'Coding agent', scopes: ['read', 'reply', 'status'] },
+    })
+    assert.equal(regularTokenRes.status, 201)
+    const regularTok = regularTokenRes.json.token
+
+    const notifyTokenRes = await httpJson(origin, 'POST', `/api/workspaces/${wsA}/projects/${proj2.id}/tokens`, {
+      cookie: danCookie,
+      body: { name: 'Setup agent', scopes: ['read', 'notify'] },
+    })
+    assert.equal(notifyTokenRes.status, 201)
+    const notifyTok = notifyTokenRes.json.token
+
+    const callMcp = async (token, method, params = {}) => {
+      const res = await fetch(`${origin}/mcp`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      })
+      return { status: res.status, json: await res.json() }
+    }
+
+    // Standard coding-agent token CANNOT access /api/v1/notifications or see notification MCP tools.
+    const deniedV1 = await fetch(`${origin}/api/v1/notifications`, { headers: { Authorization: `Bearer ${regularTok}` } })
+    assert.equal(deniedV1.status, 403)
+    const regularTools = await callMcp(regularTok, 'tools/list')
+    assert.equal(regularTools.status, 200)
+    const regularToolNames = regularTools.json.result.tools.map((t) => t.name)
+    assert.ok(!regularToolNames.includes('configure_notification_channel'), 'Standard token never sees notification setup tools')
+
+    // Opt-in `notify` token sees all 4 setup tools and writes straight into the Console UI store.
+    const notifyTools = await callMcp(notifyTok, 'tools/list')
+    assert.equal(notifyTools.status, 200)
+    const notifyToolNames = notifyTools.json.result.tools.map((t) => t.name)
+    for (const toolName of [
+      'list_notification_channels',
+      'configure_notification_channel',
+      'remove_notification_channel',
+      'test_notification_channel',
+    ]) {
+      assert.ok(notifyToolNames.includes(toolName), `notify-scoped MCP exposes ${toolName}`)
+    }
+
+    const mcpCreated = await callMcp(notifyTok, 'tools/call', {
+      name: 'configure_notification_channel',
+      arguments: {
+        kind: 'webhook',
+        name: 'MCP Added Hook',
+        secrets: { url: `${sink.origin}/mcp-hook` },
+        events: ['comment.created'],
+      },
+    })
+    assert.equal(mcpCreated.status, 200)
+    assert.ok(!mcpCreated.json.result.isError)
+    const createdCh = JSON.parse(mcpCreated.json.result.content[0].text).channel
+    assert.equal(createdCh.name, 'MCP Added Hook')
+
+    // Console UI sees it immediately!
+    const syncedProj2 = await httpJson(origin, 'GET', `/api/workspaces/${wsA}/projects/${proj2.id}/notifications`, { cookie: danCookie })
+    assert.ok(
+      syncedProj2.json.channels.some((c) => c.id === createdCh.id && c.name === 'MCP Added Hook'),
+      'Channel created via MCP immediately appears in Console UI API',
+    )
+
+    // MCP live test tool works and delivers to /mcp-hook!
+    sink.received.length = 0
+    const mcpTested = await callMcp(notifyTok, 'tools/call', {
+      name: 'test_notification_channel',
+      arguments: { channelId: createdCh.id },
+    })
+    assert.equal(mcpTested.status, 200)
+    assert.equal(JSON.parse(mcpTested.json.result.content[0].text).ok, true)
+    assert.ok(
+      sink.received.some((r) => r.url === '/mcp-hook'),
+      'MCP test_notification_channel delivered live ping',
+    )
+
+    // MCP remove tool deletes it and Console UI reflects removal immediately.
+    const mcpRemoved = await callMcp(notifyTok, 'tools/call', {
+      name: 'remove_notification_channel',
+      arguments: { channelId: createdCh.id },
+    })
+    assert.equal(mcpRemoved.status, 200)
+    const afterRemove = await httpJson(origin, 'GET', `/api/workspaces/${wsA}/projects/${proj2.id}/notifications`, { cookie: danCookie })
+    assert.equal(afterRemove.json.channels.length, 0)
+
     // Keep createCommentStore referenced check clean
     assert.equal(typeof createCommentStore, 'function')
   } finally {

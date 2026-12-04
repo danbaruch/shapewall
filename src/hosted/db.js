@@ -956,7 +956,7 @@ const MIGRATIONS = [
   CREATE TABLE project_notification_channels (
     id TEXT PRIMARY KEY,
     workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
-    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,
     name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
     kind TEXT NOT NULL CHECK (kind IN ('slack', 'discord', 'buzz', 'telegram', 'email', 'webhook')),
     enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
@@ -972,6 +972,7 @@ const MIGRATIONS = [
     updated_at TEXT NOT NULL
   );
   CREATE INDEX project_notification_channels_proj ON project_notification_channels(workspace_id, project_id);
+  CREATE INDEX project_notification_channels_ws_global ON project_notification_channels(workspace_id) WHERE project_id IS NULL;
 
   CREATE TABLE user_notification_prefs (
     user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

@@ -9,7 +9,7 @@ import { HttpError, cleanName } from './http.js'
 // src/hosted/agent-link.js). It opens the link routes only, and is granted
 // only by approving an agent connection (or by an admin, on purpose, for a
 // service's token); "claim" alone still means "may take dispatched comments".
-export const TOKEN_SCOPES = ['read', 'reply', 'status', 'claim', 'resolve', 'push', 'import', 'agent']
+export const TOKEN_SCOPES = ['read', 'reply', 'status', 'claim', 'resolve', 'push', 'import', 'agent', 'notify']
 // Scopes that no longer exist, and what replaced them. `comment` (before
 // 0.4.0) was reply and status together; migration 21 rewrote stored tokens,
 // and a new token asked for it is refused with the replacements named.

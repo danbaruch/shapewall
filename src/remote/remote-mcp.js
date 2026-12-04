@@ -936,6 +936,92 @@ export async function createRemoteMcpServer({
       }),
     )
   }
+  // Opt-in notification channel setup tools: registered ONLY when the token
+  // explicitly carries the `notify` scope (never granted to regular board-work
+  // agent tokens). Changes hit the same SQLite store as the Console UI so
+  // agent-guided setup and the UI stay 100% in sync.
+  if (!readOnly && scopes.has('notify')) {
+    const channelKindSchema = z.enum(['slack', 'discord', 'buzz', 'telegram', 'email', 'webhook'])
+    const eventSchema = z.enum([
+      'comment.created',
+      'comment.replied',
+      'comment.mentioned',
+      'comment.resolved',
+      'comment.reopened',
+      'comment.agent_status_changed',
+      'agent.approval_needed',
+      'push.committed',
+    ])
+
+    server.registerTool(
+      'list_notification_channels',
+      {
+        title: 'List notification channels',
+        description:
+          'Lists notification channels configured for this project AND inherited workspace-global channels (Slack, Discord, Buzz, Telegram, Email, Webhook). Secrets are never returned.',
+        inputSchema: {},
+      },
+      tool(async () => json(await remote.listNotifications())),
+    )
+
+    server.registerTool(
+      'configure_notification_channel',
+      {
+        title: 'Configure notification channel',
+        description:
+          'Creates a new project notification channel (or updates an existing one when channelId is provided). Supports Slack (webhook or bot token + DMs), Discord (webhook or bot token + DMs), Buzz, Telegram, Email (BYO SMTP or Resend), and signed webhooks. Ask the user for credentials first -- never invent or guess tokens or URLs -- and call test_notification_channel afterward to verify.',
+        inputSchema: {
+          channelId: z.string().max(40).optional().describe('Existing channel id (nc_...) to update; omit to create a new channel'),
+          kind: channelKindSchema.optional().describe('Required when creating: slack, discord, buzz, telegram, email, or webhook'),
+          name: z.string().min(1).max(80).optional().describe('Human label shown in Console UI (e.g. #design-wall)'),
+          enabled: z.boolean().optional().describe('Enable or pause this channel'),
+          events: z.array(eventSchema).min(1).optional().describe('Events that trigger notifications on this channel'),
+          boards: z.array(z.string().max(64)).nullable().optional().describe('Optional list of board ids, or null for all boards'),
+          config: z
+            .record(z.string(), z.unknown())
+            .optional()
+            .describe(
+              'Non-secret config: { mode: "webhook"|"bot", channelId } for Slack/Discord, { chatId } for Telegram, { provider: "smtp"|"resend", from, to, smtpHost, smtpPort, smtpSecure, smtpUser } for Email',
+            ),
+          secrets: z
+            .record(z.string(), z.string())
+            .optional()
+            .describe(
+              'Encrypted-at-rest secrets (never returned): { url } or { botToken } for Slack/Discord, { botToken } for Telegram, { url, signingSecret } for Buzz/Webhook, { smtpPass } or { apiKey } for Email',
+            ),
+        },
+      },
+      tool(async ({ channelId, ...payload }) => {
+        const res = channelId ? await remote.updateNotification(channelId, payload) : await remote.createNotification(payload)
+        return json(res)
+      }),
+    )
+
+    server.registerTool(
+      'remove_notification_channel',
+      {
+        title: 'Remove notification channel',
+        description: 'Deletes a project notification channel and its stored credentials immediately.',
+        inputSchema: {
+          channelId: z.string().min(1).max(40).describe('Channel id (nc_...) from list_notification_channels'),
+        },
+      },
+      tool(async ({ channelId }) => json(await remote.deleteNotification(channelId))),
+    )
+
+    server.registerTool(
+      'test_notification_channel',
+      {
+        title: 'Test notification channel',
+        description: 'Sends a live test notification to a configured project channel and returns delivery status.',
+        inputSchema: {
+          channelId: z.string().min(1).max(40).describe('Channel id (nc_...) from list_notification_channels'),
+        },
+      },
+      tool(async ({ channelId }) => json(await remote.testNotification(channelId))),
+    )
+  }
+
   return server
 }
 

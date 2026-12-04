@@ -54,6 +54,7 @@ export const SCOPES = [
   ['claim', 'Take agent work', 'Pick up the comments sent to an agent'],
   ['resolve', 'Resolve', 'Resolve and reopen'],
   ['push', 'Push', 'Upload captures'],
+  ['notify', 'Manage notifications', 'Configure and test project notification channels from the CLI or MCP (opt-in setup/admin)'],
 ]
 
 export { initials } from '../../components/ui/avatar'

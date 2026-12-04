@@ -24,6 +24,75 @@ export function mountNotificationRoutes(consoleApi, { notifier, handle, inWorksp
       .json({ error: { code: 'rate_limited', message: 'Too many test notifications. Wait a few minutes and try again.' } })
   }
 
+  // ---- Workspace-global channels (admin/owner, apply to all projects) ------
+
+  consoleApi.get(
+    '/workspaces/:ws/notifications',
+    inWorkspace('admin'),
+    handle((req, res) => {
+      res.json({
+        channels: notifier.listWorkspaceChannels(req.t),
+        kinds: PROJECT_CHANNEL_KINDS,
+        events: HOSTED_EVENTS,
+      })
+    }),
+  )
+
+  consoleApi.post(
+    '/workspaces/:ws/notifications',
+    inWorkspace('admin'),
+    handle((req, res) => {
+      const channel = notifier.createChannel(req.t, null, req.body, { userId: req.user.id })
+      auditOf(req, 'notification_channel_created', channel.id, {
+        scope: 'workspace',
+        kind: channel.kind,
+        name: channel.name,
+      })
+      res.status(201).json({ channel })
+    }),
+  )
+
+  consoleApi.patch(
+    '/workspaces/:ws/notifications/:nid',
+    inWorkspace('admin'),
+    handle((req, res) => {
+      const id = cleanChannelId(req.params.nid)
+      const channel = notifier.updateChannel(req.t, null, id, req.body)
+      auditOf(req, 'notification_channel_updated', channel.id, {
+        scope: 'workspace',
+        kind: channel.kind,
+        enabled: channel.enabled,
+      })
+      res.json({ channel })
+    }),
+  )
+
+  consoleApi.delete(
+    '/workspaces/:ws/notifications/:nid',
+    inWorkspace('admin'),
+    handle((req, res) => {
+      const id = cleanChannelId(req.params.nid)
+      const removed = notifier.deleteChannel(req.t, null, id)
+      auditOf(req, 'notification_channel_deleted', removed.id, {
+        scope: 'workspace',
+        kind: removed.kind,
+        name: removed.name,
+      })
+      res.json({ ok: true })
+    }),
+  )
+
+  consoleApi.post(
+    '/workspaces/:ws/notifications/:nid/test',
+    limitTest,
+    inWorkspace('admin'),
+    handle(async (req, res) => {
+      const id = cleanChannelId(req.params.nid)
+      const result = await notifier.testWorkspaceChannel(req.t, id)
+      res.json(result)
+    }),
+  )
+
   // ---- Project-level shared channels (admin/owner) -------------------------
 
   consoleApi.get(
@@ -33,6 +102,7 @@ export function mountNotificationRoutes(consoleApi, { notifier, handle, inWorksp
     handle((req, res) => {
       res.json({
         channels: notifier.listChannels(req.t, req.project.id),
+        workspaceChannels: notifier.listWorkspaceChannels(req.t),
         kinds: PROJECT_CHANNEL_KINDS,
         events: HOSTED_EVENTS,
       })

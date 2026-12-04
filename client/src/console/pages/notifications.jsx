@@ -4,7 +4,7 @@
 // also unlock direct DMs to workspace members who set their chat IDs in Account.
 
 import { useEffect, useId, useState } from 'react'
-import { Bell, CheckCircle2, Mail, MessageSquare, Pencil, Plus, Send, Trash2, Webhook, XCircle } from 'lucide-react'
+import { Bell, CheckCircle2, Globe, Mail, MessageSquare, Pencil, Plus, Send, Trash2, Webhook, XCircle } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -20,6 +20,7 @@ import {
 } from '../../components/ui'
 import { Card, CardHeader, CheckToggle, ConfirmDialog, Field, FormError, LoadError, Loading, Switch, Time } from '../components'
 import { api, wsUrl } from '../lib/api'
+import { Link } from '../lib/router'
 import { useAction, useLoad, useToast } from '../state'
 
 const KIND_META = {
@@ -68,11 +69,12 @@ function channelSubtitle(ch) {
   return ''
 }
 
-function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], editing = null, onSaved }) {
+function ChannelDialog({ open, onClose, apiBase, scope = 'project', boards = [], editing = null, onSaved }) {
   const toast = useToast()
   const action = useAction()
   const formId = useId()
   const isEdit = Boolean(editing)
+  const isWorkspace = scope === 'workspace'
 
   const [kind, setKind] = useState('slack')
   const [name, setName] = useState('')
@@ -196,12 +198,11 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
     }
 
     action.run(async () => {
-      const base = wsUrl(workspaceId, `/projects/${projectId}/notifications`)
       if (isEdit) {
-        await api.patch(`${base}/${editing.id}`, payload)
+        await api.patch(`${apiBase}/${editing.id}`, payload)
         toast('Notification channel updated')
       } else {
-        await api.post(base, payload)
+        await api.post(apiBase, payload)
         toast('Notification channel added')
       }
       onSaved?.()
@@ -219,8 +220,12 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
     <Dialog
       open={open}
       onClose={onClose}
-      title={isEdit ? `Edit ${editing.name}` : 'Add notification channel'}
-      description="Route board comments, @mentions, and agent updates to a team channel, plus direct DMs when using a bot token."
+      title={isEdit ? `Edit ${editing.name}` : isWorkspace ? 'Add workspace notification channel' : 'Add notification channel'}
+      description={
+        isWorkspace
+          ? 'Global channels receive events from every project in this workspace, and bot tokens or email unlock direct DMs workspace-wide.'
+          : 'Route board comments, @mentions, and agent updates to a team channel, plus direct DMs when using a bot token.'
+      }
       wrapDescription
       size="md"
       className="sm:max-w-2xl"
@@ -568,7 +573,7 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
           </>
         ) : null}
 
-        {boards.length > 1 ? (
+        {!isWorkspace && boards.length > 1 ? (
           <Field label="Boards" hint="Limit this channel to one board or keep all boards.">
             {(props) => (
               <Select
@@ -619,9 +624,10 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
   )
 }
 
-export function ProjectNotificationsCard({ workspaceId, projectId, boards = [] }) {
+function NotificationsCard({ workspaceId, projectId = null, boards = [] }) {
+  const isWorkspace = !projectId
   const toast = useToast()
-  const url = wsUrl(workspaceId, `/projects/${projectId}/notifications`)
+  const url = isWorkspace ? wsUrl(workspaceId, '/notifications') : wsUrl(workspaceId, `/projects/${projectId}/notifications`)
   const list = useLoad(url)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -661,13 +667,19 @@ export function ProjectNotificationsCard({ workspaceId, projectId, boards = [] }
     }
   }
 
+  const workspaceChannels = !isWorkspace ? list.data?.workspaceChannels || [] : []
+
   return (
     <>
-      <Card data-sw-project-notifications>
+      <Card data-sw-project-notifications={isWorkspace ? undefined : ''} data-sw-workspace-notifications={isWorkspace ? '' : undefined}>
         <CardHeader
-          icon={Bell}
-          title="Notifications"
-          description="Send board comments, @mentions, and agent updates to Slack, Discord, Buzz, Telegram, Email (BYO SMTP/Resend), or webhooks."
+          icon={isWorkspace ? Globe : Bell}
+          title={isWorkspace ? 'Workspace notifications (global)' : 'Notifications'}
+          description={
+            isWorkspace
+              ? 'Global channels apply to every project in this workspace. Connect multiple platforms (Slack, Discord, Buzz, Telegram, Email, webhooks) once. Bot tokens and email also power direct DMs across all projects.'
+              : 'Send board comments, @mentions, and agent updates to Slack, Discord, Buzz, Telegram, Email (BYO SMTP/Resend), or webhooks. Add as many platforms as you want.'
+          }
           actions={
             <Button
               size="touch"
@@ -694,103 +706,137 @@ export function ProjectNotificationsCard({ workspaceId, projectId, boards = [] }
           </div>
         ) : null}
         {list.data && !list.error ? (
-          list.data.channels.length ? (
-            <ul className="divide-y divide-line">
-              {list.data.channels.map((ch) => {
-                const meta = KIND_META[ch.kind] || KIND_META.webhook
-                const Icon = meta.icon
-                return (
-                  <li key={ch.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm sm:px-5" data-sw-notify-channel={ch.id}>
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted">
-                      <Icon size={15} aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-fg">{ch.name}</span>
+          <>
+            {list.data.channels.length ? (
+              <ul className="divide-y divide-line">
+                {list.data.channels.map((ch) => {
+                  const meta = KIND_META[ch.kind] || KIND_META.webhook
+                  const Icon = meta.icon
+                  return (
+                    <li key={ch.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm sm:px-5" data-sw-notify-channel={ch.id}>
+                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted">
+                        <Icon size={15} aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-fg">{ch.name}</span>
+                          <Badge tone="neutral">{meta.label}</Badge>
+                          {ch.config?.supportsDm ? <Badge tone="accent">Channel + DMs</Badge> : null}
+                          {ch.lastStatus === 'ok' ? (
+                            <Badge tone="ok">
+                              <CheckCircle2 size={10} aria-hidden="true" /> Delivered
+                            </Badge>
+                          ) : ch.lastStatus === 'error' ? (
+                            <Badge tone="bad">
+                              <XCircle size={10} aria-hidden="true" /> Failed
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <div className="mt-0.5 text-xs text-muted">
+                          {channelSubtitle(ch)}
+                          {ch.lastSentAt ? (
+                            <>
+                              {' · last '}
+                              <Time value={ch.lastSentAt} />
+                            </>
+                          ) : null}
+                        </div>
+                        {ch.lastError ? <div className="mt-0.5 text-xs text-bad">{ch.lastError}</div> : null}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Switch
+                          checked={ch.enabled}
+                          onChange={(next) => toggleEnabled(ch, next)}
+                          disabled={toggleAction.busy}
+                          label={`Enable ${ch.name}`}
+                        />
+                        <Button
+                          size="touch"
+                          variant="ghost"
+                          className="lg:h-8"
+                          disabled={testingIds.has(ch.id)}
+                          onClick={() => runTest(ch)}
+                          data-sw-notify-test={ch.id}
+                        >
+                          {testingIds.has(ch.id) ? <Spinner /> : <Send size={13} aria-hidden="true" />} Test
+                        </Button>
+                        <Button
+                          size="touch"
+                          variant="ghost"
+                          className="lg:h-8"
+                          onClick={() => {
+                            setEditing(ch)
+                            setDialogOpen(true)
+                          }}
+                          aria-label={`Edit ${ch.name}`}
+                          data-sw-notify-edit={ch.id}
+                        >
+                          <Pencil size={13} aria-hidden="true" />
+                        </Button>
+                        <Button
+                          size="touch"
+                          variant="ghost"
+                          className="text-bad hover:text-bad lg:h-8"
+                          onClick={() => {
+                            removeAction.setError(null)
+                            setRemoving(ch)
+                          }}
+                          aria-label={`Remove ${ch.name}`}
+                          data-sw-notify-delete={ch.id}
+                        >
+                          <Trash2 size={13} aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <EmptyState
+                icon={isWorkspace ? Globe : Bell}
+                title={isWorkspace ? 'No workspace-wide channels yet' : 'No project channels yet'}
+              >
+                {isWorkspace
+                  ? 'Add Slack, Discord, Buzz, Telegram, Email, or webhooks once here to cover every project in this workspace.'
+                  : workspaceChannels.length
+                    ? 'This project already inherits the workspace channels below. Add project-specific channels here if you want extra destinations.'
+                    : 'Connect Slack, Discord, Buzz, Telegram, Email (BYO SMTP/Resend), or webhooks so board updates and @mentions reach your team.'}
+              </EmptyState>
+            )}
+
+            {workspaceChannels.length ? (
+              <div className="border-t border-line bg-surface-2/35 px-4 py-3 sm:px-5" data-sw-inherited-workspace-notifications>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-medium text-muted">Inherited from workspace (applies to all projects)</div>
+                  <Link to={`/w/${workspaceId}/settings`} className="text-xs font-medium text-accent hover:underline">
+                    Manage in workspace settings
+                  </Link>
+                </div>
+                <ul className="mt-2 space-y-1.5">
+                  {workspaceChannels.map((ch) => {
+                    const meta = KIND_META[ch.kind] || KIND_META.webhook
+                    return (
+                      <li key={ch.id} className="flex flex-wrap items-center gap-2 text-xs text-fg">
+                        <span className="font-medium">{ch.name}</span>
                         <Badge tone="neutral">{meta.label}</Badge>
                         {ch.config?.supportsDm ? <Badge tone="accent">Channel + DMs</Badge> : null}
-                        {ch.lastStatus === 'ok' ? (
-                          <Badge tone="ok">
-                            <CheckCircle2 size={10} aria-hidden="true" /> Delivered
-                          </Badge>
-                        ) : ch.lastStatus === 'error' ? (
-                          <Badge tone="bad">
-                            <XCircle size={10} aria-hidden="true" /> Failed
-                          </Badge>
-                        ) : null}
-                      </div>
-                      <div className="mt-0.5 text-xs text-muted">
-                        {channelSubtitle(ch)}
-                        {ch.lastSentAt ? (
-                          <>
-                            {' · last '}
-                            <Time value={ch.lastSentAt} />
-                          </>
-                        ) : null}
-                      </div>
-                      {ch.lastError ? <div className="mt-0.5 text-xs text-bad">{ch.lastError}</div> : null}
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Switch
-                        checked={ch.enabled}
-                        onChange={(next) => toggleEnabled(ch, next)}
-                        disabled={toggleAction.busy}
-                        label={`Enable ${ch.name}`}
-                      />
-                      <Button
-                        size="touch"
-                        variant="ghost"
-                        className="lg:h-8"
-                        disabled={testingIds.has(ch.id)}
-                        onClick={() => runTest(ch)}
-                        data-sw-notify-test={ch.id}
-                      >
-                        {testingIds.has(ch.id) ? <Spinner /> : <Send size={13} aria-hidden="true" />} Test
-                      </Button>
-                      <Button
-                        size="touch"
-                        variant="ghost"
-                        className="lg:h-8"
-                        onClick={() => {
-                          setEditing(ch)
-                          setDialogOpen(true)
-                        }}
-                        aria-label={`Edit ${ch.name}`}
-                        data-sw-notify-edit={ch.id}
-                      >
-                        <Pencil size={13} aria-hidden="true" />
-                      </Button>
-                      <Button
-                        size="touch"
-                        variant="ghost"
-                        className="text-bad hover:text-bad lg:h-8"
-                        onClick={() => {
-                          removeAction.setError(null)
-                          setRemoving(ch)
-                        }}
-                        aria-label={`Remove ${ch.name}`}
-                        data-sw-notify-delete={ch.id}
-                      >
-                        <Trash2 size={13} aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <EmptyState icon={Bell} title="No notification channels yet">
-              Connect Slack, Discord, Buzz, Telegram, Email (BYO SMTP/Resend), or a webhook so board updates and @mentions reach your team.
-            </EmptyState>
-          )
+                        {!ch.enabled ? <Badge tone="neutral">Paused</Badge> : null}
+                        <span className="text-muted">{channelSubtitle(ch)}</span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            ) : null}
+          </>
         ) : null}
       </Card>
 
       <ChannelDialog
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        workspaceId={workspaceId}
-        projectId={projectId}
+        apiBase={url}
+        scope={isWorkspace ? 'workspace' : 'project'}
         boards={boards}
         editing={editing}
         onSaved={list.reload}
@@ -817,4 +863,12 @@ export function ProjectNotificationsCard({ workspaceId, projectId, boards = [] }
       </ConfirmDialog>
     </>
   )
+}
+
+export function ProjectNotificationsCard({ workspaceId, projectId, boards = [] }) {
+  return <NotificationsCard workspaceId={workspaceId} projectId={projectId} boards={boards} />
+}
+
+export function WorkspaceNotificationsCard({ workspaceId }) {
+  return <NotificationsCard workspaceId={workspaceId} projectId={null} />
 }

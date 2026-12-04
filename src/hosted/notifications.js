@@ -268,7 +268,8 @@ function parseChannelConfig(kind, input, existing = null, { allowLoopback = fals
 function publicChannel(row) {
   return {
     id: row.id,
-    projectId: row.project_id,
+    projectId: row.project_id || null,
+    scope: row.project_id ? 'project' : 'workspace',
     name: row.name,
     kind: row.kind,
     enabled: Boolean(row.enabled),
@@ -433,9 +434,18 @@ export function createHostedNotifier({
     }
   }
 
-  // ---- Project Channel Store (tenant-scoped) --------------------------------
+  // ---- Project & Workspace-Global Channel Store (tenant-scoped) -------------
 
   function listChannels(t, projectId) {
+    if (projectId === null) {
+      return t
+        .all(
+          `SELECT * FROM project_notification_channels
+           WHERE workspace_id = :ws AND project_id IS NULL
+           ORDER BY created_at ASC`,
+        )
+        .map(publicChannel)
+    }
     return t
       .all(
         `SELECT * FROM project_notification_channels
@@ -446,22 +456,39 @@ export function createHostedNotifier({
       .map(publicChannel)
   }
 
+  function listWorkspaceChannels(t) {
+    return listChannels(t, null)
+  }
+
   function getChannelRow(t, projectId, channelId) {
-    const row = t.get(
-      `SELECT * FROM project_notification_channels
-       WHERE workspace_id = :ws AND project_id = :project AND id = :id`,
-      { project: projectId, id: channelId },
-    )
+    const row =
+      projectId === null
+        ? t.get(
+            `SELECT * FROM project_notification_channels
+             WHERE workspace_id = :ws AND project_id IS NULL AND id = :id`,
+            { id: channelId },
+          )
+        : t.get(
+            `SELECT * FROM project_notification_channels
+             WHERE workspace_id = :ws AND project_id = :project AND id = :id`,
+            { project: projectId, id: channelId },
+          )
     if (!row) throw fail404('unknown_channel', 'That notification channel does not exist.')
     return row
   }
 
   function createChannel(t, projectId, input, { userId = null } = {}) {
-    const count = t.get('SELECT COUNT(*) AS n FROM project_notification_channels WHERE workspace_id = :ws AND project_id = :project', {
-      project: projectId,
-    }).n
+    const isWorkspace = projectId === null
+    const count = isWorkspace
+      ? t.get('SELECT COUNT(*) AS n FROM project_notification_channels WHERE workspace_id = :ws AND project_id IS NULL').n
+      : t.get('SELECT COUNT(*) AS n FROM project_notification_channels WHERE workspace_id = :ws AND project_id = :project', {
+          project: projectId,
+        }).n
     if (count >= CHANNELS_PER_PROJECT_MAX) {
-      throw fail400('channel_limit', `At most ${CHANNELS_PER_PROJECT_MAX} notification channels per project.`)
+      throw fail400(
+        'channel_limit',
+        `At most ${CHANNELS_PER_PROJECT_MAX} notification channels per ${isWorkspace ? 'workspace' : 'project'}.`,
+      )
     }
     const kind = String(input?.kind || '').trim()
     if (!PROJECT_CHANNEL_KINDS.includes(kind)) {
@@ -470,7 +497,7 @@ export function createHostedNotifier({
     const name = cleanChannelName(input?.name)
     const enabled = input?.enabled !== undefined ? (input.enabled ? 1 : 0) : 1
     const events = cleanEvents(input?.events, kind)
-    const boards = cleanBoards(input?.boards)
+    const boards = isWorkspace ? null : cleanBoards(input?.boards)
     const { configPublic, secrets } = parseChannelConfig(kind, input || {}, null, { allowLoopback, allowPrivate })
     const at = now().toISOString()
     const id = newId('nc')
@@ -481,7 +508,7 @@ export function createHostedNotifier({
        VALUES (:ws, :id, :project, :name, :kind, :enabled, :events, :boards, :config, :secrets, :by, :at, :at)`,
       {
         id,
-        project: projectId,
+        project: isWorkspace ? null : projectId,
         name,
         kind,
         enabled,
@@ -497,12 +524,19 @@ export function createHostedNotifier({
   }
 
   function updateChannel(t, projectId, channelId, input) {
+    const isWorkspace = projectId === null
     const existing = getChannelRow(t, projectId, channelId)
     const existingSecrets = decryptRowSecrets(existing.secrets_enc)
     const name = input?.name !== undefined ? cleanChannelName(input.name) : existing.name
     const enabled = input?.enabled !== undefined ? (input.enabled ? 1 : 0) : existing.enabled
     const events = input?.events !== undefined ? cleanEvents(input.events, existing.kind) : JSON.parse(existing.events || '[]')
-    const boards = input?.boards !== undefined ? cleanBoards(input.boards) : existing.boards ? JSON.parse(existing.boards) : null
+    const boards = isWorkspace
+      ? null
+      : input?.boards !== undefined
+        ? cleanBoards(input.boards)
+        : existing.boards
+          ? JSON.parse(existing.boards)
+          : null
     const { configPublic, secrets } = parseChannelConfig(
       existing.kind,
       input || {},
@@ -511,32 +545,56 @@ export function createHostedNotifier({
     )
     const secretsEnc = Object.keys(secrets).length ? encryptSecret(secret, JSON.stringify(secrets)) : ''
     const at = now().toISOString()
-    t.run(
-      `UPDATE project_notification_channels
-       SET name = :name, enabled = :enabled, events = :events, boards = :boards,
-           config_public = :config, secrets_enc = :secrets, updated_at = :at
-       WHERE workspace_id = :ws AND project_id = :project AND id = :id`,
-      {
-        id: channelId,
-        project: projectId,
-        name,
-        enabled,
-        events: JSON.stringify(events),
-        boards: boards ? JSON.stringify(boards) : null,
-        config: JSON.stringify(configPublic),
-        secrets: secretsEnc,
-        at,
-      },
-    )
+    if (isWorkspace) {
+      t.run(
+        `UPDATE project_notification_channels
+         SET name = :name, enabled = :enabled, events = :events, boards = NULL,
+             config_public = :config, secrets_enc = :secrets, updated_at = :at
+         WHERE workspace_id = :ws AND project_id IS NULL AND id = :id`,
+        {
+          id: channelId,
+          name,
+          enabled,
+          events: JSON.stringify(events),
+          config: JSON.stringify(configPublic),
+          secrets: secretsEnc,
+          at,
+        },
+      )
+    } else {
+      t.run(
+        `UPDATE project_notification_channels
+         SET name = :name, enabled = :enabled, events = :events, boards = :boards,
+             config_public = :config, secrets_enc = :secrets, updated_at = :at
+         WHERE workspace_id = :ws AND project_id = :project AND id = :id`,
+        {
+          id: channelId,
+          project: projectId,
+          name,
+          enabled,
+          events: JSON.stringify(events),
+          boards: boards ? JSON.stringify(boards) : null,
+          config: JSON.stringify(configPublic),
+          secrets: secretsEnc,
+          at,
+        },
+      )
+    }
     return publicChannel(getChannelRow(t, projectId, channelId))
   }
 
   function deleteChannel(t, projectId, channelId) {
     const existing = getChannelRow(t, projectId, channelId)
-    t.run('DELETE FROM project_notification_channels WHERE workspace_id = :ws AND project_id = :project AND id = :id', {
-      project: projectId,
-      id: channelId,
-    })
+    if (projectId === null) {
+      t.run('DELETE FROM project_notification_channels WHERE workspace_id = :ws AND project_id IS NULL AND id = :id', {
+        id: channelId,
+      })
+    } else {
+      t.run('DELETE FROM project_notification_channels WHERE workspace_id = :ws AND project_id = :project AND id = :id', {
+        project: projectId,
+        id: channelId,
+      })
+    }
     return publicChannel(existing)
   }
 
@@ -875,12 +933,20 @@ export function createHostedNotifier({
       }
     }
 
-    // 1. Project-level shared channels
-    const channels = t.all(
+    // 1. Project-level AND workspace-global shared channels (two tenant-scoped queries without OR;
+    // project channels come first so project bots/email take priority over workspace defaults for DMs).
+    const projectChannels = t.all(
       `SELECT * FROM project_notification_channels
-       WHERE workspace_id = :ws AND project_id = :project AND enabled = 1`,
+       WHERE workspace_id = :ws AND project_id = :project AND enabled = 1
+       ORDER BY created_at ASC`,
       { project: event.projectId },
     )
+    const workspaceChannels = t.all(
+      `SELECT * FROM project_notification_channels
+       WHERE workspace_id = :ws AND project_id IS NULL AND enabled = 1
+       ORDER BY created_at ASC`,
+    )
+    const channels = [...projectChannels, ...workspaceChannels]
 
     const hasHumanMentions =
       !event.authorGuest &&
@@ -1041,16 +1107,19 @@ export function createHostedNotifier({
   // ---- Synchronous Test Helpers ---------------------------------------------
 
   async function testProjectChannel(t, project, channelId) {
-    const row = getChannelRow(t, project.id, channelId)
+    const isWorkspace = !project
+    const projectId = isWorkspace ? null : project.id
+    const row = getChannelRow(t, projectId, channelId)
+    const workspaceRow = isWorkspace ? t.get('SELECT name FROM workspaces WHERE id = :ws') : null
     const testEvent = {
       id: randomUUID(),
       type: 'notify.test',
       at: now().toISOString(),
       workspaceId: t.workspaceId,
-      projectId: project.id,
-      projectName: project.name,
-      link: boardUrlFor(t.workspaceId, project.id, null, null),
-      quote: 'Test notification from Shapewall project settings.',
+      projectId,
+      projectName: isWorkspace ? workspaceRow?.name || 'Workspace' : project.name,
+      link: isWorkspace ? String(publicOrigin || '') : boardUrlFor(t.workspaceId, project.id, null, null),
+      quote: isWorkspace ? 'Test notification from Shapewall workspace settings.' : 'Test notification from Shapewall project settings.',
     }
     const result = await sendToProjectChannel(row, testEvent, {})
     if (!result.skipped) recordDelivery(t.workspaceId, row.id, result)
@@ -1058,7 +1127,7 @@ export function createHostedNotifier({
       ok: Boolean(result.ok),
       skipped: Boolean(result.skipped),
       error: result.ok ? null : result.error || 'Delivery failed.',
-      channel: publicChannel(getChannelRow(t, project.id, channelId)),
+      channel: publicChannel(getChannelRow(t, projectId, channelId)),
     }
   }
 
@@ -1114,6 +1183,7 @@ export function createHostedNotifier({
 
   return {
     listChannels,
+    listWorkspaceChannels,
     createChannel,
     updateChannel,
     deleteChannel,
@@ -1121,6 +1191,7 @@ export function createHostedNotifier({
     saveUserPrefs,
     notify,
     testProjectChannel,
+    testWorkspaceChannel: (t, channelId) => testProjectChannel(t, null, channelId),
     testUserNotifications,
     async flush() {
       if (!busy()) return
