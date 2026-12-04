@@ -28,6 +28,7 @@ import { CreateToken, TokenList } from './tokens'
 import { useWorkspace } from './workspace'
 import { AgentPolicySection } from './agent'
 import { ProjectAgentsCard } from './agents'
+import { ProjectNotificationsCard } from './notifications'
 import { GettingStarted } from './getting-started'
 import { DEMO } from '../../lib/demo'
 
@@ -245,6 +246,8 @@ export function ProjectPage({ projectId }) {
         {isAdmin && !DEMO ? <ProjectAgentsCard workspaceId={workspaceId} projectId={projectId} /> : null}
 
         {isAdmin ? <AgentPolicySection workspaceId={workspaceId} projectId={projectId} /> : null}
+
+        {isAdmin ? <ProjectNotificationsCard workspaceId={workspaceId} projectId={projectId} boards={project.boards} /> : null}
 
         {isAdmin ? (
           <DangerCard>

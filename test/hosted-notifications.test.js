@@ -272,8 +272,20 @@ test('unified hosted notifications: project channels, personal DMs (Slack/Discor
 
     const wsA = 'ws_aaaaaaaaaaaaaaaaaaaaaaaa'
     const wsB = 'ws_bbbbbbbbbbbbbbbbbbbbbbbb'
-    db.prepare('INSERT INTO workspaces (id, workspace_id, name, created_by, created_at) VALUES (?, ?, ?, ?, ?)').run(wsA, wsA, 'Alpha', 'us_dan', at)
-    db.prepare('INSERT INTO workspaces (id, workspace_id, name, created_by, created_at) VALUES (?, ?, ?, ?, ?)').run(wsB, wsB, 'Beta', 'us_sam', at)
+    db.prepare('INSERT INTO workspaces (id, workspace_id, name, created_by, created_at) VALUES (?, ?, ?, ?, ?)').run(
+      wsA,
+      wsA,
+      'Alpha',
+      'us_dan',
+      at,
+    )
+    db.prepare('INSERT INTO workspaces (id, workspace_id, name, created_by, created_at) VALUES (?, ?, ?, ?, ?)').run(
+      wsB,
+      wsB,
+      'Beta',
+      'us_sam',
+      at,
+    )
     db.prepare('INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (?, ?, ?, ?)').run(wsA, 'us_dan', 'owner', at)
     db.prepare('INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (?, ?, ?, ?)').run(wsA, 'us_jo', 'member', at)
     db.prepare('INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (?, ?, ?, ?)').run(wsB, 'us_sam', 'owner', at)
@@ -391,7 +403,7 @@ test('unified hosted notifications: project channels, personal DMs (Slack/Discor
     assert.equal(joPrefs.json.notifications.handles.slack, 'UJO12345')
     assert.ok(!JSON.stringify(joPrefs.json).includes('jo-dm-secret'))
 
-    // Outsider Sam also configures prefs — must NEVER receive notifications from Workspace A even if @sam is written!
+    // Outsider Sam also configures prefs -- must NEVER receive notifications from Workspace A even if @sam is written!
     await httpJson(origin, 'PATCH', '/api/account/notifications', {
       cookie: samCookie,
       body: {
@@ -449,11 +461,26 @@ test('unified hosted notifications: project channels, personal DMs (Slack/Discor
     assert.equal(customHook.headers['x-shapewall-signature-256'], expectedSig)
 
     // 2. Jo received true DMs on Slack, Discord, Telegram, Buzz DM, AND personal email via project BYO SMTP!
-    assert.ok(sink.received.some((r) => r.url === '/slack/conversations.open' && r.json.users === 'UJO12345'), 'Slack DM opened for Jo')
-    assert.ok(sink.received.some((r) => r.url === '/slack/chat.postMessage' && r.json.channel === 'D_SLACK_DM_1'), 'Slack DM delivered to Jo')
-    assert.ok(sink.received.some((r) => r.url === '/discord/users/@me/channels' && r.json.recipient_id === '777888999000'), 'Discord DM opened for Jo')
-    assert.ok(sink.received.some((r) => r.url === '/discord/channels/999000111/messages'), 'Discord DM delivered to Jo')
-    assert.ok(sink.received.some((r) => r.url.includes('/sendMessage') && r.json.chat_id === '555666777'), 'Telegram DM delivered to Jo')
+    assert.ok(
+      sink.received.some((r) => r.url === '/slack/conversations.open' && r.json.users === 'UJO12345'),
+      'Slack DM opened for Jo',
+    )
+    assert.ok(
+      sink.received.some((r) => r.url === '/slack/chat.postMessage' && r.json.channel === 'D_SLACK_DM_1'),
+      'Slack DM delivered to Jo',
+    )
+    assert.ok(
+      sink.received.some((r) => r.url === '/discord/users/@me/channels' && r.json.recipient_id === '777888999000'),
+      'Discord DM opened for Jo',
+    )
+    assert.ok(
+      sink.received.some((r) => r.url === '/discord/channels/999000111/messages'),
+      'Discord DM delivered to Jo',
+    )
+    assert.ok(
+      sink.received.some((r) => r.url.includes('/sendMessage') && r.json.chat_id === '555666777'),
+      'Telegram DM delivered to Jo',
+    )
     const joBuzzDm = sink.received.find((r) => r.url === '/jo-buzz-dm')
     assert.ok(joBuzzDm, 'Buzz personal DM delivered to Jo')
     assert.equal(joBuzzDm.json.delivery, 'dm')
@@ -483,8 +510,14 @@ test('unified hosted notifications: project channels, personal DMs (Slack/Discor
       quote: 'Run unit tests before pushing',
     })
     await app.locals.notifications.flush()
-    assert.ok(sink.received.some((r) => r.url === '/jo-buzz-dm' && r.json.type === 'agent.approval_needed'), 'Agent owner Jo gets approval DM')
-    assert.ok(sink.received.some((r) => r.url === '/slack/chat.postMessage' && r.json.channel === 'D_SLACK_DM_1'), 'Agent owner Jo gets Slack DM')
+    assert.ok(
+      sink.received.some((r) => r.url === '/jo-buzz-dm' && r.json.type === 'agent.approval_needed'),
+      'Agent owner Jo gets approval DM',
+    )
+    assert.ok(
+      sink.received.some((r) => r.url === '/slack/chat.postMessage' && r.json.channel === 'D_SLACK_DM_1'),
+      'Agent owner Jo gets Slack DM',
+    )
 
     // 5. Updating a channel without re-entering its secret preserves the encrypted secret cleanly.
     const updated = await httpJson(origin, 'PATCH', `${base}/${slackBot.json.channel.id}`, {

@@ -305,5 +305,147 @@ export function projectRoutes(ctx) {
         return { ok: true }
       },
     ],
+    [
+      'GET',
+      /^\/api\/workspaces\/([a-z0-9_]+)\/projects\/([a-z0-9_]+)\/notifications$/,
+      ({ params }) => {
+        inWorkspace(params[0], 'projects')
+        const project = projectIn(params[0], params[1])
+        if (!state.notificationChannels) {
+          state.notificationChannels = {
+            [project.id]: [
+              {
+                id: 'nc_000000000000000000000001',
+                projectId: project.id,
+                name: '#design-wall',
+                kind: 'slack',
+                enabled: true,
+                events: ['comment.created', 'comment.replied', 'comment.resolved', 'comment.agent_status_changed', 'agent.approval_needed'],
+                boards: null,
+                config: { mode: 'bot', channelId: 'C08DESIGN99', supportsDm: true },
+                hasSecret: true,
+                lastStatus: 'ok',
+                lastError: null,
+                lastSentAt: iso(-3600_000),
+                createdAt: iso(-14 * DAY),
+                updatedAt: iso(-3600_000),
+              },
+              {
+                id: 'nc_000000000000000000000002',
+                projectId: project.id,
+                name: '#eng-reviews',
+                kind: 'discord',
+                enabled: true,
+                events: ['comment.created', 'comment.agent_status_changed', 'agent.approval_needed'],
+                boards: null,
+                config: { mode: 'webhook', hostHint: 'discord.com', supportsDm: false },
+                hasSecret: true,
+                lastStatus: 'ok',
+                lastError: null,
+                lastSentAt: iso(-7200_000),
+                createdAt: iso(-10 * DAY),
+                updatedAt: iso(-7200_000),
+              },
+            ],
+          }
+        }
+        return { channels: state.notificationChannels[project.id] || [] }
+      },
+    ],
+    [
+      'POST',
+      /^\/api\/workspaces\/([a-z0-9_]+)\/projects\/([a-z0-9_]+)\/notifications$/,
+      ({ params, body }) => {
+        inWorkspace(params[0], 'projects')
+        const project = projectIn(params[0], params[1])
+        const name = cleanText(body?.name, 80)
+        if (!name) fail(400, 'invalid_name', 'Channel name: 1 to 80 characters.')
+        const kind = body?.kind || 'webhook'
+        const cfg = body?.config && typeof body.config === 'object' ? { ...body.config } : {}
+        if ((kind === 'slack' || kind === 'discord') && cfg.mode === 'bot') cfg.supportsDm = true
+        if (kind === 'telegram') cfg.supportsDm = true
+        if (!cfg.hostHint && body?.secrets?.url) {
+          try {
+            cfg.hostHint = new URL(body.secrets.url).host
+          } catch {
+            cfg.hostHint = 'example.com'
+          }
+        }
+        const channel = {
+          id: newId('nc'),
+          projectId: project.id,
+          name,
+          kind,
+          enabled: body?.enabled !== false,
+          events: Array.isArray(body?.events) && body.events.length ? body.events : ['comment.created'],
+          boards: Array.isArray(body?.boards) && body.boards.length ? body.boards : null,
+          config: cfg,
+          hasSecret: true,
+          lastStatus: null,
+          lastError: null,
+          lastSentAt: null,
+          createdAt: iso(),
+          updatedAt: iso(),
+        }
+        state.notificationChannels ||= {}
+        state.notificationChannels[project.id] ||= []
+        state.notificationChannels[project.id].push(channel)
+        audit(params[0], 'notification_channel_created', { target: channel.id, detail: { project: project.id, kind, name } })
+        return { status: 201, json: { channel } }
+      },
+    ],
+    [
+      'PATCH',
+      /^\/api\/workspaces\/([a-z0-9_]+)\/projects\/([a-z0-9_]+)\/notifications\/([a-z0-9_]+)$/,
+      ({ params, body }) => {
+        inWorkspace(params[0], 'projects')
+        const project = projectIn(params[0], params[1])
+        const list = state.notificationChannels?.[project.id] || []
+        const channel = list.find((item) => item.id === params[2])
+        if (!channel) fail(404, 'unknown_channel', 'That notification channel does not exist.')
+        if (body?.name !== undefined) channel.name = cleanText(body.name, 80) || channel.name
+        if (body?.enabled !== undefined) channel.enabled = Boolean(body.enabled)
+        if (Array.isArray(body?.events) && body.events.length) channel.events = body.events
+        if (body?.boards !== undefined) channel.boards = Array.isArray(body.boards) && body.boards.length ? body.boards : null
+        if (body?.config && typeof body.config === 'object') {
+          channel.config = { ...channel.config, ...body.config }
+          if ((channel.kind === 'slack' || channel.kind === 'discord') && channel.config.mode) {
+            channel.config.supportsDm = channel.config.mode === 'bot'
+          }
+        }
+        channel.updatedAt = iso()
+        audit(params[0], 'notification_channel_updated', { target: channel.id, detail: { project: project.id, enabled: channel.enabled } })
+        return { channel }
+      },
+    ],
+    [
+      'DELETE',
+      /^\/api\/workspaces\/([a-z0-9_]+)\/projects\/([a-z0-9_]+)\/notifications\/([a-z0-9_]+)$/,
+      ({ params }) => {
+        inWorkspace(params[0], 'projects')
+        const project = projectIn(params[0], params[1])
+        const list = state.notificationChannels?.[project.id] || []
+        const idx = list.findIndex((item) => item.id === params[2])
+        if (idx < 0) fail(404, 'unknown_channel', 'That notification channel does not exist.')
+        const [removed] = list.splice(idx, 1)
+        audit(params[0], 'notification_channel_deleted', { target: removed.id, detail: { project: project.id, name: removed.name } })
+        return { ok: true }
+      },
+    ],
+    [
+      'POST',
+      /^\/api\/workspaces\/([a-z0-9_]+)\/projects\/([a-z0-9_]+)\/notifications\/([a-z0-9_]+)\/test$/,
+      ({ params }) => {
+        inWorkspace(params[0], 'projects')
+        const project = projectIn(params[0], params[1])
+        const list = state.notificationChannels?.[project.id] || []
+        const channel = list.find((item) => item.id === params[2])
+        if (!channel) fail(404, 'unknown_channel', 'That notification channel does not exist.')
+        channel.lastStatus = 'ok'
+        channel.lastError = null
+        channel.lastSentAt = iso()
+        return { ok: true, error: null, channel }
+      },
+    ],
   ]
 }

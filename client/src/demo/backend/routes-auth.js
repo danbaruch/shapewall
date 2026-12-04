@@ -246,5 +246,76 @@ export function authRoutes(ctx) {
         return { status: 201, json: { ok: true } }
       },
     ],
+    [
+      'GET',
+      /^\/api\/account\/notifications$/,
+      () => {
+        const user = me() || fail(401, 'signed_out', 'Sign in first.')
+        state.userNotifications ||= {}
+        const current = state.userNotifications[user.id] || {
+          email: `${user.handle}@brackwell.example`,
+          emailEnabled: true,
+          dmEnabled: true,
+          triggers: { mentions: true, replies: true, agentNeedsOk: true, agentDone: true },
+          handles: { slack: user.handle === 'robin' ? 'U08ROBIN01' : '', discord: '', telegram: '', buzz: user.handle },
+          personalWebhook: null,
+          serverEmailConfigured: true,
+          updatedAt: iso(-2 * DAY),
+        }
+        return { notifications: current }
+      },
+    ],
+    [
+      'PATCH',
+      /^\/api\/account\/notifications$/,
+      ({ body }) => {
+        const user = me() || fail(401, 'signed_out', 'Sign in first.')
+        state.userNotifications ||= {}
+        const prev = state.userNotifications[user.id] || {
+          email: `${user.handle}@brackwell.example`,
+          emailEnabled: true,
+          dmEnabled: true,
+          triggers: { mentions: true, replies: true, agentNeedsOk: true, agentDone: true },
+          handles: {},
+          personalWebhook: null,
+          serverEmailConfigured: true,
+        }
+        let personalWebhook = prev.personalWebhook
+        if (body?.clearPersonalWebhook) personalWebhook = null
+        else if (body?.personalWebhook?.url) {
+          let hostHint = 'example.com'
+          try {
+            hostHint = new URL(body.personalWebhook.url).host
+          } catch {
+            // keep fallback
+          }
+          personalWebhook = {
+            kind: body.personalWebhook.kind === 'buzz' ? 'buzz' : 'webhook',
+            hostHint,
+            hasSigningSecret: Boolean(body.personalWebhook.signingSecret),
+          }
+        }
+        const next = {
+          ...prev,
+          email: body?.email !== undefined ? String(body.email || '').trim() : prev.email,
+          emailEnabled: body?.emailEnabled !== undefined ? Boolean(body.emailEnabled) : prev.emailEnabled,
+          dmEnabled: body?.dmEnabled !== undefined ? Boolean(body.dmEnabled) : prev.dmEnabled,
+          triggers: { ...prev.triggers, ...(body?.triggers || {}) },
+          handles: { ...prev.handles, ...(body?.handles || {}) },
+          personalWebhook,
+          updatedAt: iso(),
+        }
+        state.userNotifications[user.id] = next
+        return { notifications: next }
+      },
+    ],
+    [
+      'POST',
+      /^\/api\/account\/notifications\/test$/,
+      () => {
+        me() || fail(401, 'signed_out', 'Sign in first.')
+        return { ok: true, error: null, results: [{ target: 'Demo notification', ok: true, error: null }] }
+      },
+    ],
   ]
 }

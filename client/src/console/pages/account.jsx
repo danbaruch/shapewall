@@ -2,11 +2,12 @@
 // sessions (sign out one device or all others). Sensitive changes ask for
 // a passkey check first (the server decides; see ReauthProvider).
 
-import { History, KeyRound, LifeBuoy, MonitorSmartphone, UserRound } from 'lucide-react'
+import { Bell, History, KeyRound, LifeBuoy, MonitorSmartphone, UserRound } from 'lucide-react'
 import { Notice, PageHeader } from '../components'
 import { useSession } from '../state'
 import { SidebarSections } from '../shell'
 import { Profile } from './account/profile'
+import { AccountNotifications } from './account/notifications'
 import { Passkeys } from './account/passkeys'
 import { Recovery } from './account/recovery'
 import { Sessions } from './account/sessions'
@@ -48,6 +49,7 @@ export function AccountPage() {
             </Notice>
           ) : null}
           <Profile />
+          <AccountNotifications />
           {me?.passkeysOff ? null : <Passkeys />}
           <TailnetAccount />
           {me?.passkeysOff ? null : <Recovery />}
@@ -62,6 +64,7 @@ export function AccountPage() {
 
 const ACCOUNT_SECTIONS = [
   ['account-profile', 'Profile', UserRound],
+  ['account-notifications', 'Notifications', Bell],
   ['account-passkeys', 'Passkeys', KeyRound],
   ['account-recovery', 'Recovery codes', LifeBuoy],
   ['account-devices', 'Signed-in devices', MonitorSmartphone],

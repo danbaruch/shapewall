@@ -1,14 +1,9 @@
-# The Buzz bridge
+# Buzz integration
 
-**Experimental.** `shapewall buzz-bridge` connects a Shapewall board to a Buzz chat channel so teammates and Buzz-hosted coding agents see new comments and replies in chat.
+Connect Shapewall to Buzz in two ways:
 
-## Run the bridge
-
-```sh
-shapewall buzz-bridge --bridge-config ./buzz-bridge.json
-```
-
-Pass channel credentials and signing secrets through environment variables (`SHAPEWALL_BUZZ_*`, `SHAPEWALL_BUZZ_SIGNER_CLAUDE`, `SHAPEWALL_BUZZ_SIGNER_CODEX`) -- never store secrets in the JSON config file.
+1. **Notifications (recommended):** Add a **Buzz** channel under **Project -> Notifications** for shared channel updates, or add a personal **Buzz DM** endpoint under **Account -> Notifications** for `@mentions`, replies, and agent approvals. Payloads are signed with `X-Shapewall-Signature-256` and optional `Authorization: Bearer <secret>`. See [Notifications](/docs/notifications).
+2. **Legacy manual bridge (experimental):** `shapewall buzz-bridge --bridge-config ./buzz-bridge.json` runs a local signed request gateway for dispatching manual prompts from a local board (credentials via `SHAPEWALL_BUZZ_*`, `SHAPEWALL_BUZZ_SIGNER_CLAUDE`, `SHAPEWALL_BUZZ_SIGNER_CODEX`).
 
 ## Shapewall tools for Buzz agents <a id="shapewall-tools-for-buzz-agents"></a>
 

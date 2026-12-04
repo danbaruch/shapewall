@@ -739,7 +739,11 @@ export function mountBoardRoutes(
         ctx.comments.get(req.params.cid)
         cleanCommentBody(req.body?.body, { media: hasCommentMedia(req.body) })
         const media = await mediaOf(req)
-        const { made: result, commentAuthorUserId, participantUserIds } = transaction(db, () => {
+        const {
+          made: result,
+          commentAuthorUserId,
+          participantUserIds,
+        } = transaction(db, () => {
           checkStorageQuota(req.t, imageBytes(media), quotaOf(req))
           const beforeRow = ctx.comments.get(req.params.cid)
           const author = authorOf(req)

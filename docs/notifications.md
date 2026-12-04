@@ -1,10 +1,19 @@
 # Notifications and event log
 
-Send Shapewall board events (new comments, replies, agent finished, needs-human, captures) to Slack, Discord, Telegram, email, or a custom webhook.
+Route board activity (new comments, replies, `@mentions`, agent finished, approval needed, captures) out of Shapewall to Slack, Discord, Buzz, Telegram, email (BYO SMTP or Resend), or a signed webhook.
 
-## Quick setup (environment variables)
+## Hosted & team boards (Console UI)
 
-The fastest way to notify a Slack or Discord channel needs zero config edits:
+Every update lands on the board first (updating on-board `@me` and unread badges), then routes out through two levels:
+
+- **Project channel (shared):** Open **Project -> Notifications** (admins/owners) to add Slack, Discord, Buzz, Telegram, Email (BYO SMTP or Resend), or signed webhooks, choose which events fire, and test delivery.
+  - **Slack & Discord Bot mode:** Use a bot token + channel ID to post to a shared channel **and** enable direct DMs when a teammate is `@mentioned` or their agent needs approval.
+  - **Email (BYO SMTP or Resend):** Configure your own SMTP server (`587` STARTTLS or `465` implicit TLS) or a Resend API key. Secrets are encrypted at rest in SQLite and never returned by the API.
+- **Personal routing (DMs & email):** Each member opens **Account -> Notifications** to pick what reaches them (`@mentions`, thread replies, my agent needs approval/help, my agent finished), add their Slack/Discord/Telegram/Buzz IDs (used for both channel `@pings` and direct DMs), toggle email, or attach a personal Buzz/webhook DM endpoint.
+
+## Local / solo boards (environment variables)
+
+The fastest way to notify a Slack or Discord channel from a local `shapewall serve` needs zero config edits:
 
 ```sh
 export SHAPEWALL_SLACK_WEBHOOK_URL="https://hooks.slack.com/services/..."
@@ -19,7 +28,7 @@ shapewall notify list
 shapewall notify test
 ```
 
-## Configuring channels in `shapewall.config.json`
+## Configuring local channels in `shapewall.config.json`
 
 Keep webhook URLs, bot tokens, and secrets in environment variables -- reference only the variable names in `shapewall.config.json`:
 
@@ -33,15 +42,16 @@ Keep webhook URLs, bot tokens, and secrets in environment variables -- reference
 
 ## Events <a id="events"></a>
 
-Filter which events a destination receives in `notifications`:
+Filter which events a destination receives:
 
-- `comment.created`, `comment.replied`, `comment.resolved`
-- `comment.status` (`working`, `done`, `needs-human`, `branch-ready`)
-- `capture.completed`
+- `comment.created`, `comment.replied`, `comment.mentioned`, `comment.resolved`, `comment.reopened`
+- `comment.agent_status_changed` (`working`, `done`, `needs-human`, `branch-ready`)
+- `agent.approval_needed` (hosted/team: agent waiting for command approval)
+- `push.committed` / `capture.completed`
 
 ## The event log (`shapewall events`) <a id="the-event-log"></a>
 
-Every board records events in a structured stream you can tail from scripts or chat bots:
+Every local board records events in a structured stream you can tail from scripts or chat bots:
 
 ```sh
 shapewall events --json             # print recent events

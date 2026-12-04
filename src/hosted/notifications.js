@@ -432,10 +432,9 @@ export function createHostedNotifier({
   }
 
   function createChannel(t, projectId, input, { userId = null } = {}) {
-    const count = t.get(
-      'SELECT COUNT(*) AS n FROM project_notification_channels WHERE workspace_id = :ws AND project_id = :project',
-      { project: projectId },
-    ).n
+    const count = t.get('SELECT COUNT(*) AS n FROM project_notification_channels WHERE workspace_id = :ws AND project_id = :project', {
+      project: projectId,
+    }).n
     if (count >= CHANNELS_PER_PROJECT_MAX) {
       throw fail400('channel_limit', `At most ${CHANNELS_PER_PROJECT_MAX} notification channels per project.`)
     }
@@ -522,7 +521,12 @@ export function createHostedNotifier({
         `UPDATE project_notification_channels
          SET last_status = ?, last_error = ?, last_sent_at = ?
          WHERE id = ?`,
-      ).run(result.ok ? 'ok' : 'error', result.ok ? null : String(result.error || 'Delivery failed').slice(0, 200), now().toISOString(), channelId)
+      ).run(
+        result.ok ? 'ok' : 'error',
+        result.ok ? null : String(result.error || 'Delivery failed').slice(0, 200),
+        now().toISOString(),
+        channelId,
+      )
     } catch {
       // Channel may have been deleted while in-flight; ignore.
     }
@@ -804,7 +808,11 @@ export function createHostedNotifier({
     }
 
     // 2a. @mentions (human-authored non-guest comments/replies)
-    if (!event.authorGuest && Array.isArray(event.mentions) && ['comment.created', 'comment.replied', 'comment.mentioned'].includes(event.type)) {
+    if (
+      !event.authorGuest &&
+      Array.isArray(event.mentions) &&
+      ['comment.created', 'comment.replied', 'comment.mentioned'].includes(event.type)
+    ) {
       for (const handle of event.mentions) {
         const member = membersByHandle.get(String(handle || '').toLowerCase())
         if (member) {
@@ -815,7 +823,10 @@ export function createHostedNotifier({
 
     // 2b. Thread replies
     if (event.type === 'comment.replied') {
-      const participantIds = new Set([...(event.participantUserIds || []), ...(event.commentAuthorUserId ? [event.commentAuthorUserId] : [])])
+      const participantIds = new Set([
+        ...(event.participantUserIds || []),
+        ...(event.commentAuthorUserId ? [event.commentAuthorUserId] : []),
+      ])
       for (const uid of participantIds) {
         addRecipient(membersById.get(uid), 'replies', event)
       }
@@ -835,10 +846,7 @@ export function createHostedNotifier({
     }
 
     // 2d. Agent finished (done / branch-ready)
-    if (
-      event.type === 'comment.agent_status_changed' &&
-      (event.agentStatus === 'done' || event.agentStatus === 'branch-ready')
-    ) {
+    if (event.type === 'comment.agent_status_changed' && (event.agentStatus === 'done' || event.agentStatus === 'branch-ready')) {
       if (event.commentAuthorUserId) addRecipient(membersById.get(event.commentAuthorUserId), 'agentDone', event)
       if (event.agentOwnerUserId) addRecipient(membersById.get(event.agentOwnerUserId), 'agentDone', event)
     }
@@ -897,7 +905,11 @@ export function createHostedNotifier({
       // Personal DM Webhook / Buzz DM
       if (member.personalWebhookPub && member.personalWebhookEnc) {
         const sec = decryptRowSecrets(member.personalWebhookEnc)
-        const recipientInfo = { handle: member.handle, name: member.displayName, ...(member.handles.buzz ? { buzz: member.handles.buzz } : {}) }
+        const recipientInfo = {
+          handle: member.handle,
+          name: member.displayName,
+          ...(member.handles.buzz ? { buzz: member.handles.buzz } : {}),
+        }
         enqueue(`user:${member.userId}:webhook`, {
           label: `personal ${member.personalWebhookPub.kind} to ${member.handle}`,
           run: () => {
@@ -939,7 +951,9 @@ export function createHostedNotifier({
 
   async function testUserNotifications(userId) {
     const prefs = getUserPrefs(userId)
-    const row = db.prepare('SELECT personal_webhook_public, personal_webhook_enc FROM user_notification_prefs WHERE user_id = ?').get(userId)
+    const row = db
+      .prepare('SELECT personal_webhook_public, personal_webhook_enc FROM user_notification_prefs WHERE user_id = ?')
+      .get(userId)
     const user = db.prepare('SELECT handle, display_name FROM users WHERE id = ?').get(userId)
     const testEvent = {
       id: randomUUID(),

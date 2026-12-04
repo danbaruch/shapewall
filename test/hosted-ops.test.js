@@ -710,7 +710,11 @@ test('migration 17 (sign-in) and 16 (usage layouts) reach a database in either o
   assert.deepEqual(versions(db).slice(-12), [15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27])
   db.close()
   db = await openDatabase(file)
-  assert.deepEqual(versions(db).slice(-12), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27], '16 runs when it arrives, 17 is not run again')
+  assert.deepEqual(
+    versions(db).slice(-12),
+    [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27],
+    '16 runs when it arrives, 17 is not run again',
+  )
   assert.equal(layoutsTable(db), 1)
   assert.ok(columns(db, 'users').includes('tailnet_user_id'))
   // Roll back 18 first (its check names sessions.tailnet_login, which 17's rollback drops), then 17.

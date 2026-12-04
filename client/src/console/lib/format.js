@@ -274,6 +274,12 @@ export function describeAudit(entry) {
     // Settings and exports.
     case 'agent_policy_changed':
       return `changed the agent policy of ${d.name || target}${Array.isArray(d.changed) && d.changed.length ? ` (${d.changed.join(', ')})` : ''}`
+    case 'notification_channel_created':
+      return `added notification channel ${d.name || target} (${d.kind || 'channel'})`
+    case 'notification_channel_updated':
+      return `updated notification channel ${target}${d.enabled === false ? ' (paused)' : ''}`
+    case 'notification_channel_deleted':
+      return `removed notification channel ${d.name || target}`
     case 'usage_retention_changed':
       return `set how long usage records are kept${d.after ? ` to ${d.after} days` : ' back to the default'}`
     case 'usage_layout_default_set':

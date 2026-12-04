@@ -1,0 +1,760 @@
+// Project Settings -> Notifications: configure shared channels (Slack webhook
+// or bot, Discord webhook or bot, Buzz, Telegram, Email via Resend/BYO SMTP,
+// and signed generic webhooks). Bot-mode Slack/Discord and Telegram channels
+// also unlock direct DMs to workspace members who set their chat IDs in Account.
+
+import { useEffect, useState } from 'react'
+import { Bell, CheckCircle2, Mail, MessageSquare, Pencil, Plus, Send, Trash2, Webhook, XCircle } from 'lucide-react'
+import {
+  Badge,
+  Button,
+  Dialog,
+  EmptyState,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Spinner,
+} from '../../components/ui'
+import { Card, CardHeader, CheckToggle, ConfirmDialog, Field, FormError, LoadError, Loading, Switch, Time } from '../components'
+import { api, wsUrl } from '../lib/api'
+import { useAction, useLoad, useToast } from '../state'
+
+const KIND_META = {
+  slack: { label: 'Slack', description: 'Incoming webhook or Bot token (+ DMs)', icon: MessageSquare },
+  discord: { label: 'Discord', description: 'Incoming webhook or Bot token (+ DMs)', icon: MessageSquare },
+  buzz: { label: 'Buzz', description: 'Shared Buzz channel or relay endpoint', icon: MessageSquare },
+  telegram: { label: 'Telegram', description: 'Bot token + chat ID (+ DMs)', icon: Send },
+  email: { label: 'Email', description: 'Bring your own SMTP or Resend', icon: Mail },
+  webhook: { label: 'Webhook', description: 'Signed HTTPS JSON (WhatsApp, n8n, Zapier, custom)', icon: Webhook },
+}
+
+const EVENT_OPTIONS = [
+  { id: 'comment.created', label: 'New comments' },
+  { id: 'comment.replied', label: 'Replies' },
+  { id: 'comment.mentioned', label: '@mentions' },
+  { id: 'comment.resolved', label: 'Resolved' },
+  { id: 'comment.reopened', label: 'Reopened' },
+  { id: 'comment.agent_status_changed', label: 'Agent finished or needs a person' },
+  { id: 'agent.approval_needed', label: 'Agent needs command approval' },
+  { id: 'push.committed', label: 'New capture pushed' },
+]
+
+const DEFAULT_EVENTS_BY_KIND = {
+  slack: ['comment.created', 'comment.replied', 'comment.resolved', 'comment.agent_status_changed', 'agent.approval_needed'],
+  discord: ['comment.created', 'comment.replied', 'comment.resolved', 'comment.agent_status_changed', 'agent.approval_needed'],
+  buzz: ['comment.created', 'comment.replied', 'comment.resolved', 'comment.agent_status_changed', 'agent.approval_needed'],
+  telegram: ['comment.created', 'comment.replied', 'comment.resolved', 'comment.agent_status_changed', 'agent.approval_needed'],
+  webhook: EVENT_OPTIONS.map((item) => item.id),
+  email: ['comment.mentioned', 'agent.approval_needed'],
+}
+
+function channelSubtitle(ch) {
+  const cfg = ch.config || {}
+  if (ch.kind === 'slack' || ch.kind === 'discord') {
+    return cfg.mode === 'bot' ? `Bot · channel ${cfg.channelId || ''} · DMs on` : `Webhook · ${cfg.hostHint || ''}`
+  }
+  if (ch.kind === 'telegram') return `Bot · chat ${cfg.chatId || ''} · DMs on`
+  if (ch.kind === 'buzz' || ch.kind === 'webhook') {
+    return `${cfg.hostHint || 'HTTPS'}${cfg.hasSigningSecret ? ' · signed' : ''}`
+  }
+  if (ch.kind === 'email') {
+    const via = cfg.provider === 'smtp' ? `SMTP (${cfg.smtpHost || ''}:${cfg.smtpPort || 587})` : 'Resend'
+    const rcpts = cfg.to?.length ? ` · ${cfg.to.length} recipient${cfg.to.length === 1 ? '' : 's'}` : ' · personal emails only'
+    return `${via}${rcpts}`
+  }
+  return ''
+}
+
+function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], editing = null, onSaved }) {
+  const toast = useToast()
+  const action = useAction()
+  const isEdit = Boolean(editing)
+
+  const [kind, setKind] = useState('slack')
+  const [name, setName] = useState('')
+  const [mode, setMode] = useState('webhook')
+  const [url, setUrl] = useState('')
+  const [botToken, setBotToken] = useState('')
+  const [channelId, setChannelId] = useState('')
+  const [chatId, setChatId] = useState('')
+  const [signingSecret, setSigningSecret] = useState('')
+  const [emailProvider, setEmailProvider] = useState('smtp')
+  const [emailFrom, setEmailFrom] = useState('')
+  const [emailTo, setEmailTo] = useState('')
+  const [resendKey, setResendKey] = useState('')
+  const [smtpHost, setSmtpHost] = useState('')
+  const [smtpPort, setSmtpPort] = useState('587')
+  const [smtpSecure, setSmtpSecure] = useState(false)
+  const [smtpUser, setSmtpUser] = useState('')
+  const [smtpPass, setSmtpPass] = useState('')
+  const [events, setEvents] = useState(DEFAULT_EVENTS_BY_KIND.slack)
+  const [boardScope, setBoardScope] = useState('__all')
+
+  useEffect(() => {
+    if (!open) return
+    action.setError(null)
+    if (editing) {
+      const cfg = editing.config || {}
+      setKind(editing.kind)
+      setName(editing.name || '')
+      setMode(cfg.mode || 'webhook')
+      setUrl('')
+      setBotToken('')
+      setChannelId(cfg.channelId || '')
+      setChatId(cfg.chatId || '')
+      setSigningSecret('')
+      setEmailProvider(cfg.provider || 'smtp')
+      setEmailFrom(cfg.from || '')
+      setEmailTo((cfg.to || []).join(', '))
+      setResendKey('')
+      setSmtpHost(cfg.smtpHost || '')
+      setSmtpPort(String(cfg.smtpPort || 587))
+      setSmtpSecure(Boolean(cfg.smtpSecure))
+      setSmtpUser(cfg.smtpUser || '')
+      setSmtpPass('')
+      setEvents(editing.events?.length ? editing.events : DEFAULT_EVENTS_BY_KIND[editing.kind] || [])
+      setBoardScope(editing.boards?.length === 1 ? editing.boards[0] : '__all')
+    } else {
+      setKind('slack')
+      setName('')
+      setMode('webhook')
+      setUrl('')
+      setBotToken('')
+      setChannelId('')
+      setChatId('')
+      setSigningSecret('')
+      setEmailProvider('smtp')
+      setEmailFrom('')
+      setEmailTo('')
+      setResendKey('')
+      setSmtpHost('')
+      setSmtpPort('587')
+      setSmtpSecure(false)
+      setSmtpUser('')
+      setSmtpPass('')
+      setEvents(DEFAULT_EVENTS_BY_KIND.slack)
+      setBoardScope('__all')
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, editing?.id])
+
+  const changeKind = (next) => {
+    setKind(next)
+    if (!isEdit) setEvents(DEFAULT_EVENTS_BY_KIND[next] || [])
+  }
+
+  const toggleEvent = (id, checked) => {
+    setEvents((prev) => (checked ? [...new Set([...prev, id])] : prev.filter((item) => item !== id)))
+  }
+
+  const submit = (event) => {
+    event.preventDefault()
+    if (action.busy) return
+    const payload = {
+      name,
+      kind,
+      events,
+      boards: boardScope === '__all' ? null : [boardScope],
+      config: {},
+      secrets: {},
+    }
+    if (kind === 'slack' || kind === 'discord') {
+      payload.config.mode = mode
+      if (mode === 'bot') {
+        payload.config.channelId = channelId
+        if (botToken.trim()) payload.secrets.botToken = botToken.trim()
+      } else {
+        if (url.trim()) payload.secrets.url = url.trim()
+      }
+    } else if (kind === 'telegram') {
+      payload.config.chatId = chatId
+      if (botToken.trim()) payload.secrets.botToken = botToken.trim()
+    } else if (kind === 'buzz' || kind === 'webhook') {
+      if (url.trim()) payload.secrets.url = url.trim()
+      if (signingSecret.trim()) payload.secrets.signingSecret = signingSecret.trim()
+    } else if (kind === 'email') {
+      payload.config.provider = emailProvider
+      payload.config.from = emailFrom
+      payload.config.to = emailTo
+      if (emailProvider === 'smtp') {
+        payload.config.smtpHost = smtpHost
+        payload.config.smtpPort = Number(smtpPort) || 587
+        payload.config.smtpSecure = smtpSecure
+        payload.config.smtpUser = smtpUser
+        if (smtpPass) payload.secrets.smtpPass = smtpPass
+      } else {
+        if (resendKey.trim()) payload.secrets.apiKey = resendKey.trim()
+      }
+    }
+
+    action.run(async () => {
+      const base = wsUrl(workspaceId, `/projects/${projectId}/notifications`)
+      if (isEdit) {
+        await api.patch(`${base}/${editing.id}`, payload)
+        toast('Notification channel updated')
+      } else {
+        await api.post(base, payload)
+        toast('Notification channel added')
+      }
+      onSaved?.()
+      onClose()
+    })
+  }
+
+  const secretPlaceholder = isEdit ? 'Leave blank to keep existing secret' : ''
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={isEdit ? `Edit ${editing.name}` : 'Add notification channel'}
+      description="Route board comments, @mentions, and agent updates to a team channel -- and unlock DMs when using a bot token."
+      size="lg"
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Channel type">
+            {(props) => (
+              <Select value={kind} onValueChange={changeKind} disabled={isEdit}>
+                <SelectTrigger {...props} size="touch" data-sw-notify-kind>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(KIND_META).map(([id, meta]) => (
+                    <SelectItem key={id} value={id}>
+                      {meta.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </Field>
+          <Field label="Name" hint="Shown in this list (e.g. #design-reviews).">
+            {(props) => (
+              <Input
+                {...props}
+                size="touch"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="#design-reviews"
+                maxLength={80}
+                required
+                data-sw-notify-name
+              />
+            )}
+          </Field>
+        </div>
+
+        {kind === 'slack' || kind === 'discord' ? (
+          <>
+            <Field
+              label="Connection mode"
+              hint="Webhook posts to one channel. Bot token posts to a channel AND enables direct DMs to tagged members."
+            >
+              {(props) => (
+                <Select value={mode} onValueChange={setMode}>
+                  <SelectTrigger {...props} size="touch" data-sw-notify-mode>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="webhook">Incoming webhook (shared channel only)</SelectItem>
+                    <SelectItem value="bot">Bot token (shared channel + direct DMs)</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </Field>
+            {mode === 'webhook' ? (
+              <Field
+                label={kind === 'slack' ? 'Slack webhook URL' : 'Discord webhook URL'}
+                hint="Stored encrypted; never shown again after saving."
+              >
+                {(props) => (
+                  <Input
+                    {...props}
+                    type="url"
+                    size="touch"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    placeholder={
+                      secretPlaceholder ||
+                      (kind === 'slack' ? 'https://hooks.slack.com/services/...' : 'https://discord.com/api/webhooks/...')
+                    }
+                    required={!isEdit}
+                    data-sw-notify-url
+                  />
+                )}
+              </Field>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Channel ID" hint={kind === 'slack' ? 'e.g. C0123456789' : 'Numeric channel ID (snowflake)'}>
+                  {(props) => (
+                    <Input
+                      {...props}
+                      size="touch"
+                      value={channelId}
+                      onChange={(e) => setChannelId(e.target.value)}
+                      placeholder={kind === 'slack' ? 'C0123456789' : '123456789012345678'}
+                      required
+                      data-sw-notify-channel-id
+                    />
+                  )}
+                </Field>
+                <Field label="Bot token" hint="Stored encrypted; never shown again.">
+                  {(props) => (
+                    <Input
+                      {...props}
+                      type="password"
+                      size="touch"
+                      value={botToken}
+                      onChange={(e) => setBotToken(e.target.value)}
+                      placeholder={secretPlaceholder || (kind === 'slack' ? 'xoxb-...' : 'Bot token')}
+                      required={!isEdit}
+                      data-sw-notify-bot-token
+                    />
+                  )}
+                </Field>
+              </div>
+            )}
+          </>
+        ) : null}
+
+        {kind === 'telegram' ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Chat ID" hint="Group ID (e.g. -1001234567890) or @channelname.">
+              {(props) => (
+                <Input
+                  {...props}
+                  size="touch"
+                  value={chatId}
+                  onChange={(e) => setChatId(e.target.value)}
+                  placeholder="-1001234567890"
+                  required
+                  data-sw-notify-chat-id
+                />
+              )}
+            </Field>
+            <Field label="Bot token" hint="From @BotFather. Also enables direct DMs to members.">
+              {(props) => (
+                <Input
+                  {...props}
+                  type="password"
+                  size="touch"
+                  value={botToken}
+                  onChange={(e) => setBotToken(e.target.value)}
+                  placeholder={secretPlaceholder || '123456789:AA...'}
+                  required={!isEdit}
+                  data-sw-notify-bot-token
+                />
+              )}
+            </Field>
+          </div>
+        ) : null}
+
+        {kind === 'buzz' || kind === 'webhook' ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label={kind === 'buzz' ? 'Buzz endpoint URL' : 'Webhook URL'}
+              hint={kind === 'buzz' ? 'HTTPS URL for your Buzz channel or relay.' : 'HTTPS URL (works with WhatsApp bridges, n8n, Zapier).'}
+            >
+              {(props) => (
+                <Input
+                  {...props}
+                  type="url"
+                  size="touch"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder={secretPlaceholder || 'https://...'}
+                  required={!isEdit}
+                  data-sw-notify-url
+                />
+              )}
+            </Field>
+            <Field label="Signing / bearer secret (optional)" hint="Sent as HMAC X-Shapewall-Signature-256 (and Bearer on Buzz).">
+              {(props) => (
+                <Input
+                  {...props}
+                  type="password"
+                  size="touch"
+                  value={signingSecret}
+                  onChange={(e) => setSigningSecret(e.target.value)}
+                  placeholder={secretPlaceholder || 'Optional secret'}
+                  data-sw-notify-secret
+                />
+              )}
+            </Field>
+          </div>
+        ) : null}
+
+        {kind === 'email' ? (
+          <>
+            <Field label="Email provider" hint="Also powers personal @mention emails for workspace members.">
+              {(props) => (
+                <Select value={emailProvider} onValueChange={setEmailProvider}>
+                  <SelectTrigger {...props} size="touch" data-sw-notify-email-provider>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="smtp">Bring your own SMTP</SelectItem>
+                    <SelectItem value="resend">Resend API</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="From address">
+                {(props) => (
+                  <Input
+                    {...props}
+                    type="email"
+                    size="touch"
+                    value={emailFrom}
+                    onChange={(e) => setEmailFrom(e.target.value)}
+                    placeholder="wall@example.com"
+                    required
+                    data-sw-notify-email-from
+                  />
+                )}
+              </Field>
+              <Field label="Shared recipients (optional)" hint="Comma-separated. Leave empty to use only for personal member emails.">
+                {(props) => (
+                  <Input
+                    {...props}
+                    size="touch"
+                    value={emailTo}
+                    onChange={(e) => setEmailTo(e.target.value)}
+                    placeholder="team@example.com"
+                    data-sw-notify-email-to
+                  />
+                )}
+              </Field>
+            </div>
+            {emailProvider === 'smtp' ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="SMTP host">
+                  {(props) => (
+                    <Input
+                      {...props}
+                      size="touch"
+                      value={smtpHost}
+                      onChange={(e) => setSmtpHost(e.target.value)}
+                      placeholder="smtp.example.com"
+                      required
+                      data-sw-notify-smtp-host
+                    />
+                  )}
+                </Field>
+                <Field label="Port" hint="587 (STARTTLS) or 465 (implicit TLS).">
+                  {(props) => (
+                    <Input
+                      {...props}
+                      type="number"
+                      size="touch"
+                      value={smtpPort}
+                      onChange={(e) => setSmtpPort(e.target.value)}
+                      min={1}
+                      max={65535}
+                      required
+                      data-sw-notify-smtp-port
+                    />
+                  )}
+                </Field>
+                <Field label="SMTP username (optional)">
+                  {(props) => (
+                    <Input
+                      {...props}
+                      size="touch"
+                      value={smtpUser}
+                      onChange={(e) => setSmtpUser(e.target.value)}
+                      placeholder="noreply@example.com"
+                      data-sw-notify-smtp-user
+                    />
+                  )}
+                </Field>
+                <Field label="SMTP password (optional)">
+                  {(props) => (
+                    <Input
+                      {...props}
+                      type="password"
+                      size="touch"
+                      value={smtpPass}
+                      onChange={(e) => setSmtpPass(e.target.value)}
+                      placeholder={secretPlaceholder || 'Password or app password'}
+                      data-sw-notify-smtp-pass
+                    />
+                  )}
+                </Field>
+                <div className="sm:col-span-2">
+                  <CheckToggle checked={smtpSecure} onChange={setSmtpSecure}>
+                    Use implicit TLS (port 465; leave off for STARTTLS on port 587)
+                  </CheckToggle>
+                </div>
+              </div>
+            ) : (
+              <Field label="Resend API key" hint="Stored encrypted; never shown again.">
+                {(props) => (
+                  <Input
+                    {...props}
+                    type="password"
+                    size="touch"
+                    value={resendKey}
+                    onChange={(e) => setResendKey(e.target.value)}
+                    placeholder={secretPlaceholder || 're_...'}
+                    required={!isEdit}
+                    data-sw-notify-resend-key
+                  />
+                )}
+              </Field>
+            )}
+          </>
+        ) : null}
+
+        {boards.length > 1 ? (
+          <Field label="Boards" hint="Limit this channel to one board or keep all boards.">
+            {(props) => (
+              <Select value={boardScope} onValueChange={setBoardScope}>
+                <SelectTrigger {...props} size="touch">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all">All boards in this project</SelectItem>
+                  {boards.map((board) => (
+                    <SelectItem key={board.id} value={board.id}>
+                      {board.id}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </Field>
+        ) : null}
+
+        <div className="space-y-2">
+          <div className="text-sm font-medium text-fg">Events to send</div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {EVENT_OPTIONS.map((ev) => (
+              <CheckToggle
+                key={ev.id}
+                checked={events.includes(ev.id)}
+                onChange={(checked) => toggleEvent(ev.id, checked)}
+                data-sw-notify-event={ev.id}
+              >
+                {ev.label}
+              </CheckToggle>
+            ))}
+          </div>
+        </div>
+
+        <FormError error={action.error} />
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" size="touch" variant="ghost" className="lg:h-9" onClick={onClose} disabled={action.busy}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            size="touch"
+            variant="default"
+            className="lg:h-9"
+            disabled={action.busy || !name.trim() || !events.length}
+            data-sw-notify-save
+          >
+            {action.busy ? <Spinner /> : null} {isEdit ? 'Save changes' : 'Add channel'}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
+export function ProjectNotificationsCard({ workspaceId, projectId, boards = [] }) {
+  const toast = useToast()
+  const url = wsUrl(workspaceId, `/projects/${projectId}/notifications`)
+  const list = useLoad(url)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [removing, setRemoving] = useState(null)
+  const [testingId, setTestingId] = useState(null)
+  const toggleAction = useAction()
+  const removeAction = useAction()
+
+  const toggleEnabled = (channel, next) =>
+    toggleAction.run(async () => {
+      await api.patch(`${url}/${channel.id}`, { enabled: next })
+      await list.reload()
+      toast(next ? `${channel.name} is on` : `${channel.name} is paused`)
+    })
+
+  const runTest = async (channel) => {
+    if (testingId) return
+    setTestingId(channel.id)
+    try {
+      const res = await api.post(`${url}/${channel.id}/test`, {})
+      await list.reload()
+      if (res.ok) toast(`Test notification sent to ${channel.name}`)
+      else toast(res.error || `Test to ${channel.name} failed`, 'bad')
+    } catch (err) {
+      toast(err.message || 'Test notification failed', 'bad')
+    } finally {
+      setTestingId(null)
+    }
+  }
+
+  return (
+    <>
+      <Card data-sw-project-notifications>
+        <CardHeader
+          icon={Bell}
+          title="Notifications"
+          description="Send board comments, @mentions, and agent updates to Slack, Discord, Buzz, Telegram, Email (BYO SMTP/Resend), or webhooks."
+          actions={
+            <Button
+              size="touch"
+              variant="secondary"
+              className="lg:h-8"
+              onClick={() => {
+                setEditing(null)
+                setDialogOpen(true)
+              }}
+              data-sw-notify-add
+            >
+              <Plus size={15} aria-hidden="true" /> Add channel
+            </Button>
+          }
+        />
+        {list.loading && !list.data ? (
+          <div className="p-4">
+            <Loading label="Loading notification channels" rows={2} />
+          </div>
+        ) : null}
+        {list.error ? (
+          <div className="p-4">
+            <LoadError error={list.error} onRetry={list.reload} />
+          </div>
+        ) : null}
+        {list.data && !list.error ? (
+          list.data.channels.length ? (
+            <ul className="divide-y divide-line">
+              {list.data.channels.map((ch) => {
+                const meta = KIND_META[ch.kind] || KIND_META.webhook
+                const Icon = meta.icon
+                return (
+                  <li key={ch.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm sm:px-5" data-sw-notify-channel={ch.id}>
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted">
+                      <Icon size={15} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-fg">{ch.name}</span>
+                        <Badge tone="neutral">{meta.label}</Badge>
+                        {ch.config?.supportsDm ? <Badge tone="accent">Channel + DMs</Badge> : null}
+                        {ch.lastStatus === 'ok' ? (
+                          <Badge tone="ok">
+                            <CheckCircle2 size={10} aria-hidden="true" /> Delivered
+                          </Badge>
+                        ) : ch.lastStatus === 'error' ? (
+                          <Badge tone="bad">
+                            <XCircle size={10} aria-hidden="true" /> Failed
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <div className="mt-0.5 text-xs text-muted">
+                        {channelSubtitle(ch)}
+                        {ch.lastSentAt ? (
+                          <>
+                            {' · last '}
+                            <Time value={ch.lastSentAt} />
+                          </>
+                        ) : null}
+                      </div>
+                      {ch.lastError ? <div className="mt-0.5 text-xs text-bad">{ch.lastError}</div> : null}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Switch
+                        checked={ch.enabled}
+                        onChange={(next) => toggleEnabled(ch, next)}
+                        disabled={toggleAction.busy}
+                        label={`Enable ${ch.name}`}
+                      />
+                      <Button
+                        size="touch"
+                        variant="ghost"
+                        className="lg:h-8"
+                        disabled={testingId === ch.id}
+                        onClick={() => runTest(ch)}
+                        data-sw-notify-test={ch.id}
+                      >
+                        {testingId === ch.id ? <Spinner /> : <Send size={13} aria-hidden="true" />} Test
+                      </Button>
+                      <Button
+                        size="touch"
+                        variant="ghost"
+                        className="lg:h-8"
+                        onClick={() => {
+                          setEditing(ch)
+                          setDialogOpen(true)
+                        }}
+                        aria-label={`Edit ${ch.name}`}
+                        data-sw-notify-edit={ch.id}
+                      >
+                        <Pencil size={13} aria-hidden="true" />
+                      </Button>
+                      <Button
+                        size="touch"
+                        variant="ghost"
+                        className="text-bad hover:text-bad lg:h-8"
+                        onClick={() => {
+                          removeAction.setError(null)
+                          setRemoving(ch)
+                        }}
+                        aria-label={`Remove ${ch.name}`}
+                        data-sw-notify-delete={ch.id}
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <EmptyState icon={Bell} title="No notification channels yet">
+              Connect Slack, Discord, Buzz, Telegram, Email (BYO SMTP/Resend), or a webhook so board updates and @mentions reach your team.
+            </EmptyState>
+          )
+        ) : null}
+      </Card>
+
+      <ChannelDialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        workspaceId={workspaceId}
+        projectId={projectId}
+        boards={boards}
+        editing={editing}
+        onSaved={list.reload}
+      />
+
+      <ConfirmDialog
+        open={Boolean(removing)}
+        onClose={() => setRemoving(null)}
+        title={`Remove ${removing?.name || ''}?`}
+        confirmLabel="Remove channel"
+        tone="danger"
+        busy={removeAction.busy}
+        error={removeAction.error}
+        onConfirm={() =>
+          removeAction.run(async () => {
+            await api.delete(`${url}/${removing.id}`)
+            await list.reload()
+            toast(`Removed ${removing.name}`)
+            setRemoving(null)
+          })
+        }
+      >
+        <p>Notifications to this destination will stop immediately and its stored credentials will be deleted.</p>
+      </ConfirmDialog>
+    </>
+  )
+}
