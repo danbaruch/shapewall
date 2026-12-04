@@ -1,18 +1,47 @@
 // Account -> Notifications: personal triggers (@mentions, thread replies,
 // my agent needs approval, my agent finished), chat user IDs for channel @pings
-// and bot DMs, personal email, and optional personal Buzz / DM webhook.
+// and bot DMs, multiple personal destinations (Buzz, Slack, Discord, Webhook),
+// and opt-in email (off by default).
 
 import { useEffect, useState } from 'react'
-import { Bell, Send, Trash2 } from 'lucide-react'
-import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner } from '../../../components/ui'
+import { Bell, MessageSquare, Plus, Send, Trash2, Webhook } from 'lucide-react'
+import { Badge, Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner } from '../../../components/ui'
 import { Card, CardHeader, CheckToggle, Field, FormError, LoadError, Loading, Switch } from '../../components'
 import { api } from '../../lib/api'
 import { useAction, useLoad, useToast } from '../../state'
+
+const ENDPOINT_KINDS = {
+  buzz: {
+    label: 'Buzz DM',
+    placeholder: 'https://buzz.example.com/notify',
+    supportsSecret: true,
+    icon: MessageSquare,
+  },
+  slack: {
+    label: 'Slack webhook',
+    placeholder: 'https://hooks.slack.com/services/...',
+    supportsSecret: false,
+    icon: MessageSquare,
+  },
+  discord: {
+    label: 'Discord webhook',
+    placeholder: 'https://discord.com/api/webhooks/...',
+    supportsSecret: false,
+    icon: MessageSquare,
+  },
+  webhook: {
+    label: 'Signed webhook',
+    placeholder: 'https://...',
+    supportsSecret: true,
+    icon: Webhook,
+  },
+}
 
 export function AccountNotifications() {
   const toast = useToast()
   const loaded = useLoad('/api/account/notifications')
   const saveAction = useAction()
+  const endpointAction = useAction()
   const testAction = useAction()
 
   const [email, setEmail] = useState('')
@@ -20,10 +49,12 @@ export function AccountNotifications() {
   const [dmEnabled, setDmEnabled] = useState(true)
   const [triggers, setTriggers] = useState({ mentions: true, replies: true, agentNeedsOk: true, agentDone: true })
   const [handles, setHandles] = useState({ slack: '', discord: '', telegram: '', buzz: '' })
-  const [webhookKind, setWebhookKind] = useState('buzz')
-  const [webhookUrl, setWebhookUrl] = useState('')
-  const [webhookSecret, setWebhookSecret] = useState('')
-  const [clearWebhook, setClearWebhook] = useState(false)
+
+  const [addingEndpoint, setAddingEndpoint] = useState(false)
+  const [newKind, setNewKind] = useState('buzz')
+  const [newLabel, setNewLabel] = useState('')
+  const [newUrl, setNewUrl] = useState('')
+  const [newSecret, setNewSecret] = useState('')
 
   useEffect(() => {
     const n = loaded.data?.notifications
@@ -43,39 +74,53 @@ export function AccountNotifications() {
       telegram: n.handles?.telegram || '',
       buzz: n.handles?.buzz || '',
     })
-    setWebhookKind(n.personalWebhook?.kind || 'buzz')
-    setWebhookUrl('')
-    setWebhookSecret('')
-    setClearWebhook(false)
   }, [loaded.data])
 
-  const currentWebhook = loaded.data?.notifications?.personalWebhook || null
-  const webhookKindChanged = Boolean(currentWebhook && !clearWebhook && webhookKind !== currentWebhook.kind)
+  const endpoints = loaded.data?.notifications?.personalEndpoints || []
+  const newMeta = ENDPOINT_KINDS[newKind] || ENDPOINT_KINDS.webhook
 
   const save = (event) => {
     event.preventDefault()
     if (saveAction.busy) return
-    const body = {
-      email,
-      emailEnabled,
-      dmEnabled,
-      triggers,
-      handles,
-      ...(clearWebhook ? { clearPersonalWebhook: true } : {}),
-      ...(!clearWebhook && (webhookUrl.trim() || webhookSecret.trim() || webhookKindChanged)
-        ? {
-            personalWebhook: {
-              kind: webhookKind,
-              ...(webhookUrl.trim() ? { url: webhookUrl.trim() } : {}),
-              ...(webhookSecret.trim() ? { signingSecret: webhookSecret.trim() } : {}),
-            },
-          }
-        : {}),
-    }
     saveAction.run(async () => {
-      await api.patch('/api/account/notifications', body)
+      await api.patch('/api/account/notifications', {
+        email,
+        emailEnabled,
+        dmEnabled,
+        triggers,
+        handles,
+      })
       await loaded.reload()
       toast('Notification preferences saved')
+    })
+  }
+
+  const addEndpoint = () => {
+    if (endpointAction.busy || !newUrl.trim()) return
+    endpointAction.run(async () => {
+      await api.patch('/api/account/notifications', {
+        addPersonalEndpoint: {
+          kind: newKind,
+          label: newLabel.trim(),
+          url: newUrl.trim(),
+          ...(newMeta.supportsSecret && newSecret.trim() ? { signingSecret: newSecret.trim() } : {}),
+        },
+      })
+      await loaded.reload()
+      setNewLabel('')
+      setNewUrl('')
+      setNewSecret('')
+      setAddingEndpoint(false)
+      toast(`${newMeta.label} destination added`)
+    })
+  }
+
+  const removeEndpoint = (ep) => {
+    if (endpointAction.busy) return
+    endpointAction.run(async () => {
+      await api.patch('/api/account/notifications', { removePersonalEndpointId: ep.id })
+      await loaded.reload()
+      toast(`Removed ${ep.label || ENDPOINT_KINDS[ep.kind]?.label || 'destination'}`)
     })
   }
 
@@ -91,7 +136,7 @@ export function AccountNotifications() {
       <CardHeader
         icon={Bell}
         title="Notifications"
-        description="Choose what reaches you directly via email, Slack/Discord/Telegram DMs, or a personal Buzz/webhook endpoint."
+        description="Choose what reaches you directly across Slack, Discord, Buzz, Telegram, webhooks, or optional email."
       />
       {loaded.loading && !loaded.data ? (
         <div className="p-4">
@@ -142,35 +187,9 @@ export function AccountNotifications() {
           <div className="space-y-3 border-t border-line pt-4">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <div className="text-sm font-medium text-fg">Email notifications</div>
-                <div className="text-xs text-muted">
-                  Uses the project&apos;s email channel (BYO SMTP or Resend) or the server&apos;s mail config.
-                </div>
-              </div>
-              <Switch checked={emailEnabled} onChange={setEmailEnabled} label="Email notifications" />
-            </div>
-            <Field label="Notification email">
-              {(props) => (
-                <Input
-                  {...props}
-                  type="email"
-                  size="touch"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  data-sw-acct-notify-email
-                />
-              )}
-            </Field>
-          </div>
-
-          <div className="space-y-3 border-t border-line pt-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
                 <div className="text-sm font-medium text-fg">Chat IDs &amp; direct messages</div>
                 <div className="text-xs text-muted">
-                  Used to @ping you in shared project channels and send direct DMs when a project connects a Slack, Discord, or Telegram
-                  bot.
+                  Fill in as many platforms as you use. Every connected platform notifies you in parallel when a project has a matching bot.
                 </div>
               </div>
               <Switch checked={dmEnabled} onChange={setDmEnabled} label="Direct messages" />
@@ -184,6 +203,8 @@ export function AccountNotifications() {
                     value={handles.slack}
                     onChange={(e) => setHandles((h) => ({ ...h, slack: e.target.value }))}
                     placeholder="U0123456789"
+                    autoComplete="off"
+                    data-1p-ignore
                     data-sw-acct-handle-slack
                   />
                 )}
@@ -196,6 +217,8 @@ export function AccountNotifications() {
                     value={handles.discord}
                     onChange={(e) => setHandles((h) => ({ ...h, discord: e.target.value }))}
                     placeholder="123456789012345678"
+                    autoComplete="off"
+                    data-1p-ignore
                     data-sw-acct-handle-discord
                   />
                 )}
@@ -208,6 +231,8 @@ export function AccountNotifications() {
                     value={handles.telegram}
                     onChange={(e) => setHandles((h) => ({ ...h, telegram: e.target.value }))}
                     placeholder="123456789"
+                    autoComplete="off"
+                    data-1p-ignore
                     data-sw-acct-handle-telegram
                   />
                 )}
@@ -220,6 +245,8 @@ export function AccountNotifications() {
                     value={handles.buzz}
                     onChange={(e) => setHandles((h) => ({ ...h, buzz: e.target.value }))}
                     placeholder="dan"
+                    autoComplete="off"
+                    data-1p-ignore
                     data-sw-acct-handle-buzz
                   />
                 )}
@@ -230,84 +257,197 @@ export function AccountNotifications() {
           <div className="space-y-3 border-t border-line pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-sm font-medium text-fg">Personal DM endpoint (Buzz / Webhook)</div>
+                <div className="text-sm font-medium text-fg">Personal destinations</div>
                 <div className="text-xs text-muted">
-                  Optional HTTPS endpoint for personal DMs (e.g. Buzz DM relay, WhatsApp bridge, or personal webhook).
-                  {currentWebhook && !clearWebhook ? ` Connected: ${currentWebhook.hostHint}.` : ''}
-                  {clearWebhook ? ' Will disconnect when you click Save preferences.' : ''}
+                  Add one or more personal endpoints (e.g. Buzz DM + Slack + Discord + WhatsApp bridge). All active destinations fire
+                  together.
                 </div>
               </div>
-              {currentWebhook && !clearWebhook ? (
+              {!addingEndpoint ? (
                 <Button
                   type="button"
                   size="touch"
-                  variant="ghost"
-                  className="text-bad hover:text-bad lg:h-8"
-                  onClick={() => setClearWebhook(true)}
-                  data-sw-acct-webhook-clear
-                >
-                  <Trash2 size={13} aria-hidden="true" /> Disconnect
-                </Button>
-              ) : clearWebhook ? (
-                <Button
-                  type="button"
-                  size="touch"
-                  variant="ghost"
+                  variant="secondary"
                   className="lg:h-8"
-                  onClick={() => setClearWebhook(false)}
-                  data-sw-acct-webhook-undo
+                  onClick={() => {
+                    endpointAction.setError(null)
+                    setAddingEndpoint(true)
+                  }}
+                  data-sw-acct-endpoint-add-open
                 >
-                  Undo
+                  <Plus size={14} aria-hidden="true" /> Add destination
                 </Button>
               ) : null}
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Type">
-                {(props) => (
-                  <Select value={webhookKind} onValueChange={setWebhookKind}>
-                    <SelectTrigger {...props} size="touch" data-sw-acct-webhook-kind>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="buzz">Buzz DM</SelectItem>
-                      <SelectItem value="webhook">Signed webhook</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
-              </Field>
-              <Field label="Endpoint URL">
-                {(props) => (
-                  <Input
-                    {...props}
-                    type="url"
+
+            {endpoints.length ? (
+              <ul className="divide-y divide-line rounded-lg border border-line bg-surface" data-sw-acct-endpoint-list>
+                {endpoints.map((ep) => {
+                  const meta = ENDPOINT_KINDS[ep.kind] || ENDPOINT_KINDS.webhook
+                  const Icon = meta.icon
+                  return (
+                    <li key={ep.id} className="flex flex-wrap items-center gap-3 px-3.5 py-2.5 text-sm" data-sw-acct-endpoint={ep.id}>
+                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted">
+                        <Icon size={14} aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-fg">{ep.label || meta.label}</span>
+                          <Badge tone="neutral">{meta.label}</Badge>
+                          {ep.hasSigningSecret ? <Badge tone="neutral">Signed</Badge> : null}
+                        </div>
+                        <div className="truncate text-xs text-muted">{ep.hostHint}</div>
+                      </div>
+                      <Button
+                        type="button"
+                        size="touch"
+                        variant="ghost"
+                        className="text-bad hover:text-bad lg:h-8"
+                        disabled={endpointAction.busy}
+                        onClick={() => removeEndpoint(ep)}
+                        aria-label={`Remove ${ep.label || meta.label}`}
+                        data-sw-acct-endpoint-remove={ep.id}
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
+                      </Button>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : !addingEndpoint ? (
+              <div className="rounded-lg border border-dashed border-line px-3.5 py-3 text-xs text-muted">
+                No personal endpoints added yet. Add Buzz DM, a personal Slack or Discord webhook, or a signed webhook to get pinged across
+                multiple platforms.
+              </div>
+            ) : null}
+
+            {addingEndpoint ? (
+              <div className="space-y-3 rounded-lg border border-line bg-surface-2/40 p-4" data-sw-acct-endpoint-form>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Platform">
+                    {(props) => (
+                      <Select value={newKind} onValueChange={setNewKind}>
+                        <SelectTrigger {...props} size="touch" className="w-full" data-sw-acct-webhook-kind>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(ENDPOINT_KINDS).map(([id, meta]) => (
+                            <SelectItem key={id} value={id}>
+                              {meta.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </Field>
+                  <Field label="Label (optional)" hint="e.g. Personal Buzz, Work Slack.">
+                    {(props) => (
+                      <Input
+                        {...props}
+                        size="touch"
+                        value={newLabel}
+                        onChange={(e) => setNewLabel(e.target.value)}
+                        placeholder={newMeta.label}
+                        maxLength={60}
+                        autoComplete="off"
+                        data-1p-ignore
+                        data-sw-acct-webhook-label
+                      />
+                    )}
+                  </Field>
+                </div>
+                <Field label="Endpoint URL">
+                  {(props) => (
+                    <Input
+                      {...props}
+                      type="url"
+                      size="touch"
+                      value={newUrl}
+                      onChange={(e) => setNewUrl(e.target.value)}
+                      placeholder={newMeta.placeholder}
+                      autoComplete="off"
+                      data-1p-ignore
+                      data-sw-acct-webhook-url
+                    />
+                  )}
+                </Field>
+                {newMeta.supportsSecret ? (
+                  <Field label="Secret (optional)" hint="Sent as HMAC X-Shapewall-Signature-256 (and Bearer on Buzz).">
+                    {(props) => (
+                      <Input
+                        {...props}
+                        type="password"
+                        size="touch"
+                        value={newSecret}
+                        onChange={(e) => setNewSecret(e.target.value)}
+                        placeholder="Optional secret"
+                        autoComplete="new-password"
+                        data-1p-ignore
+                        data-sw-acct-webhook-secret
+                      />
+                    )}
+                  </Field>
+                ) : null}
+                <FormError error={endpointAction.error} />
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
                     size="touch"
-                    value={webhookUrl}
-                    onChange={(e) => {
-                      setClearWebhook(false)
-                      setWebhookUrl(e.target.value)
+                    variant="ghost"
+                    className="lg:h-8"
+                    disabled={endpointAction.busy}
+                    onClick={() => {
+                      setAddingEndpoint(false)
+                      setNewLabel('')
+                      setNewUrl('')
+                      setNewSecret('')
+                      endpointAction.setError(null)
                     }}
-                    placeholder={currentWebhook && !clearWebhook ? 'Leave blank to keep existing' : 'https://...'}
-                    data-sw-acct-webhook-url
-                  />
-                )}
-              </Field>
-              <Field label="Secret (optional)">
-                {(props) => (
-                  <Input
-                    {...props}
-                    type="password"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
                     size="touch"
-                    value={webhookSecret}
-                    onChange={(e) => {
-                      setClearWebhook(false)
-                      setWebhookSecret(e.target.value)
-                    }}
-                    placeholder={currentWebhook?.hasSigningSecret && !clearWebhook ? 'Leave blank to keep existing' : 'Optional secret'}
-                    data-sw-acct-webhook-secret
-                  />
-                )}
-              </Field>
+                    variant="default"
+                    className="lg:h-8"
+                    disabled={endpointAction.busy || !newUrl.trim()}
+                    onClick={addEndpoint}
+                    data-sw-acct-endpoint-save
+                  >
+                    {endpointAction.busy ? <Spinner /> : <Plus size={14} aria-hidden="true" />} Add destination
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="space-y-3 border-t border-line pt-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-sm font-medium text-fg">Email notifications</div>
+                <div className="text-xs text-muted">
+                  Off by default. Uses the project&apos;s email channel (BYO SMTP or Resend) or the server&apos;s mail config.
+                </div>
+              </div>
+              <Switch checked={emailEnabled} onChange={setEmailEnabled} label="Email notifications" />
             </div>
+            {emailEnabled ? (
+              <Field label="Notification email">
+                {(props) => (
+                  <Input
+                    {...props}
+                    type="email"
+                    size="touch"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    data-sw-acct-notify-email
+                  />
+                )}
+              </Field>
+            ) : null}
           </div>
 
           <FormError error={saveAction.error || testAction.error} />
@@ -317,7 +457,7 @@ export function AccountNotifications() {
               size="touch"
               variant="secondary"
               className="lg:h-9"
-              disabled={testAction.busy || saveAction.busy || clearWebhook}
+              disabled={testAction.busy || saveAction.busy || (!endpoints.length && !emailEnabled)}
               onClick={sendTest}
               data-sw-acct-notify-test
             >

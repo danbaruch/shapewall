@@ -3,7 +3,7 @@
 // and signed generic webhooks). Bot-mode Slack/Discord and Telegram channels
 // also unlock direct DMs to workspace members who set their chat IDs in Account.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Bell, CheckCircle2, Mail, MessageSquare, Pencil, Plus, Send, Trash2, Webhook, XCircle } from 'lucide-react'
 import {
   Badge,
@@ -71,6 +71,7 @@ function channelSubtitle(ch) {
 function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], editing = null, onSaved }) {
   const toast = useToast()
   const action = useAction()
+  const formId = useId()
   const isEdit = Boolean(editing)
 
   const [kind, setKind] = useState('slack')
@@ -219,15 +220,35 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
       open={open}
       onClose={onClose}
       title={isEdit ? `Edit ${editing.name}` : 'Add notification channel'}
-      description="Route board comments, @mentions, and agent updates to a team channel -- and unlock DMs when using a bot token."
-      size="lg"
+      description="Route board comments, @mentions, and agent updates to a team channel, plus direct DMs when using a bot token."
+      wrapDescription
+      size="md"
+      className="sm:max-w-2xl"
+      footer={
+        <>
+          <Button type="button" size="touch" variant="ghost" className="lg:h-9" onClick={onClose} disabled={action.busy}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            size="touch"
+            variant="default"
+            className="lg:h-9"
+            disabled={action.busy || !name.trim() || !events.length}
+            data-sw-notify-save
+          >
+            {action.busy ? <Spinner /> : null} {isEdit ? 'Save changes' : 'Add channel'}
+          </Button>
+        </>
+      }
     >
-      <form onSubmit={submit} className="space-y-4">
+      <form id={formId} onSubmit={submit} className="space-y-4 px-4 py-4 sm:px-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Channel type">
             {(props) => (
               <Select value={kind} onValueChange={changeKind} disabled={isEdit}>
-                <SelectTrigger {...props} size="touch" data-sw-notify-kind>
+                <SelectTrigger {...props} size="touch" className="w-full" data-sw-notify-kind>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -249,6 +270,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                 onChange={(e) => setName(e.target.value)}
                 placeholder="#design-reviews"
                 maxLength={80}
+                autoComplete="off"
+                data-1p-ignore
                 required
                 data-sw-notify-name
               />
@@ -260,11 +283,11 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
           <>
             <Field
               label="Connection mode"
-              hint="Webhook posts to one channel. Bot token posts to a channel AND enables direct DMs to tagged members."
+              hint="Webhook posts to one channel. Bot token posts to a channel and enables direct DMs to tagged members."
             >
               {(props) => (
                 <Select value={mode} onValueChange={setMode}>
-                  <SelectTrigger {...props} size="touch" data-sw-notify-mode>
+                  <SelectTrigger {...props} size="touch" className="w-full" data-sw-notify-mode>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -290,6 +313,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                       modeSecretPlaceholder ||
                       (kind === 'slack' ? 'https://hooks.slack.com/services/...' : 'https://discord.com/api/webhooks/...')
                     }
+                    autoComplete="off"
+                    data-1p-ignore
                     required={!sameMode}
                     data-sw-notify-url
                   />
@@ -305,6 +330,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                       value={channelId}
                       onChange={(e) => setChannelId(e.target.value)}
                       placeholder={kind === 'slack' ? 'C0123456789' : '123456789012345678'}
+                      autoComplete="off"
+                      data-1p-ignore
                       required
                       data-sw-notify-channel-id
                     />
@@ -319,6 +346,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                       value={botToken}
                       onChange={(e) => setBotToken(e.target.value)}
                       placeholder={modeSecretPlaceholder || (kind === 'slack' ? 'xoxb-...' : 'Bot token')}
+                      autoComplete="new-password"
+                      data-1p-ignore
                       required={!sameMode}
                       data-sw-notify-bot-token
                     />
@@ -339,6 +368,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                   value={chatId}
                   onChange={(e) => setChatId(e.target.value)}
                   placeholder="-1001234567890"
+                  autoComplete="off"
+                  data-1p-ignore
                   required
                   data-sw-notify-chat-id
                 />
@@ -353,6 +384,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                   value={botToken}
                   onChange={(e) => setBotToken(e.target.value)}
                   placeholder={secretPlaceholder || '123456789:AA...'}
+                  autoComplete="new-password"
+                  data-1p-ignore
                   required={!isEdit}
                   data-sw-notify-bot-token
                 />
@@ -375,6 +408,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder={secretPlaceholder || 'https://...'}
+                  autoComplete="off"
+                  data-1p-ignore
                   required={!isEdit}
                   data-sw-notify-url
                 />
@@ -389,6 +424,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                   value={signingSecret}
                   onChange={(e) => setSigningSecret(e.target.value)}
                   placeholder={secretPlaceholder || 'Optional secret'}
+                  autoComplete="new-password"
+                  data-1p-ignore
                   data-sw-notify-secret
                 />
               )}
@@ -401,7 +438,7 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
             <Field label="Email provider" hint="Also powers personal @mention emails for workspace members.">
               {(props) => (
                 <Select value={emailProvider} onValueChange={setEmailProvider}>
-                  <SelectTrigger {...props} size="touch" data-sw-notify-email-provider>
+                  <SelectTrigger {...props} size="touch" className="w-full" data-sw-notify-email-provider>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -421,6 +458,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                     value={emailFrom}
                     onChange={(e) => setEmailFrom(e.target.value)}
                     placeholder="wall@example.com"
+                    autoComplete="off"
+                    data-1p-ignore
                     required
                     data-sw-notify-email-from
                   />
@@ -434,6 +473,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                     value={emailTo}
                     onChange={(e) => setEmailTo(e.target.value)}
                     placeholder="team@example.com"
+                    autoComplete="off"
+                    data-1p-ignore
                     data-sw-notify-email-to
                   />
                 )}
@@ -449,6 +490,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                       value={smtpHost}
                       onChange={(e) => setSmtpHost(e.target.value)}
                       placeholder="smtp.example.com"
+                      autoComplete="off"
+                      data-1p-ignore
                       required
                       data-sw-notify-smtp-host
                     />
@@ -477,6 +520,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                       value={smtpUser}
                       onChange={(e) => setSmtpUser(e.target.value)}
                       placeholder="noreply@example.com"
+                      autoComplete="off"
+                      data-1p-ignore
                       data-sw-notify-smtp-user
                     />
                   )}
@@ -490,6 +535,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                       value={smtpPass}
                       onChange={(e) => setSmtpPass(e.target.value)}
                       placeholder={secretPlaceholder || 'Password or app password'}
+                      autoComplete="new-password"
+                      data-1p-ignore
                       data-sw-notify-smtp-pass
                     />
                   )}
@@ -510,6 +557,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                     value={resendKey}
                     onChange={(e) => setResendKey(e.target.value)}
                     placeholder={emailSecretPlaceholder || 're_...'}
+                    autoComplete="new-password"
+                    data-1p-ignore
                     required={!sameEmailProvider}
                     data-sw-notify-resend-key
                   />
@@ -529,7 +578,7 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                   setBoardTouched(true)
                 }}
               >
-                <SelectTrigger {...props} size="touch">
+                <SelectTrigger {...props} size="touch" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -565,21 +614,6 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
         </div>
 
         <FormError error={action.error} />
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" size="touch" variant="ghost" className="lg:h-9" onClick={onClose} disabled={action.busy}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            size="touch"
-            variant="default"
-            className="lg:h-9"
-            disabled={action.busy || !name.trim() || !events.length}
-            data-sw-notify-save
-          >
-            {action.busy ? <Spinner /> : null} {isEdit ? 'Save changes' : 'Add channel'}
-          </Button>
-        </div>
       </form>
     </Dialog>
   )

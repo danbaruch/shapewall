@@ -567,6 +567,62 @@ test('unified hosted notifications: project channels, personal DMs (Slack/Discor
     assert.ok(!sink.received.some((r) => r.url === '/jo-buzz-dm'), 'Guest reply never triggers personal DM')
     assert.equal(smtp.messages.length, 0, 'Guest reply never triggers personal email')
 
+    // 8. Email defaults to OFF; users can configure multiple personal destinations (Buzz + Slack + Discord) in parallel.
+    const danDefaults = await httpJson(origin, 'GET', '/api/account/notifications', { cookie: danCookie })
+    assert.equal(danDefaults.status, 200)
+    assert.equal(danDefaults.json.notifications.emailEnabled, false, 'Email notifications default to OFF')
+
+    const addSlackEp = await httpJson(origin, 'PATCH', '/api/account/notifications', {
+      cookie: joCookie,
+      body: {
+        addPersonalEndpoint: {
+          kind: 'slack',
+          label: 'Jo Personal Slack',
+          url: `${sink.origin}/jo-personal-slack`,
+        },
+      },
+    })
+    assert.equal(addSlackEp.status, 200)
+    assert.equal(addSlackEp.json.notifications.personalEndpoints.length, 2)
+
+    const addDiscordEp = await httpJson(origin, 'PATCH', '/api/account/notifications', {
+      cookie: joCookie,
+      body: {
+        addPersonalEndpoint: {
+          kind: 'discord',
+          label: 'Jo Personal Discord',
+          url: `${sink.origin}/jo-personal-discord`,
+        },
+      },
+    })
+    assert.equal(addDiscordEp.status, 200)
+    assert.equal(addDiscordEp.json.notifications.personalEndpoints.length, 3)
+
+    sink.received.length = 0
+    const multiTest = await httpJson(origin, 'POST', '/api/account/notifications/test', { cookie: joCookie, body: {} })
+    assert.equal(multiTest.status, 200)
+    assert.equal(multiTest.json.ok, true)
+    assert.ok(
+      sink.received.some((r) => r.url === '/jo-buzz-dm'),
+      'Buzz DM fired in multi-platform test',
+    )
+    assert.ok(
+      sink.received.some((r) => r.url === '/jo-personal-slack'),
+      'Personal Slack webhook fired in multi-platform test',
+    )
+    assert.ok(
+      sink.received.some((r) => r.url === '/jo-personal-discord'),
+      'Personal Discord webhook fired in multi-platform test',
+    )
+
+    const discordEpId = addDiscordEp.json.notifications.personalEndpoints.find((ep) => ep.kind === 'discord').id
+    const removedDiscord = await httpJson(origin, 'PATCH', '/api/account/notifications', {
+      cookie: joCookie,
+      body: { removePersonalEndpointId: discordEpId },
+    })
+    assert.equal(removedDiscord.status, 200)
+    assert.equal(removedDiscord.json.notifications.personalEndpoints.length, 2)
+
     // Keep createCommentStore referenced check clean
     assert.equal(typeof createCommentStore, 'function')
   } finally {

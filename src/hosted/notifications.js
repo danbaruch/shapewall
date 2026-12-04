@@ -56,7 +56,9 @@ import {
 } from '../notify/adapters.js'
 
 export const PROJECT_CHANNEL_KINDS = ['slack', 'discord', 'buzz', 'telegram', 'email', 'webhook']
+export const PERSONAL_ENDPOINT_KINDS = ['buzz', 'slack', 'discord', 'webhook']
 const CHANNELS_PER_PROJECT_MAX = 20
+const PERSONAL_ENDPOINTS_MAX = 10
 const QUEUE_MAX = 200
 const RETRIES_MAX = 3
 const DEFAULT_TRIGGERS = { mentions: true, replies: true, agentNeedsOk: true, agentDone: true }
@@ -559,18 +561,64 @@ export function createHostedNotifier({
 
   // ---- User Personal Notification Prefs (account-scoped) --------------------
 
+  function parseStoredPersonalEndpoints(pubJson, encStr) {
+    if (!pubJson) return { list: [], secretsById: {} }
+    const parsedPub = JSON.parse(pubJson)
+    const parsedSec = encStr ? decryptRowSecrets(encStr) : {}
+    // Multi-endpoint envelope `{ endpoints: [...] }` (object satisfies SQLite CHECK json_type='object').
+    if (parsedPub && typeof parsedPub === 'object' && Array.isArray(parsedPub.endpoints)) {
+      return { list: parsedPub.endpoints, secretsById: parsedSec && typeof parsedSec === 'object' ? parsedSec : {} }
+    }
+    // Backwards compatibility with single-object rows saved before multi-endpoint support.
+    if (parsedPub && typeof parsedPub === 'object' && parsedPub.kind) {
+      const legacyId = 'pe_legacy'
+      return {
+        list: [{ id: legacyId, label: '', ...parsedPub }],
+        secretsById: parsedSec?.url ? { [legacyId]: parsedSec } : {},
+      }
+    }
+    return { list: [], secretsById: {} }
+  }
+
+  function cleanPersonalKind(raw) {
+    const k = String(raw || '').toLowerCase()
+    if (!PERSONAL_ENDPOINT_KINDS.includes(k)) {
+      throw fail400('invalid_kind', `Destination type must be one of: ${PERSONAL_ENDPOINT_KINDS.join(', ')}.`)
+    }
+    return k
+  }
+
+  function deliverPersonalEndpoint(ep, sec, event, people, recipientInfo, opts) {
+    if (!sec?.url) return Promise.resolve({ ok: false, status: 400, error: 'Missing endpoint URL.' })
+    if (ep.kind === 'buzz') {
+      const payload = formatBuzzPayload(event, people, { deliveryKind: 'dm', recipient: recipientInfo })
+      return deliverBuzz({ url: sec.url, secret: sec.signingSecret || '', eventType: event.type, payload, ...opts })
+    }
+    if (ep.kind === 'slack') {
+      const payload = formatSlackPayload(event, people)
+      return deliverSlackWebhook({ url: sec.url, payload, ...opts })
+    }
+    if (ep.kind === 'discord') {
+      const payload = formatDiscordPayload(event, people)
+      return deliverDiscordWebhook({ url: sec.url, payload, ...opts })
+    }
+    const payload = formatWebhookPayload(event, { deliveryKind: 'dm', recipient: recipientInfo })
+    return deliverSignedWebhook({ url: sec.url, secret: sec.signingSecret || '', eventType: event.type, payload, ...opts })
+  }
+
   function getUserPrefs(userId) {
     const row = acct.get('SELECT * FROM user_notification_prefs WHERE user_id = :uid', { uid: userId })
     const triggers = row ? { ...DEFAULT_TRIGGERS, ...JSON.parse(row.triggers || '{}') } : { ...DEFAULT_TRIGGERS }
     const handles = row ? JSON.parse(row.handles || '{}') : {}
-    const personalWebhook = row?.personal_webhook_public ? JSON.parse(row.personal_webhook_public) : null
+    const { list: personalEndpoints } = parseStoredPersonalEndpoints(row?.personal_webhook_public, null)
     return {
       email: row?.email || '',
       emailEnabled: Boolean(row?.email_enabled),
       dmEnabled: row ? Boolean(row.dm_enabled) : true,
       triggers,
       handles,
-      personalWebhook,
+      personalEndpoints,
+      personalWebhook: personalEndpoints[0] || null,
       serverEmailConfigured: Boolean(serverEmailTransport()),
       updatedAt: row?.updated_at || null,
     }
@@ -580,8 +628,9 @@ export function createHostedNotifier({
     const existing = acct.get('SELECT * FROM user_notification_prefs WHERE user_id = :uid', { uid: userId })
     const existingTriggers = existing ? { ...DEFAULT_TRIGGERS, ...JSON.parse(existing.triggers || '{}') } : { ...DEFAULT_TRIGGERS }
     const existingHandles = existing ? JSON.parse(existing.handles || '{}') : {}
-    const existingWebhookPub = existing?.personal_webhook_public ? JSON.parse(existing.personal_webhook_public) : null
-    const existingWebhookSec = existing?.personal_webhook_enc ? decryptRowSecrets(existing.personal_webhook_enc) : null
+    const stored = parseStoredPersonalEndpoints(existing?.personal_webhook_public, existing?.personal_webhook_enc)
+    let endpointsList = [...stored.list]
+    const endpointsSecrets = { ...stored.secretsById }
 
     let email = existing?.email || null
     if (input.email !== undefined) {
@@ -598,14 +647,40 @@ export function createHostedNotifier({
     const triggers = cleanTriggers(input.triggers, existingTriggers)
     const handles = cleanUserHandles(input.handles, existingHandles)
 
-    let personalWebhookPub = existingWebhookPub
-    let personalWebhookEnc = existing?.personal_webhook_enc || null
     if (input.clearPersonalWebhook) {
-      personalWebhookPub = null
-      personalWebhookEnc = null
+      endpointsList = []
+      for (const key of Object.keys(endpointsSecrets)) delete endpointsSecrets[key]
+    }
+    if (typeof input.removePersonalEndpointId === 'string' && input.removePersonalEndpointId) {
+      const targetId = input.removePersonalEndpointId
+      endpointsList = endpointsList.filter((ep) => ep.id !== targetId)
+      delete endpointsSecrets[targetId]
+    }
+    if (input.addPersonalEndpoint && typeof input.addPersonalEndpoint === 'object') {
+      if (endpointsList.length >= PERSONAL_ENDPOINTS_MAX) {
+        throw fail400('endpoint_limit', `At most ${PERSONAL_ENDPOINTS_MAX} personal destinations per account.`)
+      }
+      const kind = cleanPersonalKind(input.addPersonalEndpoint.kind)
+      const label =
+        typeof input.addPersonalEndpoint.label === 'string' ? input.addPersonalEndpoint.label.replace(/\s+/g, ' ').trim().slice(0, 60) : ''
+      const rawUrl = String(input.addPersonalEndpoint.url || '').trim()
+      const check = validateNotificationUrl(rawUrl, { kind, allowLoopback, allowPrivate })
+      if (!check.ok) throw fail400('invalid_url', check.error)
+      const signingSecret =
+        kind === 'buzz' || kind === 'webhook'
+          ? String(input.addPersonalEndpoint.signingSecret || '')
+              .trim()
+              .slice(0, 300)
+          : ''
+      const id = newId('pe')
+      endpointsList.push({ id, kind, label, hostHint: check.hostHint, hasSigningSecret: Boolean(signingSecret) })
+      endpointsSecrets[id] = { url: check.url, ...(signingSecret ? { signingSecret } : {}) }
     } else if (input.personalWebhook && typeof input.personalWebhook === 'object') {
-      const kind = input.personalWebhook.kind === 'buzz' ? 'buzz' : 'webhook'
-      const rawUrl = String(input.personalWebhook.url || '').trim() || existingWebhookSec?.url || ''
+      // Legacy single-endpoint update path (updates first endpoint or appends one).
+      const kind = cleanPersonalKind(input.personalWebhook.kind || 'webhook')
+      const prevFirst = endpointsList[0]
+      const prevSec = prevFirst ? endpointsSecrets[prevFirst.id] : null
+      const rawUrl = String(input.personalWebhook.url || '').trim() || prevSec?.url || ''
       const check = validateNotificationUrl(rawUrl, { kind, allowLoopback, allowPrivate })
       if (!check.ok) throw fail400('invalid_url', check.error)
       const signingSecret =
@@ -613,10 +688,16 @@ export function createHostedNotifier({
           ? String(input.personalWebhook.signingSecret || '')
               .trim()
               .slice(0, 300)
-          : existingWebhookSec?.signingSecret || ''
-      personalWebhookPub = { kind, hostHint: check.hostHint, hasSigningSecret: Boolean(signingSecret) }
-      personalWebhookEnc = encryptSecret(secret, JSON.stringify({ url: check.url, ...(signingSecret ? { signingSecret } : {}) }))
+          : prevSec?.signingSecret || ''
+      const id = prevFirst?.id || newId('pe')
+      const entry = { id, kind, label: prevFirst?.label || '', hostHint: check.hostHint, hasSigningSecret: Boolean(signingSecret) }
+      if (prevFirst) endpointsList[0] = entry
+      else endpointsList.push(entry)
+      endpointsSecrets[id] = { url: check.url, ...(signingSecret ? { signingSecret } : {}) }
     }
+
+    const whPub = endpointsList.length ? JSON.stringify({ endpoints: endpointsList }) : null
+    const whEnc = endpointsList.length ? encryptSecret(secret, JSON.stringify(endpointsSecrets)) : null
 
     const at = now().toISOString()
     acct.run(
@@ -639,8 +720,8 @@ export function createHostedNotifier({
         dmOn: dmEnabled,
         triggers: JSON.stringify(triggers),
         handles: JSON.stringify(handles),
-        whPub: personalWebhookPub ? JSON.stringify(personalWebhookPub) : null,
-        whEnc: personalWebhookEnc,
+        whPub,
+        whEnc,
         at,
       },
     )
@@ -773,6 +854,7 @@ export function createHostedNotifier({
     for (const m of memberRows) {
       const handles = m.handles ? JSON.parse(m.handles) : {}
       const triggers = m.triggers ? { ...DEFAULT_TRIGGERS, ...JSON.parse(m.triggers) } : { ...DEFAULT_TRIGGERS }
+      const parsedPersonal = parseStoredPersonalEndpoints(m.personal_webhook_public, m.personal_webhook_enc)
       const member = {
         userId: m.user_id,
         role: m.role,
@@ -783,8 +865,8 @@ export function createHostedNotifier({
         dmEnabled: m.dm_enabled === null || m.dm_enabled === undefined ? true : Boolean(m.dm_enabled),
         triggers,
         handles,
-        personalWebhookPub: m.personal_webhook_public ? JSON.parse(m.personal_webhook_public) : null,
-        personalWebhookEnc: m.personal_webhook_enc || null,
+        personalEndpoints: parsedPersonal.list,
+        personalEndpointSecrets: parsedPersonal.secretsById,
       }
       membersById.set(member.userId, member)
       if (member.handle) {
@@ -937,25 +1019,21 @@ export function createHostedNotifier({
         })
       }
 
-      // Personal DM Webhook / Buzz DM
-      if (member.personalWebhookPub && member.personalWebhookEnc) {
-        const sec = decryptRowSecrets(member.personalWebhookEnc)
+      // Personal DM destinations (Buzz DM, Slack webhook, Discord webhook, Signed webhook -- all fire in parallel)
+      if (member.personalEndpoints?.length) {
         const recipientInfo = {
           handle: member.handle,
           name: member.displayName,
           ...(member.handles.buzz ? { buzz: member.handles.buzz } : {}),
         }
-        enqueue(`user:${member.userId}:webhook`, {
-          label: `personal ${member.personalWebhookPub.kind} to ${member.handle}`,
-          run: () => {
-            if (member.personalWebhookPub.kind === 'buzz') {
-              const payload = formatBuzzPayload(personalEvent, people, { deliveryKind: 'dm', recipient: recipientInfo })
-              return deliverBuzz({ url: sec.url, secret: sec.signingSecret || '', eventType: personalEvent.type, payload, ...opts })
-            }
-            const payload = formatWebhookPayload(personalEvent, { deliveryKind: 'dm', recipient: recipientInfo })
-            return deliverSignedWebhook({ url: sec.url, secret: sec.signingSecret || '', eventType: personalEvent.type, payload, ...opts })
-          },
-        })
+        for (const ep of member.personalEndpoints) {
+          const sec = member.personalEndpointSecrets?.[ep.id]
+          if (!sec?.url) continue
+          enqueue(`user:${member.userId}:ep:${ep.id}`, {
+            label: `personal ${ep.kind} to ${member.handle}`,
+            run: () => deliverPersonalEndpoint(ep, sec, personalEvent, people, recipientInfo, opts),
+          })
+        }
       }
     }
   }
@@ -1001,27 +1079,15 @@ export function createHostedNotifier({
     const opts = { fetch, timeoutMs, signal: stopper.signal, allowLoopback, allowPrivate }
     const results = []
 
-    if (row?.personal_webhook_public && row?.personal_webhook_enc) {
-      const pub = JSON.parse(row.personal_webhook_public)
-      const sec = decryptRowSecrets(row.personal_webhook_enc)
-      const recipientInfo = { handle: user?.handle || null, name: user?.display_name || null }
-      const res =
-        pub.kind === 'buzz'
-          ? await deliverBuzz({
-              url: sec.url,
-              secret: sec.signingSecret || '',
-              eventType: 'notify.test',
-              payload: formatBuzzPayload(testEvent, {}, { deliveryKind: 'dm', recipient: recipientInfo }),
-              ...opts,
-            })
-          : await deliverSignedWebhook({
-              url: sec.url,
-              secret: sec.signingSecret || '',
-              eventType: 'notify.test',
-              payload: formatWebhookPayload(testEvent, { deliveryKind: 'dm', recipient: recipientInfo }),
-              ...opts,
-            })
-      results.push({ target: pub.kind === 'buzz' ? 'Buzz DM' : 'Personal webhook', ok: res.ok, error: res.ok ? null : res.error })
+    const { list: personalEndpoints, secretsById } = parseStoredPersonalEndpoints(row?.personal_webhook_public, row?.personal_webhook_enc)
+    const recipientInfo = { handle: user?.handle || null, name: user?.display_name || null }
+    const KIND_LABELS = { buzz: 'Buzz DM', slack: 'Slack webhook', discord: 'Discord webhook', webhook: 'Signed webhook' }
+    for (const ep of personalEndpoints) {
+      const sec = secretsById[ep.id]
+      if (!sec?.url) continue
+      const res = await deliverPersonalEndpoint(ep, sec, testEvent, {}, recipientInfo, opts)
+      const label = ep.label || KIND_LABELS[ep.kind] || ep.kind
+      results.push({ target: label, ok: res.ok, error: res.ok ? null : res.error })
     }
 
     const emailTo = prefs.email || null

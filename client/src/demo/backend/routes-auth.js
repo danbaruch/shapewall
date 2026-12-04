@@ -254,14 +254,27 @@ export function authRoutes(ctx) {
         state.userNotifications ||= {}
         const current = state.userNotifications[user.id] || {
           email: `${user.handle}@brackwell.example`,
-          emailEnabled: true,
+          emailEnabled: false,
           dmEnabled: true,
           triggers: { mentions: true, replies: true, agentNeedsOk: true, agentDone: true },
           handles: { slack: user.handle === 'robin' ? 'U08ROBIN01' : '', discord: '', telegram: '', buzz: user.handle },
+          personalEndpoints:
+            user.handle === 'robin'
+              ? [
+                  {
+                    id: 'pe_4c756d000000000000000001',
+                    kind: 'buzz',
+                    label: 'My Buzz DM',
+                    hostHint: 'buzz.brackwell.example',
+                    hasSigningSecret: true,
+                  },
+                ]
+              : [],
           personalWebhook: null,
           serverEmailConfigured: true,
           updatedAt: iso(-2 * DAY),
         }
+        current.personalWebhook = current.personalEndpoints[0] || null
         return { notifications: current }
       },
     ],
@@ -273,27 +286,62 @@ export function authRoutes(ctx) {
         state.userNotifications ||= {}
         const prev = state.userNotifications[user.id] || {
           email: `${user.handle}@brackwell.example`,
-          emailEnabled: true,
+          emailEnabled: false,
           dmEnabled: true,
           triggers: { mentions: true, replies: true, agentNeedsOk: true, agentDone: true },
-          handles: {},
+          handles: { slack: user.handle === 'robin' ? 'U08ROBIN01' : '', discord: '', telegram: '', buzz: user.handle },
+          personalEndpoints:
+            user.handle === 'robin'
+              ? [
+                  {
+                    id: 'pe_4c756d000000000000000001',
+                    kind: 'buzz',
+                    label: 'My Buzz DM',
+                    hostHint: 'buzz.brackwell.example',
+                    hasSigningSecret: true,
+                  },
+                ]
+              : [],
           personalWebhook: null,
           serverEmailConfigured: true,
         }
-        let personalWebhook = prev.personalWebhook
-        if (body?.clearPersonalWebhook) personalWebhook = null
-        else if (body?.personalWebhook?.url) {
+        let personalEndpoints = [...(prev.personalEndpoints || [])]
+        if (body?.clearPersonalWebhook) personalEndpoints = []
+        if (body?.removePersonalEndpointId) {
+          personalEndpoints = personalEndpoints.filter((ep) => ep.id !== body.removePersonalEndpointId)
+        }
+        if (body?.addPersonalEndpoint?.url) {
+          const allowed = ['buzz', 'slack', 'discord', 'webhook']
+          const kind = allowed.includes(body.addPersonalEndpoint.kind) ? body.addPersonalEndpoint.kind : 'webhook'
+          let hostHint = 'example.com'
+          try {
+            hostHint = new URL(body.addPersonalEndpoint.url).host
+          } catch {
+            // keep fallback
+          }
+          personalEndpoints.push({
+            id: newId('pe'),
+            kind,
+            label: cleanText(body.addPersonalEndpoint.label, 60) || '',
+            hostHint,
+            hasSigningSecret: Boolean(body.addPersonalEndpoint.signingSecret),
+          })
+        } else if (body?.personalWebhook?.url) {
           let hostHint = 'example.com'
           try {
             hostHint = new URL(body.personalWebhook.url).host
           } catch {
             // keep fallback
           }
-          personalWebhook = {
+          const entry = {
+            id: personalEndpoints[0]?.id || newId('pe'),
             kind: body.personalWebhook.kind === 'buzz' ? 'buzz' : 'webhook',
+            label: personalEndpoints[0]?.label || '',
             hostHint,
             hasSigningSecret: Boolean(body.personalWebhook.signingSecret),
           }
+          if (personalEndpoints.length) personalEndpoints[0] = entry
+          else personalEndpoints.push(entry)
         }
         const next = {
           ...prev,
@@ -302,7 +350,8 @@ export function authRoutes(ctx) {
           dmEnabled: body?.dmEnabled !== undefined ? Boolean(body.dmEnabled) : prev.dmEnabled,
           triggers: { ...prev.triggers, ...(body?.triggers || {}) },
           handles: { ...prev.handles, ...(body?.handles || {}) },
-          personalWebhook,
+          personalEndpoints,
+          personalWebhook: personalEndpoints[0] || null,
           updatedAt: iso(),
         }
         state.userNotifications[user.id] = next
