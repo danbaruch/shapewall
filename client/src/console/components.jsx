@@ -1,13 +1,64 @@
 // Console building blocks on top of the board's kit (components/ui):
 // cards, headers, notices, copy fields, confirm dialogs, role badges.
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 import { AlertTriangle, Check, CircleAlert, Copy, Info, KeyRound, RefreshCw } from 'lucide-react'
 import { Badge, Button, Dialog, InfoTip, Input, Skeleton, Spinner, Tooltip } from '../components/ui'
 import { cn } from '../lib/utils'
 import { DEMO } from '../lib/demo'
 import { ROLE_LABEL, formatDateTime, formatRelative } from './lib/format'
+import { Link } from './lib/router'
 import { useReauth } from './state'
+
+// Provided by workspace hub pages (People, Agents, Usage & activity) so
+// PageHeader renders the stable hub title + icon tab bar right underneath,
+// keeping Title -> Description -> Tabs -> Cards identical across every page.
+export const HubHeaderContext = createContext(null)
+
+export function IconTabBar({ tabs, active, label = 'Section tabs', onSelect = null, testAttr = 'data-sw-section-tab', className }) {
+  return (
+    <nav aria-label={label} className={cn('mb-5 border-b border-line', className)} data-sw-section-tabs>
+      <ul className="sw-scroll-x -mb-px flex flex-nowrap gap-1 overflow-x-auto">
+        {tabs.map((tab) => {
+          const on = tab.id === active
+          const Icon = tab.icon
+          const itemClass = cn(
+            'inline-flex h-10 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:outline-2 focus-visible:outline-accent',
+            on ? 'border-accent text-fg' : 'border-transparent text-muted hover:border-line hover:text-fg',
+          )
+          const content = (
+            <>
+              {Icon ? <Icon size={15} aria-hidden="true" className={cn('shrink-0', on ? 'text-accent' : 'text-muted')} /> : null}
+              <span>{tab.label}</span>
+              {tab.count !== undefined && tab.count !== null ? (
+                <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted tabular">{tab.count}</span>
+              ) : null}
+            </>
+          )
+          return (
+            <li key={tab.id} className="shrink-0">
+              {tab.to ? (
+                <Link to={tab.to} aria-current={on ? 'page' : undefined} className={itemClass} {...{ [testAttr]: tab.id }}>
+                  {content}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  aria-current={on ? 'page' : undefined}
+                  onClick={() => onSelect?.(tab.id)}
+                  className={itemClass}
+                  {...{ [testAttr]: tab.id }}
+                >
+                  {content}
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
+  )
+}
 
 export function Logo({ className }) {
   return (
@@ -52,17 +103,23 @@ export function CardHeader({ title, description, info, actions, icon: Icon, clas
 // The actions sit level with the title, so they stay put whether the
 // description takes one line or two; the description uses the free width.
 export function PageHeader({ title, description, actions, badge }) {
+  const hub = useContext(HubHeaderContext)
+  const shownTitle = hub?.title || title
+  const shownBadge = badge || hub?.badge || null
   return (
-    <div className="mb-5 flex flex-wrap items-start gap-3">
-      <div className="min-w-0 flex-[1_1_16rem]">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-heading font-semibold text-fg sm:text-display">{title}</h1>
-          {badge}
+    <>
+      <div className={cn('flex flex-wrap items-start gap-3', hub?.tabs ? 'mb-3' : 'mb-5')}>
+        <div className="min-w-0 flex-[1_1_16rem]">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-heading font-semibold text-fg sm:text-display">{shownTitle}</h1>
+            {shownBadge}
+          </div>
+          {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
         </div>
-        {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
+        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
-    </div>
+      {hub?.tabs ? <IconTabBar tabs={hub.tabs} active={hub.active} /> : null}
+    </>
   )
 }
 

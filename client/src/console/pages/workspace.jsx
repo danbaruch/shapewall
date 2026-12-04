@@ -4,9 +4,23 @@
 // Usage & activity (Usage / Activity). Every legacy deep URL stays valid.
 
 import { Suspense, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { Activity, BarChart3, Bell, Bot, FolderKanban, KeyRound, Lock, ScrollText, Settings, Users } from 'lucide-react'
+import {
+  Activity,
+  BarChart3,
+  Bell,
+  Bot,
+  FolderKanban,
+  KeyRound,
+  Lock,
+  MailPlus,
+  MessageSquareText,
+  ScrollText,
+  Settings,
+  ShieldCheck,
+  Users,
+} from 'lucide-react'
 import { cn } from '../../lib/utils'
-import { Card, LoadError, Loading } from '../components'
+import { Card, HubHeaderContext, LoadError, Loading } from '../components'
 import { api, wsUrl } from '../lib/api'
 import { ROLE_LABEL, roleAtLeast } from '../lib/format'
 import { Link } from '../lib/router'
@@ -153,25 +167,37 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
   const projectAgents = Boolean(projectId) && section === 'agents' && !DEMO
   const active = projectAgents ? 'agents' : projectId ? 'projects' : ALL_ROUTES[current]?.navId || 'projects'
 
-  // Hub sub-tabs (shown only when a hub has 2+ tabs visible to the current role).
-  let tabs = null
-  if (!needs && !projectId) {
+  // Hub sub-tabs (shown directly under the hub PageHeader when 2+ tabs are visible).
+  let hubHeader = null
+  if (!needs && !projectId && !subjectId) {
     if (['members', 'invites', 'access'].includes(current) && isAdmin) {
-      tabs = [
-        { id: 'members', label: 'Members', to: `/w/${workspaceId}/members` },
-        { id: 'invites', label: 'Invites', to: `/w/${workspaceId}/invites` },
-        { id: 'access', label: 'Access', to: `/w/${workspaceId}/access` },
-      ]
+      hubHeader = {
+        title: 'People',
+        active: current,
+        tabs: [
+          { id: 'members', label: 'Members', icon: Users, count: data.members.length, to: `/w/${workspaceId}/members` },
+          { id: 'invites', label: 'Invites', icon: MailPlus, to: `/w/${workspaceId}/invites` },
+          { id: 'access', label: 'Access', icon: ShieldCheck, to: `/w/${workspaceId}/access` },
+        ],
+      }
     } else if (['agents', 'feedback'].includes(current) && isAdmin && hasFeedback) {
-      tabs = [
-        { id: 'agents', label: 'Connected agents', to: `/w/${workspaceId}/agents` },
-        { id: 'feedback', label: 'Agent ratings', to: `/w/${workspaceId}/feedback` },
-      ]
+      hubHeader = {
+        title: 'Agents',
+        active: current,
+        tabs: [
+          { id: 'agents', label: 'Connected agents', icon: Bot, to: `/w/${workspaceId}/agents` },
+          { id: 'feedback', label: 'Agent ratings', icon: MessageSquareText, to: `/w/${workspaceId}/feedback` },
+        ],
+      }
     } else if (['usage', 'activity'].includes(current) && isMember) {
-      tabs = [
-        { id: 'usage', label: 'Usage', to: `/w/${workspaceId}/usage` },
-        { id: 'activity', label: 'Activity', to: `/w/${workspaceId}/activity` },
-      ]
+      hubHeader = {
+        title: 'Usage & activity',
+        active: current,
+        tabs: [
+          { id: 'usage', label: 'Usage', icon: BarChart3, to: `/w/${workspaceId}/usage` },
+          { id: 'activity', label: 'Activity', icon: Activity, to: `/w/${workspaceId}/activity` },
+        ],
+      }
     }
   }
 
@@ -238,37 +264,11 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
             </NavPills>
           </nav>
         )}
-        {tabs ? <SectionTabs tabs={tabs} active={current} /> : null}
-        <div className="min-w-0">{body}</div>
+        <HubHeaderContext.Provider value={hubHeader}>
+          <div className="min-w-0">{body}</div>
+        </HubHeaderContext.Provider>
       </div>
     </WorkspaceContext.Provider>
-  )
-}
-
-function SectionTabs({ tabs, active }) {
-  return (
-    <nav aria-label="Section tabs" className="mb-5 border-b border-line" data-sw-section-tabs>
-      <ul className="-mb-px flex flex-wrap gap-1">
-        {tabs.map((tab) => {
-          const on = tab.id === active
-          return (
-            <li key={tab.id}>
-              <Link
-                to={tab.to}
-                aria-current={on ? 'page' : undefined}
-                className={cn(
-                  'inline-flex h-10 items-center border-b-2 px-3 text-sm font-medium transition-colors outline-none focus-visible:outline-2 focus-visible:outline-accent',
-                  on ? 'border-accent text-fg' : 'border-transparent text-muted hover:border-line hover:text-fg',
-                )}
-                data-sw-section-tab={tab.id}
-              >
-                {tab.label}
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
-    </nav>
   )
 }
 

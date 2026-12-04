@@ -899,6 +899,11 @@ export function WorkspaceNotificationsPage({ workspaceId, projects = [] }) {
     <>
       <PageHeader
         title="Notifications"
+        badge={
+          <Badge tone="neutral">
+            <Globe size={11} aria-hidden="true" /> Workspace
+          </Badge>
+        }
         description="Connect Slack, Discord, Buzz, Telegram, Email (BYO SMTP/Resend), or webhooks across the whole workspace or per project."
       />
       <div className="grid gap-5">

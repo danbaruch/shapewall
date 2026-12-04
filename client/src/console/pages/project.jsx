@@ -2,9 +2,21 @@
 // share links and API tokens, and deleting it.
 
 import { useState } from 'react'
-import { ArrowLeft, ArrowUpRight, Globe, KeyRound, LayoutDashboard, Link2, Plus, Trash2 } from 'lucide-react'
-import { cn } from '../../lib/utils'
-import { Button, EmptyState, Tooltip } from '../../components/ui'
+import {
+  ArrowUpRight,
+  Bell,
+  Bot,
+  ChevronRight,
+  FolderKanban,
+  Globe,
+  KeyRound,
+  LayoutDashboard,
+  Link2,
+  Plus,
+  Settings,
+  Trash2,
+} from 'lucide-react'
+import { Badge, Button, EmptyState, Tooltip } from '../../components/ui'
 import {
   Card,
   CardHeader,
@@ -13,6 +25,7 @@ import {
   DangerButton,
   DangerCard,
   FormError,
+  IconTabBar,
   LoadError,
   Loading,
   Notice,
@@ -34,10 +47,10 @@ import { GettingStarted } from './getting-started'
 import { DEMO } from '../../lib/demo'
 
 const PROJECT_TABS = [
-  { id: 'boards', label: 'Boards & sharing' },
-  { id: 'agents', label: 'Agents & tokens' },
-  { id: 'notifications', label: 'Notifications' },
-  { id: 'settings', label: 'Settings' },
+  { id: 'boards', label: 'Boards & sharing', icon: LayoutDashboard },
+  { id: 'agents', label: 'Agents & tokens', icon: Bot },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ]
 
 export function ProjectPage({ projectId }) {
@@ -86,17 +99,29 @@ export function ProjectPage({ projectId }) {
       setMakingPrivate(false)
       toast(next ? 'This project is public' : 'This project is private again. The public URL stopped working.')
     })
+  const projectTabs = PROJECT_TABS.map((tab) =>
+    tab.id === 'boards' && project.boards.length ? { ...tab, count: project.boards.length } : tab,
+  )
   return (
     <>
-      <Link
-        to={`/w/${workspaceId}`}
-        className="mb-3 inline-flex h-11 items-center gap-1.5 rounded-md text-sm text-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent lg:h-8"
-      >
-        <ArrowLeft size={15} aria-hidden="true" /> Projects
-      </Link>
+      <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-sm text-muted">
+        <Link
+          to={`/w/${workspaceId}`}
+          className="inline-flex h-11 items-center rounded-md outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent lg:h-7"
+        >
+          Projects
+        </Link>
+        <ChevronRight size={14} aria-hidden="true" className="text-faint" />
+        <span className="truncate font-medium text-fg">{project.name}</span>
+      </nav>
       <PageHeader
         title={project.name}
-        description={`Created ${formatDate(project.createdAt)}`}
+        badge={
+          <Badge tone="accent">
+            <FolderKanban size={11} aria-hidden="true" /> Project
+          </Badge>
+        }
+        description={`Project scope · ${project.boards.length} ${project.boards.length === 1 ? 'board' : 'boards'} · Created ${formatDate(project.createdAt)}`}
         actions={
           <Button asChild size="touch" variant="default" className="lg:h-9">
             <a href={project.boardUrl}>
@@ -106,29 +131,7 @@ export function ProjectPage({ projectId }) {
         }
       />
       {isAdmin ? (
-        <nav aria-label="Project sections" className="mb-5 border-b border-line" data-sw-project-tabs>
-          <ul className="-mb-px flex flex-wrap gap-1">
-            {PROJECT_TABS.map((tab) => {
-              const on = tab.id === activeTab
-              return (
-                <li key={tab.id}>
-                  <button
-                    type="button"
-                    aria-current={on ? 'page' : undefined}
-                    onClick={() => selectTab(tab.id)}
-                    className={cn(
-                      'inline-flex h-10 items-center border-b-2 px-3 text-sm font-medium transition-colors outline-none focus-visible:outline-2 focus-visible:outline-accent',
-                      on ? 'border-accent text-fg' : 'border-transparent text-muted hover:border-line hover:text-fg',
-                    )}
-                    data-sw-project-tab={tab.id}
-                  >
-                    {tab.label}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </nav>
+        <IconTabBar tabs={projectTabs} active={activeTab} label="Project sections" onSelect={selectTab} testAttr="data-sw-project-tab" />
       ) : null}
       <div className="grid gap-5">
         {activeTab === 'boards' ? (
