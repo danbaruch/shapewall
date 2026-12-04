@@ -18,7 +18,7 @@ export function ProjectsSection() {
     <>
       <PageHeader
         title="Projects"
-        description="Each project holds the boards you push from your machine or CI, their comments, tokens and share links."
+        description="Each project holds the boards you push from your machine or CI, plus its sharing, agents, tokens, and notifications."
         actions={
           isAdmin ? (
             <Button variant="default" size="touch" onClick={() => setOpen(true)} className="lg:h-9" data-sw-new-project>
@@ -106,7 +106,7 @@ function NewProject({ open, onClose, onCreated, workspaceId }) {
 
 // One project: a cover (the board's first captured page, when the server
 // sends board summaries), what needs attention, and the two ways in. The whole
-// card opens the board; Tokens and sharing sits above that link.
+// card opens the board; Project settings sits above that link.
 function ProjectCard({ project, isAdmin, workspaceId }) {
   const last = project.boards
     .map((board) => board.pushedAt)
@@ -194,7 +194,7 @@ function ProjectCard({ project, isAdmin, workspaceId }) {
           {isAdmin ? (
             <Button asChild size="touch" variant="secondary" className="lg:h-9">
               <Link to={`/w/${workspaceId}/projects/${project.id}`} data-sw-manage-project={project.name}>
-                <Settings2 size={15} aria-hidden="true" /> Tokens and sharing
+                <Settings2 size={15} aria-hidden="true" /> Project settings
               </Link>
             </Button>
           ) : null}
