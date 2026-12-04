@@ -8,11 +8,20 @@ import { PROJECT_CHANNEL_KINDS } from './notifications.js'
 
 const CHANNEL_ID_RE = /^nc_[a-f0-9]{24}$/
 
-export function mountNotificationRoutes(consoleApi, { notifier, handle, inWorkspace, inProject, auditOf }) {
+export function mountNotificationRoutes(consoleApi, { notifier, handle, inWorkspace, inProject, auditOf, rateLimiter = null }) {
   const cleanChannelId = (raw) => {
     const id = String(raw || '')
     if (!CHANNEL_ID_RE.test(id)) throw new HttpError(404, 'unknown_channel', 'That notification channel does not exist.')
     return id
+  }
+  const limitTest = (req, res, next) => {
+    if (!rateLimiter) return next()
+    const result = rateLimiter.hit('notifyTest', req.user.id, { limit: 15, windowMs: 10 * 60_000 })
+    if (result.ok) return next()
+    res.setHeader('Retry-After', String(result.retryAfter))
+    return res
+      .status(429)
+      .json({ error: { code: 'rate_limited', message: 'Too many test notifications. Wait a few minutes and try again.' } })
   }
 
   // ---- Project-level shared channels (admin/owner) -------------------------
@@ -79,6 +88,7 @@ export function mountNotificationRoutes(consoleApi, { notifier, handle, inWorksp
 
   consoleApi.post(
     '/workspaces/:ws/projects/:pid/notifications/:nid/test',
+    limitTest,
     inWorkspace('admin'),
     inProject,
     handle(async (req, res) => {
@@ -107,6 +117,7 @@ export function mountNotificationRoutes(consoleApi, { notifier, handle, inWorksp
 
   consoleApi.post(
     '/account/notifications/test',
+    limitTest,
     handle(async (req, res) => {
       const result = await notifier.testUserNotifications(req.user.id)
       res.json(result)

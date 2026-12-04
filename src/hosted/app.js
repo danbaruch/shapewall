@@ -558,13 +558,14 @@ export function createHostedApp({
     publicOrigin,
     now,
     log,
+    allowServerEmail: signup !== 'open',
     ...notifyOptions,
   })
 
   consoleApi.use(needSession)
   consoleApi.use(limit('session', (req) => req.user.id))
   mountConsoleRoutes(consoleApi, consoleDeps)
-  mountNotificationRoutes(consoleApi, { notifier: hostedNotifier, handle, inWorkspace, inProject, auditOf })
+  mountNotificationRoutes(consoleApi, { notifier: hostedNotifier, handle, inWorkspace, inProject, auditOf, rateLimiter })
   mountTailnetAdmin(consoleApi, consoleDeps)
   mountAgentRoutes(consoleApi, consoleDeps)
   mountUsageRoutes(consoleApi, consoleDeps)

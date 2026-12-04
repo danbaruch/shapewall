@@ -41,6 +41,7 @@ export const TENANT_TABLES = [
   'chat_permissions',
   'saved_views',
   'usage_layouts',
+  'project_notification_channels',
 ]
 export { ROLES, roleAtLeast } from './permissions.js'
 

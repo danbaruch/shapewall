@@ -92,10 +92,12 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
   const [smtpPass, setSmtpPass] = useState('')
   const [events, setEvents] = useState(DEFAULT_EVENTS_BY_KIND.slack)
   const [boardScope, setBoardScope] = useState('__all')
+  const [boardTouched, setBoardTouched] = useState(false)
 
   useEffect(() => {
     if (!open) return
     action.setError(null)
+    setBoardTouched(false)
     if (editing) {
       const cfg = editing.config || {}
       setKind(editing.kind)
@@ -116,7 +118,7 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
       setSmtpUser(cfg.smtpUser || '')
       setSmtpPass('')
       setEvents(editing.events?.length ? editing.events : DEFAULT_EVENTS_BY_KIND[editing.kind] || [])
-      setBoardScope(editing.boards?.length === 1 ? editing.boards[0] : '__all')
+      setBoardScope(editing.boards?.length === 1 ? editing.boards[0] : editing.boards?.length > 1 ? '__multi' : '__all')
     } else {
       setKind('slack')
       setName('')
@@ -157,7 +159,9 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
       name,
       kind,
       events,
-      boards: boardScope === '__all' ? null : [boardScope],
+      ...(boardTouched || !isEdit
+        ? { boards: boardScope === '__all' ? null : boardScope === '__multi' ? editing?.boards || null : [boardScope] }
+        : {}),
       config: {},
       secrets: {},
     }
@@ -204,6 +208,10 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
     })
   }
 
+  const sameMode = isEdit && mode === (editing?.config?.mode || 'webhook')
+  const sameEmailProvider = isEdit && emailProvider === (editing?.config?.provider || 'smtp')
+  const modeSecretPlaceholder = sameMode ? 'Leave blank to keep existing secret' : ''
+  const emailSecretPlaceholder = sameEmailProvider ? 'Leave blank to keep existing secret' : ''
   const secretPlaceholder = isEdit ? 'Leave blank to keep existing secret' : ''
 
   return (
@@ -279,10 +287,10 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
                     placeholder={
-                      secretPlaceholder ||
+                      modeSecretPlaceholder ||
                       (kind === 'slack' ? 'https://hooks.slack.com/services/...' : 'https://discord.com/api/webhooks/...')
                     }
-                    required={!isEdit}
+                    required={!sameMode}
                     data-sw-notify-url
                   />
                 )}
@@ -310,8 +318,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                       size="touch"
                       value={botToken}
                       onChange={(e) => setBotToken(e.target.value)}
-                      placeholder={secretPlaceholder || (kind === 'slack' ? 'xoxb-...' : 'Bot token')}
-                      required={!isEdit}
+                      placeholder={modeSecretPlaceholder || (kind === 'slack' ? 'xoxb-...' : 'Bot token')}
+                      required={!sameMode}
                       data-sw-notify-bot-token
                     />
                   )}
@@ -501,8 +509,8 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
                     size="touch"
                     value={resendKey}
                     onChange={(e) => setResendKey(e.target.value)}
-                    placeholder={secretPlaceholder || 're_...'}
-                    required={!isEdit}
+                    placeholder={emailSecretPlaceholder || 're_...'}
+                    required={!sameEmailProvider}
                     data-sw-notify-resend-key
                   />
                 )}
@@ -514,12 +522,21 @@ function ChannelDialog({ open, onClose, workspaceId, projectId, boards = [], edi
         {boards.length > 1 ? (
           <Field label="Boards" hint="Limit this channel to one board or keep all boards.">
             {(props) => (
-              <Select value={boardScope} onValueChange={setBoardScope}>
+              <Select
+                value={boardScope}
+                onValueChange={(value) => {
+                  setBoardScope(value)
+                  setBoardTouched(true)
+                }}
+              >
                 <SelectTrigger {...props} size="touch">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__all">All boards in this project</SelectItem>
+                  {editing?.boards?.length > 1 ? (
+                    <SelectItem value="__multi">Keep current {editing.boards.length} boards</SelectItem>
+                  ) : null}
                   {boards.map((board) => (
                     <SelectItem key={board.id} value={board.id}>
                       {board.id}
@@ -575,20 +592,25 @@ export function ProjectNotificationsCard({ workspaceId, projectId, boards = [] }
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [removing, setRemoving] = useState(null)
-  const [testingId, setTestingId] = useState(null)
+  const [testingIds, setTestingIds] = useState(() => new Set())
   const toggleAction = useAction()
   const removeAction = useAction()
 
   const toggleEnabled = (channel, next) =>
     toggleAction.run(async () => {
-      await api.patch(`${url}/${channel.id}`, { enabled: next })
-      await list.reload()
-      toast(next ? `${channel.name} is on` : `${channel.name} is paused`)
+      try {
+        await api.patch(`${url}/${channel.id}`, { enabled: next })
+        await list.reload()
+        toast(next ? `${channel.name} is on` : `${channel.name} is paused`)
+      } catch (err) {
+        toast(err.message || `Could not update ${channel.name}`, 'bad')
+        throw err
+      }
     })
 
   const runTest = async (channel) => {
-    if (testingId) return
-    setTestingId(channel.id)
+    if (testingIds.has(channel.id)) return
+    setTestingIds((prev) => new Set(prev).add(channel.id))
     try {
       const res = await api.post(`${url}/${channel.id}/test`, {})
       await list.reload()
@@ -597,7 +619,11 @@ export function ProjectNotificationsCard({ workspaceId, projectId, boards = [] }
     } catch (err) {
       toast(err.message || 'Test notification failed', 'bad')
     } finally {
-      setTestingId(null)
+      setTestingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(channel.id)
+        return next
+      })
     }
   }
 
@@ -681,11 +707,11 @@ export function ProjectNotificationsCard({ workspaceId, projectId, boards = [] }
                         size="touch"
                         variant="ghost"
                         className="lg:h-8"
-                        disabled={testingId === ch.id}
+                        disabled={testingIds.has(ch.id)}
                         onClick={() => runTest(ch)}
                         data-sw-notify-test={ch.id}
                       >
-                        {testingId === ch.id ? <Spinner /> : <Send size={13} aria-hidden="true" />} Test
+                        {testingIds.has(ch.id) ? <Spinner /> : <Send size={13} aria-hidden="true" />} Test
                       </Button>
                       <Button
                         size="touch"

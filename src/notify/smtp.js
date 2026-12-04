@@ -1,23 +1,16 @@
 // Minimal zero-dependency SMTP client (RFC 5321) over Node net/tls.
 // Supports implicit TLS (port 465), STARTTLS (port 587), and plain loopback
-// relays (for self-hosted local relays and unit tests). Never logs secrets.
+// relays (only when allowLoopback is enabled, e.g. local relay or tests).
+// Never logs secrets or returns raw socket banners/IPs in error messages.
 
 import net from 'node:net'
 import tls from 'node:tls'
 import { randomBytes } from 'node:crypto'
 
 const DEFAULT_TIMEOUT_MS = 10_000
-const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1'])
 
 function hasHeaderBreak(value) {
   return /[\r\n\0]/.test(String(value ?? ''))
-}
-
-function isLoopbackHost(host) {
-  const clean = String(host || '')
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
-  return LOOPBACK_HOSTS.has(clean) || /^127\.\d+\.\d+\.\d+$/.test(clean)
 }
 
 function sanitizeAddress(value, label) {
@@ -26,10 +19,14 @@ function sanitizeAddress(value, label) {
   return clean
 }
 
+// Normalize every line break (including bare \r) to CRLF before dot-stuffing,
+// preventing bare-CR SMTP command smuggling.
+function normalizeCrlf(value) {
+  return String(value ?? '').replace(/\r\n|\r|\n/g, '\r\n')
+}
+
 function dotStuff(body) {
-  return String(body)
-    .replace(/\r?\n/g, '\r\n')
-    .replace(/(^|\r\n)\./g, '$1..')
+  return normalizeCrlf(body).replace(/(^|\r\n)\./g, '$1..')
 }
 
 function encodeMimeMessage({ from, to, subject, text, html }) {
@@ -51,19 +48,26 @@ function encodeMimeMessage({ from, to, subject, text, html }) {
     'Content-Type: text/plain; charset="utf-8"',
     'Content-Transfer-Encoding: 8bit',
     '',
-    String(text || '').replace(/\r?\n/g, '\r\n'),
+    normalizeCrlf(text || ''),
     `--${boundary}`,
     'Content-Type: text/html; charset="utf-8"',
     'Content-Transfer-Encoding: 8bit',
     '',
-    String(html || '').replace(/\r?\n/g, '\r\n'),
+    normalizeCrlf(html || ''),
     `--${boundary}--`,
     '',
   ]
   return dotStuff(`${headers.join('\r\n')}\r\n\r\n${parts.join('\r\n')}`)
 }
 
-// Buffered line-by-line SMTP response reader that survives a STARTTLS socket swap.
+function smtpError(message, code = 0) {
+  const err = new Error(message)
+  err.smtpCode = code
+  return err
+}
+
+// Buffered line-by-line SMTP response reader that detaches cleanly before
+// STARTTLS upgrade and resets both buffer and queued lines on attach.
 function createReader(initialSocket) {
   let socket = initialSocket
   let buffer = ''
@@ -86,7 +90,7 @@ function createReader(initialSocket) {
     }
   }
   const onError = (error) => {
-    closedError = error || new Error('SMTP connection error')
+    closedError = error || smtpError('SMTP connection error', 0)
     if (waiter) {
       const reject = waiter.reject
       waiter = null
@@ -94,7 +98,7 @@ function createReader(initialSocket) {
     }
   }
   const onClose = () => {
-    if (!closedError) closedError = new Error('SMTP connection closed unexpectedly')
+    if (!closedError) closedError = smtpError('SMTP connection closed unexpectedly', 0)
     if (waiter) {
       const reject = waiter.reject
       waiter = null
@@ -102,12 +106,22 @@ function createReader(initialSocket) {
     }
   }
 
-  const attach = (next) => {
+  const detach = () => {
     socket.off('data', onData)
     socket.off('error', onError)
     socket.off('close', onClose)
+    // Keep a no-op error listener on the detached raw socket so any late
+    // transport error after STARTTLS never becomes an uncaught exception.
+    socket.on('error', () => {})
+    buffer = ''
+    lines.length = 0
+  }
+
+  const attach = (next) => {
     socket = next
     buffer = ''
+    lines.length = 0
+    closedError = null
     socket.on('data', onData)
     socket.on('error', onError)
     socket.on('close', onClose)
@@ -133,7 +147,7 @@ function createReader(initialSocket) {
       if (/^\d{3} /.test(line) || /^\d{3}$/.test(line)) {
         return { code: Number(line.slice(0, 3)), lines: collected }
       }
-      if (!/^\d{3}-/.test(line)) throw new Error('Unexpected SMTP server response.')
+      if (!/^\d{3}-/.test(line)) throw smtpError('Unexpected SMTP server response.', 0)
     }
   }
 
@@ -146,6 +160,7 @@ function createReader(initialSocket) {
     get socket() {
       return socket
     },
+    detach,
     attach,
     readReply,
     write,
@@ -153,7 +168,7 @@ function createReader(initialSocket) {
       await write(`${cmd}\r\n`)
       const reply = await readReply()
       if (!expectedCodes.includes(reply.code)) {
-        throw new Error(`SMTP rejected command (code ${reply.code}).`)
+        throw smtpError(`SMTP rejected command (code ${reply.code}).`, reply.code)
       }
       return reply
     },
@@ -162,6 +177,7 @@ function createReader(initialSocket) {
 
 export async function sendSmtpMail({
   host,
+  connectHost = null,
   port = 587,
   secure = false,
   user = '',
@@ -173,25 +189,26 @@ export async function sendSmtpMail({
   html,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   signal = null,
+  allowPlaintextLoopback = false,
 }) {
   const cleanHost = String(host || '').trim()
-  if (!cleanHost || hasHeaderBreak(cleanHost)) throw new Error('SMTP host is required.')
+  if (!cleanHost || hasHeaderBreak(cleanHost)) throw smtpError('SMTP host is required.', 500)
   const cleanPort = Number(port)
-  if (!Number.isInteger(cleanPort) || cleanPort < 1 || cleanPort > 65535) throw new Error('Invalid SMTP port.')
+  if (!Number.isInteger(cleanPort) || cleanPort < 1 || cleanPort > 65535) throw smtpError('Invalid SMTP port.', 500)
   const cleanFrom = sanitizeAddress(from, 'from')
   const recipients = (Array.isArray(to) ? to : [to]).map((addr) => sanitizeAddress(addr, 'recipient'))
-  if (!recipients.length) throw new Error('At least one recipient email is required.')
-  if (hasHeaderBreak(user) || hasHeaderBreak(pass)) throw new Error('Invalid SMTP credentials.')
+  if (!recipients.length) throw smtpError('At least one recipient email is required.', 500)
+  if (hasHeaderBreak(user) || hasHeaderBreak(pass)) throw smtpError('Invalid SMTP credentials.', 500)
 
-  const loopback = isLoopbackHost(cleanHost)
+  const targetIpOrHost = connectHost || cleanHost
   const rawSocket = await new Promise((resolve, reject) => {
     const conn = secure
-      ? tls.connect({ host: cleanHost, port: cleanPort, servername: cleanHost })
-      : net.connect({ host: cleanHost, port: cleanPort })
+      ? tls.connect({ host: targetIpOrHost, port: cleanPort, servername: cleanHost })
+      : net.connect({ host: targetIpOrHost, port: cleanPort })
     const timer = setTimeout(() => {
-      conn.destroy(new Error('SMTP connection timed out.'))
+      conn.destroy(smtpError('SMTP connection timed out.', 0))
     }, timeoutMs)
-    const onAbort = () => conn.destroy(new Error('SMTP connection aborted.'))
+    const onAbort = () => conn.destroy(smtpError('SMTP connection aborted.', 0))
     signal?.addEventListener('abort', onAbort, { once: true })
     const done = () => {
       clearTimeout(timer)
@@ -207,14 +224,15 @@ export async function sendSmtpMail({
     })
   })
 
-  const timer = setTimeout(() => rawSocket.destroy(new Error('SMTP timed out.')), timeoutMs)
-  const onAbort = () => reader.socket.destroy(new Error('SMTP aborted.'))
   const reader = createReader(rawSocket)
+  // Always destroy the currently active socket (handles post-STARTTLS cleanly).
+  const timer = setTimeout(() => reader.socket.destroy(smtpError('SMTP timed out.', 0)), timeoutMs)
+  const onAbort = () => reader.socket.destroy(smtpError('SMTP aborted.', 0))
   signal?.addEventListener('abort', onAbort, { once: true })
 
   try {
     const greeting = await reader.readReply()
-    if (greeting.code !== 220) throw new Error(`SMTP greeting failed (code ${greeting.code}).`)
+    if (greeting.code !== 220) throw smtpError(`SMTP greeting failed (code ${greeting.code}).`, greeting.code)
 
     let ehlo = await reader.command('EHLO shapewall.local', [250])
     let caps = ehlo.lines.join('\n').toUpperCase()
@@ -222,8 +240,11 @@ export async function sendSmtpMail({
 
     if (!encrypted && caps.includes('STARTTLS')) {
       await reader.command('STARTTLS', [220])
+      // Detach BEFORE upgrading so TLS handshake bytes never enter the SMTP line buffer.
+      const baseSocket = reader.socket
+      reader.detach()
       const tlsSocket = await new Promise((resolve, reject) => {
-        const upgraded = tls.connect({ socket: reader.socket, servername: cleanHost })
+        const upgraded = tls.connect({ socket: baseSocket, servername: cleanHost })
         upgraded.once('secureConnect', () => resolve(upgraded))
         upgraded.once('error', reject)
       })
@@ -234,8 +255,8 @@ export async function sendSmtpMail({
     }
 
     if (user || pass) {
-      if (!encrypted && !loopback) {
-        throw new Error('SMTP server does not support TLS; refusing to send credentials in plaintext.')
+      if (!encrypted && !allowPlaintextLoopback) {
+        throw smtpError('SMTP server does not support TLS; refusing to send credentials in plaintext.', 530)
       }
       if (caps.includes('AUTH') && caps.includes('PLAIN')) {
         const token = Buffer.from(`\0${user}\0${pass}`, 'utf8').toString('base64')
@@ -255,7 +276,7 @@ export async function sendSmtpMail({
     const payload = encodeMimeMessage({ from: cleanFrom, to: recipients, subject, text, html })
     await reader.write(`${payload}\r\n.\r\n`)
     const dataReply = await reader.readReply()
-    if (dataReply.code !== 250) throw new Error(`SMTP rejected message data (code ${dataReply.code}).`)
+    if (dataReply.code !== 250) throw smtpError(`SMTP rejected message data (code ${dataReply.code}).`, dataReply.code)
     await reader.command('QUIT', [221, 250]).catch(() => null)
     return { ok: true }
   } finally {

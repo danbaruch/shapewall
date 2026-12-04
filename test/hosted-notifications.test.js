@@ -135,8 +135,9 @@ async function httpJson(origin, method, urlPath, { cookie = '', body = undefined
   return { status: res.status, json }
 }
 
-test('secret encryption round-trips cleanly and tampers fail authentication', () => {
+test('secret encryption round-trips cleanly (including empty string) and tampers fail authentication', () => {
   const secret = 's'.repeat(64)
+  assert.equal(decryptSecret(secret, encryptSecret(secret, '')), '')
   const sealed = encryptSecret(secret, '{"botToken":"xoxb-secret-token"}')
   assert.ok(!sealed.includes('xoxb-secret-token'))
   assert.equal(decryptSecret(secret, sealed), '{"botToken":"xoxb-secret-token"}')
@@ -145,8 +146,14 @@ test('secret encryption round-trips cleanly and tampers fail authentication', ()
   assert.throws(() => decryptSecret(secret, JSON.stringify(parsed)))
 })
 
-test('validateNotificationUrl blocks SSRF metadata, credentials, and mismatched Slack/Discord hosts', () => {
+test('validateNotificationUrl blocks SSRF metadata, IPv4-mapped IPv6, private IPs, credentials, and mismatched Slack/Discord hosts', () => {
   assert.equal(validateNotificationUrl('http://169.254.169.254/latest/meta-data/', { allowLoopback: true }).ok, false)
+  assert.equal(validateNotificationUrl('https://[::ffff:169.254.169.254]/hook', { allowLoopback: true, allowPrivate: true }).ok, false)
+  assert.equal(validateNotificationUrl('https://[::ffff:127.0.0.1]/hook', { allowLoopback: false, allowPrivate: true }).ok, false)
+  assert.equal(validateNotificationUrl('https://10.0.0.5/hook', { allowPrivate: false }).ok, false)
+  assert.equal(validateNotificationUrl('https://10.0.0.5/hook', { allowPrivate: true }).ok, true)
+  assert.equal(validateNotificationUrl('https://100.64.1.2/hook', { allowPrivate: false }).ok, false)
+  assert.equal(validateNotificationUrl('https://127.1/hook', { allowLoopback: false }).ok, false)
   assert.equal(validateNotificationUrl('https://metadata.google.internal/computeMetadata/v1/').ok, false)
   assert.equal(validateNotificationUrl('https://user:pass@example.com/hook').ok, false)
   assert.equal(validateNotificationUrl('http://hooks.slack.com/services/T/B/X', { kind: 'slack' }).ok, false)
@@ -159,7 +166,7 @@ test('validateNotificationUrl blocks SSRF metadata, credentials, and mismatched 
   assert.equal(validateNotificationUrl('http://127.0.0.1:9999/hook', { allowLoopback: true }).ok, true)
 })
 
-test('zero-dependency SMTP client sends multipart mail with AUTH PLAIN and blocks header injection', async () => {
+test('zero-dependency SMTP client sends multipart mail with AUTH PLAIN, neutralizes bare-CR dot smuggling, and blocks header injection', async () => {
   const smtp = await startMockSmtp()
   try {
     await sendSmtpMail({
@@ -171,8 +178,9 @@ test('zero-dependency SMTP client sends multipart mail with AUTH PLAIN and block
       from: 'noreply@example.com',
       to: ['jo@example.com'],
       subject: '[Shapewall] Test',
-      text: 'Hello from Shapewall.\n.dot line',
+      text: 'Hello from Shapewall.\n.dot line\r.bare-cr-dot',
       html: '<p>Hello from Shapewall.</p>',
+      allowPlaintextLoopback: true,
     })
     assert.equal(smtp.messages.length, 1)
     assert.equal(smtp.messages[0].auth, '\0noreply@example.com\0super-secret')
@@ -180,6 +188,7 @@ test('zero-dependency SMTP client sends multipart mail with AUTH PLAIN and block
     assert.deepEqual(smtp.messages[0].to, ['<jo@example.com>'])
     assert.match(smtp.messages[0].data, /Subject: \[Shapewall\] Test/)
     assert.match(smtp.messages[0].data, /\n\.dot line/)
+    assert.match(smtp.messages[0].data, /\n\.bare-cr-dot/)
 
     await assert.rejects(
       sendSmtpMail({
@@ -533,6 +542,30 @@ test('unified hosted notifications: project channels, personal DMs (Slack/Discor
     const joTest = await httpJson(origin, 'POST', '/api/account/notifications/test', { cookie: joCookie, body: {} })
     assert.equal(joTest.status, 200)
     assert.equal(joTest.json.ok, true)
+
+    // 7. Guest reply must NEVER expand @jo into a live Slack ping or trigger personal DMs/emails.
+    sink.received.length = 0
+    smtp.messages.length = 0
+    app.locals.notifications.notify({
+      type: 'comment.replied',
+      workspaceId: wsA,
+      projectId: proj.id,
+      projectName: 'Web App',
+      boardId: 'main',
+      commentId: 7,
+      actorName: 'Guest (guest)',
+      authorGuest: true,
+      quote: '@jo look here',
+      mentions: [],
+      commentAuthorUserId: 'us_jo',
+      participantUserIds: ['us_jo'],
+    })
+    await app.locals.notifications.flush()
+    const guestSlack = sink.received.find((r) => r.url === '/slack/chat.postMessage' && r.json.channel === 'C0123456789')
+    assert.ok(guestSlack, 'Guest reply still posts to project channel')
+    assert.ok(!guestSlack.json.text.includes('<@UJO12345>'), 'Guest reply does NOT expand @jo into live Slack ping')
+    assert.ok(!sink.received.some((r) => r.url === '/jo-buzz-dm'), 'Guest reply never triggers personal DM')
+    assert.equal(smtp.messages.length, 0, 'Guest reply never triggers personal email')
 
     // Keep createCommentStore referenced check clean
     assert.equal(typeof createCommentStore, 'function')

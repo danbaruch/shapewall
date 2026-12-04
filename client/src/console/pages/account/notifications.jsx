@@ -49,6 +49,9 @@ export function AccountNotifications() {
     setClearWebhook(false)
   }, [loaded.data])
 
+  const currentWebhook = loaded.data?.notifications?.personalWebhook || null
+  const webhookKindChanged = Boolean(currentWebhook && !clearWebhook && webhookKind !== currentWebhook.kind)
+
   const save = (event) => {
     event.preventDefault()
     if (saveAction.busy) return
@@ -59,7 +62,7 @@ export function AccountNotifications() {
       triggers,
       handles,
       ...(clearWebhook ? { clearPersonalWebhook: true } : {}),
-      ...(!clearWebhook && (webhookUrl.trim() || webhookSecret.trim())
+      ...(!clearWebhook && (webhookUrl.trim() || webhookSecret.trim() || webhookKindChanged)
         ? {
             personalWebhook: {
               kind: webhookKind,
@@ -82,8 +85,6 @@ export function AccountNotifications() {
       if (res.ok) toast('Personal test notification sent')
       else toast(res.error || 'Could not send test notification', 'bad')
     })
-
-  const currentWebhook = loaded.data?.notifications?.personalWebhook || null
 
   return (
     <Card id="account-notifications" className="scroll-mt-20" data-sw-account-notifications>
@@ -233,6 +234,7 @@ export function AccountNotifications() {
                 <div className="text-xs text-muted">
                   Optional HTTPS endpoint for personal DMs (e.g. Buzz DM relay, WhatsApp bridge, or personal webhook).
                   {currentWebhook && !clearWebhook ? ` Connected: ${currentWebhook.hostHint}.` : ''}
+                  {clearWebhook ? ' Will disconnect when you click Save preferences.' : ''}
                 </div>
               </div>
               {currentWebhook && !clearWebhook ? (
@@ -245,6 +247,17 @@ export function AccountNotifications() {
                   data-sw-acct-webhook-clear
                 >
                   <Trash2 size={13} aria-hidden="true" /> Disconnect
+                </Button>
+              ) : clearWebhook ? (
+                <Button
+                  type="button"
+                  size="touch"
+                  variant="ghost"
+                  className="lg:h-8"
+                  onClick={() => setClearWebhook(false)}
+                  data-sw-acct-webhook-undo
+                >
+                  Undo
                 </Button>
               ) : null}
             </div>
@@ -304,7 +317,7 @@ export function AccountNotifications() {
               size="touch"
               variant="secondary"
               className="lg:h-9"
-              disabled={testAction.busy || saveAction.busy}
+              disabled={testAction.busy || saveAction.busy || clearWebhook}
               onClick={sendTest}
               data-sw-acct-notify-test
             >

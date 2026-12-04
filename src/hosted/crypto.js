@@ -78,9 +78,14 @@ export function encryptSecret(secret, plaintext) {
 export function decryptSecret(secret, sealed) {
   if (!sealed) return null
   const parsed = JSON.parse(sealed)
-  if (parsed?.v !== 1 || !parsed.iv || !parsed.ct || !parsed.tag) throw new Error('Invalid encrypted secret payload.')
+  if (parsed?.v !== 1 || typeof parsed.iv !== 'string' || typeof parsed.ct !== 'string' || typeof parsed.tag !== 'string') {
+    throw new Error('Invalid encrypted secret payload.')
+  }
+  const iv = Buffer.from(parsed.iv, 'base64url')
+  const tag = Buffer.from(parsed.tag, 'base64url')
+  if (iv.length !== 12 || tag.length !== 16) throw new Error('Invalid encrypted secret payload.')
   const key = deriveSecretKey(secret)
-  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(parsed.iv, 'base64url'))
-  decipher.setAuthTag(Buffer.from(parsed.tag, 'base64url'))
+  const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
+  decipher.setAuthTag(tag)
   return Buffer.concat([decipher.update(Buffer.from(parsed.ct, 'base64url')), decipher.final()]).toString('utf8')
 }

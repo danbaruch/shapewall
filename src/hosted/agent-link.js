@@ -1265,6 +1265,12 @@ export function mountAgentLink(
     if (!stored) return refuse()
     hub.push(live, 'tool', permissionView(stored, { name: chat.nameOf(req.t) }))
     chat.notify(req.t.workspaceId, row.project_id, row.board_id, row.thread_id)
+    const commentRow = row.comment_number
+      ? req.t.get(
+          'SELECT author_user_id FROM comments WHERE workspace_id = :ws AND project_id = :project AND board_id = :board AND number = :num',
+          { project: row.project_id, board: row.board_id, num: row.comment_number },
+        )
+      : null
     notifier?.notify({
       type: 'agent.approval_needed',
       workspaceId: req.t.workspaceId,
@@ -1272,6 +1278,7 @@ export function mountAgentLink(
       projectName: req.project?.name || row.project_id,
       boardId: row.board_id,
       commentId: row.comment_number || null,
+      commentAuthorUserId: commentRow?.author_user_id || null,
       agentName: req.agent?.name || 'Agent',
       agentOwnerUserId: req.agent?.created_by || null,
       command: content.detail || content.name,

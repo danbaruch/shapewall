@@ -7,8 +7,11 @@
 // - Channel secrets (webhook URLs, bot tokens, signing secrets, API keys, SMTP
 //   passwords) are AES-256-GCM encrypted at rest in SQLite, never returned on
 //   GET responses, and never logged.
-// - Every tenant query scopes by workspace_id + project_id; personal routing
-//   strictly verifies workspace membership before delivering anything.
+// - Every tenant query goes through tenant(db, workspaceId) and every account
+//   query goes through accounts(db); personal routing strictly verifies
+//   workspace membership before delivering anything.
+// - Every outbound URL/SMTP host is validated at save time and DNS-checked at
+//   delivery time against metadata/loopback/private IP ranges.
 // - Every outbound target uses bounded async queues with exponential backoff
 //   and clean AbortController shutdown, never blocking the HTTP request path.
 
@@ -18,6 +21,7 @@ import { ID_RE } from '../config.js'
 import { decryptSecret, encryptSecret, newId } from './crypto.js'
 import { HttpError } from './http.js'
 import { cleanEmail } from './mail.js'
+import { accounts, tenant } from './tenancy.js'
 import { RESEND_URL, TELEGRAM_API_URL } from '../notify/index.js'
 import {
   BUZZ_HANDLE_RE,
@@ -47,6 +51,7 @@ import {
   formatSlackPayload,
   formatTelegramPayload,
   formatWebhookPayload,
+  validateHostLiteral,
   validateNotificationUrl,
 } from '../notify/adapters.js'
 
@@ -108,17 +113,13 @@ function cleanEmailList(raw) {
   return out
 }
 
-function cleanSmtpHost(value) {
-  const host = typeof value === 'string' ? value.trim() : ''
-  if (!host || host.length > 253 || /[\s/\\@\r\n\0]/.test(host)) throw fail400('invalid_smtp', 'Enter a valid SMTP host name.')
-  const lower = host.toLowerCase().replace(/^\[|\]$/g, '')
-  if (lower.startsWith('169.254.') || lower === 'metadata.google.internal' || lower === '0.0.0.0') {
-    throw fail400('invalid_smtp', 'That SMTP host is not allowed.')
-  }
-  return host
+function cleanSmtpHost(value, { allowLoopback = false, allowPrivate = false } = {}) {
+  const check = validateHostLiteral(value, { allowLoopback, allowPrivate })
+  if (!check.ok) throw fail400('invalid_smtp', check.error)
+  return check.host
 }
 
-function parseChannelConfig(kind, input, existing = null, { allowLoopback = false } = {}) {
+function parseChannelConfig(kind, input, existing = null, { allowLoopback = false, allowPrivate = false } = {}) {
   const prevPublic = existing ? JSON.parse(existing.config_public || '{}') : {}
   const prevSecrets = existing?.secrets || {}
   const cfg = input.config && typeof input.config === 'object' ? input.config : {}
@@ -143,7 +144,7 @@ function parseChannelConfig(kind, input, existing = null, { allowLoopback = fals
     }
     const urlInput = typeof sec.url === 'string' ? sec.url.trim() : ''
     const rawUrl = urlInput || prevSecrets.url || ''
-    const check = validateNotificationUrl(rawUrl, { kind: 'slack', allowLoopback })
+    const check = validateNotificationUrl(rawUrl, { kind: 'slack', allowLoopback, allowPrivate })
     if (!check.ok) throw fail400('invalid_url', check.error)
     return {
       configPublic: { mode: 'webhook', hostHint: check.hostHint, supportsDm: false },
@@ -170,7 +171,7 @@ function parseChannelConfig(kind, input, existing = null, { allowLoopback = fals
     }
     const urlInput = typeof sec.url === 'string' ? sec.url.trim() : ''
     const rawUrl = urlInput || prevSecrets.url || ''
-    const check = validateNotificationUrl(rawUrl, { kind: 'discord', allowLoopback })
+    const check = validateNotificationUrl(rawUrl, { kind: 'discord', allowLoopback, allowPrivate })
     if (!check.ok) throw fail400('invalid_url', check.error)
     return {
       configPublic: { mode: 'webhook', hostHint: check.hostHint, supportsDm: false },
@@ -197,7 +198,7 @@ function parseChannelConfig(kind, input, existing = null, { allowLoopback = fals
   if (kind === 'buzz' || kind === 'webhook') {
     const urlInput = typeof sec.url === 'string' ? sec.url.trim() : ''
     const rawUrl = urlInput || prevSecrets.url || ''
-    const check = validateNotificationUrl(rawUrl, { kind, allowLoopback })
+    const check = validateNotificationUrl(rawUrl, { kind, allowLoopback, allowPrivate })
     if (!check.ok) throw fail400('invalid_url', check.error)
     const signingSecret =
       sec.signingSecret !== undefined
@@ -218,7 +219,7 @@ function parseChannelConfig(kind, input, existing = null, { allowLoopback = fals
     if (!from) throw fail400('invalid_email', 'Enter a valid From email address.')
     const to = cfg.to !== undefined ? cleanEmailList(cfg.to) : prevPublic.to || []
     if (provider === 'smtp') {
-      const smtpHost = cleanSmtpHost(cfg.smtpHost !== undefined ? cfg.smtpHost : prevPublic.smtpHost)
+      const smtpHost = cleanSmtpHost(cfg.smtpHost !== undefined ? cfg.smtpHost : prevPublic.smtpHost, { allowLoopback, allowPrivate })
       const portRaw = cfg.smtpPort !== undefined ? Number(cfg.smtpPort) : Number(prevPublic.smtpPort || 587)
       if (!Number.isInteger(portRaw) || portRaw < 1 || portRaw > 65535) throw fail400('invalid_smtp', 'SMTP port must be 1 to 65535.')
       const smtpSecure = cfg.smtpSecure !== undefined ? Boolean(cfg.smtpSecure) : Boolean(prevPublic.smtpSecure)
@@ -228,7 +229,11 @@ function parseChannelConfig(kind, input, existing = null, { allowLoopback = fals
               .trim()
               .slice(0, 200)
           : prevPublic.smtpUser || ''
-      const smtpPass = sec.smtpPass !== undefined && sec.smtpPass !== '' ? String(sec.smtpPass).slice(0, 300) : prevSecrets.smtpPass || ''
+      const smtpPass = input.clearSmtpPass
+        ? ''
+        : sec.smtpPass !== undefined && sec.smtpPass !== ''
+          ? String(sec.smtpPass).slice(0, 300)
+          : prevSecrets.smtpPass || ''
       return {
         configPublic: {
           provider: 'smtp',
@@ -320,10 +325,14 @@ export function createHostedNotifier({
   backoffMs = 1000,
   timeoutMs = 10_000,
   allowLoopback = false,
+  allowPrivate = env.SHAPEWALL_NOTIFY_ALLOW_PRIVATE === '1' || env.SHAPEWALL_NOTIFY_ALLOW_PRIVATE === 'true',
+  allowServerEmail = true,
   apiBases = {},
 } = {}) {
+  const acct = accounts(db)
   const stopper = new AbortController()
   const queues = new Map()
+  let activeDrains = 0
   let idleWaiters = []
   const slackApiBase = apiBases.slack || env.SHAPEWALL_SLACK_API_URL || SLACK_API_URL
   const discordApiBase = apiBases.discord || env.SHAPEWALL_DISCORD_API_URL || DISCORD_API_URL
@@ -331,6 +340,7 @@ export function createHostedNotifier({
   const resendApiUrl = apiBases.resend || env.SHAPEWALL_RESEND_URL || RESEND_URL
 
   const serverEmailTransport = () => {
+    if (!allowServerEmail) return null
     const from = cleanEmail(env.SHAPEWALL_EMAIL_FROM)
     if (!from) return null
     if (env.SHAPEWALL_SMTP_HOST) {
@@ -352,7 +362,7 @@ export function createHostedNotifier({
     return null
   }
 
-  const busy = () => [...queues.values()].some((q) => q.running || q.items.length > 0)
+  const busy = () => activeDrains > 0 || [...queues.values()].some((q) => q.running || q.items.length > 0)
   const settleIdle = () => {
     if (busy()) return
     const waiters = idleWaiters
@@ -372,28 +382,41 @@ export function createHostedNotifier({
       log(`notifications: queue full for ${queueKey}; dropped oldest item`)
     }
     queue.items.push(task)
-    if (!queue.running) drain(queueKey, queue)
+    if (!queue.running) {
+      drain(queueKey, queue).catch((error) => {
+        log(`notifications: unexpected queue error (${error?.message || 'error'})`)
+      })
+    }
   }
 
   async function drain(queueKey, queue) {
     queue.running = true
+    activeDrains += 1
     try {
       while (queue.items.length && !stopper.signal.aborted) {
         const task = queue.items.shift()
         let attempt = 0
         let lastResult = { ok: false, status: 0, error: 'not attempted' }
         while (attempt <= RETRIES_MAX && !stopper.signal.aborted) {
-          lastResult = await task.run()
+          try {
+            lastResult = await task.run()
+          } catch {
+            lastResult = { ok: false, status: 0, error: 'delivery error' }
+          }
+          if (stopper.signal.aborted) break
           if (lastResult.ok || !retryableStatus(lastResult.status) || attempt >= RETRIES_MAX) break
           attempt += 1
           const wait = backoffMs * 2 ** (attempt - 1)
           if (wait > 0) await sleep(wait, null, { signal: stopper.signal }).catch(() => null)
         }
+        // On clean server shutdown, never overwrite a healthy channel's status with an abort error.
+        if (stopper.signal.aborted) break
         if (task.onDone) task.onDone(lastResult)
         if (!lastResult.ok) log(`notifications: ${task.label} failed (${lastResult.error || `HTTP ${lastResult.status}`})`)
       }
     } finally {
       queue.running = false
+      activeDrains -= 1
       if (!queue.items.length) queues.delete(queueKey)
       settleIdle()
     }
@@ -446,7 +469,7 @@ export function createHostedNotifier({
     const enabled = input?.enabled !== undefined ? (input.enabled ? 1 : 0) : 1
     const events = cleanEvents(input?.events, kind)
     const boards = cleanBoards(input?.boards)
-    const { configPublic, secrets } = parseChannelConfig(kind, input || {}, null, { allowLoopback })
+    const { configPublic, secrets } = parseChannelConfig(kind, input || {}, null, { allowLoopback, allowPrivate })
     const at = now().toISOString()
     const id = newId('nc')
     const secretsEnc = Object.keys(secrets).length ? encryptSecret(secret, JSON.stringify(secrets)) : ''
@@ -482,7 +505,7 @@ export function createHostedNotifier({
       existing.kind,
       input || {},
       { ...existing, secrets: existingSecrets },
-      { allowLoopback },
+      { allowLoopback, allowPrivate },
     )
     const secretsEnc = Object.keys(secrets).length ? encryptSecret(secret, JSON.stringify(secrets)) : ''
     const at = now().toISOString()
@@ -515,27 +538,29 @@ export function createHostedNotifier({
     return publicChannel(existing)
   }
 
-  function recordDelivery(channelId, result) {
+  function recordDelivery(workspaceId, channelId, result) {
     try {
-      db.prepare(
+      const t = tenant(db, workspaceId)
+      t.run(
         `UPDATE project_notification_channels
-         SET last_status = ?, last_error = ?, last_sent_at = ?
-         WHERE id = ?`,
-      ).run(
-        result.ok ? 'ok' : 'error',
-        result.ok ? null : String(result.error || 'Delivery failed').slice(0, 200),
-        now().toISOString(),
-        channelId,
+         SET last_status = :status, last_error = :error, last_sent_at = :at
+         WHERE workspace_id = :ws AND id = :id`,
+        {
+          id: channelId,
+          status: result.ok ? 'ok' : 'error',
+          error: result.ok ? null : String(result.error || 'Delivery failed').slice(0, 200),
+          at: now().toISOString(),
+        },
       )
     } catch {
-      // Channel may have been deleted while in-flight; ignore.
+      // Channel or workspace may have been deleted while in-flight; ignore.
     }
   }
 
-  // ---- User Personal Notification Prefs -------------------------------------
+  // ---- User Personal Notification Prefs (account-scoped) --------------------
 
   function getUserPrefs(userId) {
-    const row = db.prepare('SELECT * FROM user_notification_prefs WHERE user_id = ?').get(userId)
+    const row = acct.get('SELECT * FROM user_notification_prefs WHERE user_id = :uid', { uid: userId })
     const triggers = row ? { ...DEFAULT_TRIGGERS, ...JSON.parse(row.triggers || '{}') } : { ...DEFAULT_TRIGGERS }
     const handles = row ? JSON.parse(row.handles || '{}') : {}
     const personalWebhook = row?.personal_webhook_public ? JSON.parse(row.personal_webhook_public) : null
@@ -552,7 +577,7 @@ export function createHostedNotifier({
   }
 
   function saveUserPrefs(userId, input = {}) {
-    const existing = db.prepare('SELECT * FROM user_notification_prefs WHERE user_id = ?').get(userId)
+    const existing = acct.get('SELECT * FROM user_notification_prefs WHERE user_id = :uid', { uid: userId })
     const existingTriggers = existing ? { ...DEFAULT_TRIGGERS, ...JSON.parse(existing.triggers || '{}') } : { ...DEFAULT_TRIGGERS }
     const existingHandles = existing ? JSON.parse(existing.handles || '{}') : {}
     const existingWebhookPub = existing?.personal_webhook_public ? JSON.parse(existing.personal_webhook_public) : null
@@ -581,7 +606,7 @@ export function createHostedNotifier({
     } else if (input.personalWebhook && typeof input.personalWebhook === 'object') {
       const kind = input.personalWebhook.kind === 'buzz' ? 'buzz' : 'webhook'
       const rawUrl = String(input.personalWebhook.url || '').trim() || existingWebhookSec?.url || ''
-      const check = validateNotificationUrl(rawUrl, { kind, allowLoopback })
+      const check = validateNotificationUrl(rawUrl, { kind, allowLoopback, allowPrivate })
       if (!check.ok) throw fail400('invalid_url', check.error)
       const signingSecret =
         input.personalWebhook.signingSecret !== undefined
@@ -594,10 +619,10 @@ export function createHostedNotifier({
     }
 
     const at = now().toISOString()
-    db.prepare(
+    acct.run(
       `INSERT INTO user_notification_prefs
        (user_id, email, email_enabled, dm_enabled, triggers, handles, personal_webhook_public, personal_webhook_enc, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       VALUES (:uid, :email, :emailOn, :dmOn, :triggers, :handles, :whPub, :whEnc, :at)
        ON CONFLICT(user_id) DO UPDATE SET
          email = excluded.email,
          email_enabled = excluded.email_enabled,
@@ -607,16 +632,17 @@ export function createHostedNotifier({
          personal_webhook_public = excluded.personal_webhook_public,
          personal_webhook_enc = excluded.personal_webhook_enc,
          updated_at = excluded.updated_at`,
-    ).run(
-      userId,
-      email,
-      emailEnabled,
-      dmEnabled,
-      JSON.stringify(triggers),
-      JSON.stringify(handles),
-      personalWebhookPub ? JSON.stringify(personalWebhookPub) : null,
-      personalWebhookEnc,
-      at,
+      {
+        uid: userId,
+        email,
+        emailOn: emailEnabled,
+        dmOn: dmEnabled,
+        triggers: JSON.stringify(triggers),
+        handles: JSON.stringify(handles),
+        whPub: personalWebhookPub ? JSON.stringify(personalWebhookPub) : null,
+        whEnc: personalWebhookEnc,
+        at,
+      },
     )
     return getUserPrefs(userId)
   }
@@ -626,7 +652,7 @@ export function createHostedNotifier({
   async function sendToProjectChannel(row, event, people) {
     const cfg = JSON.parse(row.config_public || '{}')
     const sec = decryptRowSecrets(row.secrets_enc)
-    const opts = { fetch, timeoutMs, signal: stopper.signal }
+    const opts = { fetch, timeoutMs, signal: stopper.signal, allowLoopback, allowPrivate }
 
     if (row.kind === 'slack') {
       const payload = formatSlackPayload(event, people, { pingHandle: event.mentionedHandle || null })
@@ -670,7 +696,7 @@ export function createHostedNotifier({
         ...opts,
       })
     }
-    return { ok: false, status: 0, error: `Unknown channel kind ${row.kind}` }
+    return { ok: false, status: 400, error: `Unknown channel kind ${row.kind}` }
   }
 
   function findProjectEmailTransport(channels) {
@@ -718,9 +744,8 @@ export function createHostedNotifier({
   }
 
   function dispatchEvent(rawEvent) {
-    const project = db
-      .prepare('SELECT id, name FROM projects WHERE workspace_id = ? AND id = ?')
-      .get(rawEvent.workspaceId, rawEvent.projectId)
+    const t = tenant(db, rawEvent.workspaceId)
+    const project = t.get('SELECT id, name FROM projects WHERE workspace_id = :ws AND id = :project', { project: rawEvent.projectId })
     if (!project) return
 
     const event = {
@@ -732,17 +757,15 @@ export function createHostedNotifier({
     }
 
     // Load workspace members + notification prefs (tenant-scoped via memberships).
-    const memberRows = db
-      .prepare(
-        `SELECT m.user_id, m.role, u.handle, u.display_name,
-                p.email AS pref_email, p.email_enabled, p.dm_enabled, p.triggers, p.handles,
-                p.personal_webhook_public, p.personal_webhook_enc
-         FROM memberships m
-         JOIN users u ON u.id = m.user_id
-         LEFT JOIN user_notification_prefs p ON p.user_id = m.user_id
-         WHERE m.workspace_id = ?`,
-      )
-      .all(event.workspaceId)
+    const memberRows = t.all(
+      `SELECT m.user_id, m.role, u.handle, u.display_name,
+              p.email AS pref_email, p.email_enabled, p.dm_enabled, p.triggers, p.handles,
+              p.personal_webhook_public, p.personal_webhook_enc
+       FROM memberships m
+       JOIN users u ON u.id = m.user_id
+       LEFT JOIN user_notification_prefs p ON p.user_id = m.user_id
+       WHERE m.workspace_id = :ws`,
+    )
 
     const people = {}
     const membersById = new Map()
@@ -771,28 +794,40 @@ export function createHostedNotifier({
     }
 
     // 1. Project-level shared channels
-    const channels = db
-      .prepare(
-        `SELECT * FROM project_notification_channels
-         WHERE workspace_id = ? AND project_id = ? AND enabled = 1`,
-      )
-      .all(event.workspaceId, event.projectId)
+    const channels = t.all(
+      `SELECT * FROM project_notification_channels
+       WHERE workspace_id = :ws AND project_id = :project AND enabled = 1`,
+      { project: event.projectId },
+    )
+
+    const hasHumanMentions =
+      !event.authorGuest &&
+      Array.isArray(event.mentions) &&
+      event.mentions.length > 0 &&
+      ['comment.created', 'comment.replied'].includes(event.type)
 
     for (const row of channels) {
       const eventsList = JSON.parse(row.events || '[]')
-      if (!eventsList.includes(event.type)) continue
       const boards = row.boards ? JSON.parse(row.boards) : null
       if (boards && event.boardId && !boards.includes(event.boardId)) continue
+
+      const directMatch = eventsList.includes(event.type)
+      const mentionMatch = !directMatch && hasHumanMentions && eventsList.includes('comment.mentioned')
+      if (!directMatch && !mentionMatch) continue
+
       // Avoid sending empty project email when no project `to` list is set (personal emails run below).
       if (row.kind === 'email') {
         const cfg = JSON.parse(row.config_public || '{}')
         if (!cfg.to?.length) continue
       }
+
+      const channelEvent = mentionMatch ? { ...event, type: 'comment.mentioned', mentionedHandle: event.mentions[0] } : event
+
       enqueue(`channel:${row.id}`, {
         label: `project channel ${row.kind}/${row.id}`,
-        run: () => sendToProjectChannel(row, event, people),
+        run: () => sendToProjectChannel(row, channelEvent, people),
         onDone: (res) => {
-          if (!res.skipped) recordDelivery(row.id, res)
+          if (!res.skipped) recordDelivery(event.workspaceId, row.id, res)
         },
       })
     }
@@ -821,8 +856,8 @@ export function createHostedNotifier({
       }
     }
 
-    // 2b. Thread replies
-    if (event.type === 'comment.replied') {
+    // 2b. Thread replies (non-guest replies only: share-link guests never trigger personal DMs/emails)
+    if (event.type === 'comment.replied' && !event.authorGuest) {
       const participantIds = new Set([
         ...(event.participantUserIds || []),
         ...(event.commentAuthorUserId ? [event.commentAuthorUserId] : []),
@@ -857,7 +892,7 @@ export function createHostedNotifier({
     const discordBot = channels.find((c) => c.kind === 'discord' && JSON.parse(c.config_public || '{}').mode === 'bot')
     const telegramBot = channels.find((c) => c.kind === 'telegram')
     const emailTransport = findProjectEmailTransport(channels)
-    const opts = { fetch, timeoutMs, signal: stopper.signal }
+    const opts = { fetch, timeoutMs, signal: stopper.signal, allowLoopback, allowPrivate }
 
     for (const { member, event: personalEvent } of recipients.values()) {
       // Personal email
@@ -940,7 +975,7 @@ export function createHostedNotifier({
       quote: 'Test notification from Shapewall project settings.',
     }
     const result = await sendToProjectChannel(row, testEvent, {})
-    if (!result.skipped) recordDelivery(row.id, result)
+    if (!result.skipped) recordDelivery(t.workspaceId, row.id, result)
     return {
       ok: Boolean(result.ok),
       skipped: Boolean(result.skipped),
@@ -951,10 +986,10 @@ export function createHostedNotifier({
 
   async function testUserNotifications(userId) {
     const prefs = getUserPrefs(userId)
-    const row = db
-      .prepare('SELECT personal_webhook_public, personal_webhook_enc FROM user_notification_prefs WHERE user_id = ?')
-      .get(userId)
-    const user = db.prepare('SELECT handle, display_name FROM users WHERE id = ?').get(userId)
+    const row = acct.get('SELECT personal_webhook_public, personal_webhook_enc FROM user_notification_prefs WHERE user_id = :uid', {
+      uid: userId,
+    })
+    const user = acct.get('SELECT handle, display_name FROM users WHERE id = :uid', { uid: userId })
     const testEvent = {
       id: randomUUID(),
       type: 'notify.test',
@@ -963,7 +998,7 @@ export function createHostedNotifier({
       link: String(publicOrigin || ''),
       quote: 'Personal test notification from your Shapewall account settings.',
     }
-    const opts = { fetch, timeoutMs, signal: stopper.signal }
+    const opts = { fetch, timeoutMs, signal: stopper.signal, allowLoopback, allowPrivate }
     const results = []
 
     if (row?.personal_webhook_public && row?.personal_webhook_enc) {
@@ -1028,7 +1063,6 @@ export function createHostedNotifier({
     stop() {
       stopper.abort()
       for (const q of queues.values()) q.items.length = 0
-      queues.clear()
       settleIdle()
     },
   }

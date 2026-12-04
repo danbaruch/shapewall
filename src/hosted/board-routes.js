@@ -699,16 +699,35 @@ export function mountBoardRoutes(
         // admin may set one; anyone else who writes may only clear it.
         if (agentStatus !== undefined && agentStatus !== null && !roleAtLeast(req.role, 'admin'))
           throw new HttpError(403, 'forbidden', 'Only an admin sets an agent status here; you can clear it.')
-        const { comment, commentAuthorUserId } = transaction(db, () => {
+        const { comment, commentAuthorUserId, beforeStatus, beforeAgentStatus } = transaction(db, () => {
           const row = ctx.comments.get(req.params.cid)
           if (body !== undefined && !canEditComment({ isAuthor: row.author_user_id === req.user.id }))
             throw new HttpError(403, 'not_author', 'Only the author can edit a comment.')
           return {
             comment: updateComment(req, ctx, row, { body, status, resolution, agentStatus, fixRef }),
             commentAuthorUserId: row.author_user_id || null,
+            beforeStatus: row.status,
+            beforeAgentStatus: row.agent_status || null,
           }
         })
-        if (agentStatus !== undefined) {
+        if (beforeStatus !== comment.status && (comment.status === 'resolved' || comment.status === 'open')) {
+          notifier?.notify({
+            type: comment.status === 'resolved' ? 'comment.resolved' : 'comment.reopened',
+            workspaceId: req.t.workspaceId,
+            projectId: req.project.id,
+            projectName: req.project.name,
+            boardId: ctx.board.id,
+            boardTitle: ctx.board.title || ctx.board.id,
+            pageId: comment.pageId,
+            pageTitle: pageTitleOf(ctx.board, comment.pageId),
+            viewport: comment.viewport,
+            commentId: comment.id,
+            actorUserId: req.user?.id || null,
+            actorName: req.user?.display_name || 'Someone',
+            quote: comment.status === 'resolved' ? comment.resolution || comment.body : comment.body,
+          })
+        }
+        if (agentStatus !== undefined && beforeAgentStatus !== (comment.agentStatus || null)) {
           notifier?.notify({
             type: 'comment.agent_status_changed',
             workspaceId: req.t.workspaceId,
@@ -722,6 +741,7 @@ export function mountBoardRoutes(
             commentId: comment.id,
             actorUserId: req.user?.id || null,
             actorName: req.user?.display_name || 'Admin',
+            agentName: req.user?.display_name || 'Admin',
             agentStatus: comment.agentStatus,
             commentAuthorUserId,
             quote: comment.body,
@@ -804,26 +824,29 @@ export function mountBoardRoutes(
       canWrite,
       withBoard((req, res, ctx) => {
         const { resolution, fixRef } = req.body || {}
-        const comment = transaction(db, () => {
+        const { comment, changed } = transaction(db, () => {
           const row = ctx.comments.get(req.params.cid)
-          return updateComment(req, ctx, row, { status: 'resolved', resolution, fixRef })
+          const updated = updateComment(req, ctx, row, { status: 'resolved', resolution, fixRef })
+          return { comment: updated, changed: row.status !== updated.status }
         })
         auditOf(req, 'comment_resolved', `${ctx.board.id}#${comment.id}`, { project: req.project.id })
-        notifier?.notify({
-          type: 'comment.resolved',
-          workspaceId: req.t.workspaceId,
-          projectId: req.project.id,
-          projectName: req.project.name,
-          boardId: ctx.board.id,
-          boardTitle: ctx.board.title || ctx.board.id,
-          pageId: comment.pageId,
-          pageTitle: pageTitleOf(ctx.board, comment.pageId),
-          viewport: comment.viewport,
-          commentId: comment.id,
-          actorUserId: req.user?.id || null,
-          actorName: req.user?.display_name || 'Someone',
-          quote: comment.resolution || comment.body,
-        })
+        if (changed) {
+          notifier?.notify({
+            type: 'comment.resolved',
+            workspaceId: req.t.workspaceId,
+            projectId: req.project.id,
+            projectName: req.project.name,
+            boardId: ctx.board.id,
+            boardTitle: ctx.board.title || ctx.board.id,
+            pageId: comment.pageId,
+            pageTitle: pageTitleOf(ctx.board, comment.pageId),
+            viewport: comment.viewport,
+            commentId: comment.id,
+            actorUserId: req.user?.id || null,
+            actorName: req.user?.display_name || 'Someone',
+            quote: comment.resolution || comment.body,
+          })
+        }
         res.json({ comment: shown(req, comment) })
       }),
     )
@@ -831,26 +854,32 @@ export function mountBoardRoutes(
       '/boards/:bid/comments/:cid/reopen',
       canWrite,
       withBoard((req, res, ctx) => {
-        const comment = transaction(db, () => updateComment(req, ctx, ctx.comments.get(req.params.cid), { status: 'open' }))
+        const { comment, changed } = transaction(db, () => {
+          const row = ctx.comments.get(req.params.cid)
+          const updated = updateComment(req, ctx, row, { status: 'open' })
+          return { comment: updated, changed: row.status !== updated.status }
+        })
         // The resolve beside this one is audited and so is the delete below;
         // reopening was not, so the log showed work being closed and never
         // being put back.
         auditOf(req, 'comment_reopened', `${ctx.board.id}#${comment.id}`, { project: req.project.id })
-        notifier?.notify({
-          type: 'comment.reopened',
-          workspaceId: req.t.workspaceId,
-          projectId: req.project.id,
-          projectName: req.project.name,
-          boardId: ctx.board.id,
-          boardTitle: ctx.board.title || ctx.board.id,
-          pageId: comment.pageId,
-          pageTitle: pageTitleOf(ctx.board, comment.pageId),
-          viewport: comment.viewport,
-          commentId: comment.id,
-          actorUserId: req.user?.id || null,
-          actorName: req.user?.display_name || 'Someone',
-          quote: comment.body,
-        })
+        if (changed) {
+          notifier?.notify({
+            type: 'comment.reopened',
+            workspaceId: req.t.workspaceId,
+            projectId: req.project.id,
+            projectName: req.project.name,
+            boardId: ctx.board.id,
+            boardTitle: ctx.board.title || ctx.board.id,
+            pageId: comment.pageId,
+            pageTitle: pageTitleOf(ctx.board, comment.pageId),
+            viewport: comment.viewport,
+            commentId: comment.id,
+            actorUserId: req.user?.id || null,
+            actorName: req.user?.display_name || 'Someone',
+            quote: comment.body,
+          })
+        }
         res.json({ comment: shown(req, comment) })
       }),
     )

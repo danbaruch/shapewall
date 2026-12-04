@@ -1041,26 +1041,28 @@ export function mountTokenApi({
           now(),
         )
         agentsFor(req.t).closeCommentClaims(req.project.id, ctx.board.id, row.number)
-        return { updated, commentAuthorUserId: row.author_user_id || null }
+        return { updated, changed: row.status !== updated.status, commentAuthorUserId: row.author_user_id || null }
       })
       auditOf(req, 'comment_resolved', `${ctx.board.id}#${comment.updated.id}`, { project: req.project.id })
-      notifier?.notify({
-        type: 'comment.resolved',
-        workspaceId: req.t.workspaceId,
-        projectId: req.project.id,
-        projectName: req.project.name,
-        boardId: ctx.board.id,
-        boardTitle: ctx.board.title || ctx.board.id,
-        pageId: comment.updated.pageId,
-        pageTitle: pageTitleOf(ctx.board, comment.updated.pageId),
-        viewport: comment.updated.viewport,
-        commentId: comment.updated.id,
-        actorName: req.agent?.name || req.token?.name || 'Agent',
-        agentName: req.agent?.name || req.token?.name || 'Agent',
-        agentOwnerUserId: req.agent?.created_by || null,
-        commentAuthorUserId: comment.commentAuthorUserId,
-        quote: comment.updated.resolution || comment.updated.body,
-      })
+      if (comment.changed) {
+        notifier?.notify({
+          type: 'comment.resolved',
+          workspaceId: req.t.workspaceId,
+          projectId: req.project.id,
+          projectName: req.project.name,
+          boardId: ctx.board.id,
+          boardTitle: ctx.board.title || ctx.board.id,
+          pageId: comment.updated.pageId,
+          pageTitle: pageTitleOf(ctx.board, comment.updated.pageId),
+          viewport: comment.updated.viewport,
+          commentId: comment.updated.id,
+          actorName: req.agent?.name || req.token?.name || 'Agent',
+          agentName: req.agent?.name || req.token?.name || 'Agent',
+          agentOwnerUserId: req.agent?.created_by || null,
+          commentAuthorUserId: comment.commentAuthorUserId,
+          quote: comment.updated.resolution || comment.updated.body,
+        })
+      }
       res.json({ board: boardRef(ctx.board), comment: v1Item(req, ctx, comment.updated) })
     }),
   )
