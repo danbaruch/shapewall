@@ -3,6 +3,7 @@
 
 import { useState } from 'react'
 import { ArrowLeft, ArrowUpRight, Globe, KeyRound, LayoutDashboard, Link2, Plus, Trash2 } from 'lucide-react'
+import { cn } from '../../lib/utils'
 import { Button, EmptyState, Tooltip } from '../../components/ui'
 import {
   Card,
@@ -21,7 +22,7 @@ import {
 } from '../components'
 import { api, serverOrigin, wsUrl } from '../lib/api'
 import { formatDate } from '../lib/format'
-import { Link, leaveTo, withParam } from '../lib/router'
+import { Link, currentHash, leaveTo, setSearch, useSearch, withParam } from '../lib/router'
 import { useAction, useLoad, useToast } from '../state'
 import { CreateShare, ShareList, SharesOff } from './shares'
 import { CreateToken, TokenList } from './tokens'
@@ -32,8 +33,25 @@ import { ProjectNotificationsCard } from './notifications'
 import { GettingStarted } from './getting-started'
 import { DEMO } from '../../lib/demo'
 
+const PROJECT_TABS = [
+  { id: 'boards', label: 'Boards & sharing' },
+  { id: 'agents', label: 'Agents & tokens' },
+  { id: 'notifications', label: 'Notifications' },
+  { id: 'settings', label: 'Settings' },
+]
+
 export function ProjectPage({ projectId }) {
   const { workspaceId, data, isAdmin, isOwner, reload } = useWorkspace()
+  const search = useSearch()
+  const rawTab = new URLSearchParams(search).get('tab')
+  const hashDefault = currentHash() === '#agent-policy' ? 'agents' : 'boards'
+  const activeTab = isAdmin && PROJECT_TABS.some((t) => t.id === rawTab) ? rawTab : isAdmin ? hashDefault : 'boards'
+  const selectTab = (id) => {
+    const params = new URLSearchParams(search)
+    if (id === 'boards') params.delete('tab')
+    else params.set('tab', id)
+    setSearch(params.toString())
+  }
   const publicAction = useAction()
   const project = data.projects.find((item) => item.id === projectId)
   const shares = useLoad(isAdmin && project ? wsUrl(workspaceId, `/projects/${projectId}/shares`) : null)
@@ -87,169 +105,204 @@ export function ProjectPage({ projectId }) {
           </Button>
         }
       />
-      <div className="grid gap-5">
-        {isAdmin && !project.boards.length ? (
-          <GettingStarted
-            workspaceId={workspaceId}
-            data={data}
-            project={project}
-            tokens={tokens.data?.tokens || null}
-            onNewToken={() => setTokenOpen(true)}
-          />
-        ) : null}
-        <Card>
-          <CardHeader
-            icon={LayoutDashboard}
-            title="Boards"
-            description="Each board is one shapewall.config.json board, updated by every push."
-          />
-          {project.boards.length ? (
-            <ul className="divide-y divide-line">
-              {project.boards.map((board) => (
-                <li key={board.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm sm:px-5" data-sw-project-board={board.id}>
-                  <code className="font-mono text-[13px] text-fg">{board.id}</code>
-                  <span className="text-xs text-muted">
-                    {board.pushes} {board.pushes === 1 ? 'push' : 'pushes'} · last <Time value={board.pushedAt} />
-                  </span>
-                  <span className="flex-1" />
-                  <a
-                    href={withParam(project.boardUrl, 'board', board.id)}
-                    className="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
+      {isAdmin ? (
+        <nav aria-label="Project sections" className="mb-5 border-b border-line" data-sw-project-tabs>
+          <ul className="-mb-px flex flex-wrap gap-1">
+            {PROJECT_TABS.map((tab) => {
+              const on = tab.id === activeTab
+              return (
+                <li key={tab.id}>
+                  <button
+                    type="button"
+                    aria-current={on ? 'page' : undefined}
+                    onClick={() => selectTab(tab.id)}
+                    className={cn(
+                      'inline-flex h-10 items-center border-b-2 px-3 text-sm font-medium transition-colors outline-none focus-visible:outline-2 focus-visible:outline-accent',
+                      on ? 'border-accent text-fg' : 'border-transparent text-muted hover:border-line hover:text-fg',
+                    )}
+                    data-sw-project-tab={tab.id}
                   >
-                    Open <ArrowUpRight size={14} aria-hidden="true" />
-                  </a>
-                  {canRemoveBoards ? (
-                    <Tooltip content="Deletes this board's captures, history and comments on this server.">
-                      <Button
-                        size="touch"
-                        variant="danger"
-                        className="lg:h-8"
-                        onClick={() => {
-                          removeBoard.setError(null)
-                          setRemovingBoard(board.id)
-                        }}
-                        aria-label={`Remove board ${board.id}`}
-                        data-sw-remove-board={board.id}
-                      >
-                        <Trash2 size={15} aria-hidden="true" /> Remove board
-                      </Button>
-                    </Tooltip>
-                  ) : null}
+                    {tab.label}
+                  </button>
                 </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState icon={LayoutDashboard} title="Nothing pushed yet">
-              Make a token with the push scope below, then run shapewall push --remote {serverOrigin()}
-            </EmptyState>
-          )}
-        </Card>
-
-        {isAdmin ? (
-          <Card data-sw-project-shares>
-            <CardHeader
-              icon={Link2}
-              title="Share links"
-              description="For people outside the workspace: this project only, until the link expires or you revoke it."
-              actions={
-                shareOn ? (
-                  <Button size="touch" variant="default" onClick={() => setSharing(true)} className="lg:h-9" data-sw-new-share>
-                    <Plus size={16} aria-hidden="true" /> New share link
-                  </Button>
-                ) : null
-              }
-            />
-            {!shareOn ? (
-              <div className="p-4 sm:p-5">
-                <SharesOff isAdmin={isAdmin} />
-              </div>
-            ) : null}
-            {shares.loading ? <Loading /> : null}
-            {shares.error ? (
-              <div className="p-4">
-                <LoadError error={shares.error} onRetry={shares.reload} />
-              </div>
-            ) : null}
-            {shares.data && (shareOn || shares.data.shares.length) ? (
-              <ShareList shares={shares.data.shares} onChanged={shares.reload} projectId={projectId} />
-            ) : null}
-          </Card>
-        ) : null}
-
-        {isAdmin && data.features?.publicProjects ? (
-          <Card data-sw-project-public>
-            <CardHeader
-              icon={Globe}
-              title="Public"
-              info="Public URLs are read-only and never expire while public. Turning public off invalidates the URL immediately; turning it back on generates a new one."
-              description="Anyone with the URL can view this project's boards and comments. They cannot comment or change anything."
-              actions={
-                (isOwner && data.workspace.settings.publicProjects) || project.public ? (
-                  <Switch
-                    checked={Boolean(project.public)}
-                    label="Public"
-                    disabled={publicAction.busy || (!project.public && !isOwner)}
-                    onChange={(next) => (next ? setPublic(true) : setMakingPrivate(true))}
-                  />
-                ) : null
-              }
-            />
-            <div className="space-y-3 px-4 py-4 text-sm text-muted sm:px-5">
-              {project.public ? (
-                <>
-                  <CopyField value={`${window.location.origin}${project.public.url}`} testId="public" />
-                  <p>
-                    Public since <Time value={project.public.since} />. Making it private stops this URL at once; making it public again
-                    gives a new one.
-                  </p>
-                </>
-              ) : !data.workspace.settings.publicProjects ? (
-                <Notice tone="info">Public projects are off in this workspace. An owner turns them on in Settings.</Notice>
-              ) : isOwner ? (
-                <p>Private.</p>
-              ) : (
-                <p>Private. Only an owner can make a project public.</p>
-              )}
-              {makingPrivate ? null : <FormError error={publicAction.error} />}
-            </div>
-          </Card>
-        ) : null}
-
-        {isAdmin ? (
-          <Card>
-            <CardHeader
-              icon={KeyRound}
-              title="API tokens"
-              description="For the CLI, CI and agents working in this project."
-              actions={
-                <Button size="touch" variant="secondary" onClick={() => setTokenOpen(true)} className="lg:h-9" data-sw-project-new-token>
-                  <Plus size={16} aria-hidden="true" /> New token
-                </Button>
-              }
-            />
-            {tokens.loading ? <Loading /> : null}
-            {tokens.error ? (
-              <div className="p-4">
-                <LoadError error={tokens.error} onRetry={tokens.reload} />
-              </div>
-            ) : null}
-            {tokens.data && !tokens.error ? (
-              tokens.data.tokens.length ? (
-                <TokenList tokens={tokens.data.tokens} onChanged={tokens.reload} />
-              ) : (
-                <EmptyState icon={KeyRound} title="No tokens yet" />
               )
+            })}
+          </ul>
+        </nav>
+      ) : null}
+      <div className="grid gap-5">
+        {activeTab === 'boards' ? (
+          <>
+            {isAdmin && !project.boards.length ? (
+              <GettingStarted
+                workspaceId={workspaceId}
+                data={data}
+                project={project}
+                tokens={tokens.data?.tokens || null}
+                onNewToken={() => setTokenOpen(true)}
+              />
             ) : null}
-          </Card>
+            <Card>
+              <CardHeader
+                icon={LayoutDashboard}
+                title="Boards"
+                description="Each board is one shapewall.config.json board, updated by every push."
+              />
+              {project.boards.length ? (
+                <ul className="divide-y divide-line">
+                  {project.boards.map((board) => (
+                    <li
+                      key={board.id}
+                      className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm sm:px-5"
+                      data-sw-project-board={board.id}
+                    >
+                      <code className="font-mono text-[13px] text-fg">{board.id}</code>
+                      <span className="text-xs text-muted">
+                        {board.pushes} {board.pushes === 1 ? 'push' : 'pushes'} · last <Time value={board.pushedAt} />
+                      </span>
+                      <span className="flex-1" />
+                      <a
+                        href={withParam(project.boardUrl, 'board', board.id)}
+                        className="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
+                      >
+                        Open <ArrowUpRight size={14} aria-hidden="true" />
+                      </a>
+                      {canRemoveBoards ? (
+                        <Tooltip content="Deletes this board's captures, history and comments on this server.">
+                          <Button
+                            size="touch"
+                            variant="danger"
+                            className="lg:h-8"
+                            onClick={() => {
+                              removeBoard.setError(null)
+                              setRemovingBoard(board.id)
+                            }}
+                            aria-label={`Remove board ${board.id}`}
+                            data-sw-remove-board={board.id}
+                          >
+                            <Trash2 size={15} aria-hidden="true" /> Remove board
+                          </Button>
+                        </Tooltip>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState icon={LayoutDashboard} title="Nothing pushed yet">
+                  Make a token with the push scope in Agents &amp; tokens, then run shapewall push --remote {serverOrigin()}
+                </EmptyState>
+              )}
+            </Card>
+
+            {isAdmin ? (
+              <Card data-sw-project-shares>
+                <CardHeader
+                  icon={Link2}
+                  title="Share links"
+                  description="For people outside the workspace: this project only, until the link expires or you revoke it."
+                  actions={
+                    shareOn ? (
+                      <Button size="touch" variant="default" onClick={() => setSharing(true)} className="lg:h-9" data-sw-new-share>
+                        <Plus size={16} aria-hidden="true" /> New share link
+                      </Button>
+                    ) : null
+                  }
+                />
+                {!shareOn ? (
+                  <div className="p-4 sm:p-5">
+                    <SharesOff isAdmin={isAdmin} />
+                  </div>
+                ) : null}
+                {shares.loading ? <Loading /> : null}
+                {shares.error ? (
+                  <div className="p-4">
+                    <LoadError error={shares.error} onRetry={shares.reload} />
+                  </div>
+                ) : null}
+                {shares.data && (shareOn || shares.data.shares.length) ? (
+                  <ShareList shares={shares.data.shares} onChanged={shares.reload} projectId={projectId} />
+                ) : null}
+              </Card>
+            ) : null}
+
+            {isAdmin && data.features?.publicProjects ? (
+              <Card data-sw-project-public>
+                <CardHeader
+                  icon={Globe}
+                  title="Public"
+                  info="Public URLs are read-only and never expire while public. Turning public off invalidates the URL immediately; turning it back on generates a new one."
+                  description="Anyone with the URL can view this project's boards and comments. They cannot comment or change anything."
+                  actions={
+                    (isOwner && data.workspace.settings.publicProjects) || project.public ? (
+                      <Switch
+                        checked={Boolean(project.public)}
+                        label="Public"
+                        disabled={publicAction.busy || (!project.public && !isOwner)}
+                        onChange={(next) => (next ? setPublic(true) : setMakingPrivate(true))}
+                      />
+                    ) : null
+                  }
+                />
+                <div className="space-y-3 px-4 py-4 text-sm text-muted sm:px-5">
+                  {project.public ? (
+                    <>
+                      <CopyField value={`${window.location.origin}${project.public.url}`} testId="public" />
+                      <p>
+                        Public since <Time value={project.public.since} />. Making it private stops this URL at once; making it public again
+                        gives a new one.
+                      </p>
+                    </>
+                  ) : !data.workspace.settings.publicProjects ? (
+                    <Notice tone="info">Public projects are off in this workspace. An owner turns them on in Settings.</Notice>
+                  ) : isOwner ? (
+                    <p>Private.</p>
+                  ) : (
+                    <p>Private. Only an owner can make a project public.</p>
+                  )}
+                  {makingPrivate ? null : <FormError error={publicAction.error} />}
+                </div>
+              </Card>
+            ) : null}
+          </>
         ) : null}
 
-        {isAdmin && !DEMO ? <ProjectAgentsCard workspaceId={workspaceId} projectId={projectId} /> : null}
+        {isAdmin && activeTab === 'agents' ? (
+          <>
+            {!DEMO ? <ProjectAgentsCard workspaceId={workspaceId} projectId={projectId} /> : null}
+            <AgentPolicySection workspaceId={workspaceId} projectId={projectId} />
+            <Card>
+              <CardHeader
+                icon={KeyRound}
+                title="API tokens"
+                description="For the CLI, CI and agents working in this project."
+                actions={
+                  <Button size="touch" variant="secondary" onClick={() => setTokenOpen(true)} className="lg:h-9" data-sw-project-new-token>
+                    <Plus size={16} aria-hidden="true" /> New token
+                  </Button>
+                }
+              />
+              {tokens.loading ? <Loading /> : null}
+              {tokens.error ? (
+                <div className="p-4">
+                  <LoadError error={tokens.error} onRetry={tokens.reload} />
+                </div>
+              ) : null}
+              {tokens.data && !tokens.error ? (
+                tokens.data.tokens.length ? (
+                  <TokenList tokens={tokens.data.tokens} onChanged={tokens.reload} />
+                ) : (
+                  <EmptyState icon={KeyRound} title="No tokens yet" />
+                )
+              ) : null}
+            </Card>
+          </>
+        ) : null}
 
-        {isAdmin ? <AgentPolicySection workspaceId={workspaceId} projectId={projectId} /> : null}
+        {isAdmin && activeTab === 'notifications' ? (
+          <ProjectNotificationsCard workspaceId={workspaceId} projectId={projectId} boards={project.boards} />
+        ) : null}
 
-        {isAdmin ? <ProjectNotificationsCard workspaceId={workspaceId} projectId={projectId} boards={project.boards} /> : null}
-
-        {isAdmin ? (
+        {isAdmin && activeTab === 'settings' ? (
           <DangerCard>
             <CardHeader
               icon={Trash2}

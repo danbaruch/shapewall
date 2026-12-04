@@ -4,7 +4,22 @@
 // also unlock direct DMs to workspace members who set their chat IDs in Account.
 
 import { useEffect, useId, useState } from 'react'
-import { Bell, CheckCircle2, Globe, Mail, MessageSquare, Pencil, Plus, Send, Trash2, Webhook, XCircle } from 'lucide-react'
+import {
+  ArrowRight,
+  Bell,
+  CheckCircle2,
+  FolderKanban,
+  Globe,
+  Mail,
+  MessageSquare,
+  Pencil,
+  Plus,
+  Send,
+  Trash2,
+  UserRound,
+  Webhook,
+  XCircle,
+} from 'lucide-react'
 import {
   Badge,
   Button,
@@ -18,7 +33,7 @@ import {
   SelectValue,
   Spinner,
 } from '../../components/ui'
-import { Card, CardHeader, CheckToggle, ConfirmDialog, Field, FormError, LoadError, Loading, Switch, Time } from '../components'
+import { Card, CardHeader, CheckToggle, ConfirmDialog, Field, FormError, LoadError, Loading, PageHeader, Switch, Time } from '../components'
 import { api, wsUrl } from '../lib/api'
 import { Link } from '../lib/router'
 import { useAction, useLoad, useToast } from '../state'
@@ -814,8 +829,8 @@ function NotificationsCard({ workspaceId, projectId = null, boards = [] }) {
               <div className="border-t border-line bg-surface-2/35 px-4 py-3 sm:px-5" data-sw-inherited-workspace-notifications>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-medium text-muted">Inherited from workspace (applies to all projects)</div>
-                  <Link to={`/w/${workspaceId}/settings`} className="text-xs font-medium text-accent hover:underline">
-                    Manage in workspace settings
+                  <Link to={`/w/${workspaceId}/notifications`} className="text-xs font-medium text-accent hover:underline">
+                    Manage workspace channels
                   </Link>
                 </div>
                 <ul className="mt-2 space-y-1.5">
@@ -877,4 +892,66 @@ export function ProjectNotificationsCard({ workspaceId, projectId, boards = [] }
 
 export function WorkspaceNotificationsCard({ workspaceId }) {
   return <NotificationsCard workspaceId={workspaceId} projectId={null} />
+}
+
+export function WorkspaceNotificationsPage({ workspaceId, projects = [] }) {
+  return (
+    <>
+      <PageHeader
+        title="Notifications"
+        description="Connect Slack, Discord, Buzz, Telegram, Email (BYO SMTP/Resend), or webhooks across the whole workspace or per project."
+      />
+      <div className="grid gap-5">
+        <WorkspaceNotificationsCard workspaceId={workspaceId} />
+
+        <Card data-sw-workspace-project-notifications>
+          <CardHeader
+            icon={FolderKanban}
+            title="Per-project channels"
+            description="Every project inherits the global channels above. Open any project to add extra channels just for that project."
+          />
+          {projects.length ? (
+            <ul className="divide-y divide-line">
+              {projects.map((project) => (
+                <li key={project.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm sm:px-5">
+                  <div className="min-w-0">
+                    <div className="font-medium text-fg">{project.name}</div>
+                    <div className="text-xs text-muted">
+                      {project.boards.length} {project.boards.length === 1 ? 'board' : 'boards'}
+                    </div>
+                  </div>
+                  <Link
+                    to={`/w/${workspaceId}/projects/${project.id}?tab=notifications`}
+                    className="inline-flex h-11 items-center gap-1.5 text-sm font-medium text-accent hover:underline lg:h-auto"
+                    data-sw-project-notify-link={project.id}
+                  >
+                    Project channels <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState icon={FolderKanban} title="No projects yet">
+              Global channels above will automatically apply once you create a project.
+            </EmptyState>
+          )}
+        </Card>
+
+        <Card>
+          <CardHeader
+            icon={UserRound}
+            title="Personal direct messages &amp; email"
+            description="Each member chooses their own triggers, Slack/Discord/Telegram/Buzz IDs, personal destinations, and opt-in email in Account settings."
+            actions={
+              <Button asChild size="touch" variant="secondary" className="lg:h-8">
+                <Link to="/account#account-notifications">
+                  My notifications <ArrowRight size={14} aria-hidden="true" />
+                </Link>
+              </Button>
+            }
+          />
+        </Card>
+      </div>
+    </>
+  )
 }

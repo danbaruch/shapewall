@@ -199,10 +199,10 @@ test('view as: each role sees what it may do, on the board and in the console', 
     await page.waitForSelector('[data-sw-members]')
     assert.match(page.url(), /#\/w\/ws_[a-f0-9]{24}\/members$/)
     nav = await navSections(page)
-    assert.ok(nav.includes('invites') && nav.includes('audit'), nav.join(','))
-    // Agents has its own page, right before Agent ratings and Settings.
-    const order = [...new Set(nav)].filter((id) => ['audit', 'agents', 'feedback', 'settings'].includes(id))
-    assert.deepEqual(order, ['audit', 'agents', 'feedback', 'settings'], nav.join(','))
+    assert.ok(nav.includes('tokens') && nav.includes('notifications') && nav.includes('audit'), nav.join(','))
+    // Consolidated workspace rail order: Agents -> API tokens -> Notifications -> Audit log -> Settings.
+    const order = [...new Set(nav)].filter((id) => ['agents', 'tokens', 'notifications', 'audit', 'settings'].includes(id))
+    assert.deepEqual(order, ['agents', 'tokens', 'notifications', 'audit', 'settings'], nav.join(','))
 
     // The guest has no console.
     await page.click('[data-sw-account-menu]')

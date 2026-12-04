@@ -180,7 +180,8 @@ function itemClass(expanded, on) {
 }
 
 function RailItem({ item, expanded, link: LinkComponent, flyouts }) {
-  const { id, label, icon: Icon, href, to, onSelect, active, count, shortcut, flyout, ...rest } = item
+  const { id, label, icon: Icon, href, to, onSelect, active, count, shortcut, flyout, ...rawRest } = item
+  const rest = Object.fromEntries(Object.entries(rawRest).filter(([key]) => key !== 'group'))
   if (!expanded && flyout && flyouts) return <FlyoutItem item={item} flyouts={flyouts} />
   const body = (
     <>
@@ -402,6 +403,30 @@ function FlyoutItem({ item, flyouts }) {
 
 function ItemList({ items, expanded, link, label, flyouts, flush }) {
   if (!items.length) return null
+  const hasGroups = expanded && items.some((item) => item.group)
+  if (hasGroups) {
+    const groups = []
+    for (const item of items) {
+      const name = item.group || ''
+      const prev = groups[groups.length - 1]
+      if (prev && prev.name === name) prev.items.push(item)
+      else groups.push({ name, items: [item] })
+    }
+    return (
+      <div className={cn('w-full space-y-3', !flush && 'border-t border-line pt-2.5')}>
+        {groups.map((grp, idx) => (
+          <div key={grp.name || idx}>
+            {grp.name ? <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wide text-faint uppercase">{grp.name}</p> : null}
+            <ul className="flex flex-col gap-0.5">
+              {grp.items.map((item) => (
+                <RailItem key={item.id} item={item} expanded={expanded} link={link} flyouts={flyouts} />
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    )
+  }
   return (
     <div className={cn('w-full', !flush && 'border-t border-line pt-2')}>
       {expanded && label ? <p className="px-2.5 pb-1 text-xs font-semibold text-faint">{label}</p> : null}

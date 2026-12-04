@@ -6,7 +6,7 @@ Route board activity (new comments, replies, `@mentions`, agent finished, approv
 
 Every update lands on the board first (updating on-board `@me` and unread badges), then routes out across **three levels** -- and you can connect **multiple platforms in parallel** (Slack + Discord + Buzz + Telegram + Email + webhooks) at every level:
 
-- **Workspace global channels (`Workspace -> Settings`):** Admins/owners configure Slack, Discord, Buzz, Telegram, Email (BYO SMTP or Resend), or webhooks **once** for the whole workspace. Global channels receive events from every project, and workspace bot tokens or email automatically unlock direct DMs across all projects.
+- **Workspace global channels (`Workspace -> Notifications`):** Admins/owners configure Slack, Discord, Buzz, Telegram, Email (BYO SMTP or Resend), or webhooks **once** for the whole workspace. Global channels receive events from every project, and workspace bot tokens or email automatically unlock direct DMs across all projects.
 - **Project channels (`Project -> Notifications`):** Add project-specific channels on top of inherited workspace channels (for example, `#design-wall` just for one app). Bot-mode Slack/Discord and Telegram channels post to the shared channel **and** deliver direct DMs to tagged teammates.
 - **Personal direct DMs (`Account -> Notifications`):** Each member picks their triggers (`@mentions`, thread replies, my agent needs approval/help, my agent finished), enters as many chat IDs as they use (Slack, Discord, Telegram, Buzz), and can add **multiple personal destinations** (Buzz DM + Slack webhook + Discord webhook + signed webhook/WhatsApp bridge) that all fire together. Email notifications stay **off by default** unless toggled on.
 

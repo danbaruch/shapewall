@@ -245,7 +245,7 @@ test('console consistency: one workspace name, a 44 px logo, one shown-once noti
         }
       })
     }
-    await desk.page.goto(`${other.origin}/w/${ws}/projects/${project.id}`)
+    await desk.page.goto(`${other.origin}/w/${ws}/projects/${project.id}?tab=settings`)
     const deleteProject = await danger('[data-sw-delete-project]')
     await desk.page.goto(`${other.origin}/w/${ws}/settings`)
     const deleteWorkspace = await danger('[data-sw-delete-workspace]')
