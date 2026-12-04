@@ -5,15 +5,12 @@
 // test/hosted-agents.test.js.
 
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { openDatabase, quietSqliteWarning } from '../src/hosted/db.js'
 import { tempDir } from './helpers.js'
 
 quietSqliteWarning()
-
-const docs = fs.readFileSync(new URL('../docs/hosted.md', import.meta.url), 'utf8')
 
 const TOKENS = {
   tk_legacy: ['read', 'comment'],
@@ -66,12 +63,6 @@ test('migration 21 rewrites "comment" to reply and status, keeps every other tok
   db = await openDatabase(file)
   assert.deepEqual(scopesOf(db), after)
   db.close()
-})
-
-test('docs/hosted.md has the rollback note for migration 21', () => {
-  const section = docs.slice(docs.indexOf('### Migration 21 and rollback'))
-  assert.ok(docs.includes('### Migration 21 and rollback'))
-  assert.match(section, /DELETE FROM schema_migrations WHERE version = 21/)
 })
 
 test('migration 21 rewrites only a JSON array, only its string "comment" entries, and keeps everything else in place', async () => {

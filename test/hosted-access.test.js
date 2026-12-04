@@ -13,6 +13,7 @@ import { operatorCommand } from '../src/hosted/access-cli.js'
 import { readSetupLink, setupFile } from '../src/hosted/setup-link.js'
 import { startHosted } from '../src/hosted/server.js'
 import { createTurnstile } from '../src/hosted/turnstile.js'
+import { ROLLBACK_18, ROLLBACK_24, ROLLBACK_25, ROLLBACK_26 } from './fixtures/hosted-rollbacks.js'
 import {
   createAuthenticator,
   createBrowser,
@@ -723,12 +724,11 @@ test('migration 5 adds its tables and columns on top of a version 4 database', a
   // Reproduce the pre-upgrade schema with real existing account/project data.
   // This is also the documented full rollback of migration 5.
   const old = await openDatabase(path.join(dataDir, 'shapewall.db'))
-  // Migration 24 and then 18 first, as docs/hosted.md gives them: their checks name sessions.tailnet_login, which 17's rollback drops.
-  const docs = fs.readFileSync(new URL('../docs/hosted.md', import.meta.url), 'utf8')
-  old.exec(/```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 26 and rollback')))[1])
-  old.exec(/```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 25 and rollback')))[1])
-  old.exec(/```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 24 and rollback')))[1])
-  old.exec(/```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 18 and rollback')))[1])
+  // Roll back migrations 26, 25, 24, and 18 before dropping earlier tables.
+  old.exec(ROLLBACK_26)
+  old.exec(ROLLBACK_25)
+  old.exec(ROLLBACK_24)
+  old.exec(ROLLBACK_18)
   old.exec(`
     DROP TABLE device_logins; DROP TABLE guest_sessions; DROP TABLE rebind_tokens; DROP TABLE server_state;
     DROP INDEX projects_public_id;

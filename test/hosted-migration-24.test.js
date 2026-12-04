@@ -18,15 +18,12 @@ import { tempDir } from './helpers.js'
 
 quietSqliteWarning()
 
+import { ROLLBACK_24 as RB_24, ROLLBACK_25, ROLLBACK_26 } from './fixtures/hosted-rollbacks.js'
+
 const WS = 'ws_aaaaaaaaaaaaaaaaaaaaaaaa'
 const AT = '2026-11-01T00:00:00.000Z'
 const NEVER = '1970-01-01T00:00:00.000Z'
-const docs = fs.readFileSync(new URL('../docs/hosted.md', import.meta.url), 'utf8')
-// Migration 26 then 25 are rolled back before 24 (docs/hosted.md), so "back to 23" is all three, in that order.
-const ROLLBACK_24 =
-  /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 26 and rollback')))[1] +
-  /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 25 and rollback')))[1] +
-  /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 24 and rollback')))[1]
+const ROLLBACK_24 = ROLLBACK_26 + ROLLBACK_25 + RB_24
 
 const versions = (db) =>
   db

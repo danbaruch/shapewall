@@ -18,20 +18,13 @@ import { claimServer } from '../src/remote/tailnet-cli.js'
 import { createBrowser, signUp, startHostedServer } from './hosted-helpers.js'
 import { fetchThrough, me, startTailnet } from './tailnet-helpers.js'
 import { tempDir } from './helpers.js'
+import { ROLLBACK_18, ROLLBACK_24 as RB_24, ROLLBACK_25, ROLLBACK_26 } from './fixtures/hosted-rollbacks.js'
 
 quietSqliteWarning()
 
 const NEVER = '1970-01-01T00:00:00.000Z'
 const sha = (value) => createHash('sha256').update(value).digest('hex')
-const docs = fs.readFileSync(new URL('../docs/hosted.md', import.meta.url), 'utf8')
-// The rollback of 18 exactly as docs/hosted.md gives it.
-const ROLLBACK_18 = /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 18 and rollback')))[1]
-// 24 rebuilds sessions too, and is rolled back first (docs/hosted.md).
-// Migration 26 then 25 are rolled back before 24 (docs/hosted.md), so "back to 23" is all three, in that order.
-const ROLLBACK_24 =
-  /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 26 and rollback')))[1] +
-  /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 25 and rollback')))[1] +
-  /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 24 and rollback')))[1]
+const ROLLBACK_24 = ROLLBACK_26 + ROLLBACK_25 + RB_24
 // The sessions table as 0.8.0 really makes it (frozen; not derived from this build or from the recipe).
 const SESSIONS_080 = fs.readFileSync(new URL('./fixtures/sessions-0.8.0.sql', import.meta.url), 'utf8')
 const TABLE_080 = /CREATE TABLE sessions \([\s\S]+?\);/.exec(SESSIONS_080)[0].slice(0, -1)

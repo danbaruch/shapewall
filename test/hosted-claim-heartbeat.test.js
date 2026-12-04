@@ -18,6 +18,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { openDatabase } from '../src/hosted/db.js'
 import { tenant } from '../src/hosted/tenancy.js'
 import { sampleConfig, tempDir } from './helpers.js'
+import { ROLLBACK_19 } from './fixtures/hosted-rollbacks.js'
 import { createProject, createToken, signUp, startHostedServer, writeLocalCaptures } from './hosted-helpers.js'
 
 const MINUTE = 60_000
@@ -153,12 +154,9 @@ test('migration 19 adds the heartbeat to a database from before it, filled for o
   const file = path.join(tempDir('claim-heartbeat-migration'), 'shapewall.db')
   let db = await openDatabase(file)
   const at = '2026-01-01T00:00:00.000Z'
-  // As 0.12.4 left it: no heartbeat column, 19 not in the ledger (the documented rollback, docs/hosted.md).
-  const docs = fs.readFileSync(new URL('../docs/hosted.md', import.meta.url), 'utf8')
-  const section = docs.slice(docs.indexOf('### Migration 19 and rollback'))
-  const rollback = /To remove the column as well[^`]*`([^`]+)`/.exec(section)[1].replace(/\s+/g, ' ')
+  // As before migration 19: no heartbeat column, 19 not in the ledger.
   db.exec('PRAGMA foreign_keys = OFF')
-  db.exec(rollback)
+  db.exec(ROLLBACK_19)
   db.exec('PRAGMA user_version = 18')
   const columns = () =>
     db

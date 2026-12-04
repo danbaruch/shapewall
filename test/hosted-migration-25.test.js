@@ -5,7 +5,6 @@
 // it a JSON object, and the documented rollback (docs/hosted.md) back to 24.
 
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { openDatabase, quietSqliteWarning } from '../src/hosted/db.js'
@@ -14,11 +13,10 @@ import { tempDir } from './helpers.js'
 
 quietSqliteWarning()
 
+import { ROLLBACK_25, ROLLBACK_26 } from './fixtures/hosted-rollbacks.js'
+
 const WS = 'ws_aaaaaaaaaaaaaaaaaaaaaaaa'
 const AT = '2026-11-01T00:00:00.000Z'
-const docs = fs.readFileSync(new URL('../docs/hosted.md', import.meta.url), 'utf8')
-const ROLLBACK_26 = /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 26 and rollback')))[1]
-const ROLLBACK_25 = /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 25 and rollback')))[1]
 
 const versions = (db) =>
   db

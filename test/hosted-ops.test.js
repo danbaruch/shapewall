@@ -16,6 +16,7 @@ import { planBoardRetention, runRetention } from '../src/hosted/retention.js'
 import { shareOnly, shareOnlyAllowed, startTailscale } from '../src/hosted/tailscale.js'
 import { renderCompose, renderCaddyfile, setupHosted, startCompose } from '../src/hosted/setup.js'
 import { createRemote, pushDefinition, pushFiles } from '../src/remote/remote.js'
+import { ROLLBACK_17, ROLLBACK_18 } from './fixtures/hosted-rollbacks.js'
 import {
   createBrowser,
   signUp,
@@ -712,15 +713,11 @@ test('migration 17 (sign-in) and 16 (usage layouts) reach a database in either o
   assert.deepEqual(versions(db).slice(-11), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26], '16 runs when it arrives, 17 is not run again')
   assert.equal(layoutsTable(db), 1)
   assert.ok(columns(db, 'users').includes('tailnet_user_id'))
-  // The rollback of 17 as docs/hosted.md gives it ("Migration 17 and rollback"): 16 stays.
-  const docs = fs.readFileSync(new URL('../docs/hosted.md', import.meta.url), 'utf8')
-  // 18 first (docs/hosted.md, "Migration 18 and rollback"): its check names sessions.tailnet_login, which 17's rollback drops.
-  db.exec(/```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 18 and rollback')))[1])
+  // Roll back 18 first (its check names sessions.tailnet_login, which 17's rollback drops), then 17.
+  db.exec(ROLLBACK_18)
   assert.deepEqual(versions(db).slice(-11), [15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 26])
-  const section = docs.slice(docs.indexOf('### Migration 17 and rollback'))
-  const sql = /To remove the schema as well[^`]*`([^`]+)`/.exec(section)[1].replace(/\s+/g, ' ')
-  assert.match(sql, /DELETE FROM schema_migrations WHERE version = 17;$/)
-  db.exec(sql)
+  assert.match(ROLLBACK_17, /DELETE FROM schema_migrations WHERE version = 17;$/)
+  db.exec(ROLLBACK_17)
   db.exec('PRAGMA user_version = 16')
   assert.deepEqual(versions(db).slice(-9), [16, 19, 20, 21, 22, 23, 24, 25, 26])
   for (const gone of ['tailnet_login', 'tailnet_linked_at', 'tailnet_user_id']) assert.ok(!columns(db, 'users').includes(gone), gone)
@@ -754,10 +751,8 @@ test('a database from an early build of this release, where the sign-in migratio
       .map((row) => row.name)
   const file = path.join(tempDir('migration-early-16'), 'shapewall.db')
   const layoutsTable = (db) => db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'usage_layouts'").get().n
-  // As that early build left a database: its sign-in tables and columns (the ones it had then) under the
-  // number 16, no usage_layouts, no 17 and no 18 (rolled back as docs/hosted.md gives it).
-  const docs = fs.readFileSync(new URL('../docs/hosted.md', import.meta.url), 'utf8')
-  const without18 = /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 18 and rollback')))[1]
+  // Reproduce pre-16/17/18 schema.
+  const without18 = ROLLBACK_18
   const early =
     without18 +
     `

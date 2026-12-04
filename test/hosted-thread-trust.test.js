@@ -3,12 +3,12 @@
 // store going through the one guard (append, setAgent, trust).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
 import path from 'node:path'
 import { openDatabase } from '../src/hosted/db.js'
 import { tenant } from '../src/hosted/tenancy.js'
 import { createChatStore, threadTrustOf } from '../src/hosted/chat-store.js'
 import { tempDir } from './helpers.js'
+import { ROLLBACK_23, ROLLBACK_24, ROLLBACK_25 } from './fixtures/hosted-rollbacks.js'
 
 const WS = 'ws_aaaaaaaaaaaaaaaaaaaaaaaa'
 const AT = '2026-01-01T00:00:00.000Z'
@@ -22,19 +22,8 @@ const versions = (db) =>
     .prepare('SELECT version FROM schema_migrations ORDER BY version')
     .all()
     .map((row) => row.version)
-const rollbackSql = () => {
-  const docs = fs.readFileSync(new URL('../docs/hosted.md', import.meta.url), 'utf8')
-  return /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 23 and rollback')))[1]
-}
-// 24 is rolled back before 23 (docs/hosted.md).
-const rollback24 = () => {
-  const docs = fs.readFileSync(new URL('../docs/hosted.md', import.meta.url), 'utf8')
-  // 25 before 24.
-  return (
-    /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 25 and rollback')))[1] +
-    /```sql\n([\s\S]+?)```/.exec(docs.slice(docs.indexOf('### Migration 24 and rollback')))[1]
-  )
-}
+const rollbackSql = () => ROLLBACK_23
+const rollback24 = () => ROLLBACK_25 + ROLLBACK_24
 
 function seed(db) {
   db.prepare('INSERT INTO workspaces (id, workspace_id, name, created_by, created_at) VALUES (?, ?, ?, NULL, ?)').run(WS, WS, 'W', AT)
