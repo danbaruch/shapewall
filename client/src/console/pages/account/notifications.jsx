@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { Bell, MessageSquare, Plus, Send, Trash2, Webhook } from 'lucide-react'
 import { Badge, Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner } from '../../../components/ui'
+import { AnimatePresence, m, rise } from '../../../lib/animate'
 import { Card, CardHeader, CheckToggle, Field, FormError, LoadError, Loading, Switch } from '../../components'
 import { api } from '../../lib/api'
 import { useAction, useLoad, useToast } from '../../state'
@@ -321,105 +322,112 @@ export function AccountNotifications() {
               </div>
             ) : null}
 
-            {addingEndpoint ? (
-              <div className="space-y-3 rounded-lg border border-line bg-surface-2/40 p-4" data-sw-acct-endpoint-form>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Platform">
-                    {(props) => (
-                      <Select value={newKind} onValueChange={setNewKind}>
-                        <SelectTrigger {...props} size="touch" className="w-full" data-sw-acct-webhook-kind>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {Object.entries(ENDPOINT_KINDS).map(([id, meta]) => (
-                            <SelectItem key={id} value={id}>
-                              {meta.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  </Field>
-                  <Field label="Label (optional)" hint="e.g. Personal Buzz, Work Slack.">
+            <AnimatePresence initial={false}>
+              {addingEndpoint ? (
+                <m.div
+                  key="add-endpoint-form"
+                  {...rise}
+                  className="space-y-3 rounded-lg border border-line bg-surface-2/40 p-4"
+                  data-sw-acct-endpoint-form
+                >
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Platform">
+                      {(props) => (
+                        <Select value={newKind} onValueChange={setNewKind}>
+                          <SelectTrigger {...props} size="touch" className="w-full" data-sw-acct-webhook-kind>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Object.entries(ENDPOINT_KINDS).map(([id, meta]) => (
+                              <SelectItem key={id} value={id}>
+                                {meta.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </Field>
+                    <Field label="Label (optional)" hint="e.g. Personal Buzz, Work Slack.">
+                      {(props) => (
+                        <Input
+                          {...props}
+                          size="touch"
+                          value={newLabel}
+                          onChange={(e) => setNewLabel(e.target.value)}
+                          placeholder={newMeta.label}
+                          maxLength={60}
+                          autoComplete="off"
+                          data-1p-ignore
+                          data-sw-acct-webhook-label
+                        />
+                      )}
+                    </Field>
+                  </div>
+                  <Field label="Endpoint URL">
                     {(props) => (
                       <Input
                         {...props}
+                        type="url"
                         size="touch"
-                        value={newLabel}
-                        onChange={(e) => setNewLabel(e.target.value)}
-                        placeholder={newMeta.label}
-                        maxLength={60}
+                        value={newUrl}
+                        onChange={(e) => setNewUrl(e.target.value)}
+                        placeholder={newMeta.placeholder}
                         autoComplete="off"
                         data-1p-ignore
-                        data-sw-acct-webhook-label
+                        data-sw-acct-webhook-url
                       />
                     )}
                   </Field>
-                </div>
-                <Field label="Endpoint URL">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      type="url"
+                  {newMeta.supportsSecret ? (
+                    <Field label="Secret (optional)" hint="Sent as HMAC X-Shapewall-Signature-256 (and Bearer on Buzz).">
+                      {(props) => (
+                        <Input
+                          {...props}
+                          type="password"
+                          size="touch"
+                          value={newSecret}
+                          onChange={(e) => setNewSecret(e.target.value)}
+                          placeholder="Optional secret"
+                          autoComplete="new-password"
+                          data-1p-ignore
+                          data-sw-acct-webhook-secret
+                        />
+                      )}
+                    </Field>
+                  ) : null}
+                  <FormError error={endpointAction.error} />
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
                       size="touch"
-                      value={newUrl}
-                      onChange={(e) => setNewUrl(e.target.value)}
-                      placeholder={newMeta.placeholder}
-                      autoComplete="off"
-                      data-1p-ignore
-                      data-sw-acct-webhook-url
-                    />
-                  )}
-                </Field>
-                {newMeta.supportsSecret ? (
-                  <Field label="Secret (optional)" hint="Sent as HMAC X-Shapewall-Signature-256 (and Bearer on Buzz).">
-                    {(props) => (
-                      <Input
-                        {...props}
-                        type="password"
-                        size="touch"
-                        value={newSecret}
-                        onChange={(e) => setNewSecret(e.target.value)}
-                        placeholder="Optional secret"
-                        autoComplete="new-password"
-                        data-1p-ignore
-                        data-sw-acct-webhook-secret
-                      />
-                    )}
-                  </Field>
-                ) : null}
-                <FormError error={endpointAction.error} />
-                <div className="flex justify-end gap-2">
-                  <Button
-                    type="button"
-                    size="touch"
-                    variant="ghost"
-                    className="lg:h-8"
-                    disabled={endpointAction.busy}
-                    onClick={() => {
-                      setAddingEndpoint(false)
-                      setNewLabel('')
-                      setNewUrl('')
-                      setNewSecret('')
-                      endpointAction.setError(null)
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="button"
-                    size="touch"
-                    variant="default"
-                    className="lg:h-8"
-                    disabled={endpointAction.busy || !newUrl.trim()}
-                    onClick={addEndpoint}
-                    data-sw-acct-endpoint-save
-                  >
-                    {endpointAction.busy ? <Spinner /> : <Plus size={14} aria-hidden="true" />} Add destination
-                  </Button>
-                </div>
-              </div>
-            ) : null}
+                      variant="ghost"
+                      className="lg:h-8"
+                      disabled={endpointAction.busy}
+                      onClick={() => {
+                        setAddingEndpoint(false)
+                        setNewLabel('')
+                        setNewUrl('')
+                        setNewSecret('')
+                        endpointAction.setError(null)
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      size="touch"
+                      variant="default"
+                      className="lg:h-8"
+                      disabled={endpointAction.busy || !newUrl.trim()}
+                      onClick={addEndpoint}
+                      data-sw-acct-endpoint-save
+                    >
+                      {endpointAction.busy ? <Spinner /> : <Plus size={14} aria-hidden="true" />} Add destination
+                    </Button>
+                  </div>
+                </m.div>
+              ) : null}
+            </AnimatePresence>
           </div>
 
           <div className="space-y-3 border-t border-line pt-4">

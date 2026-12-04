@@ -24,18 +24,22 @@ const LUMEN = {
 
 const BRACKWELL = {
   id: 'brackwell',
-  // Neutral names: the project holds two apps (Brackwell and Lumen Notes), so the board's project label above the board
-  // name must not read as if Lumen Notes were part of Brackwell.
   workspace: 'Demo workspace',
-  project: { name: 'Demo project', slug: 'brackwell' },
-  // One project, two boards: the Brackwell app (146 screens, opens first) and
-  // Lumen Notes, a second app with its own captures (scripts/demo-lumen-board.js
-  // adds it to the export).
-  boards: [
-    { id: 'brackwell', folder: 'demo', title: 'Brackwell', app: 'brackwell' },
-    { id: 'lumen-notes', folder: 'lumen', title: 'Lumen Notes', app: 'lumen' },
-  ],
-  website: null,
+  project: { name: 'Brackwell', slug: 'brackwell' },
+  // Two real projects (one board each): Brackwell (146 screens) and Lumen Notes (26 screens),
+  // so the Console immediately demonstrates Workspace-global vs. Project-specific settings.
+  boards: [{ id: 'brackwell', folder: 'demo', title: 'Brackwell', app: 'brackwell' }],
+  website: {
+    name: 'Lumen Notes',
+    slug: 'lumen-notes',
+    boardId: 'lumen-notes',
+    folder: 'lumen',
+    title: 'Lumen Notes',
+    app: 'lumen',
+    groups: null,
+    agent: 'Notes agent',
+    ci: 'Lumen Notes CI',
+  },
   source: '/home/robin/code/brackwell',
   seo: { site: 'https://brackwell.example', brand: 'Brackwell' },
 }
@@ -51,4 +55,6 @@ export function setDemoWorld(id) {
 export const demoWorld = () => current
 // Which fictional app a board shows ("brackwell" or "lumen"): the board's
 // own, else the world's.
-export const boardApp = (boardId) => current.boards.find((board) => board.id === boardId)?.app || current.id
+export const boardApp = (boardId) =>
+  current.boards.find((board) => board.id === boardId)?.app ||
+  (current.website && (current.website.boardId || 'website') === boardId ? current.website.app || current.id : current.id)

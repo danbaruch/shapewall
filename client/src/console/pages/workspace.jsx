@@ -11,6 +11,7 @@ import {
   Bot,
   FolderKanban,
   KeyRound,
+  Layers,
   Lock,
   MailPlus,
   MessageSquareText,
@@ -19,6 +20,7 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react'
+import { fade, m } from '../../lib/animate'
 import { cn } from '../../lib/utils'
 import { Card, HubHeaderContext, LoadError, Loading } from '../components'
 import { api, wsUrl } from '../lib/api'
@@ -127,24 +129,33 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
     return base
   }
 
-  // Grouped left-rail navigation (8 top-level items for admins, fewer for members/viewers).
-  const navItems = [
-    { id: 'projects', label: 'Projects', icon: FolderKanban, group: 'Workspace', to: `/w/${workspaceId}`, show: true },
+  // Clean 2-group left-rail navigation: PROJECTS (All projects + direct project links)
+  // vs. WORKSPACE (global across all projects). Phone pills stay compact (All projects + workspace).
+  const sidebarProjects = (() => {
+    const list = data.projects.slice(0, 6)
+    if (projectId && !list.some((p) => p.id === projectId)) {
+      const currentProj = data.projects.find((p) => p.id === projectId)
+      if (currentProj) list.push(currentProj)
+    }
+    return list
+  })()
+
+  const workspaceItems = [
     { id: 'members', label: 'People', icon: Users, group: 'Workspace', to: `/w/${workspaceId}/members`, show: true },
     {
       id: 'agents',
       label: !DEMO && role === 'member' && memberAgentsOn ? 'My agents' : 'Agents',
       icon: Bot,
-      group: 'Automation',
+      group: 'Workspace',
       to: `/w/${workspaceId}/agents`,
       show: DEMO || isAdmin || (role === 'member' && memberAgentsOn),
     },
-    { id: 'tokens', label: 'API tokens', icon: KeyRound, group: 'Automation', to: `/w/${workspaceId}/tokens`, show: isAdmin },
+    { id: 'tokens', label: 'API tokens', icon: KeyRound, group: 'Workspace', to: `/w/${workspaceId}/tokens`, show: isAdmin },
     {
       id: 'notifications',
       label: 'Notifications',
       icon: Bell,
-      group: 'Automation',
+      group: 'Workspace',
       to: `/w/${workspaceId}/notifications`,
       show: isAdmin,
     },
@@ -152,13 +163,18 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
       id: 'usage',
       label: isMember ? 'Usage & activity' : 'Activity',
       icon: isMember ? BarChart3 : Activity,
-      group: 'Insights & security',
+      group: 'Workspace',
       to: isMember ? `/w/${workspaceId}/usage` : `/w/${workspaceId}/activity`,
       show: true,
     },
-    { id: 'audit', label: 'Audit log', icon: ScrollText, group: 'Insights & security', to: `/w/${workspaceId}/audit`, show: isAdmin },
-    { id: 'settings', label: 'Settings', icon: Settings, group: 'General', to: `/w/${workspaceId}/settings`, show: true },
+    { id: 'audit', label: 'Audit log', icon: ScrollText, group: 'Workspace', to: `/w/${workspaceId}/audit`, show: isAdmin },
+    { id: 'settings', label: 'Settings', icon: Settings, group: 'Workspace', to: `/w/${workspaceId}/settings`, show: true },
   ].filter((item) => item.show)
+
+  const navItems = [
+    { id: 'projects', label: 'Projects', icon: FolderKanban, group: 'Projects', to: `/w/${workspaceId}` },
+    ...workspaceItems,
+  ]
 
   const requested = routeRule(section)
   const needs = requested && !roleAtLeast(role, requested.least) ? requested : null
@@ -166,6 +182,36 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
   // A project's Agents page (/w/:ws/agents/:pid) belongs to Agents.
   const projectAgents = Boolean(projectId) && section === 'agents' && !DEMO
   const active = projectAgents ? 'agents' : projectId ? 'projects' : ALL_ROUTES[current]?.navId || 'projects'
+
+  const sidebarSections = [
+    {
+      id: 'ws-projects',
+      label: 'All projects',
+      icon: FolderKanban,
+      group: 'Projects',
+      to: `/w/${workspaceId}`,
+      active: !projectId && active === 'projects',
+      'data-sw-nav': 'projects',
+    },
+    ...sidebarProjects.map((proj) => ({
+      id: `ws-project-${proj.id}`,
+      label: proj.name,
+      icon: Layers,
+      group: 'Projects',
+      to: `/w/${workspaceId}/projects/${proj.id}`,
+      active: !projectAgents && projectId === proj.id,
+      'data-sw-nav-project': proj.id,
+    })),
+    ...workspaceItems.map((item) => ({
+      id: `ws-${item.id}`,
+      label: item.label,
+      icon: item.icon,
+      group: item.group,
+      to: item.to,
+      active: active === item.id,
+      'data-sw-nav': item.id,
+    })),
+  ]
 
   // Hub sub-tabs (shown directly under the hub PageHeader when 2+ tabs are visible).
   let hubHeader = null
@@ -227,17 +273,7 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
   return (
     <WorkspaceContext.Provider value={value}>
       {/* The workspace's name is in the switcher at the top of the page (shell.jsx); each section brings its own h1. */}
-      <SidebarSections
-        sections={navItems.map((item) => ({
-          id: `ws-${item.id}`,
-          label: item.label,
-          icon: item.icon,
-          group: item.group,
-          to: item.to,
-          active: active === item.id,
-          'data-sw-nav': item.id,
-        }))}
-      />
+      <SidebarSections sections={sidebarSections} />
       <div>
         {wide ? null : (
           <nav aria-label="Workspace" className="-mx-3 mb-5">
@@ -265,7 +301,9 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
           </nav>
         )}
         <HubHeaderContext.Provider value={hubHeader}>
-          <div className="min-w-0">{body}</div>
+          <m.div key={`${current}:${projectId || ''}:${subjectId || ''}`} {...fade} className="min-w-0">
+            {body}
+          </m.div>
         </HubHeaderContext.Provider>
       </div>
     </WorkspaceContext.Provider>

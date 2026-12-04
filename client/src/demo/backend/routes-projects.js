@@ -458,11 +458,12 @@ export function projectRoutes(ctx) {
           ]
         }
         if (!state.notificationChannels) {
+          const primaryId = 'pr_4c756d000000000000000001'
           state.notificationChannels = {
-            [project.id]: [
+            [primaryId]: [
               {
                 id: 'nc_000000000000000000000001',
-                projectId: project.id,
+                projectId: primaryId,
                 scope: 'project',
                 name: '#design-wall',
                 kind: 'slack',
@@ -479,7 +480,7 @@ export function projectRoutes(ctx) {
               },
               {
                 id: 'nc_000000000000000000000002',
-                projectId: project.id,
+                projectId: primaryId,
                 scope: 'project',
                 name: '#eng-reviews',
                 kind: 'discord',

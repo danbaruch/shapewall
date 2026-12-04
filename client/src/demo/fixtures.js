@@ -41,14 +41,21 @@ export const websiteGroups = () => demoWorld().website.groups
 // (usage/world.js) follow.
 export function secondWork() {
   const world = demoWorld()
-  if (world.website) return { project: WEBSITE_PROJECT, board: WEBSITE_BOARD, agent: 'Marketing agent', ci: 'Marketing CI' }
+  if (world.website) {
+    return {
+      project: WEBSITE_PROJECT,
+      board: world.website.boardId || WEBSITE_BOARD,
+      agent: world.website.agent || 'Marketing agent',
+      ci: world.website.ci || 'Marketing CI',
+    }
+  }
   return { project: NOTES_PROJECT, board: world.boards[1].id, agent: 'Notes agent', ci: 'Lumen Notes CI' }
 }
 
 // The same choices the server offers (test/demo-backend.test.js checks them).
 export const INVITE_DAYS = [1, 3, 7, 14, 30]
 export const SHARE_DAYS = [1, 7, 30, 90]
-export const TOKEN_SCOPES = ['read', 'reply', 'status', 'claim', 'resolve', 'push']
+export const TOKEN_SCOPES = ['read', 'reply', 'status', 'claim', 'resolve', 'push', 'notify']
 
 export const USERS = [
   { id: fixedId('us', 1), handle: 'robin', displayName: 'Robin Ash' },
@@ -82,7 +89,7 @@ export const EXPORT_AGENT = 'Coding agent'
 // fixturesAt: the moment the export's times stand for (data/info.json); the
 // backend moves them by timeShift so they sit on the same clock as these.
 // 5: the Brackwell world became one project with two boards. 6: its workspace and project got neutral demo names.
-export const STATE_VERSION = 6
+export const STATE_VERSION = 7
 export function seedState(now = Date.now(), { fixturesAt = null } = {}) {
   const at = (days) => new Date(now - days * DAY).toISOString()
   const ahead = (days) => new Date(now + days * DAY).toISOString()
@@ -387,9 +394,9 @@ export function seedState(now = Date.now(), { fixturesAt = null } = {}) {
               createdAt: at(56),
               boards: [
                 {
-                  id: WEBSITE_BOARD,
-                  folder: world.boards[0].folder,
-                  groups: websiteGroups(),
+                  id: world.website.boardId || WEBSITE_BOARD,
+                  folder: world.website.folder || world.boards[0].folder,
+                  ...(world.website.groups ? { groups: websiteGroups() } : {}),
                   title: world.website.title,
                   pushedAt: at(5),
                   pushes: 6,

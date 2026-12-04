@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Badge, Button, EmptyState, Tooltip } from '../../components/ui'
+import { fade, m } from '../../lib/animate'
 import {
   Card,
   CardHeader,
@@ -133,7 +134,7 @@ export function ProjectPage({ projectId }) {
       {isAdmin ? (
         <IconTabBar tabs={projectTabs} active={activeTab} label="Project sections" onSelect={selectTab} testAttr="data-sw-project-tab" />
       ) : null}
-      <div className="grid gap-5">
+      <m.div key={activeTab} {...fade} className="grid gap-5">
         {activeTab === 'boards' ? (
           <>
             {isAdmin && !project.boards.length ? (
@@ -319,7 +320,7 @@ export function ProjectPage({ projectId }) {
             />
           </DangerCard>
         ) : null}
-      </div>
+      </m.div>
       {isAdmin ? (
         <>
           <CreateShare open={sharing} onClose={() => setSharing(false)} project={project} onCreated={shares.reload} />
