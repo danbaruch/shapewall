@@ -158,3 +158,13 @@ export function isKnownMention(handle, people) {
     Array.isArray(people) && people.some((person) => person.known && (person.handle === value || (person.aliases || []).includes(value)))
   )
 }
+
+// Whether a comment mentions `handle` (directly or through one of their
+// `boardPeople` aliases). Uses precomputed `comment.mentions` when present,
+// falling back to parsing the comment and its replies.
+export function commentMentionsPerson(comment, handle, people = []) {
+  const wanted = canonicalHandle(handle, people)
+  if (!wanted) return false
+  const list = Array.isArray(comment?.mentions) ? comment.mentions : commentMentions(comment)
+  return list.some((item) => canonicalHandle(item, people) === wanted)
+}

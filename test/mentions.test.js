@@ -148,7 +148,20 @@ test('a person with a handle is one entry, whatever their name makes', async () 
   )
   assert.deepEqual(people.find((person) => person.handle === 'jo').aliases, ['jo-park'])
   // The alias still resolves to the person.
-  const { isKnownMention } = await import('../src/mentions.js')
+  const { commentMentionsPerson, isKnownMention } = await import('../src/mentions.js')
   assert.equal(isKnownMention('jo-park', people), true)
   assert.equal(isKnownMention('jo', people), true)
+  assert.equal(commentMentionsPerson({ body: 'hi @jo-park', mentions: ['jo-park'] }, 'jo', people), true)
+  assert.equal(commentMentionsPerson({ body: 'hi @jo', mentions: ['jo'] }, 'jo-park', people), true)
+  assert.equal(commentMentionsPerson({ body: 'hi @robin', mentions: ['robin'] }, 'jo', people), false)
+
+  const { narrowComments } = await import('../client/src/board/flow.js')
+  const items = [
+    { id: 1, body: 'hi @jo-park', mentions: ['jo-park'] },
+    { id: 2, body: 'hi @robin', mentions: ['robin'] },
+  ]
+  assert.deepEqual(
+    narrowComments(items, { mention: 'jo', people }).map((item) => item.id),
+    [1],
+  )
 })

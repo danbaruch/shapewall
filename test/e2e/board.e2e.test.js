@@ -657,6 +657,69 @@ test('mentions, search, state and mention filters, edit, reopened, page history 
   }
 })
 
+test('desktop 1440: @me mention triage highlights self-mentions, pins Me in the filter, and tracks unread mentions', async () => {
+  const board = setup.config.boards[0]
+  const ping = await createComment(setup.config, board, {
+    pageId: 'pricing',
+    viewport: 'desktop',
+    x: 42,
+    y: 42,
+    author: 'Mei',
+    body: '@robin can you check this pricing copy?',
+  })
+  const { context, page, errors } = await openBoard({ viewport: { width: 1440, height: 900 } })
+  try {
+    // Identify this browser as Robin and reload so `me` resolves to @robin.
+    await page.evaluate(() => window.localStorage.setItem('shapewall.author', 'Robin'))
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.waitForSelector(`[data-sw-comment="${ping.id}"]`)
+
+    // Self-mention chip, unread @you badge, unread strip jump, @me toggle, and toolbar mark.
+    await page.waitForSelector(`[data-sw-comment="${ping.id}"] [data-sw-mention-me="true"]`)
+    await page.waitForSelector(`[data-sw-comment="${ping.id}"] [data-sw-mention-me-badge="true"]`)
+    await page.waitForSelector('[data-sw-unread-mentions-jump="true"]')
+    const unreadBefore = Number(await page.getAttribute('[data-sw-comment-mention-me]', 'data-sw-unread-mentions'))
+    assert.ok(unreadBefore >= 1, 'unread mentions count is shown on @me toggle')
+    assert.equal(
+      Number(await page.getAttribute('[data-sw-toolbar="full"] [data-sw-panel-toggle]', 'data-sw-unread-mentions')),
+      unreadBefore,
+    )
+
+    // Mention dropdown pins "Me (@robin)" at the top.
+    await page.click('[data-sw-comment-mention]')
+    await page.waitForSelector('[role="listbox"] [data-sw-mention-me-option="true"]')
+    assert.equal((await page.textContent('[role="listbox"] [data-sw-mention-me-option="true"]')).trim(), 'Me (@robin)')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[role="listbox"]', { state: 'detached' })
+
+    // One-click @me toggle narrows to comments mentioning @robin and updates the dropdown.
+    await page.click('[data-sw-comment-mention-me]')
+    await page.waitForFunction(() => new URL(window.location.href).searchParams.get('m') === 'robin')
+    assert.equal(await page.getAttribute('[data-sw-comment-mention-me]', 'aria-pressed'), 'true')
+    assert.match(await page.textContent('[data-sw-comment-mention]'), /Me \(@robin\)/)
+    assert.equal(await page.locator(`[data-sw-comment="${ping.id}"]`).count(), 1)
+
+    // Opening the comment marks it read, clearing its unread @you badge and decrementing the unread count.
+    await page.click(`[data-sw-comment="${ping.id}"]`)
+    await page.waitForSelector(`[data-sw-selected-comment="${ping.id}"] [data-sw-mention-me="true"]`)
+    await page.waitForFunction((id) => !document.querySelector(`[data-sw-comment="${id}"] [data-sw-mention-me-badge]`), ping.id)
+    const unreadAfter = Number((await page.getAttribute('[data-sw-comment-mention-me]', 'data-sw-unread-mentions')) || '0')
+    assert.equal(unreadAfter, unreadBefore - 1)
+    assert.equal(
+      Number((await page.getAttribute('[data-sw-toolbar="full"] [data-sw-panel-toggle]', 'data-sw-unread-mentions')) || '0'),
+      unreadBefore - 1,
+    )
+
+    // Clicking @me again clears the mention filter.
+    await page.click('[data-sw-comment-mention-me]')
+    await page.waitForFunction(() => !new URL(window.location.href).searchParams.get('m'))
+    assert.equal(await page.getAttribute('[data-sw-comment-mention-me]', 'aria-pressed'), 'false')
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
+
 test('phone 390: comment filters are custom selects with 44 px options, and Back closes the list first', async () => {
   const { context, page, errors } = await openBoard({
     viewport: { width: 390, height: 844 },

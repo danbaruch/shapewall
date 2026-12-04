@@ -4,11 +4,15 @@ import { cn } from '../lib/utils'
 import { useAutoGrow } from '../lib/useAutoGrow'
 import { Avatar, Popover, PopoverAnchor, PopoverContent, Textarea } from '../components/ui'
 import { personColorKey } from './commentParts'
-import { isAgentHandle, isKnownMention, splitMentions } from '../../../src/mentions.js'
+import { canonicalHandle, isAgentHandle, isKnownMention, splitMentions } from '../../../src/mentions.js'
 
 // Everyone on the board (boardPeople in src/mentions.js): which mentions are
 // shown as mentions. Board provides it once.
 export const BoardPeople = createContext([])
+
+// The current viewer's canonical handle (or null for anonymous/guest viewers),
+// so mentions directed at the person viewing stand out across the board.
+export const BoardViewer = createContext(null)
 
 // Split single-line inline `code` spans so backticks render as monospace code
 // chips instead of raw backticks (matching agent chat). Mentions inside code
@@ -34,6 +38,7 @@ export function splitInlineCode(text) {
 // link guest wrote: a guest cannot reach anyone, so "@agent" from one is just text.
 export function MentionText({ text, className, plain = false }) {
   const people = useContext(BoardPeople)
+  const viewerHandle = useContext(BoardViewer)
   const segments = useMemo(() => {
     const out = []
     for (const chunk of splitInlineCode(text)) {
@@ -45,27 +50,34 @@ export function MentionText({ text, className, plain = false }) {
   }, [text, plain])
   return (
     <span className={className}>
-      {segments.map((part, index) =>
-        part.code ? (
-          <code key={index} className="rounded bg-surface-2 px-1 py-0.5 font-mono text-[0.9em] text-fg" data-sw-inline-code="true">
-            {part.text}
-          </code>
-        ) : part.handle && isKnownMention(part.handle, people) ? (
-          <span
-            key={index}
-            className={cn(
-              'inline-flex items-baseline gap-0.5 rounded px-1 font-medium',
-              isAgentHandle(part.handle) ? 'bg-warn/15 text-fg' : 'bg-accent/10 text-accent',
-            )}
-            data-sw-mention={part.handle}
-          >
-            {isAgentHandle(part.handle) ? <Bot size={11} className="self-center" aria-hidden="true" /> : null}
-            {part.text}
-          </span>
-        ) : (
-          <span key={index}>{part.text}</span>
-        ),
-      )}
+      {segments.map((part, index) => {
+        if (part.code) {
+          return (
+            <code key={index} className="rounded bg-surface-2 px-1 py-0.5 font-mono text-[0.9em] text-fg" data-sw-inline-code="true">
+              {part.text}
+            </code>
+          )
+        }
+        const isAgent = Boolean(part.handle) && isAgentHandle(part.handle)
+        const isMe = Boolean(part.handle && viewerHandle && !isAgent) && canonicalHandle(part.handle, people) === viewerHandle
+        if (part.handle && (isMe || isKnownMention(part.handle, people))) {
+          return (
+            <span
+              key={index}
+              className={cn(
+                'inline-flex items-baseline gap-0.5 rounded px-1 font-medium',
+                isAgent ? 'bg-warn/15 text-fg' : isMe ? 'bg-accent font-semibold text-accent-fg' : 'bg-accent/10 text-accent',
+              )}
+              data-sw-mention={part.handle}
+              data-sw-mention-me={isMe ? 'true' : undefined}
+            >
+              {isAgent ? <Bot size={11} className="self-center" aria-hidden="true" /> : null}
+              {part.text}
+            </span>
+          )
+        }
+        return <span key={index}>{part.text}</span>
+      })}
     </span>
   )
 }

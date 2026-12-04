@@ -44,6 +44,7 @@ import { AgentStatusChip, AuthorAvatar, ReopenedChip, commentAuthor } from './co
 import { useCommentAgentFocus } from '../chat/agentFocus'
 import { BatchProgress, SelectBox, batchRunning, batchable } from './BatchFixes'
 import { commentText } from '../../../src/comment-fields.js'
+import { commentMentionsPerson } from '../../../src/mentions.js'
 
 // "No filter" in the state and mention selects (Radix items cannot be "").
 const ANY = '__any'
@@ -84,7 +85,7 @@ function RowState({ comment }) {
 }
 
 // `pick`: Select mode for batch fixes ({ checked, onChange, disabled }), or null.
-function Row({ comment, title, selected, unread, touch, onFocus, onHover, pick = null, order = '' }) {
+function Row({ comment, title, selected, unread, mentionsMe = false, touch, onFocus, onHover, pick = null, order = '' }) {
   // Its own answer from the view store: hovering a pin re-renders one row.
   const hovered = useBoardView((state) => state.hoveredId === comment.id)
   const author = commentAuthor(comment)
@@ -108,7 +109,13 @@ function Row({ comment, title, selected, unread, touch, onFocus, onHover, pick =
       style={exitStyle}
       className={cn(
         'relative',
-        selected ? 'bg-accent/10 shadow-[inset_3px_0_0_var(--accent)]' : hovered ? 'bg-surface-2' : '',
+        selected
+          ? 'bg-accent/10 shadow-[inset_3px_0_0_var(--accent)]'
+          : hovered
+            ? 'bg-surface-2'
+            : mentionsMe && unread
+              ? 'bg-accent/[0.04]'
+              : '',
         comment.status === 'resolved' && !selected && 'opacity-80',
         pick && 'flex items-start',
       )}
@@ -141,6 +148,7 @@ function Row({ comment, title, selected, unread, touch, onFocus, onHover, pick =
         )}
         data-sw-comment={comment.id}
         data-sw-comment-unread={unread ? 'true' : undefined}
+        data-sw-comment-mentions-me={mentionsMe ? 'true' : undefined}
         data-sw-comment-selected={selected ? 'true' : undefined}
       >
         <AuthorAvatar {...author} size={touch ? 'lg' : 'md'} className="mt-0.5" />
@@ -149,6 +157,11 @@ function Row({ comment, title, selected, unread, touch, onFocus, onHover, pick =
             <span className={cn('min-w-0 truncate text-fg', unread ? 'font-bold' : 'font-semibold')}>{author.name}</span>
             <span className="shrink-0 text-xs text-faint">{formatRelative(comment.createdAt)}</span>
             <span className="ml-auto flex shrink-0 items-center gap-1.5">
+              {mentionsMe && unread ? (
+                <Badge tone="accent" data-sw-mention-me-badge="true">
+                  @you
+                </Badge>
+              ) : null}
               <RowState comment={comment} />
               {unread ? (
                 <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-label="Unread" role="img" data-sw-unread-dot="true" />
@@ -230,6 +243,9 @@ export default function CommentsPanel({
   onClose = null,
   onResetBrowserComments = null,
   people = [],
+  myHandle = null,
+  myMentionCount = 0,
+  unreadMentionCount = 0,
   narrow = null,
   // Batch fixes (BatchFixes.jsx useBatchFixes, plus agentName, onConfirm,
   // onOpenThread), or null: nothing of it renders when they are off.
@@ -255,7 +271,12 @@ export default function CommentsPanel({
     })
   }, [touch, view])
   const narrowing = Boolean(narrow && (narrow.query || narrow.state || narrow.mention))
+  const filteringMe = Boolean(myHandle && narrow?.mention === myHandle)
+  const otherPeople = myHandle ? people.filter((person) => person.handle !== myHandle) : people
   const unreadShown = comments.filter((comment) => unread.has(comment.id)).length
+  const unreadMentionsShown = myHandle
+    ? comments.filter((comment) => unread.has(comment.id) && commentMentionsPerson(comment, myHandle, people)).length
+    : 0
   const batchOn = Boolean(batch?.offered)
   const selecting = batchOn && batch.selecting
   const candidates = selecting ? comments.filter(batchable) : []
@@ -291,16 +312,56 @@ export default function CommentsPanel({
       </div>
       {narrow ? (
         <div className="space-y-1.5 border-b border-line px-3 py-2" data-sw-comment-narrow="true">
-          <Input
-            type="search"
-            icon={Search}
-            size={touch ? 'touch' : 'xs'}
-            value={narrow.query}
-            onChange={(event) => narrow.onQuery(event.target.value.slice(0, 120))}
-            placeholder="Search text, people, pages, #id"
-            aria-label="Search comments"
-            data-sw-comment-search="true"
-          />
+          <div className="flex items-center gap-1.5">
+            <div className="min-w-0 flex-1">
+              <Input
+                type="search"
+                icon={Search}
+                size={touch ? 'touch' : 'xs'}
+                value={narrow.query}
+                onChange={(event) => narrow.onQuery(event.target.value.slice(0, 120))}
+                placeholder="Search text, people, pages, #id"
+                aria-label="Search comments"
+                data-sw-comment-search="true"
+              />
+            </div>
+            {myHandle ? (
+              <Tooltip
+                content={
+                  filteringMe
+                    ? `Showing comments mentioning you (@${myHandle}). Click to show all.`
+                    : `Show only comments mentioning you (@${myHandle})${unreadMentionCount ? ` (${unreadMentionCount} unread)` : ''}`
+                }
+              >
+                <Toggle
+                  variant="outline"
+                  size={touch ? 'touch' : 'xs'}
+                  pressed={filteringMe}
+                  onPressedChange={(on) => narrow.onMention(on ? myHandle : null)}
+                  className={cn(
+                    'gap-1 px-2 aria-pressed:border-accent aria-pressed:bg-accent/10 aria-pressed:text-fg',
+                    !filteringMe && unreadMentionCount > 0 && 'border-accent/50 text-fg',
+                  )}
+                  aria-label={`Mentioning me (@${myHandle})${myMentionCount ? `, ${myMentionCount}` : ''}${unreadMentionCount ? `, ${unreadMentionCount} unread` : ''}`}
+                  data-sw-comment-mention-me="true"
+                  data-sw-unread-mentions={unreadMentionCount || undefined}
+                >
+                  <span>@me</span>
+                  {myMentionCount > 0 ? (
+                    <span
+                      className={cn(
+                        'tabular rounded-full px-1.5 text-[11px] leading-4 font-semibold',
+                        unreadMentionCount > 0 || filteringMe ? 'bg-accent text-accent-fg' : 'bg-fg/[0.07] text-fg',
+                      )}
+                      aria-hidden="true"
+                    >
+                      {myMentionCount}
+                    </span>
+                  ) : null}
+                </Toggle>
+              </Tooltip>
+            ) : null}
+          </div>
           <div className="flex items-center gap-1.5">
             <Select value={narrow.state || ANY} onValueChange={(value) => narrow.onState(value === ANY ? null : value)}>
               <SelectTrigger size={touch ? 'touch' : 'xs'} className="flex-1" aria-label="Comment state" data-sw-comment-state="true">
@@ -322,8 +383,16 @@ export default function CommentsPanel({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ANY}>Anyone mentioned</SelectItem>
-                {people.length ? <SelectSeparator /> : null}
-                {people.map((person) => (
+                {myHandle ? (
+                  <>
+                    <SelectSeparator />
+                    <SelectItem value={myHandle} data-sw-mention-me-option="true">
+                      Me (@{myHandle})
+                    </SelectItem>
+                  </>
+                ) : null}
+                {otherPeople.length ? <SelectSeparator /> : null}
+                {otherPeople.map((person) => (
                   <SelectItem key={person.handle} value={person.handle}>
                     @{person.handle}
                   </SelectItem>
@@ -481,7 +550,19 @@ export default function CommentsPanel({
       {unreadShown && onMarkAllRead ? (
         <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 text-xs text-muted" data-sw-unread-bar="true">
           <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-          <span className="min-w-0 flex-1">{unreadShown} with new activity</span>
+          <span className="min-w-0 flex-1">
+            {unreadShown} with new activity
+            {unreadMentionsShown > 0 && !filteringMe && narrow ? (
+              <button
+                type="button"
+                onClick={() => narrow.onMention(myHandle)}
+                className="ml-1.5 inline-flex items-center rounded-full bg-accent/15 px-1.5 py-0.5 text-[11px] font-semibold text-accent transition-colors hover:bg-accent/25 focus-visible:outline-2 focus-visible:outline-accent"
+                data-sw-unread-mentions-jump="true"
+              >
+                {unreadMentionsShown} @you
+              </button>
+            ) : null}
+          </span>
           <Tooltip content="Clear the unread indicator on every comment shown here.">
             <Button variant="ghost" size={touch ? 'touch' : 'xs'} className="text-fg" onClick={onMarkAllRead} data-sw-mark-all-read="true">
               <CheckCheck size={13} aria-hidden="true" /> Mark all read
@@ -503,6 +584,7 @@ export default function CommentsPanel({
                 title={targetTitle(comment.pageId)}
                 selected={selectedId === comment.id}
                 unread={unread.has(comment.id)}
+                mentionsMe={Boolean(myHandle) && commentMentionsPerson(comment, myHandle, people)}
                 touch={touch}
                 onFocus={onFocus}
                 onHover={onHover}

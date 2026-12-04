@@ -16,13 +16,13 @@ import { COMMENT_STATES, beforeAfter, entryVersion, historyCount, pageChange } f
 import { FILTERS } from './CommentsPanel'
 import { JourneyBar, JourneyBuilder } from './JourneyBar'
 import CompareBar from './CompareBar'
-import { BoardPeople } from './Mentions'
+import { BoardPeople, BoardViewer } from './Mentions'
 import { CommentComposer } from './CommentComposer'
 import { ThreadView } from './Thread'
 import { ComposerPopover, ThreadPopover } from './ThreadPopover'
 import { isUnread, useSeen } from '../lib/unread'
 import { canDeleteComment, canEditComment } from '../../../src/shared/permissions.js'
-import { boardPeople } from '../../../src/mentions.js'
+import { boardPeople, canonicalHandle, commentMentionsPerson, handleFor, isAgentHandle } from '../../../src/mentions.js'
 import { newChatId, threadForComment } from '../chat/threads'
 import { useAgentFocus } from '../chat/agentFocus'
 import { AppUpdates } from '../components/app-updates'
@@ -460,22 +460,31 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     },
     [pagesById, variantsById],
   )
-  const { visibleComments, pinsByTarget, counts } = useCommentLists({
+  const people = useMemo(() => boardPeople(comments), [comments])
+  const activeMention = useMemo(() => (mentionFilter ? canonicalHandle(mentionFilter, people) : null), [mentionFilter, people])
+  const { tabComments, visibleComments, pinsByTarget, counts } = useCommentLists({
     comments,
     query,
     stateFilter,
-    mentionFilter,
+    mentionFilter: activeMention,
+    people,
     titleOfPage,
     filter,
     journey,
     journeyComments,
   })
-  const people = useMemo(() => boardPeople(comments), [comments])
   // Who is looking: the account on hosted boards, the saved name on local ones.
   const me = useMemo(
     () => ({ name: info?.user?.name || localName || '', handle: info?.user?.handle || null }),
     [info?.user?.name, info?.user?.handle, localName],
   )
+  const myHandle = useMemo(() => {
+    if (info?.guest) return null
+    const raw = info?.user?.handle || handleFor(me.name)
+    if (!raw) return null
+    const resolved = canonicalHandle(raw, people)
+    return resolved && !isAgentHandle(resolved) ? resolved : null
+  }, [info?.guest, info?.user?.handle, me.name, people])
   const canComment = canAct && !data?.migratedTo?.readOnly && allowed('comment')
   // What this person may do with one comment. Hosted boards: only the author
   // edits; the author or an admin deletes (src/hosted/permissions.js).
@@ -495,6 +504,23 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     () => new Set(comments.filter((comment) => isUnread(comment, seen, me)).map((comment) => comment.id)),
     [comments, me, seen],
   )
+  const myMentions = useMemo(() => {
+    if (!myHandle) return { total: 0, unread: 0 }
+    let total = 0
+    let unreadCount = 0
+    for (const comment of tabComments) {
+      if (!commentMentionsPerson(comment, myHandle, people)) continue
+      total += 1
+      if (unread.has(comment.id)) unreadCount += 1
+    }
+    return { total, unread: unreadCount }
+  }, [myHandle, people, tabComments, unread])
+  const unreadMentions = useMemo(() => {
+    if (!myHandle) return 0
+    return comments.filter(
+      (comment) => comment.status !== 'resolved' && unread.has(comment.id) && commentMentionsPerson(comment, myHandle, people),
+    ).length
+  }, [comments, myHandle, people, unread])
   const selectedComment = comments.find((comment) => comment.id === selectedCommentId) || null
   // Desktop: a drawing tool is on (DrawingMode.jsx).
   const drawingOn = useDrawingMode(wide)
@@ -1399,10 +1425,13 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     unread,
     onMarkAllRead: () => markAllSeen(comments),
     people,
+    myHandle,
+    myMentionCount: myMentions.total,
+    unreadMentionCount: myMentions.unread,
     narrow: {
       query,
       state: stateFilter,
-      mention: mentionFilter,
+      mention: activeMention,
       onQuery: (value) => updateParams({ q: value || null }),
       onState: (value) => updateParams({ st: value }),
       onMention: (value) => updateParams({ m: value }),
@@ -1903,6 +1932,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     chatThread,
     reopenChat,
     activity,
+    unreadMentions,
     openAgentThread: (commentId) => openChat(threadForComment(commentId)),
     updateParams,
     groupedPages,
@@ -1958,7 +1988,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
       modes,
     })
   return (
-    <BoardProviders board={boardContext} view={boardView} people={people}>
+    <BoardProviders board={boardContext} view={boardView} people={people} viewer={myHandle}>
       <div
         className="flex h-full flex-col"
         data-sw-board={boardId}
@@ -2605,12 +2635,14 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   )
 }
 
-// The board's context for its nodes, and its people for mentions.
-function BoardProviders({ board, view, people, children }) {
+// The board's context for its nodes, its people, and who is viewing for mentions.
+function BoardProviders({ board, view, people, viewer, children }) {
   return (
     <BoardContext.Provider value={board}>
       <BoardViewContext.Provider value={view}>
-        <BoardPeople.Provider value={people}>{children}</BoardPeople.Provider>
+        <BoardPeople.Provider value={people}>
+          <BoardViewer.Provider value={viewer}>{children}</BoardViewer.Provider>
+        </BoardPeople.Provider>
       </BoardViewContext.Provider>
     </BoardContext.Provider>
   )

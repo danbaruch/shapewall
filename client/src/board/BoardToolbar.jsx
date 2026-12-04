@@ -140,6 +140,23 @@ function ActivityMark({ shown, count, touch = false }) {
   )
 }
 
+function MentionMark({ count }) {
+  if (!count) return null
+  const many = count > 1
+  return (
+    <span
+      className={cn(
+        'tabular pointer-events-none absolute -top-1 -right-1 flex items-center justify-center rounded-full bg-accent font-semibold text-accent-fg ring-2 ring-surface',
+        many ? 'h-3.5 min-w-3.5 px-0.5 text-[9px] leading-none' : 'h-2 w-2',
+      )}
+      aria-hidden="true"
+      data-sw-unread-mentions-mark={count}
+    >
+      {many ? count : null}
+    </span>
+  )
+}
+
 // In words: what runs and what waits, and on a hosted board whether an agent
 // is listening at all (said also when nothing is going on).
 const activityWords = (shown, activity) => (shown === 'done' ? ['Agent done', activity.text].filter(Boolean).join('. ') : activity.text)
@@ -155,6 +172,7 @@ function PanelSwitch({
   labels,
   stretched,
   allOpen,
+  unreadMentions = 0,
   panelHidden,
   // What "show the comments" writes: 'on' where the board would otherwise
   // start without the panel (Board.jsx), else nothing (the default).
@@ -175,12 +193,17 @@ function PanelSwitch({
   const words = activityWords(shown, activity)
   // Without an agent chat on this board the Comments button carries the mark.
   const onComments = !chatAvailable && Boolean(words)
+  const mentionWords = unreadMentions > 0 ? `${unreadMentions} unread ${unreadMentions === 1 ? 'mention' : 'mentions'} of you` : ''
+  const commentsExtras = [onComments ? words : '', mentionWords].filter(Boolean).join('. ')
   const activityHooks = { 'data-sw-agent-activity': shown, 'data-sw-agent-activity-count': activity.count || undefined }
   // Each button keeps one name; aria-pressed says whether its panel is open.
   const segment = cn(SEGMENT, !labels && 'px-2', stretched && 'flex-1 basis-0')
   return (
     <div className={cn(TRACK, stretched && 'w-full')} role="group" aria-label="Side panel" data-sw-panel-switch="true">
-      <Tooltip content={`${commentsOn ? 'Hide' : 'Show'} comments (${allOpen} open)${onComments ? `. ${words}` : ''}`} side="bottom">
+      <Tooltip
+        content={`${commentsOn ? 'Hide' : 'Show'} comments (${allOpen} open)${commentsExtras ? `. ${commentsExtras}` : ''}`}
+        side="bottom"
+      >
         <Toggle
           variant="segment"
           className={segment}
@@ -194,13 +217,18 @@ function PanelSwitch({
               cv: null,
             })
           }
-          aria-label={`Comments, ${allOpen} open${onComments ? `. ${words}` : ''}`}
+          aria-label={`Comments, ${allOpen} open${commentsExtras ? `. ${commentsExtras}` : ''}`}
           data-sw-panel-toggle="true"
+          data-sw-unread-mentions={unreadMentions || undefined}
           {...(chatAvailable ? {} : activityHooks)}
         >
           <span className="relative inline-flex">
             <MessageSquare size={14} aria-hidden="true" />
-            {onComments ? <ActivityMark shown={shown} count={activity.count} /> : null}
+            {onComments ? (
+              <ActivityMark shown={shown} count={activity.count} />
+            ) : unreadMentions > 0 ? (
+              <MentionMark count={unreadMentions} />
+            ) : null}
           </span>
           {labels ? 'Comments' : null}
           <span className="tabular rounded-full bg-fg/[0.07] px-1.5 text-[11px] leading-4 font-semibold text-fg" aria-hidden="true">
@@ -321,6 +349,7 @@ export function BoardToolbar({
   panelShowValue,
   checksOpen,
   allOpen,
+  unreadMentions = 0,
   canChecks,
   openChecks,
   closeChecks,
@@ -472,10 +501,14 @@ export function BoardToolbar({
             closeChecks()
             setSheetOpen(true)
           }}
-          aria-label={`Comments, ${allOpen} open`}
+          aria-label={`Comments, ${allOpen} open${unreadMentions > 0 ? `. ${unreadMentions} unread ${unreadMentions === 1 ? 'mention' : 'mentions'} of you` : ''}`}
           data-sw-panel-toggle="true"
+          data-sw-unread-mentions={unreadMentions || undefined}
         >
-          <MessageSquare size={18} aria-hidden="true" />
+          <span className="relative inline-flex">
+            <MessageSquare size={18} aria-hidden="true" />
+            {unreadMentions > 0 ? <MentionMark count={unreadMentions} /> : null}
+          </span>
           <span className="tabular text-[13px] font-semibold">{allOpen}</span>
         </Button>
         <IconButton
@@ -618,6 +651,7 @@ export function BoardToolbar({
             labels={stretched || !off.panels}
             stretched={stretched}
             allOpen={allOpen}
+            unreadMentions={unreadMentions}
             panelHidden={panelHidden}
             panelShowValue={panelShowValue}
             chatAvailable={chatAvailable}

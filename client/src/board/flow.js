@@ -353,16 +353,25 @@ export function commentInState(comment, state) {
   }
 }
 
+function matchesMention(comment, mention, people) {
+  const list = comment.mentions || []
+  if (list.includes(mention)) return true
+  if (!people?.length) return false
+  const person = people.find((item) => item.handle === mention || (item.aliases || []).includes(mention))
+  if (!person) return false
+  return list.some((item) => item === person.handle || (person.aliases || []).includes(item))
+}
+
 // Search, state and mention narrowing for the comment list. `query` matches
 // the text, replies, author, page title (titleOf) and "#12".
-export function narrowComments(comments, { query = '', state = null, mention = null, titleOf = () => '' } = {}) {
+export function narrowComments(comments, { query = '', state = null, mention = null, people = [], titleOf = () => '' } = {}) {
   const words = String(query || '')
     .toLowerCase()
     .split(/\s+/)
     .filter(Boolean)
   return comments.filter((comment) => {
     if (state && !commentInState(comment, state)) return false
-    if (mention && !(comment.mentions || []).includes(mention)) return false
+    if (mention && !matchesMention(comment, mention, people)) return false
     if (!words.length) return true
     const haystack = [
       `#${comment.id}`,
