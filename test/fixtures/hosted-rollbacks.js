@@ -12,3 +12,5 @@ export const ROLLBACK_25 =
   'BEGIN IMMEDIATE;\nALTER TABLE comments DROP COLUMN github;\nDELETE FROM schema_migrations WHERE version = 25;\nPRAGMA user_version = 24;\nCOMMIT;\n'
 export const ROLLBACK_26 =
   'BEGIN IMMEDIATE;\nALTER TABLE workspaces DROP COLUMN member_agents;\nDELETE FROM schema_migrations WHERE version = 26;\nPRAGMA user_version = 25;\nCOMMIT;\n'
+export const ROLLBACK_27 =
+  'BEGIN IMMEDIATE;\nDROP TABLE user_notification_prefs;\nDROP TABLE project_notification_channels;\nDELETE FROM schema_migrations WHERE version = 27;\nPRAGMA user_version = 26;\nCOMMIT;\n'

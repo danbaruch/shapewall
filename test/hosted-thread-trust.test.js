@@ -8,7 +8,7 @@ import { openDatabase } from '../src/hosted/db.js'
 import { tenant } from '../src/hosted/tenancy.js'
 import { createChatStore, threadTrustOf } from '../src/hosted/chat-store.js'
 import { tempDir } from './helpers.js'
-import { ROLLBACK_23, ROLLBACK_24, ROLLBACK_25 } from './fixtures/hosted-rollbacks.js'
+import { ROLLBACK_23, ROLLBACK_24, ROLLBACK_25, ROLLBACK_26, ROLLBACK_27 } from './fixtures/hosted-rollbacks.js'
 
 const WS = 'ws_aaaaaaaaaaaaaaaaaaaaaaaa'
 const AT = '2026-01-01T00:00:00.000Z'
@@ -23,7 +23,7 @@ const versions = (db) =>
     .all()
     .map((row) => row.version)
 const rollbackSql = () => ROLLBACK_23
-const rollback24 = () => ROLLBACK_25 + ROLLBACK_24
+const rollback24 = () => ROLLBACK_27 + ROLLBACK_26 + ROLLBACK_25 + ROLLBACK_24
 
 function seed(db) {
   db.prepare('INSERT INTO workspaces (id, workspace_id, name, created_by, created_at) VALUES (?, ?, ?, NULL, ?)').run(WS, WS, 'W', AT)
@@ -41,7 +41,7 @@ test('migration 23: every thread that exists at upgrade is tainted, a new one st
   const file = path.join(tempDir('migration-23'), 'shapewall.db')
   let db = await openDatabase(file)
   assert.ok(columns(db).includes('tainted') && columns(db).includes('taint_authors'))
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 26)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 27)
   // Back to a version 22 database, as docs/hosted.md gives it (24 first), with a thread in it.
   db.exec(rollback24())
   db.exec(rollbackSql())
@@ -55,7 +55,7 @@ test('migration 23: every thread that exists at upgrade is tainted, a new one st
   db.close()
   // Up again: the old thread fails closed; a thread started now is clean.
   db = await openDatabase(file)
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 26)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 27)
   assert.equal(threadRow(db, 'board').tainted, 1)
   const store = createChatStore(tenant(db, WS))
   assert.equal(store.trust('prj_1', 'sample', 'board').tainted, true)

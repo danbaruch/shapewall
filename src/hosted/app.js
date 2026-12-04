@@ -64,6 +64,8 @@ import { createAgentPresence } from './agent-presence.js'
 import { COMMENT_ROUTING, createAgentStore } from './agents.js'
 import { mountAgentRoutes } from './agent-routes.js'
 import { mountUsageRoutes } from './usage-routes.js'
+import { createHostedNotifier } from './notifications.js'
+import { mountNotificationRoutes } from './notifications-routes.js'
 import { createAgentLinks, createChatService } from './agent-link.js'
 import { createChatStore } from './chat-store.js'
 import { createTurnHub } from './turn-hub.js'
@@ -170,6 +172,8 @@ export function createHostedApp({
   // The solo engine's serve flags for its team listener ({ readOnly, chat }, src/hosted/solo/flags.js): members get
   // the board the owner started (A-2). Secondary apps only; the owner's app reads them from `solo`.
   soloFlags: teamSoloFlags = null,
+  // Hosted notifications options (tests override fetch/env/apiBases/allowLoopback/backoffMs).
+  notifications: notifyOptions = {},
 }) {
   if (guestOnly) tailnet = null
   if (secondary && (solo || guestOnly)) throw new Error('secondary: a team listener is neither the solo app nor a share listener')
@@ -548,9 +552,19 @@ export function createHostedApp({
   // The path-scoped cookie is sent here, so reopening ends the prior visit.
   app.post('/s/:sid/open', guardWrites, express.json({ limit: '64kb' }), ...openShare)
 
+  const hostedNotifier = createHostedNotifier({
+    db,
+    secret,
+    publicOrigin,
+    now,
+    log,
+    ...notifyOptions,
+  })
+
   consoleApi.use(needSession)
   consoleApi.use(limit('session', (req) => req.user.id))
   mountConsoleRoutes(consoleApi, consoleDeps)
+  mountNotificationRoutes(consoleApi, { notifier: hostedNotifier, handle, inWorkspace, inProject, auditOf })
   mountTailnetAdmin(consoleApi, consoleDeps)
   mountAgentRoutes(consoleApi, consoleDeps)
   mountUsageRoutes(consoleApi, consoleDeps)
@@ -592,6 +606,7 @@ export function createHostedApp({
     chat,
     solo: Boolean(solo),
     syncBoards: shared?.syncBoards || null,
+    notifier: hostedNotifier,
   })
 
   // Solo-only surfaces (src/hosted/solo/): mounted once, here, before the
@@ -661,6 +676,7 @@ export function createHostedApp({
     chat,
     solo: Boolean(soloLocal),
     syncBoards: shared?.syncBoards || null,
+    notifier: hostedNotifier,
   })
   // On the solo engine the token API and the MCP endpoint answer this machine's own OS user only (soloLocalGate
   // admitsMachine: a loopback peer, no proxy headers, the engine's name or a loopback address on its port, and on
@@ -785,6 +801,7 @@ export function createHostedApp({
   )
   app.locals.presence = { attach: presence.attach, close: presence.close, hub }
   app.locals.events = events
+  app.locals.notifications = hostedNotifier
   app.locals.agentPresence = agentPresence
   app.locals.agentsFor = agentsFor
   // stopTurnsOf(workspaceId, shouldStop(userId)): ends the running turns of people who lost access (C-5).
@@ -807,6 +824,7 @@ export function createHostedApp({
       () => !shared && chat.close(),
       () => !shared && links.closeAll(),
       () => soloSurfaces?.close?.(),
+      () => hostedNotifier.stop(),
       () => cleaner.close(),
     ]
     for (const step of steps) {

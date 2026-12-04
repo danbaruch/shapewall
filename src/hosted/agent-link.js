@@ -540,6 +540,7 @@ export function mountAgentLink(
     remoteItem,
     contextFor,
     quotaOf = null,
+    notifier = null,
   },
 ) {
   const router = express.Router()
@@ -1264,6 +1265,18 @@ export function mountAgentLink(
     if (!stored) return refuse()
     hub.push(live, 'tool', permissionView(stored, { name: chat.nameOf(req.t) }))
     chat.notify(req.t.workspaceId, row.project_id, row.board_id, row.thread_id)
+    notifier?.notify({
+      type: 'agent.approval_needed',
+      workspaceId: req.t.workspaceId,
+      projectId: row.project_id,
+      projectName: req.project?.name || row.project_id,
+      boardId: row.board_id,
+      commentId: row.comment_number || null,
+      agentName: req.agent?.name || 'Agent',
+      agentOwnerUserId: req.agent?.created_by || null,
+      command: content.detail || content.name,
+      quote: content.detail || content.name,
+    })
   }
   // The machine says what became of a card. True: handled here (the card is
   // one the server knows, or one the machine allowed by itself under the

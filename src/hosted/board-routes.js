@@ -24,6 +24,7 @@ import { guestView, rowToComment } from './comments.js'
 import { transaction } from './db.js'
 import { publicView } from './guest-view.js'
 import { cleanCommentBody, hasCommentMedia } from '../comment-fields.js'
+import { extractMentions } from '../mentions.js'
 import { HttpError, fail, guestLabel } from './http.js'
 import { checkStorageQuota, cleanImages, commentListsFile, readCommentFile, sendImage } from './comment-files.js'
 import { boardPermissions, canDeleteComment, canEditComment, guestPermissions } from './permissions.js'
@@ -76,8 +77,19 @@ export function mountBoardRoutes(
     solo = false,
     // Live config sync shared from the owner's solo app to its team listener (F19).
     syncBoards = null,
+    notifier = null,
   },
 ) {
+  const pageTitleOf = (board, pageId) => board?.pages?.find((item) => item.id === pageId)?.title || pageId || ''
+  const participantsOf = (rawRow) => {
+    try {
+      return JSON.parse(rawRow?.replies || '[]')
+        .map((item) => item.user)
+        .filter(Boolean)
+    } catch {
+      return []
+    }
+  }
   // ---- Usercontent: live HTML through signed URLs ----
   // Served by usercontent.gate (mounted first, src/hosted/usercontent.js).
 
@@ -657,6 +669,24 @@ export function mountBoardRoutes(
           if (req.guest) auditOf(req, 'guest_commented', `${ctx.board.id}#${made.id}`, { project: req.project.id, guest: req.guest.name })
           return made
         })
+        notifier?.notify({
+          type: 'comment.created',
+          workspaceId: req.t.workspaceId,
+          projectId: req.project.id,
+          projectName: req.project.name,
+          boardId: ctx.board.id,
+          boardTitle: ctx.board.title || ctx.board.id,
+          pageId: comment.pageId,
+          pageTitle: pageTitleOf(ctx.board, comment.pageId),
+          viewport: comment.viewport,
+          commentId: comment.id,
+          actorUserId: req.user?.id || null,
+          actorName: comment.author,
+          actorHandle: comment.authorHandle || null,
+          authorGuest: Boolean(req.guest),
+          quote: comment.body,
+          mentions: req.guest ? [] : extractMentions(comment.body),
+        })
         res.status(201).json({ comment: shown(req, comment) })
       }),
     )
@@ -669,12 +699,34 @@ export function mountBoardRoutes(
         // admin may set one; anyone else who writes may only clear it.
         if (agentStatus !== undefined && agentStatus !== null && !roleAtLeast(req.role, 'admin'))
           throw new HttpError(403, 'forbidden', 'Only an admin sets an agent status here; you can clear it.')
-        const comment = transaction(db, () => {
+        const { comment, commentAuthorUserId } = transaction(db, () => {
           const row = ctx.comments.get(req.params.cid)
           if (body !== undefined && !canEditComment({ isAuthor: row.author_user_id === req.user.id }))
             throw new HttpError(403, 'not_author', 'Only the author can edit a comment.')
-          return updateComment(req, ctx, row, { body, status, resolution, agentStatus, fixRef })
+          return {
+            comment: updateComment(req, ctx, row, { body, status, resolution, agentStatus, fixRef }),
+            commentAuthorUserId: row.author_user_id || null,
+          }
         })
+        if (agentStatus !== undefined) {
+          notifier?.notify({
+            type: 'comment.agent_status_changed',
+            workspaceId: req.t.workspaceId,
+            projectId: req.project.id,
+            projectName: req.project.name,
+            boardId: ctx.board.id,
+            boardTitle: ctx.board.title || ctx.board.id,
+            pageId: comment.pageId,
+            pageTitle: pageTitleOf(ctx.board, comment.pageId),
+            viewport: comment.viewport,
+            commentId: comment.id,
+            actorUserId: req.user?.id || null,
+            actorName: req.user?.display_name || 'Admin',
+            agentStatus: comment.agentStatus,
+            commentAuthorUserId,
+            quote: comment.body,
+          })
+        }
         res.json({ comment: shown(req, comment) })
       }),
     )
@@ -687,8 +739,9 @@ export function mountBoardRoutes(
         ctx.comments.get(req.params.cid)
         cleanCommentBody(req.body?.body, { media: hasCommentMedia(req.body) })
         const media = await mediaOf(req)
-        const result = transaction(db, () => {
+        const { made: result, commentAuthorUserId, participantUserIds } = transaction(db, () => {
           checkStorageQuota(req.t, imageBytes(media), quotaOf(req))
+          const beforeRow = ctx.comments.get(req.params.cid)
           const author = authorOf(req)
           const made = ctx.comments.reply(
             req.params.cid,
@@ -699,7 +752,27 @@ export function mountBoardRoutes(
           )
           if (req.guest)
             auditOf(req, 'guest_replied', `${ctx.board.id}#${made.comment.id}`, { project: req.project.id, guest: req.guest.name })
-          return made
+          return { made, commentAuthorUserId: beforeRow.author_user_id || null, participantUserIds: participantsOf(beforeRow) }
+        })
+        notifier?.notify({
+          type: 'comment.replied',
+          workspaceId: req.t.workspaceId,
+          projectId: req.project.id,
+          projectName: req.project.name,
+          boardId: ctx.board.id,
+          boardTitle: ctx.board.title || ctx.board.id,
+          pageId: result.comment.pageId,
+          pageTitle: pageTitleOf(ctx.board, result.comment.pageId),
+          viewport: result.comment.viewport,
+          commentId: result.comment.id,
+          actorUserId: req.user?.id || null,
+          actorName: result.reply.author,
+          actorHandle: result.reply.handle || null,
+          authorGuest: Boolean(req.guest),
+          quote: result.reply.body,
+          mentions: req.guest ? [] : extractMentions(result.reply.body),
+          commentAuthorUserId,
+          participantUserIds,
         })
 
         res.status(201).json({ ...result, comment: shown(req, result.comment) })
@@ -732,6 +805,21 @@ export function mountBoardRoutes(
           return updateComment(req, ctx, row, { status: 'resolved', resolution, fixRef })
         })
         auditOf(req, 'comment_resolved', `${ctx.board.id}#${comment.id}`, { project: req.project.id })
+        notifier?.notify({
+          type: 'comment.resolved',
+          workspaceId: req.t.workspaceId,
+          projectId: req.project.id,
+          projectName: req.project.name,
+          boardId: ctx.board.id,
+          boardTitle: ctx.board.title || ctx.board.id,
+          pageId: comment.pageId,
+          pageTitle: pageTitleOf(ctx.board, comment.pageId),
+          viewport: comment.viewport,
+          commentId: comment.id,
+          actorUserId: req.user?.id || null,
+          actorName: req.user?.display_name || 'Someone',
+          quote: comment.resolution || comment.body,
+        })
         res.json({ comment: shown(req, comment) })
       }),
     )
@@ -744,6 +832,21 @@ export function mountBoardRoutes(
         // reopening was not, so the log showed work being closed and never
         // being put back.
         auditOf(req, 'comment_reopened', `${ctx.board.id}#${comment.id}`, { project: req.project.id })
+        notifier?.notify({
+          type: 'comment.reopened',
+          workspaceId: req.t.workspaceId,
+          projectId: req.project.id,
+          projectName: req.project.name,
+          boardId: ctx.board.id,
+          boardTitle: ctx.board.title || ctx.board.id,
+          pageId: comment.pageId,
+          pageTitle: pageTitleOf(ctx.board, comment.pageId),
+          viewport: comment.viewport,
+          commentId: comment.id,
+          actorUserId: req.user?.id || null,
+          actorName: req.user?.display_name || 'Someone',
+          quote: comment.body,
+        })
         res.json({ comment: shown(req, comment) })
       }),
     )

@@ -13,7 +13,7 @@ import { operatorCommand } from '../src/hosted/access-cli.js'
 import { readSetupLink, setupFile } from '../src/hosted/setup-link.js'
 import { startHosted } from '../src/hosted/server.js'
 import { createTurnstile } from '../src/hosted/turnstile.js'
-import { ROLLBACK_18, ROLLBACK_24, ROLLBACK_25, ROLLBACK_26 } from './fixtures/hosted-rollbacks.js'
+import { ROLLBACK_18, ROLLBACK_24, ROLLBACK_25, ROLLBACK_26, ROLLBACK_27 } from './fixtures/hosted-rollbacks.js'
 import {
   createAuthenticator,
   createBrowser,
@@ -725,6 +725,7 @@ test('migration 5 adds its tables and columns on top of a version 4 database', a
   // This is also the documented full rollback of migration 5.
   const old = await openDatabase(path.join(dataDir, 'shapewall.db'))
   // Roll back migrations 26, 25, 24, and 18 before dropping earlier tables.
+  old.exec(ROLLBACK_27)
   old.exec(ROLLBACK_26)
   old.exec(ROLLBACK_25)
   old.exec(ROLLBACK_24)
@@ -765,13 +766,13 @@ test('migration 5 adds its tables and columns on top of a version 4 database', a
   `)
   old.close()
   const db = await openDatabase(path.join(dataDir, 'shapewall.db'))
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 26)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 27)
   assert.deepEqual(
     db
       .prepare('SELECT version FROM schema_migrations ORDER BY version')
       .all()
       .map((row) => row.version),
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26],
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27],
   )
   assert.equal(db.prepare('SELECT handle FROM users WHERE id = ?').get(owner.user.id).handle, 'mira')
   assert.equal(db.prepare('SELECT name FROM projects WHERE id = ?').get(project.id).name, 'Existing site')

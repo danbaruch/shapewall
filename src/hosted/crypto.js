@@ -3,7 +3,7 @@
 // only as its SHA-256; secrets are 32 random bytes (recovery codes 16), so a
 // plain hash is enough (nothing to brute-force, unlike a password).
 
-import { createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 
 import { randomToken, sha256 } from '../shared/account-tokens.js'
@@ -57,4 +57,30 @@ export function signPath(secret, value) {
 // share part is optional).
 export function signUsercontent(secret, parts) {
   return signPath(secret, JSON.stringify(parts.map((part) => String(part ?? ''))))
+}
+
+const SECRET_KEY_INFO = 'shapewall-hosted-secrets-v1'
+function deriveSecretKey(secret) {
+  return Buffer.from(hkdfSync('sha256', Buffer.from(String(secret)), '', SECRET_KEY_INFO, 32))
+}
+
+// Authenticated encryption (AES-256-GCM) for operator/project/user secrets
+// stored in SQLite (notification webhooks, bot tokens, SMTP passwords).
+export function encryptSecret(secret, plaintext) {
+  const key = deriveSecretKey(secret)
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', key, iv)
+  const ct = Buffer.concat([cipher.update(String(plaintext), 'utf8'), cipher.final()])
+  const tag = cipher.getAuthTag()
+  return JSON.stringify({ v: 1, iv: iv.toString('base64url'), ct: ct.toString('base64url'), tag: tag.toString('base64url') })
+}
+
+export function decryptSecret(secret, sealed) {
+  if (!sealed) return null
+  const parsed = JSON.parse(sealed)
+  if (parsed?.v !== 1 || !parsed.iv || !parsed.ct || !parsed.tag) throw new Error('Invalid encrypted secret payload.')
+  const key = deriveSecretKey(secret)
+  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(parsed.iv, 'base64url'))
+  decipher.setAuthTag(Buffer.from(parsed.tag, 'base64url'))
+  return Buffer.concat([decipher.update(Buffer.from(parsed.ct, 'base64url')), decipher.final()]).toString('utf8')
 }

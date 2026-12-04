@@ -948,6 +948,44 @@ const MIGRATIONS = [
   ALTER TABLE workspaces ADD COLUMN member_agents INTEGER NOT NULL DEFAULT 1
     CHECK (member_agents IN (0, 1));
   `,
+  // 27. Unified hosted notifications: project-level channels (Slack webhook/bot,
+  // Discord webhook/bot, Buzz, Telegram, Email via Resend/SMTP, signed webhook)
+  // with AES-256-GCM encrypted secrets, plus per-user notification preferences
+  // (triggers, chat IDs for @pings and bot DMs, email, and personal DM webhook).
+  `
+  CREATE TABLE project_notification_channels (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+    kind TEXT NOT NULL CHECK (kind IN ('slack', 'discord', 'buzz', 'telegram', 'email', 'webhook')),
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    events TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(events) AND json_type(events) = 'array'),
+    boards TEXT CHECK (boards IS NULL OR (json_valid(boards) AND json_type(boards) = 'array')),
+    config_public TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(config_public) AND json_type(config_public) = 'object'),
+    secrets_enc TEXT NOT NULL DEFAULT '',
+    last_status TEXT CHECK (last_status IS NULL OR last_status IN ('ok', 'error')),
+    last_error TEXT,
+    last_sent_at TEXT,
+    created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX project_notification_channels_proj ON project_notification_channels(workspace_id, project_id);
+
+  CREATE TABLE user_notification_prefs (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    email TEXT,
+    email_enabled INTEGER NOT NULL DEFAULT 0 CHECK (email_enabled IN (0, 1)),
+    dm_enabled INTEGER NOT NULL DEFAULT 1 CHECK (dm_enabled IN (0, 1)),
+    triggers TEXT NOT NULL DEFAULT '{"mentions":true,"replies":true,"agentNeedsOk":true,"agentDone":true}'
+      CHECK (json_valid(triggers) AND json_type(triggers) = 'object'),
+    handles TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(handles) AND json_type(handles) = 'object'),
+    personal_webhook_public TEXT CHECK (personal_webhook_public IS NULL OR (json_valid(personal_webhook_public) AND json_type(personal_webhook_public) = 'object')),
+    personal_webhook_enc TEXT,
+    updated_at TEXT NOT NULL
+  );
+  `,
 ]
 
 export const openDatabase = (file) => openSqlite(file, migrate)

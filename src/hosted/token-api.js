@@ -79,7 +79,18 @@ export function mountTokenApi({
   solo = false,
   // Live config sync shared from the owner's solo app to its team listener (F19).
   syncBoards = null,
+  notifier = null,
 }) {
+  const pageTitleOf = (board, pageId) => board?.pages?.find((item) => item.id === pageId)?.title || pageId || ''
+  const participantsOf = (rawRow) => {
+    try {
+      return JSON.parse(rawRow?.replies || '[]')
+        .map((item) => item.user)
+        .filter(Boolean)
+    } catch {
+      return []
+    }
+  }
   // ---- Token API ----
   const pushOptions = (t) => {
     const quota = quotas.of(t.workspaceId)
@@ -410,6 +421,7 @@ export function mountTokenApi({
       remoteItem,
       contextFor,
       quotaOf: (t) => workspaceQuota ?? quotas.of(t.workspaceId).storageBytes,
+      notifier,
     })
 
   v1.get(
@@ -519,6 +531,15 @@ export function mountTokenApi({
           ? { files: result.files, mode: 'pages', pages: result.pages, viewports: result.viewports }
           : { files: result.files }
       auditOf(req, 'push_committed', `${req.project.id}/${result.board}`, detail)
+      notifier?.notify({
+        type: 'push.committed',
+        workspaceId: req.t.workspaceId,
+        projectId: req.project.id,
+        projectName: req.project.name,
+        boardId: result.board,
+        boardTitle: result.board,
+        quote: result.mode === 'pages' ? `${result.pages?.length || 0} page(s) updated` : `${result.files || 0} file(s) pushed`,
+      })
       res.json({
         ...result,
         url: boardLink({ base: hostedBoardBase(publicOrigin, req.t.workspaceId, req.project.id), board: result.board }),
@@ -798,9 +819,30 @@ export function mountTokenApi({
     scope('reply'),
     v1Json,
     v1Comment((req, res, ctx) => {
-      const { comment, reply } = transaction(db, () =>
-        ctx.comments.reply(req.params.cid, { body: req.body?.body }, { ...tokenAuthor(req), tokenId: req.token.id }, now()),
-      )
+      const { comment, reply, commentAuthorUserId, participantUserIds } = transaction(db, () => {
+        const beforeRow = ctx.comments.get(req.params.cid)
+        const made = ctx.comments.reply(req.params.cid, { body: req.body?.body }, { ...tokenAuthor(req), tokenId: req.token.id }, now())
+        return { ...made, commentAuthorUserId: beforeRow.author_user_id || null, participantUserIds: participantsOf(beforeRow) }
+      })
+      notifier?.notify({
+        type: 'comment.replied',
+        workspaceId: req.t.workspaceId,
+        projectId: req.project.id,
+        projectName: req.project.name,
+        boardId: ctx.board.id,
+        boardTitle: ctx.board.title || ctx.board.id,
+        pageId: comment.pageId,
+        pageTitle: pageTitleOf(ctx.board, comment.pageId),
+        viewport: comment.viewport,
+        commentId: comment.id,
+        actorName: reply.author,
+        agentName: req.agent?.name || req.token?.name || reply.author,
+        agentOwnerUserId: req.agent?.created_by || null,
+        quote: reply.body,
+        mentions: [],
+        commentAuthorUserId,
+        participantUserIds,
+      })
       // The reply in the item shape (authorAgent, files), as the comment lists it.
       const item = v1Item(req, ctx, comment)
       res.status(201).json({ board: boardRef(ctx.board), comment: item, reply: replyOf(item, reply.id) })
@@ -850,6 +892,23 @@ export function mountTokenApi({
         ),
       )
       auditOf(req, 'token_commented', `${ctx.board.id}#${comment.id}`, { project: req.project.id })
+      notifier?.notify({
+        type: 'comment.created',
+        workspaceId: req.t.workspaceId,
+        projectId: req.project.id,
+        projectName: req.project.name,
+        boardId: ctx.board.id,
+        boardTitle: ctx.board.title || ctx.board.id,
+        pageId: comment.pageId,
+        pageTitle: pageTitleOf(ctx.board, comment.pageId),
+        viewport: comment.viewport,
+        commentId: comment.id,
+        actorName: comment.author,
+        agentName: req.agent?.name || req.token?.name || comment.author,
+        agentOwnerUserId: req.agent?.created_by || null,
+        quote: comment.body,
+        mentions: [],
+      })
       res.status(201).json({ board: boardRef(ctx.board), comment: v1Item(req, ctx, comment) })
     }),
   )
@@ -930,8 +989,27 @@ export function mountTokenApi({
         if (result.changed && !['queued', 'working'].includes(agentStatus))
           agents.closeCommentClaims(req.project.id, ctx.board.id, row.number)
         else agents.closeRuns(req.project.id) // A new claim may have swept stale claims.
-        return result
+        return { ...result, commentAuthorUserId: row.author_user_id || null }
       })
+      if (result.changed) {
+        notifier?.notify({
+          type: 'comment.agent_status_changed',
+          workspaceId: req.t.workspaceId,
+          projectId: req.project.id,
+          projectName: req.project.name,
+          boardId: ctx.board.id,
+          boardTitle: ctx.board.title || ctx.board.id,
+          pageId: result.comment.pageId,
+          pageTitle: pageTitleOf(ctx.board, result.comment.pageId),
+          viewport: result.comment.viewport,
+          commentId: result.comment.id,
+          agentName: req.agent?.name || req.token?.name || 'Agent',
+          agentOwnerUserId: req.agent?.created_by || null,
+          agentStatus: result.comment.agentStatus,
+          commentAuthorUserId: result.commentAuthorUserId,
+          quote: result.comment.body,
+        })
+      }
       res.json({
         board: boardRef(ctx.board),
         comment: v1Item(req, ctx, result.comment),
@@ -963,10 +1041,27 @@ export function mountTokenApi({
           now(),
         )
         agentsFor(req.t).closeCommentClaims(req.project.id, ctx.board.id, row.number)
-        return updated
+        return { updated, commentAuthorUserId: row.author_user_id || null }
       })
-      auditOf(req, 'comment_resolved', `${ctx.board.id}#${comment.id}`, { project: req.project.id })
-      res.json({ board: boardRef(ctx.board), comment: v1Item(req, ctx, comment) })
+      auditOf(req, 'comment_resolved', `${ctx.board.id}#${comment.updated.id}`, { project: req.project.id })
+      notifier?.notify({
+        type: 'comment.resolved',
+        workspaceId: req.t.workspaceId,
+        projectId: req.project.id,
+        projectName: req.project.name,
+        boardId: ctx.board.id,
+        boardTitle: ctx.board.title || ctx.board.id,
+        pageId: comment.updated.pageId,
+        pageTitle: pageTitleOf(ctx.board, comment.updated.pageId),
+        viewport: comment.updated.viewport,
+        commentId: comment.updated.id,
+        actorName: req.agent?.name || req.token?.name || 'Agent',
+        agentName: req.agent?.name || req.token?.name || 'Agent',
+        agentOwnerUserId: req.agent?.created_by || null,
+        commentAuthorUserId: comment.commentAuthorUserId,
+        quote: comment.updated.resolution || comment.updated.body,
+      })
+      res.json({ board: boardRef(ctx.board), comment: v1Item(req, ctx, comment.updated) })
     }),
   )
   v1.post(
@@ -1095,6 +1190,7 @@ export function mountTokenApi({
     stepUp,
     auditOf,
     now,
+    notifier,
   })
   v1.use((req, res) => fail(res, 404, 'not_found', 'No such API route.'))
 

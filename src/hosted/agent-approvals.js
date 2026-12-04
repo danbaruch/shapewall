@@ -19,6 +19,7 @@ export function mountHostedApprovals({
   stepUp,
   auditOf,
   now,
+  notifier = null,
 }) {
   const error = (statusCode, code, message) => new AgentPolicyError(statusCode, code, message)
   const keyOf = (req) => ({ project: req.project.id, board: req.params.bid })
@@ -123,6 +124,21 @@ export function mountHostedApprovals({
           expires: record.expires_at,
         },
       )
+      notifier?.notify({
+        type: 'agent.approval_needed',
+        workspaceId: req.t.workspaceId,
+        projectId: req.project.id,
+        projectName: req.project.name,
+        boardId: req.params.bid,
+        pageId: comment.page_id,
+        viewport: comment.viewport,
+        commentId: comment.number,
+        commentAuthorUserId: comment.author_user_id || null,
+        agentName: req.agent?.name || req.token?.name || 'Agent',
+        agentOwnerUserId: req.agent?.created_by || null,
+        command,
+        quote: record.reason || command,
+      })
       res.status(201).json({ approval: record })
     }),
   )
