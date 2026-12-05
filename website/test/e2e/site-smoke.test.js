@@ -50,8 +50,10 @@ test('every prerendered site route renders cleanly on desktop and key routes fit
     page.on('console', (msg) => {
       if (msg.type() === 'error') {
         const text = msg.text()
+        const locUrl = msg.location()?.url || ''
         // website/media/ is git-ignored in CI checkouts; ignore 404 console noise for /media/ only when absent locally.
-        if (!HAS_LOCAL_MEDIA && /\/media\//.test(text)) return
+        // Any non-/media/ 4xx/5xx request is still caught deterministically by the response listener below.
+        if (!HAS_LOCAL_MEDIA && (/\/media\//.test(text) || /\/media\//.test(locUrl))) return
         consoleErrors.push(text)
       }
     })

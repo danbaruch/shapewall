@@ -11,7 +11,7 @@ import { COMMAND_FLAGS } from '../src/cli/args.js'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-const read = (name) => fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8')
+const read = (name) => fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 // Without the first line: it carries the version, which changes every release.
 const body = HELP.trim().split('\n').slice(2).join('\n')
 
@@ -50,7 +50,7 @@ test('every shapewall CLI command shown in docs/*.md and website/src/docs/*.md c
     for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.md'))) {
       const full = path.join(dir, file)
       const rel = path.relative(REPO_ROOT, full)
-      const md = fs.readFileSync(full, 'utf8')
+      const md = fs.readFileSync(full, 'utf8').replace(/\r\n/g, '\n')
       for (const block of md.matchAll(/```(?:sh|bash|shell|zsh)?\n([\s\S]*?)```/g)) {
         for (const rawLine of block[1].split('\n')) {
           const line = rawLine.trim()
