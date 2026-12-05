@@ -157,10 +157,19 @@ test('buildExcalidraw and buildTldraw emit valid schemas with embedded assets an
   const tldr = buildTldraw(plan, assets)
   assert.equal(tldr.tldrawFileFormatVersion, 1)
   assert.equal(tldr.schema.schemaVersion, 2)
+  assert.equal(tldr.schema.sequences['com.tldraw.shape.arrow'], 8)
+  assert.equal(tldr.schema.sequences['com.tldraw.shape.text'], 4)
   assert.equal(tldr.records.filter((r) => r.typeName === 'asset').length, 2)
   assert.equal(tldr.records.filter((r) => r.typeName === 'shape' && r.type === 'image').length, 2)
   assert.equal(tldr.records.filter((r) => r.typeName === 'shape' && r.type === 'frame').length, 1)
   assert.equal(tldr.records.filter((r) => r.typeName === 'binding' && r.type === 'arrow').length, 2)
+  // ProseMirror / tldraw rejects empty `{ type: 'text', text: '' }` nodes inside richText.
+  for (const r of tldr.records) {
+    const para = r.props?.richText?.content?.[0]
+    if (para?.content) {
+      for (const node of para.content) assert.ok(node.text && node.text.length > 0, 'no empty richText text nodes')
+    }
+  }
 })
 
 test('buildZip creates a valid uncompressed ZIP archive', () => {

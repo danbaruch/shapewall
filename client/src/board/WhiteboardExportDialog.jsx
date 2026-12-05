@@ -329,7 +329,7 @@ export default function WhiteboardExportDialog({
               data-sw-whiteboard-copy-mermaid="true"
             >
               {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-              {copied ? 'Copied' : 'Copy Mermaid'}
+              {copied ? 'Copied' : touch ? 'Copy' : 'Copy Mermaid'}
             </Button>
           ) : null}
           <Button
