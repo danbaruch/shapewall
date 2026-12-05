@@ -612,7 +612,10 @@ test('the Agents panel and the console say which mode each agent is in, and why 
     await auto.locator('[data-sw-agent-approval-why]').textContent(),
     /Builder's machine did not say anything may go without asking/,
   )
-  assert.match(await auto.textContent(), /shapewall agent connect --approvals owner --auto edits/)
+  assert.match(
+    await dialog.locator('[data-sw-copy-value="approval-auto"]').textContent(),
+    /shapewall agent connect --approvals owner --auto edits/,
+  )
   assert.doesNotMatch(await dialog.textContent(), /No connected agent can do that yet/)
   // Clicking it changes nothing: Save stays off.
   await auto.click({ force: true })

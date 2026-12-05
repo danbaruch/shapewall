@@ -43,7 +43,7 @@ Live HTML snapshots stay sandboxed with zero JavaScript execution.
 
 ## Capturing in Docker & CI <a id="in-docker"></a> <a id="captures-on-ci"></a>
 
-Use the official Playwright image (matches Shapewall's Chromium version) to capture inside CI or any Linux server:
+Use the official Playwright image (matches Shapewall's Playwright, 1.64.1) to capture inside CI or any Linux server:
 
 ```sh
 docker run --rm --ipc=host --network host --user "$(id -u):$(id -g)" -e HOME=/tmp \

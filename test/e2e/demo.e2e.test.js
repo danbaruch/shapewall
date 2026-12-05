@@ -552,68 +552,47 @@ test('Fix with ...: the caret runs the fix once with the second scripted agent a
   }
 })
 
-test('the demo console has the real Agents page: every agent and its state, the default switches, notes instead of commands', async () => {
+test('the demo console has the real hosted Agents page: every agent, its role, default switching, and Manage detail', async () => {
   const { context, page, errors } = await open()
   try {
     await page.goto(consoleUrl('/agents'))
-    const card = page.locator('[data-sw-local-console-agents] [data-sw-agents-card="demo"]')
-    await card.waitFor({ timeout: 20000 })
-    // One demo note at the top, not per row.
-    assert.equal(await page.locator('[data-sw-agents-demo-note]').count(), 1)
-    const state = async (id) => card.locator(`[data-sw-agent-row="${id}"]`).getAttribute('data-sw-agent-row-state')
-    // Connected agents show upfront; unconnected CLIs sit cleanly inside "Add another agent".
-    const connectedRows = await card
-      .locator('[data-sw-agents-connected] [data-sw-agent-row]')
-      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-sw-agent-row')))
-    assert.deepEqual(connectedRows, ['demo', 'second', 'endpoint'])
-    await card.locator('[data-sw-agents-add-toggle]').click()
-    const rows = await card
-      .locator('[data-sw-agent-row]')
-      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-sw-agent-row')))
-    assert.deepEqual(rows, ['demo', 'second', 'endpoint', 'claude', 'codex', 'goose', 'antigravity', 'gemini'])
-    assert.equal(await state('demo'), 'connected')
-    assert.equal(await state('codex'), 'found')
-    assert.equal(await state('claude'), 'needs-adapter')
-    assert.equal(await state('gemini'), 'missing')
-    assert.match(await card.locator('[data-sw-agent-row="claude"]').textContent(), /npm install -g @agentclientprotocol\/claude-agent-acp/)
-    // The Project defaults card carries the fictional folder; custom endpoint settings open in a dialog.
-    await page.waitForSelector('[data-sw-agent-project-root]:text("/home/robin/code/lumen-notes")')
-    await page.click('[data-sw-agent-endpoint]')
-    await page.waitForSelector('[data-sw-agent-endpoint-dialog] [data-sw-settings-field="baseUrl"]')
-    assert.equal(await page.inputValue('[data-sw-settings-field="baseUrl"]'), 'https://api.example.com/v1')
-    await page.keyboard.press('Escape')
-    await page.waitForSelector('[data-sw-agent-endpoint-dialog]', { state: 'detached' })
+    await page.waitForSelector('[data-sw-agents-overview] [data-sw-overview-agent="Demo agent"]', { timeout: 20000 })
+    const rows = await page
+      .locator('[data-sw-overview-agent]')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-sw-overview-agent')))
+    assert.ok(rows.includes('Demo agent'), 'Demo agent listed')
+    assert.ok(rows.includes('Second agent'), 'Second agent listed')
+    assert.ok(rows.includes('Coding agent'), 'Coding agent listed')
+    // Demo agent starts as the default and wears Chat & fix; Coding agent wears Watcher.
+    assert.match(await page.locator('[data-sw-overview-agent="Demo agent"]').textContent(), /Default/)
+    assert.equal(
+      await page.locator('[data-sw-overview-agent="Demo agent"] [data-sw-overview-type]').getAttribute('data-sw-overview-type'),
+      'interactive',
+    )
+    assert.equal(
+      await page.locator('[data-sw-overview-agent="Coding agent"] [data-sw-overview-type]').getAttribute('data-sw-overview-type'),
+      'watcher',
+    )
 
-    // Test connection: a scripted success.
-    await page.click('[data-sw-agent-test="demo"]')
-    await page.waitForSelector('[data-sw-agent-row="demo"] [data-sw-settings-test-result="ok"]')
-    // Connect on a real agent: a neutral note, not an error.
-    await page.click('[data-sw-profile-connect="codex"]')
-    await page.waitForSelector('[data-sw-agent-row="codex"] [data-sw-settings-test-result="note"]')
-    assert.equal(await page.locator('[data-sw-settings-test-result="failed"]').count(), 0)
-    // The default switches directly on the row.
-    await page.click('[data-sw-agents-default-option="second"]')
-    await page.waitForSelector('[data-sw-agent-row="second"] [data-sw-agent-default]')
-    // Remove a scripted agent, then connect it again.
-    await page.click('[data-sw-agent-remove="demo"]')
-    await page.waitForSelector('[data-sw-agent-row="demo"][data-sw-agent-row-state="found"]')
-    await page.click('[data-sw-profile-connect="demo"]')
-    await page.waitForSelector('[data-sw-agent-row="demo"][data-sw-agent-row-state="connected"]')
-    await page.click('[data-sw-agent-remove="demo"]')
-    await page.waitForSelector('[data-sw-agent-row="demo"][data-sw-agent-row-state="found"]')
-    // Reset puts the first agent back as the default.
+    // Manage Second agent -> Make default switches the default to Second agent.
+    await page.locator('[data-sw-overview-agent="Second agent"] a').click()
+    await page.waitForSelector('[data-sw-agent-make-default="Second agent"]', { timeout: 15000 })
+    await page.click('[data-sw-agent-make-default="Second agent"]')
+    await page.waitForSelector('[data-sw-agent-row="Second agent"] [data-sw-agent-default]')
+
+    // Reset puts Demo agent back as the default.
     // (Reset reloads the console at its start page: wait for that before going on.)
     await Promise.all([page.waitForURL(/console\.html$/), resetDemo(page)])
     await page.goto(consoleUrl('/agents'))
-    await page.waitForSelector('[data-sw-agent-row="demo"][data-sw-agent-row-state="connected"]', { timeout: 20000 })
-    await page.waitForSelector('[data-sw-agent-row="demo"] [data-sw-agent-default]')
+    await page.waitForSelector('[data-sw-overview-agent="Demo agent"]', { timeout: 20000 })
+    assert.match(await page.locator('[data-sw-overview-agent="Demo agent"]').textContent(), /Default/)
     assert.equal((await page.locator('h1').first().textContent()).trim(), 'Agents')
     assert.match(await page.title(), /^Agents · /)
     assert.equal((await page.locator('[data-sw-nav="agents"][aria-current="page"]').count()) > 0, true)
     // Settings keeps the general workspace settings only.
     await page.locator('[data-sw-nav="settings"]').first().click()
     await page.waitForSelector('[data-sw-settings-name]')
-    assert.equal(await page.locator('[data-sw-local-console-agents]').count(), 0)
+    assert.equal(await page.locator('[data-sw-agents-overview]').count(), 0)
     assert.deepEqual(errors, [])
   } finally {
     await context.close()

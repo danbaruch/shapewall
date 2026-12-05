@@ -317,6 +317,8 @@ export const SECTIONS = {
       --read-only | --no-capture   only the reading tools | everything but recapture_pages`,
   notify: `  notify list               notification channels, their events and what each still needs   [--remote URL] [--json]
   notify add KIND           add a local (shapewall.config.json) or hosted (--remote URL) channel
+                            --name TEXT --mode MODE --events LIST --channel-id ID --chat-id ID
+                            --email-provider smtp|resend --from ADDR --smtp-host HOST --smtp-port N --smtp-secure --smtp-user USER
                             secrets stay in env vars: --url-env, --token-env, --secret-env, --chat-id-env, --smtp-pass-env, --resend-key-env
   notify remove CHANNEL     remove a local or hosted notification channel by id   [--remote URL]
   notify test CHANNEL       send a test message to one channel   [--remote URL] [--to EMAIL for local email channels]`,
@@ -348,7 +350,7 @@ export const SECTIONS = {
   migrate: `  migrate                   move this project's .shapewall/ into the solo engine (.shapewall/.engine/)
                             captures, comments, chat and the local account; a backup goes to
                             .shapewall/backup-1x-<time>/ first; the solo engine serves it after (the first
-                            serve of 1.2 runs it; https://shapewall.com/docs/upgrading). Refuses while
+                            serve of 1.2 runs it; https://shapewall.com/docs/updates). Refuses while
                             serve (either engine), capture, watch or an agent runs
       --dry-run             counts, and every item that would not come along; writes nothing
       --board ID            only this board (default: every board)

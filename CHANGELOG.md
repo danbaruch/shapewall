@@ -5,6 +5,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.3.0 - 2026-12-05
+
+### Added
+
+- **Unified hosted & local notifications engine:** Added workspace-global and per-project notification channels for Slack, Discord, Buzz, Telegram, Email (BYO SMTP or Resend), and signed webhooks, plus personal user notification preferences, multiple personal destinations, opt-in `notify` token/MCP scope, CLI `shapewall notify add/remove/list/test`, SSRF/DNS/SMTP hardening, and dedicated Workspace, Project, and Account Notifications pages.
+- **On-board `@me` mention triage:** Added an unread mention badge, soft self-mention pill highlights, and quick filtering for comments mentioning you directly on the board.
+- **Project details card & Account mobile jump pills:** Added a `Project details` card (name, slug, copyable Project ID, created date) above `Delete project` on Project Settings, and horizontal section jump pills on phone widths in Account and security.
+
+### Changed
+
+- **Console information architecture overhaul:** Split the sidebar cleanly into **Projects** vs **Workspace-wide** sections with explicit `Project`, `Workspace`, and `Personal` scope badges; consolidated Project settings into five dedicated tabs (`Boards & sharing`, `Agents`, `API tokens`, `Notifications`, `Settings`) with smooth tab/panel transitions; unified `Usage & activity` and `People` hubs; and split the live demo into two projects (`Brackwell` and `Lumen Notes`) so workspace-global vs project-scoped settings are immediately clear.
+- **Overhauled Project Agents & Agent policy flow:** Moved agent onboarding into a clean `+ Connect agent` dialog once a project has agents; rebuilt **Agent policy** into three clear sections (`Who can send work`, `Triggers & daily limits`, `Safety & capabilities` including shell/browser limits and model tier) with a workspace member pick list instead of a raw handle input and dirty-aware `Reset`/`Save` controls; and unified the demo Console Agents view with the real hosted Agents pages.
+
+### Fixed
+
+- **Console settings state transitions, touch targets, and accessibility:** Decoupled Account `Personal destinations` out of the main preferences `<form>` so adding/removing destinations never clobbers unsaved notification edits; prevented browser/Android Back from dismissing sticky one-time secret dialogs (`SecretResultDialog`); fixed watcher-only agent role badges (`Watcher` vs `Chat & fix`), post-revoke navigation from Agent Manage view, and cross-tab `Agents` / `API tokens` count syncing; fixed popover exit-ghost double-flash on click-away; wired reactive `#hash` scrolling for `/account#account-notifications`; raised mobile tab bar touch targets to 44 px; and hardened dialog error clearing, keyboard submit, and screen-reader semantics across all console settings pages.
+
 ## 1.2.6 - 2026-12-02
 
 ### Changed

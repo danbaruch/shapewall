@@ -76,6 +76,29 @@ async function openBoard(page, query = '') {
   await page.goto(`${base}${query}`)
   await page.waitForSelector('[data-sw-node="home"]', { timeout: 20000 })
   await page.waitForSelector('[data-sw-demo-banner]')
+  // Brackwell ships as two single-board projects in the demo; add a second board to
+  // Brackwell's project in localStorage here so this test still covers in-project board switches.
+  const added = await page.evaluate((secondId) => {
+    const raw = window.localStorage.getItem('shapewall.demo.state.v1')
+    if (!raw) return false
+    const state = JSON.parse(raw)
+    const project = state.projects?.[0]
+    if (!project || project.boards.some((b) => b.id === secondId)) return false
+    project.boards.push({
+      id: secondId,
+      folder: 'lumen',
+      title: 'Lumen Notes',
+      pushedAt: project.boards[0]?.pushedAt || new Date().toISOString(),
+      pushes: 6,
+    })
+    window.localStorage.setItem('shapewall.demo.state.v1', JSON.stringify(state))
+    return true
+  }, SECOND)
+  if (added) {
+    await page.goto(`${base}${query}`)
+    await page.waitForSelector('[data-sw-node="home"]', { timeout: 20000 })
+    await page.waitForSelector('[data-sw-demo-banner]')
+  }
 }
 
 const param = (page, key) => page.evaluate((name) => new URLSearchParams(window.location.search).get(name), key)

@@ -11,7 +11,7 @@ When Shapewall captures a screen, it saves a sanitized HTML snapshot alongside t
 ## Local & hosted access
 
 - **Local board (`shapewall serve`):** Listens on `127.0.0.1` only and checks the `Host` header. Your local browser signs in via a one-time terminal link (`--open`).
-- **Team mode (`serve --team`) & hosted server (`shapewall hosted`):** Uses passwordless WebAuthn passkeys or verified Tailscale Serve identity headers, role-based access (`owner`, `admin`, `member`, `viewer`), scoped project tokens (`swp_...`), and full audit logging.
+- **Team mode (`serve --team`) & hosted server (`shapewall hosted`):** Uses passwordless WebAuthn passkeys or verified Tailscale Serve identity headers, role-based access (`owner`, `admin`, `member`, `viewer`), scoped project tokens (`swp_...`), and full audit logging (explore [Usage](/demo/console.html#/w/ws_4c756d000000000000000001/usage) and [Activity](/demo/console.html#/w/ws_4c756d000000000000000001/activity) in the live demo).
 - **Guest share links:** Off by default per project. Guests cannot manage settings, view private checks, or trigger agents.
 
 ## Secrets and files

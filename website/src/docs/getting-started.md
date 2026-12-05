@@ -42,7 +42,7 @@ Desktop Linux usually works out of the box. On a minimal server, container, or W
 
 - **Debian / Ubuntu:** `sudo npx playwright@1.64.1 install-deps chromium`
 - **Fedora:** `sudo dnf install nss atk at-spi2-atk cups-libs libxkbcommon libXcomposite libXdamage libXrandr mesa-libgbm pango alsa-lib`
-- **Any Linux via Docker:**
+- **Any Linux via Docker** (matches Shapewall's Playwright, 1.64.1):
   ```sh
   docker run --rm --ipc=host --network host --user "$(id -u):$(id -g)" -e HOME=/tmp \
     -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.64.1-noble npx shapewall capture

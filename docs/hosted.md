@@ -2,7 +2,7 @@
 
 **Beta.** The self-hosted team server (`shapewall hosted`) lets you run Shapewall for a whole team on your own machine or server. You get passkey or Tailscale sign-in, workspaces, roles, share links, connected agents, usage tracking, and backups.
 
-Start alone locally with `shapewall serve --open`, switch on tailnet sharing anytime with `shapewall serve --team`, or deploy `shapewall hosted` when you want an always-on server.
+Start alone locally with `shapewall serve --open`, switch on tailnet sharing anytime with `shapewall serve --team`, or deploy `shapewall hosted` when you want an always-on server. Explore the hosted console in the live demo: [Usage](/demo/console.html#/w/ws_4c756d000000000000000001/usage) and [Activity](/demo/console.html#/w/ws_4c756d000000000000000001/activity).
 
 ## Run it
 

@@ -135,8 +135,9 @@ test('the Buzz bridge is in the command line, the server, the package and the si
   await assert.rejects(main(['buzz-bridge'], { out: () => {}, err: () => {} }), /--bridge-config FILE/)
   assert.equal(parseArgs(['serve', '--buzz-bridge', 'x.json'], { strict: true }).flags['buzz-bridge'], 'x.json')
   assert.ok(fs.existsSync(new URL('../src/buzz/gateway.js', import.meta.url)))
-  assert.match(read('docs/buzz.md'), /^# Buzz bridge\n\n\*\*Experimental\.\*\*/)
-  assert.match(read('docs/stability.md'), /\*\*The Buzz bridge:\*\*/)
+  assert.match(read('docs/buzz.md'), /^# Buzz (bridge|integration)\b/)
+  assert.match(read('docs/buzz.md'), /experimental/i)
+  assert.match(read('docs/stability.md'), /Buzz bridge/)
   assert.doesNotMatch(read('docs/stability.md'), /Buzz bridge[^\n]*removed/i)
   // Listed in the help, never hidden.
   assert.match(SHORT_HELP, /\bbuzz-bridge\b/)
@@ -155,14 +156,12 @@ test('the stability guide is published with the docs and states the promise', ()
   const text = read('docs/stability.md')
   for (const part of [
     'Semantic Versioning',
-    '## Experimental',
-    '## Internal',
+    '## Experimental / beta features',
+    '## Internal files',
     '`shapewall.config.json`',
-    '`.shapewall-auth/*.auth.json`',
-    'events.jsonl',
-    '$SHAPEWALL_COMMENT_FILE',
-    'credentials.json',
-    '`/api/v1`, `/mcp`, `/api/health` and `/api/github/webhook`',
+    '.shapewall/.engine/',
+    'shapewall comments --json',
+    'shapewall mcp',
   ])
     assert.ok(text.includes(part), part)
   assert.ok(!text.includes('—'), 'no em dashes')

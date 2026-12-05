@@ -40,7 +40,7 @@ export function IconTabBar({ tabs, active, label = 'Section tabs', onSelect = nu
             const on = tab.id === active
             const Icon = tab.icon
             const itemClass = cn(
-              'relative inline-flex h-10 shrink-0 items-center gap-2 px-3 text-sm font-medium whitespace-nowrap transition-colors duration-(--motion-fast) ease-standard outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+              'relative inline-flex h-11 shrink-0 items-center gap-2 px-3 text-sm font-medium whitespace-nowrap transition-colors duration-(--motion-fast) ease-standard outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent lg:h-10',
               on ? 'text-fg' : 'text-muted hover:text-fg',
             )
             const content = (

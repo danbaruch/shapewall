@@ -1,12 +1,12 @@
-// The public demo (the Brackwell world, client/src/demo/world.js): one
-// project holding two boards, Brackwell (the board that opens first) and
-// Lumen Notes, with nothing left of the earlier second project.
+// The public demo (the Brackwell world, client/src/demo/world.js): two
+// projects (Brackwell and Lumen Notes), each with its own board, so the
+// console demonstrates workspace-global vs. project-specific settings.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setDemoWorld } from '../client/src/demo/world.js'
 import { createDemoBackend } from '../client/src/demo/backend.js'
 import { demoChecks, demoSeo } from '../client/src/demo/checks.js'
-import { NOTES_PROJECT, WORKSPACE_ID, seedState } from '../client/src/demo/fixtures.js'
+import { NOTES_PROJECT, WEBSITE_PROJECT, WORKSPACE_ID, seedState } from '../client/src/demo/fixtures.js'
 import { usageAgents, usageWorld } from '../client/src/demo/usage/world.js'
 
 setDemoWorld('brackwell')
@@ -65,17 +65,15 @@ function demo(location = {}) {
   return { state, call }
 }
 
-test('the demo seeds one project with two boards, Brackwell first', () => {
+test('the demo seeds two projects, Brackwell and Lumen Notes, each with its own board', () => {
   const state = seedState(NOW)
   const projects = state.projects.filter((project) => project.workspaceId === WORKSPACE_ID)
-  assert.equal(projects.length, 1)
-  assert.equal(projects[0].id, NOTES_PROJECT)
-  assert.equal(projects[0].name, 'Demo project')
+  assert.equal(projects.length, 2)
   assert.deepEqual(
-    projects[0].boards.map((board) => [board.id, board.folder, board.title]),
+    projects.map((project) => [project.id, project.name, project.boards.map((board) => [board.id, board.folder, board.title])]),
     [
-      ['brackwell', 'demo', 'Brackwell'],
-      ['lumen-notes', 'lumen', 'Lumen Notes'],
+      [NOTES_PROJECT, 'Brackwell', [['brackwell', 'demo', 'Brackwell']]],
+      [WEBSITE_PROJECT, 'Lumen Notes', [['lumen-notes', 'lumen', 'Lumen Notes']]],
     ],
   )
   // Nothing seeded points at a project or board that is no longer there.
@@ -87,17 +85,14 @@ test('the demo seeds one project with two boards, Brackwell first', () => {
   assert.doesNotMatch(text, /"(demo|website)#\d+"/)
 })
 
-test('the board opens on Brackwell, and switches to Lumen Notes with its own screens and comments', async () => {
+test('each project opens its own board with its own screens and comments', async () => {
   const { call } = demo()
   const info = (await call('GET', '/api/info')).json
-  assert.equal(info.project.name, 'Demo project')
+  assert.equal(info.project.name, 'Brackwell')
   const { boards } = (await call('GET', '/api/boards')).json
   assert.deepEqual(
     boards.map((board) => [board.id, board.title, board.pageCount]),
-    [
-      ['brackwell', 'Brackwell', 3],
-      ['lumen-notes', 'Lumen Notes', 3],
-    ],
+    [['brackwell', 'Brackwell', 3]],
   )
   const brackwell = (await call('GET', '/api/boards/brackwell')).json
   assert.deepEqual(
@@ -105,31 +100,34 @@ test('the board opens on Brackwell, and switches to Lumen Notes with its own scr
     ['home', 'dashboard', 'wo-list'],
   )
   assert.equal(brackwell.commentCounts['wo-list'].open, 1)
-  const lumen = (await call('GET', '/api/boards/lumen-notes')).json
+  assert.equal((await call('GET', '/api/boards/brackwell/comments')).json.comments.length, 1)
+
+  const lumenDemo = demo({ project: WEBSITE_PROJECT })
+  const lumenInfo = (await lumenDemo.call('GET', '/api/info')).json
+  assert.equal(lumenInfo.project.name, 'Lumen Notes')
+  const lumen = (await lumenDemo.call('GET', '/api/boards/lumen-notes')).json
   assert.equal(lumen.board.id, 'lumen-notes')
   assert.equal(lumen.board.title, 'Lumen Notes')
   assert.deepEqual(
     lumen.board.pages.map((item) => item.id),
     ['home', 'pricing', 'settings'],
   )
-  const comments = (await call('GET', '/api/boards/lumen-notes/comments')).json.comments
+  const comments = (await lumenDemo.call('GET', '/api/boards/lumen-notes/comments')).json.comments
   assert.deepEqual(comments.map((item) => item.body).sort(), ['@agent Make Plus the primary button.', '@agent Move Delete account.'])
-  // Each board keeps its own comments.
-  assert.equal((await call('GET', '/api/boards/brackwell/comments')).json.comments.length, 1)
 })
 
-test('the console lists both boards under the one project, with their own summaries', async () => {
+test('the console lists both projects with their own board summaries', async () => {
   const { call } = demo()
   const { projects } = (await call('GET', ws())).json
-  assert.equal(projects.length, 1)
+  assert.equal(projects.length, 2)
   assert.deepEqual(
-    projects[0].boards.map((board) => [board.id, board.summary.pages, board.summary.openComments]),
+    projects.flatMap((project) => project.boards.map((board) => [project.name, board.id, board.summary.pages, board.summary.openComments])),
     [
-      ['brackwell', 3, 1],
-      ['lumen-notes', 3, 2],
+      ['Brackwell', 'brackwell', 3, 1],
+      ['Lumen Notes', 'lumen-notes', 3, 2],
     ],
   )
-  assert.match(projects[0].boards[1].summary.thumbnailUrl, /^data\/boards\/lumen\/captures\//)
+  assert.match(projects[1].boards[0].summary.thumbnailUrl, /^data\/boards\/lumen\/captures\//)
 })
 
 test("each board's search previews are its own app's", () => {
@@ -152,10 +150,10 @@ test('usage and activity name the boards, never their ids', async () => {
       ['Demo agent', NOTES_PROJECT, 'brackwell'],
       ['Second agent', NOTES_PROJECT, 'brackwell'],
       ['Coding agent', NOTES_PROJECT, 'brackwell'],
-      ['Notes agent', NOTES_PROJECT, 'lumen-notes'],
+      ['Notes agent', WEBSITE_PROJECT, 'lumen-notes'],
     ],
   )
-  assert.deepEqual(usageWorld().projects, [NOTES_PROJECT])
+  assert.deepEqual(usageWorld().projects, [NOTES_PROJECT, WEBSITE_PROJECT])
   const { call } = demo()
   const { entries } = (await call('GET', ws('/activity?limit=500'))).json
   const boards = new Set(entries.filter((entry) => entry.action === 'agent_turn_started').map((entry) => entry.detail?.board))
@@ -166,5 +164,5 @@ test('usage and activity name the boards, never their ids', async () => {
   const lumenRow = rows.find((row) => row.boardId === 'lumen-notes')
   assert.ok(lumenRow, 'a turn on the Lumen Notes board')
   const { link } = (await call('GET', ws(`/usage/rows/${lumenRow.id}`))).json.row
-  assert.match(link.url, /^index\.html\?project=pr_[a-f0-9]{24}&board=lumen-notes(&c=\d+)?$/)
+  assert.match(link.url, /^index\.html\?project=pr_[a-f0-9]{24}(&board=lumen-notes)?(&c=\d+)?$/)
 })

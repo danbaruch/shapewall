@@ -304,7 +304,7 @@ export async function serve(flags, out) {
     )
   else if (!loopback && !remote && app.locals.localAccounts?.auth.userCount() === 0)
     out(
-      'Accounts: no owner account yet. Until it exists, the board answers only this machine and the owner link; create it at /signup (https://shapewall.com/docs/local-accounts).',
+      'Accounts: no owner account yet. Until it exists, the board answers only this machine and the owner link; create it at /signup (https://shapewall.com/docs/hosted).',
     )
   if ((config.agent || agent.backend === 'acp') && !readOnly && !chat) {
     out(

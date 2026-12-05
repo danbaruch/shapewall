@@ -25,15 +25,15 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 
 ## Checks, compare, GitHub & export
 
-| Command                                      | What it does                                                                                  |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `shapewall checks [run                       | lighthouse                                                                                    | accessibility                                                              | flow]`      | Run reliability, SEO, Lighthouse, accessibility, or scripted flow audits ([page checks](/docs/page-checks)). |
-| `shapewall journeys` / `shapewall links`     | Inspect or rebuild navigation link arrows and named journeys.                                 |
-| `shapewall variant`                          | Capture and manage side-by-side design variants on the wall.                                  |
-| `shapewall github [issue                     | link                                                                                          | sync                                                                       | app-setup]` | Link comments to GitHub issues/PRs or set up a self-hosted GitHub App ([GitHub connect](/docs/github)).      |
-| `shapewall notify [list                      | test]`                                                                                        | Test and manage Slack, Discord, Telegram, webhook, or email notifications. |
-| `shapewall export --out DIR [--no-comments]` | Build a static, read-only HTML copy of the board.                                             |
-| `shapewall ci`                               | Capture a pull request and update its PR diff comment ([pull requests](/docs/pull-requests)). |
+| Command                                            | What it does                                                                                  |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `shapewall checks [run                             | lighthouse                                                                                    | accessibility | flow]`      | Run reliability, SEO, Lighthouse, accessibility, or scripted flow audits ([page checks](/docs/page-checks)). |
+| `shapewall journeys` / `shapewall links`           | Inspect or rebuild navigation link arrows and named journeys.                                 |
+| `shapewall variant`                                | Capture and manage side-by-side design variants on the wall.                                  |
+| `shapewall github [issue                           | link                                                                                          | sync          | app-setup]` | Link comments to GitHub issues/PRs or set up a self-hosted GitHub App ([GitHub connect](/docs/github)).      |
+| `shapewall notify [list \| add \| remove \| test]` | Test and manage Slack, Discord, Telegram, webhook, or email notifications.                    |
+| `shapewall export --out DIR [--no-comments]`       | Build a static, read-only HTML copy of the board.                                             |
+| `shapewall ci`                                     | Capture a pull request and update its PR diff comment ([pull requests](/docs/pull-requests)). |
 
 ## Hosted team server commands
 
@@ -79,7 +79,7 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 What `shapewall --help all` prints:
 
 ```text
-shapewall 1.2.6 -- every screen of your app on one wall; steer your coding agents from it
+shapewall 1.3.0 -- every screen of your app on one wall; steer your coding agents from it
 
 Usage: shapewall <command> [options]
 
@@ -388,8 +388,13 @@ Commands
   mcp                       MCP server on stdio for coding agents: find comments, reply, recapture, compare
                             before and after, and links to the board. shapewall agent setup registers it
       --read-only | --no-capture   only the reading tools | everything but recapture_pages
-  notify list               notification channels, their events and what each still needs   [--json]
-  notify test CHANNEL       send a test message to one channel   [--to EMAIL for email channels]
+  notify list               notification channels, their events and what each still needs   [--remote URL] [--json]
+  notify add KIND           add a local (shapewall.config.json) or hosted (--remote URL) channel
+                            --name TEXT --mode MODE --events LIST --channel-id ID --chat-id ID
+                            --email-provider smtp|resend --from ADDR --smtp-host HOST --smtp-port N --smtp-secure --smtp-user USER
+                            secrets stay in env vars: --url-env, --token-env, --secret-env, --chat-id-env, --smtp-pass-env, --resend-key-env
+  notify remove CHANNEL     remove a local or hosted notification channel by id   [--remote URL]
+  notify test CHANNEL       send a test message to one channel   [--remote URL] [--to EMAIL for local email channels]
   doctor                    check Node, the browser, the config, the port, the output folder, notifications and chat
       --install-browser     download the Chromium this Shapewall needs first (no config needed for this)
       --port N              port to check (default 4600)
@@ -418,7 +423,7 @@ Commands
   migrate                   move this project's .shapewall/ into the solo engine (.shapewall/.engine/)
                             captures, comments, chat and the local account; a backup goes to
                             .shapewall/backup-1x-<time>/ first; the solo engine serves it after (the first
-                            serve of 1.2 runs it; https://shapewall.com/docs/upgrading). Refuses while
+                            serve of 1.2 runs it; https://shapewall.com/docs/updates). Refuses while
                             serve (either engine), capture, watch or an agent runs
       --dry-run             counts, and every item that would not come along; writes nothing
       --board ID            only this board (default: every board)

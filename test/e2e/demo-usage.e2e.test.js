@@ -121,8 +121,8 @@ test('the console lists Usage and Activity; the overview draws every chart with 
   try {
     await page.goto(consoleUrl('/projects'))
     await page.waitForSelector('[data-sw-nav="usage"]')
-    await page.waitForSelector('[data-sw-nav="activity"]')
     await page.click('[data-sw-nav="usage"]')
+    await page.waitForSelector('[data-sw-section-tab="activity"]')
     await page.locator('[data-sw-usage-overview]').waitFor()
     await tile(page, 'calls').waitFor()
     assert.match(await page.locator('[data-sw-demo-numbers="usage"]').textContent(), /demo with made-up numbers/)
@@ -401,7 +401,7 @@ test('activity: the log with filters and an entry, a person, an agent, and the a
   const { context, page, errors } = await open()
   try {
     await page.goto(consoleUrl('/usage'))
-    await page.click('[data-sw-nav="activity"]')
+    await page.click('[data-sw-section-tab="activity"]')
     await page.locator('[data-sw-activity-log] [data-sw-grid-row]').first().waitFor()
     assert.match(await page.locator('[data-sw-demo-numbers="activity"]').textContent(), /made-up history/)
     assert.equal(await page.title(), 'Activity · Lumen · Shapewall demo')
