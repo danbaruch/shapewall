@@ -218,8 +218,12 @@ export function ShareList({ shares, onChanged, projectId }) {
                   <Button
                     size="touch"
                     variant="danger"
-                    onClick={() => setRevoking(share)}
+                    onClick={() => {
+                      revoke.setError(null)
+                      setRevoking(share)
+                    }}
                     className="lg:h-8"
+                    aria-label={`Revoke ${share.name}`}
                     data-sw-revoke-share={share.name}
                   >
                     Revoke
@@ -417,12 +421,12 @@ export function SharesOff({ isAdmin }) {
       action={
         isAdmin ? (
           <Button asChild size="touch" variant="secondary" className="lg:h-8">
-            <Link to={`/w/${workspaceId}/settings`}>Settings</Link>
+            <Link to={`/w/${workspaceId}/settings`}>Workspace settings</Link>
           </Button>
         ) : null
       }
     >
-      An admin turns them on in Settings. Then you can share a project with people outside the workspace.
+      An admin turns them on in Workspace settings. Then you can share a project with people outside the workspace.
     </Notice>
   )
 }

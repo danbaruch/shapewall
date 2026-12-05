@@ -255,13 +255,13 @@ function ByProject({ data }) {
               .map((row) => {
                 const Icon = KIND_ICON[row.kind]
                 return (
-                  <li key={row.key} className="flex items-center gap-3 px-4 py-3">
+                  <li key={row.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
                     <Icon size={15} className="shrink-0 text-faint" aria-hidden="true" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-fg">{row.label}</p>
                       <p className={cn('truncate text-xs', row.warn ? 'text-warn' : 'text-muted')}>{row.sub}</p>
                     </div>
-                    <div className="shrink-0">{row.cell(project.id)}</div>
+                    <div className="flex flex-wrap gap-1">{row.cell(project.id)}</div>
                   </li>
                 )
               })}

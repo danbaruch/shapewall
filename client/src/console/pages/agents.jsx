@@ -277,8 +277,8 @@ function Face({ agent, size = 'lg' }) {
   return <AgentFace label={agent.name} icon={agent.icon} tint={agent.tint} logo={agent.logo} size={size} />
 }
 
-// Interactive agents (`agent connect`) chat and fix comments; watchers (`shapewall watch`) only pick up queued comments.
-const isInteractiveAgent = (agent) => Boolean(agent?.link?.chats || (agent?.kind && agent.kind !== 'watcher'))
+// Interactive agents (`agent connect`) hold a live link and chat/fix; watchers (`shapewall watch`) only pick up queued comments.
+const isInteractiveAgent = (agent) => Boolean(agent?.link?.chats || agent?.link?.connected)
 
 // ---- The workspace overview ----
 
@@ -310,32 +310,29 @@ export function AgentsOverview() {
         ) : null}
         {load.data && !load.error ? (
           live.length ? (
-            <div role="table" aria-label="Agents in this workspace">
+            <div>
               <div
-                role="row"
+                aria-hidden="true"
                 className="hidden gap-3 border-b border-line px-5 py-2 text-xs font-medium text-muted md:grid md:grid-cols-[2fr_0.9fr_1fr_1.3fr_0.9fr_auto]"
               >
-                <span role="columnheader">Agent</span>
-                <span role="columnheader">Project</span>
-                <span role="columnheader">State</span>
-                <span role="columnheader">Who may send it work</span>
-                <span role="columnheader">Owner</span>
-                <span role="columnheader" className="w-20 text-right">
-                  <span className="sr-only">Manage</span>
-                </span>
+                <span>Agent</span>
+                <span>Project</span>
+                <span>State</span>
+                <span>Who may send it work</span>
+                <span>Owner</span>
+                <span className="w-20 text-right" />
               </div>
-              <ul className="divide-y divide-line">
+              <ul className="divide-y divide-line" aria-label="Agents in this workspace">
                 {live.map((agent) => {
                   const isOwn = Boolean(meUserId && agent.createdBy?.userId === meUserId)
                   return (
                     <li
                       key={agent.id}
-                      role="row"
                       className="grid gap-2 px-4 py-3 text-sm sm:px-5 md:grid-cols-[2fr_0.9fr_1fr_1.3fr_0.9fr_auto] md:items-center md:gap-3"
                       data-sw-overview-agent={agent.name}
                       data-sw-overview-project={agent.projectName}
                     >
-                      <div role="cell" className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex min-w-0 items-center gap-2.5">
                         <Face agent={agent} size="md" />
                         <div className="min-w-0">
                           <p className="flex min-w-0 items-center gap-1.5">
@@ -359,11 +356,11 @@ export function AgentsOverview() {
                           </p>
                         </div>
                       </div>
-                      <div role="cell" className="min-w-0 truncate text-fg">
+                      <div className="min-w-0 truncate text-fg">
                         <span className="mr-1 text-xs text-muted md:hidden">Project:</span>
                         {agent.projectName}
                       </div>
-                      <div role="cell" className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted md:block">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted md:block">
                         <StateBadge agent={agent} />
                         <p className="md:mt-0.5">
                           {agent.link?.connectedAt ? (
@@ -375,16 +372,16 @@ export function AgentsOverview() {
                           )}
                         </p>
                       </div>
-                      <div role="cell" className="min-w-0 text-xs text-muted" data-sw-overview-audience={agent.audience.kind}>
+                      <div className="min-w-0 text-xs text-muted" data-sw-overview-audience={agent.audience.kind}>
                         <span className="mr-1 md:hidden">Takes work from:</span>
                         <span className="text-fg">{agent.audience.text}</span>
                       </div>
-                      <div role="cell" className="min-w-0 truncate text-xs text-muted" data-sw-overview-owner>
+                      <div className="min-w-0 truncate text-xs text-muted" data-sw-overview-owner>
                         <span className="mr-1 md:hidden">Owner:</span>
                         <span className="font-medium text-fg">{personName(agent.createdBy)}</span>
                         {isOwn ? <span className="ml-1 text-muted">(you)</span> : null}
                       </div>
-                      <div role="cell" className="md:w-20 md:text-right">
+                      <div className="md:w-20 md:text-right">
                         <Link
                           to={
                             isAdmin
@@ -766,11 +763,11 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
             settingsLink={
               isAdmin ? (
                 <Link
-                  to={`/w/${workspaceId}/projects/${projectId}`}
+                  to={`/w/${workspaceId}/projects/${projectId}?tab=agents#agent-policy`}
                   className="font-medium text-accent underline-offset-2 hover:underline"
                   data-sw-cap-settings
                 >
-                  Change it on the project page
+                  Change it in Agent policy
                 </Link>
               ) : null
             }
@@ -997,11 +994,13 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
         error={revoke.error}
         onConfirm={() =>
           revoke.run(async () => {
+            const wasDetail = Boolean(agentId)
             await api.delete(base(revoking))
             setRevoking(null)
             toast('Agent revoked')
             await load.reload()
             onChanged?.()
+            if (wasDetail) navigateSoon(backToList)
           })
         }
       >
@@ -1026,13 +1025,16 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
         projects={data.projects}
         projectId={projectId}
         defaultScopes={AGENT_SCOPES}
-        onCreated={load.reload}
+        onCreated={() => {
+          load.reload()
+          onChanged?.()
+        }}
       />
     </>
   )
 }
 
-function ConnectAgentBody({ isAdmin = true }) {
+function ConnectAgentBody({ isAdmin = true, inDialog = false }) {
   const origin = serverOrigin()
   const step = 'flex gap-3'
   const number =
@@ -1080,7 +1082,7 @@ function ConnectAgentBody({ isAdmin = true }) {
             <li className={step}>
               <span className={number}>3</span>
               <div className="min-w-0 flex-1 space-y-1.5">
-                <p className="text-fg">It appears above as online.</p>
+                <p className="text-fg">{inDialog ? 'It appears in Connected agents as online.' : 'It appears above as online.'}</p>
                 <p className="text-xs">
                   Give it a name and an icon, and choose who may send it work: a new agent only takes comments from the person who connected
                   it.
@@ -1151,7 +1153,7 @@ function ConnectAgentDialog({ open, onClose, project, isAdmin = true, onNewToken
       }
     >
       <div data-sw-connect-agent>
-        <ConnectAgentBody isAdmin={isAdmin} />
+        <ConnectAgentBody isAdmin={isAdmin} inDialog />
       </div>
     </Dialog>
   )
@@ -1217,7 +1219,14 @@ function EditAgentDialog({ agent, kinds, url, onClose, onSaved }) {
         </>
       }
     >
-      <div className="space-y-4 p-5" data-sw-agent-edit-dialog>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!save.busy && changed && !problem) submit()
+        }}
+        className="space-y-4 p-5"
+        data-sw-agent-edit-dialog
+      >
         <NameField
           id={`${id}-name`}
           value={value}
@@ -1252,7 +1261,7 @@ function EditAgentDialog({ agent, kinds, url, onClose, onSaved }) {
           disabled={save.busy}
         />
         <FormError error={save.error} />
-      </div>
+      </form>
     </Dialog>
   )
 }
@@ -1577,19 +1586,9 @@ function ApprovalDialog({ agent, role, meUserId = null, url, onClose, onSaved })
               {...(blocked ? { 'data-sw-agent-approval-unavailable': true } : {})}
             >
               {blocked ? (
-                <>
-                  <span className="block text-xs text-muted" data-sw-agent-approval-why>
-                    {blocked}
-                  </span>
-                  {linked ? (
-                    <>
-                      <span className="mt-1.5 block text-xs text-muted">
-                        To allow it, run this on the agent's machine, in the project's folder:
-                      </span>
-                      <CopyField value={AUTO_COMMAND} testId="approval-auto" className="mt-1" />
-                    </>
-                  ) : null}
-                </>
+                <span className="block text-xs text-muted" data-sw-agent-approval-why>
+                  {blocked}
+                </span>
               ) : (
                 <span className="block text-xs text-muted" data-sw-agent-approval-applies>
                   Applies to {machineAuto}, as its machine allows. Files that run something (settings, scripts, tests, CI) and anything else
@@ -1605,6 +1604,12 @@ function ApprovalDialog({ agent, role, meUserId = null, url, onClose, onSaved })
               )}
             </RuleOption>
           </div>
+          {blocked && linked ? (
+            <div className="space-y-1 rounded-lg border border-line bg-surface-2/40 p-3">
+              <p className="text-xs text-muted">To allow it, run this on the agent&apos;s machine, in the project&apos;s folder:</p>
+              <CopyField value={AUTO_COMMAND} testId="approval-auto" />
+            </div>
+          ) : null}
           {mayRule ? null : (
             <Notice tone="info">
               Changing this agent's approval rule needs the {ROLE_LABEL[agent.approval.changeRole || 'owner'].toLowerCase()} role.
@@ -1629,65 +1634,5 @@ function ApprovalDialog({ agent, role, meUserId = null, url, onClose, onSaved })
         </div>
       ) : null}
     </Dialog>
-  )
-}
-
-// On the project page: the project's agents in one line each, and the way in.
-export function ProjectAgentsCard({ workspaceId, projectId }) {
-  const load = useLoad(wsUrl(workspaceId, `/projects/${projectId}/agents`))
-  const live = (load.data?.agents || []).filter((agent) => agent.state !== 'revoked')
-  return (
-    <Card data-sw-project-agents-card>
-      <CardHeader
-        icon={Bot}
-        title="Agents"
-        description="The machines that pick up comments sent to an agent here: who they are, who may use them, and the default."
-        actions={
-          <Button asChild size="touch" variant="secondary" className="lg:h-9">
-            <Link to={`/w/${workspaceId}/agents/${projectId}`} data-sw-project-agents-open>
-              {live.length ? 'Manage agents' : 'Connect an agent'}
-            </Link>
-          </Button>
-        }
-      />
-      {load.loading ? <Loading rows={1} /> : null}
-      {load.error ? (
-        <div className="p-4">
-          <LoadError error={load.error} onRetry={load.reload} />
-        </div>
-      ) : null}
-      {load.data && !load.error ? (
-        live.length ? (
-          <ul className="divide-y divide-line">
-            {live.map((agent) => (
-              <li
-                key={agent.id}
-                className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm sm:px-5"
-                data-sw-project-agent={agent.name}
-              >
-                <Face agent={agent} size="md" />
-                <span className="min-w-0 flex-1 truncate font-medium text-fg">{agent.name}</span>
-                <Badge tone="neutral" className="px-1.5 py-0.5 text-[10.5px]" data-sw-project-agent-role>
-                  {isInteractiveAgent(agent) ? 'Chat & fix' : 'Watcher'}
-                </Badge>
-                {agent.isDefault ? (
-                  <Badge tone="neutral" className="px-1.5 py-0.5 text-[10.5px]">
-                    Default
-                  </Badge>
-                ) : null}
-                <StateBadge agent={agent} />
-                <span className="w-full text-xs text-muted sm:w-auto">
-                  Owner: <span className="font-medium text-fg">{personName(agent.createdBy)}</span> · {agent.audience.text}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="px-4 py-4 text-sm text-muted sm:px-5">
-            No agent is connected. Run shapewall agent connect on a machine that has this project's code.
-          </p>
-        )
-      ) : null}
-    </Card>
   )
 }

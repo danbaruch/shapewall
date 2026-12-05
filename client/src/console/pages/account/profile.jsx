@@ -12,7 +12,7 @@ export function Profile() {
   const { me, refresh } = useSession()
   const toast = useToast()
   const [name, setName] = useState(me.user.displayName)
-  const { run, busy, error } = useAction()
+  const { run, busy, error, setError } = useAction()
   const save = (event) => {
     event.preventDefault()
     if (busy || !name.trim() || name === me.user.displayName) return
@@ -50,7 +50,16 @@ export function Profile() {
         {/* Save appears with a change, under the fields. */}
         {name !== me.user.displayName ? (
           <div className="mt-4 flex animate-rise-in justify-end gap-2" data-sw-profile-actions>
-            <Button size="touch" variant="ghost" className="lg:h-9" disabled={busy} onClick={() => setName(me.user.displayName)}>
+            <Button
+              size="touch"
+              variant="ghost"
+              className="lg:h-9"
+              disabled={busy}
+              onClick={() => {
+                setName(me.user.displayName)
+                setError(null)
+              }}
+            >
               Cancel
             </Button>
             <Button type="submit" size="touch" variant="default" className="lg:h-9" disabled={busy || !name.trim()}>

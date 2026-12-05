@@ -130,7 +130,7 @@ export function TailnetArrival({ tailnet, signup, onSignedIn, passkeysOff = fals
           <>
             Your tailnet says who you are, but being on the tailnet does not put you in a workspace: an admin decides who is in, and with
             which role. Ask an admin of a workspace here to invite <span className="font-medium text-fg">{tailnet.login}</span>. They see
-            that you arrived on their Members page.
+            that you arrived on their People page.
           </>
         )}
       </Notice>
@@ -226,7 +226,16 @@ export function TailnetAccount() {
         actions={
           tailnet.linked ? (
             <Tooltip content="Stop signing in via Tailscale and require a passkey">
-              <Button size="touch" variant="secondary" className="lg:h-9" onClick={() => setUnlinking(true)} data-sw-tailnet-unlink>
+              <Button
+                size="touch"
+                variant="secondary"
+                className="lg:h-9"
+                onClick={() => {
+                  act.setError(null)
+                  setUnlinking(true)
+                }}
+                data-sw-tailnet-unlink
+              >
                 Unlink
               </Button>
             </Tooltip>
@@ -290,7 +299,7 @@ export function TailnetAccount() {
             Signing out keeps this browser signed out until you press Continue on the sign-in page.
           </p>
         ) : null}
-        <FormError error={act.error} />
+        {unlinking ? null : <FormError error={act.error} />}
       </div>
       <ConfirmDialog
         open={unlinking}

@@ -488,7 +488,13 @@ export function ConfirmDialog({
         </>
       }
     >
-      <div className="space-y-3 px-5 py-4 text-sm text-muted">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!busy && !blocked && !disabled) onConfirm?.()
+        }}
+        className="space-y-3 px-5 py-4 text-sm text-muted"
+      >
         {children}
         {confirmText !== null ? (
           <Field label={`Type "${confirmText}" to confirm`}>
@@ -506,7 +512,7 @@ export function ConfirmDialog({
           </Field>
         ) : null}
         <FormError error={error} />
-      </div>
+      </form>
     </Dialog>
   )
 }
@@ -552,7 +558,7 @@ export function CheckToggle({ checked, onChange, children, id, info = null, ...p
       aria-checked={checked}
       onClick={() => onChange(!checked)}
       className={cn(
-        'flex min-h-11 items-center gap-3 rounded-lg border border-line px-3 text-left text-sm text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent',
+        'flex min-h-11 items-center gap-3 rounded-lg border border-line px-3 text-left text-sm text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent',
         info ? 'min-w-0 flex-1' : 'w-full',
       )}
       {...props}

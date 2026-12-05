@@ -233,7 +233,7 @@ function ChannelDialog({ open, onClose, apiBase, scope = 'project', boards = [],
         await api.post(apiBase, payload)
         toast('Notification channel added')
       }
-      onSaved?.()
+      await onSaved?.()
       onClose()
     })
   }
@@ -241,13 +241,15 @@ function ChannelDialog({ open, onClose, apiBase, scope = 'project', boards = [],
   const sameMode = isEdit && mode === (editing?.config?.mode || 'webhook')
   const sameEmailProvider = isEdit && emailProvider === (editing?.config?.provider || 'smtp')
   const modeSecretPlaceholder = sameMode ? 'Leave blank to keep existing secret' : ''
-  const emailSecretPlaceholder = sameEmailProvider ? 'Leave blank to keep existing secret' : ''
-  const secretPlaceholder = isEdit ? 'Leave blank to keep existing secret' : ''
+  const emailSecretPlaceholder =
+    sameEmailProvider && (emailProvider !== 'smtp' || editing?.config?.hasPassword !== false) ? 'Leave blank to keep existing secret' : ''
+  const secretPlaceholder = isEdit && editing?.config?.hasSigningSecret ? 'Leave blank to keep existing secret' : 'Optional HMAC secret'
+  const closeDialog = () => (action.busy ? null : onClose())
 
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={closeDialog}
       title={isEdit ? `Edit ${editing.name}` : isWorkspace ? 'Add workspace notification channel' : 'Add notification channel'}
       description={
         isWorkspace
@@ -630,8 +632,8 @@ function ChannelDialog({ open, onClose, apiBase, scope = 'project', boards = [],
           </Field>
         ) : null}
 
-        <div className="space-y-2">
-          <div className="text-sm font-medium text-fg">Events to send</div>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium text-fg">Events to send</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {EVENT_OPTIONS.map((ev) => (
               <CheckToggle
@@ -644,7 +646,7 @@ function ChannelDialog({ open, onClose, apiBase, scope = 'project', boards = [],
               </CheckToggle>
             ))}
           </div>
-        </div>
+        </fieldset>
 
         <FormError error={action.error} />
       </form>
@@ -662,6 +664,7 @@ function NotificationsCard({ workspaceId, projectId = null, boards = [] }) {
   const [removing, setRemoving] = useState(null)
   const [testingIds, setTestingIds] = useState(() => new Set())
   const toggleAction = useAction()
+  const testAction = useAction()
   const removeAction = useAction()
 
   const toggleEnabled = (channel, next) =>
@@ -671,28 +674,34 @@ function NotificationsCard({ workspaceId, projectId = null, boards = [] }) {
         await list.reload()
         toast(next ? `${channel.name} is on` : `${channel.name} is paused`)
       } catch (err) {
-        toast(err.message || `Could not update ${channel.name}`, 'bad')
+        if (err?.code !== 'reauth_required') toast(err.message || `Could not update ${channel.name}`, 'bad')
         throw err
       }
     })
 
-  const runTest = async (channel) => {
+  const runTest = (channel) => {
     if (testingIds.has(channel.id)) return
     setTestingIds((prev) => new Set(prev).add(channel.id))
-    try {
-      const res = await api.post(`${url}/${channel.id}/test`, {})
-      await list.reload()
-      if (res.ok) toast(`Test notification sent to ${channel.name}`)
-      else toast(res.error || `Test to ${channel.name} failed`, 'bad')
-    } catch (err) {
-      toast(err.message || 'Test notification failed', 'bad')
-    } finally {
-      setTestingIds((prev) => {
-        const next = new Set(prev)
-        next.delete(channel.id)
-        return next
+    return testAction
+      .run(async () => {
+        try {
+          const res = await api.post(`${url}/${channel.id}/test`, {})
+          await list.reload()
+          if (res.skipped) toast(`${channel.name}: skipped (no shared recipients configured)`)
+          else if (res.ok) toast(`Test notification sent to ${channel.name}`)
+          else toast(res.error || `Test to ${channel.name} failed`, 'bad')
+        } catch (err) {
+          if (err?.code !== 'reauth_required') toast(err.message || 'Test notification failed', 'bad')
+          throw err
+        }
       })
-    }
+      .finally(() => {
+        setTestingIds((prev) => {
+          const next = new Set(prev)
+          next.delete(channel.id)
+          return next
+        })
+      })
   }
 
   const workspaceChannels = !isWorkspace ? list.data?.workspaceChannels || [] : []
@@ -711,8 +720,8 @@ function NotificationsCard({ workspaceId, projectId = null, boards = [] }) {
           actions={
             <Button
               size="touch"
-              variant="secondary"
-              className="lg:h-8"
+              variant="default"
+              className="lg:h-9"
               onClick={() => {
                 setEditing(null)
                 setDialogOpen(true)
@@ -955,7 +964,7 @@ export function WorkspaceNotificationsPage({ workspaceId, projects = [] }) {
           <CardHeader
             icon={UserRound}
             title="Personal direct messages &amp; email"
-            description="Each member chooses their own triggers, Slack/Discord/Telegram/Buzz IDs, personal destinations, and opt-in email in Account settings."
+            description="Each member chooses their own triggers, Slack/Discord/Telegram/Buzz IDs, personal destinations, and opt-in email in Account and security."
             actions={
               <Button asChild size="touch" variant="secondary" className="lg:h-8">
                 <Link to="/account#account-notifications">

@@ -468,16 +468,28 @@ export function CreateToken({ open, onClose, projects, projectId = null, onCreat
             Store it as SHAPEWALL_TOKEN in an environment variable or your CI secrets, never in a repository.
           </ShownOnceNotice>
           <CopyField value={made.token} testId="token" />
-          <div>
-            <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
-              <Terminal size={13} aria-hidden="true" /> Push from your project folder (this command includes the token)
-            </p>
-            <CopyField value={`SHAPEWALL_TOKEN=${made.token} shapewall push --remote ${serverOrigin()}`} testId="token-command" />
-            <p className="mt-2 text-xs text-muted">
-              On your own machine, <code className="font-mono text-fg">shapewall login --remote {serverOrigin()}</code> makes and stores a
-              token for you instead.
-            </p>
-          </div>
+          {scopes.includes('push') ? (
+            <div>
+              <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
+                <Terminal size={13} aria-hidden="true" /> Push from your project folder (this command includes the token)
+              </p>
+              <CopyField value={`SHAPEWALL_TOKEN=${made.token} shapewall push --remote ${serverOrigin()}`} testId="token-command" />
+              <p className="mt-2 text-xs text-muted">
+                On your own machine, <code className="font-mono text-fg">shapewall login --remote {serverOrigin()}</code> makes and stores a
+                token for you instead.
+              </p>
+            </div>
+          ) : scopes.includes('claim') ? (
+            <div>
+              <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
+                <Terminal size={13} aria-hidden="true" /> Use this token with a watcher on a machine that has the code
+              </p>
+              <CopyField
+                value={`SHAPEWALL_TOKEN=${made.token} shapewall watch --remote ${serverOrigin()} --exec "<your agent command>"`}
+                testId="token-command"
+              />
+            </div>
+          ) : null}
         </>
       )}
     >

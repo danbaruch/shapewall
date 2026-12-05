@@ -17,7 +17,7 @@ import {
   Spinner,
   Tooltip,
 } from '../../components/ui'
-import { Card, FormError, LoadError, Loading, PageHeader, Time, WorkspaceBadge, demoNote } from '../components'
+import { Card, FormError, LoadError, Loading, PageHeader, Time, WorkspaceBadge } from '../components'
 import { DEMO } from '../../lib/demo'
 import { download, wsUrl } from '../lib/api'
 import { AUDIT_RANGES, describeAudit, formatDateTime } from '../lib/format'
@@ -84,7 +84,7 @@ export function AuditSection() {
       <PageHeader
         title="Audit log"
         badge={<WorkspaceBadge />}
-        description={demoNote('Membership, invites, projects, tokens, share links, pushes and moderation in this workspace.')}
+        description="Membership, invites, projects, tokens, share links, pushes and moderation in this workspace."
         actions={
           <Tooltip content={DEMO ? 'Disabled in the demo.' : 'Download matching audit entries as a CSV file.'}>
             <Button

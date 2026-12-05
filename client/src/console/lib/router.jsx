@@ -51,6 +51,9 @@ export function usePath() {
 export function useSearch() {
   return useSyncExternalStore(subscribe, currentSearch, () => '')
 }
+export function useHash() {
+  return useSyncExternalStore(subscribe, currentHash, () => '')
+}
 // Changes only the query string of the page that is open: no scroll, and by
 // default no new history entry (`push` adds one, so Back undoes the change).
 export function setSearch(search, { push = false } = {}) {

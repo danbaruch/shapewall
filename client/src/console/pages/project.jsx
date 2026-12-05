@@ -89,8 +89,17 @@ export function ProjectPage({ projectId }) {
   const agents = useLoad(isAdmin && project ? wsUrl(workspaceId, `/projects/${projectId}/agents`) : null)
   const [sharing, setSharing] = useState(false)
   const [tokenOpen, setTokenOpen] = useState(false)
+  const [tokenDefaultScopes, setTokenDefaultScopes] = useState(undefined)
   const [deleting, setDeleting] = useState(false)
   const [makingPrivate, setMakingPrivate] = useState(false)
+  const reloadAgentsAndTokens = () => {
+    agents.reload()
+    tokens.reload()
+  }
+  const openNewToken = (scopes = undefined) => {
+    setTokenDefaultScopes(scopes)
+    setTokenOpen(true)
+  }
   // The board (its id) the "Remove board" dialog is asking about.
   const [removingBoard, setRemovingBoard] = useState(null)
   const removeBoard = useAction()
@@ -143,7 +152,7 @@ export function ProjectPage({ projectId }) {
         {data.projects.length > 1 ? (
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="inline-flex h-11 max-w-full items-center gap-1 rounded-md px-1.5 font-medium text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent lg:h-7"
+              className="inline-flex h-11 min-w-0 max-w-full items-center gap-1 rounded-md px-1.5 font-medium text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent lg:h-7"
               data-sw-project-switcher
             >
               <span className="truncate">{project.name}</span>
@@ -191,7 +200,7 @@ export function ProjectPage({ projectId }) {
                 data={data}
                 project={project}
                 tokens={tokens.data?.tokens || null}
-                onNewToken={() => setTokenOpen(true)}
+                onNewToken={() => openNewToken(['push', 'read'])}
               />
             ) : null}
             <Card>
@@ -241,7 +250,9 @@ export function ProjectPage({ projectId }) {
                 </ul>
               ) : (
                 <EmptyState icon={LayoutDashboard} title="Nothing pushed yet">
-                  Make a token with the push scope in API tokens, then run shapewall push --remote {serverOrigin()}
+                  {isAdmin
+                    ? `Make a token with the push scope in API tokens, then run shapewall push --remote ${serverOrigin()}`
+                    : 'An admin pushes captures to this project to create its board.'}
                 </EmptyState>
               )}
             </Card>
@@ -290,7 +301,11 @@ export function ProjectPage({ projectId }) {
                         checked={Boolean(project.public)}
                         label="Public"
                         disabled={publicAction.busy || (!project.public && !isOwner)}
-                        onChange={(next) => (next ? setPublic(true) : setMakingPrivate(true))}
+                        onChange={(next) => {
+                          publicAction.setError(null)
+                          if (next) setPublic(true)
+                          else setMakingPrivate(true)
+                        }}
                       />
                     ) : null
                   }
@@ -305,7 +320,13 @@ export function ProjectPage({ projectId }) {
                       </p>
                     </>
                   ) : !data.workspace.settings.publicProjects ? (
-                    <Notice tone="info">Public projects are off in this workspace. An owner turns them on in Settings.</Notice>
+                    <Notice tone="info">
+                      Public projects are off in this workspace. An owner can turn them on in{' '}
+                      <Link to={`/w/${workspaceId}/settings`} className="font-medium text-accent underline-offset-2 hover:underline">
+                        Workspace settings
+                      </Link>
+                      .
+                    </Notice>
                   ) : isOwner ? (
                     <p>Private.</p>
                   ) : (
@@ -320,7 +341,7 @@ export function ProjectPage({ projectId }) {
 
         {isAdmin && activeTab === 'agents' ? (
           <>
-            <ProjectAgentsPage key={projectId} projectId={projectId} agentId={selectedAgentId} embedded onChanged={agents.reload} />
+            <ProjectAgentsPage key={projectId} projectId={projectId} agentId={selectedAgentId} embedded onChanged={reloadAgentsAndTokens} />
             {!selectedAgentId ? <AgentPolicySection workspaceId={workspaceId} projectId={projectId} boards={project.boards} /> : null}
           </>
         ) : null}
@@ -332,7 +353,7 @@ export function ProjectPage({ projectId }) {
               title="API tokens"
               description="Credentials for CI, CLI pushes (shapewall push), and custom scripts in this project. Connected coding agents live in the Agents tab."
               actions={
-                <Button size="touch" variant="default" onClick={() => setTokenOpen(true)} className="lg:h-9" data-sw-project-new-token>
+                <Button size="touch" variant="default" onClick={() => openNewToken()} className="lg:h-9" data-sw-project-new-token>
                   <Plus size={16} aria-hidden="true" /> New token
                 </Button>
               }
@@ -345,7 +366,7 @@ export function ProjectPage({ projectId }) {
             ) : null}
             {tokens.data && !tokens.error ? (
               tokens.data.tokens.length ? (
-                <TokenList tokens={tokens.data.tokens} onChanged={tokens.reload} />
+                <TokenList tokens={tokens.data.tokens} onChanged={reloadAgentsAndTokens} />
               ) : (
                 <EmptyState icon={KeyRound} title="No tokens yet" />
               )
@@ -358,18 +379,57 @@ export function ProjectPage({ projectId }) {
         ) : null}
 
         {isAdmin && activeTab === 'settings' ? (
-          <DangerCard>
-            <CardHeader
-              icon={Trash2}
-              title="Delete project"
-              description="Its boards, captures, comments, tokens and share links go with it."
-              actions={
-                <DangerButton onClick={() => setDeleting(true)} data-sw-delete-project>
-                  Delete project
-                </DangerButton>
-              }
-            />
-          </DangerCard>
+          <>
+            <Card data-sw-project-details>
+              <CardHeader
+                icon={FolderKanban}
+                title="Project details"
+                description="Identifiers used by the CLI, CI scripts, and remote API."
+              />
+              <dl className="divide-y divide-line text-sm">
+                <div className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:items-center sm:px-5">
+                  <dt className="text-muted">Project name</dt>
+                  <dd className="font-medium text-fg">{project.name}</dd>
+                </div>
+                {project.slug ? (
+                  <div className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:items-center sm:px-5">
+                    <dt className="text-muted">Slug</dt>
+                    <dd>
+                      <code className="font-mono text-[13px] text-fg">{project.slug}</code>
+                    </dd>
+                  </div>
+                ) : null}
+                <div className="grid gap-1.5 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:items-center sm:px-5">
+                  <dt className="text-muted">Project ID</dt>
+                  <dd className="min-w-0">
+                    <CopyField value={project.id} testId="project-id" />
+                  </dd>
+                </div>
+                <div className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:items-center sm:px-5">
+                  <dt className="text-muted">Created</dt>
+                  <dd className="text-fg">{formatDate(project.createdAt)}</dd>
+                </div>
+              </dl>
+            </Card>
+            <DangerCard>
+              <CardHeader
+                icon={Trash2}
+                title="Delete project"
+                description="Its boards, captures, comments, tokens and share links go with it."
+                actions={
+                  <DangerButton
+                    onClick={() => {
+                      remove.setError(null)
+                      setDeleting(true)
+                    }}
+                    data-sw-delete-project
+                  >
+                    Delete project
+                  </DangerButton>
+                }
+              />
+            </DangerCard>
+          </>
         ) : null}
       </m.div>
       {isAdmin ? (
@@ -380,7 +440,8 @@ export function ProjectPage({ projectId }) {
             onClose={() => setTokenOpen(false)}
             projects={data.projects}
             projectId={projectId}
-            onCreated={tokens.reload}
+            defaultScopes={tokenDefaultScopes}
+            onCreated={reloadAgentsAndTokens}
           />
           <ConfirmDialog
             open={deleting}

@@ -13,7 +13,7 @@ export function Recovery() {
   const { me, refresh } = useSession()
   const [confirming, setConfirming] = useState(false)
   const [codes, setCodes] = useState(null)
-  const { run, busy, error } = useAction()
+  const { run, busy, error, setError } = useAction()
   const left = me.recoveryCodesLeft
   return (
     <Card id="account-recovery" className="scroll-mt-20" data-sw-recovery>
@@ -27,7 +27,10 @@ export function Recovery() {
               <Button
                 size="touch"
                 variant="secondary"
-                onClick={() => setConfirming(true)}
+                onClick={() => {
+                  setError(null)
+                  setConfirming(true)
+                }}
                 disabled={DEMO}
                 className="lg:h-9"
                 data-sw-new-codes

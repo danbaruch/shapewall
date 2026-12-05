@@ -347,6 +347,7 @@ export function MembersSection() {
         confirmLabel={removing?.userId === me.user.id ? 'Leave workspace' : 'Remove'}
         tone="danger"
         busy={removeAction.busy}
+        disabled={Boolean(isAdmin && removingOther && tokenList.loading)}
         error={removeAction.error}
         onConfirm={confirmRemove}
       >

@@ -15,13 +15,14 @@ export function DeleteAccount() {
   const [open, setOpen] = useState(false)
   const [plan, setPlan] = useState(null)
   const [planError, setPlanError] = useState(null)
-  const { run, busy, error } = useAction()
+  const { run, busy, error, setError } = useAction()
   // Each opening asks again; an answer for an earlier opening is dropped.
   const asked = useRef(0)
   const start = async () => {
     const mine = ++asked.current
     setPlan(null)
     setPlanError(null)
+    setError(null)
     setOpen(true)
     try {
       const next = await api.post('/auth/delete-account/preview', {})
@@ -82,15 +83,15 @@ export function DeleteAccount() {
           <div className="space-y-3" data-sw-delete-plan>
             {blocked ? (
               <Notice tone="bad" title="Make someone else an owner first">
-                You are the only owner of {names(plan.blocked)}, and other people use it. Give one of them the owner role (Members page),
-                then come back.
+                You are the only owner of {names(plan.blocked)}, and other people use it. Give one of them the owner role on the People
+                page, then come back.
               </Notice>
             ) : null}
             {plan.deleted.length ? (
               <p>
                 <span className="font-medium text-fg">Deleted with your account</span> (you are the only member): {names(plan.deleted)}.
-                Every project, board and comment in {plan.deleted.length === 1 ? 'it' : 'them'} goes. Export it first from its Settings page
-                if you want a copy.
+                Every project, board and comment in {plan.deleted.length === 1 ? 'it' : 'them'} goes. Export it first from Workspace
+                settings if you want a copy.
               </p>
             ) : null}
             {plan.left.length ? (

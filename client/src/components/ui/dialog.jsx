@@ -84,7 +84,8 @@ export function Dialog({
   // above itself (sheetFit.js).
   maxHeight = null,
 }) {
-  useOverlayEntry(open, onClose)
+  // Sticky dialogs (shown-once secrets) must never be dismissed by browser Back.
+  useOverlayEntry(open && !sticky, onClose)
   // What had focus when the dialog opened (the button that opened it), read
   // during the render that opens it, before the dialog moves focus. Without a
   // Radix trigger nothing else knows it, and Escape left focus on the page body.

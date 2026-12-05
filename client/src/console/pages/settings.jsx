@@ -134,7 +134,11 @@ export function SettingsSection() {
                   checked={shareOn}
                   label="Share links"
                   disabled={share.busy}
-                  onChange={(next) => (next ? setShareLinks(true) : setTurningOff('shares'))}
+                  onChange={(next) => {
+                    share.setError(null)
+                    if (next) setShareLinks(true)
+                    else setTurningOff('shares')
+                  }}
                 />
               ) : null
             }
@@ -164,7 +168,11 @@ export function SettingsSection() {
                     checked={publicOn}
                     label="Public projects"
                     disabled={publicSwitch.busy}
-                    onChange={(next) => (next ? setPublicProjects(true) : setTurningOff('public'))}
+                    onChange={(next) => {
+                      publicSwitch.setError(null)
+                      if (next) setPublicProjects(true)
+                      else setTurningOff('public')
+                    }}
                   />
                 ) : null
               }
@@ -195,7 +203,11 @@ export function SettingsSection() {
                     checked={memberAgentsOn}
                     label="Member-connected agents"
                     disabled={memberAgentsSwitch.busy || DEMO}
-                    onChange={(next) => (next ? setMemberAgents(true) : setTurningOff('memberAgents'))}
+                    onChange={(next) => {
+                      memberAgentsSwitch.setError(null)
+                      if (next) setMemberAgents(true)
+                      else setTurningOff('memberAgents')
+                    }}
                     data-sw-settings-member-agents-toggle
                   />
                 </Tooltip>
@@ -259,7 +271,14 @@ export function SettingsSection() {
             description={lastOwner ? 'You are the only owner. Make someone else an owner first.' : 'You lose access to every project here.'}
             actions={
               <Tooltip content={lastOwner ? 'You are the only owner; promote another member to owner before leaving.' : null}>
-                <DangerButton onClick={() => setLeaving(true)} disabled={lastOwner} data-sw-leave-workspace>
+                <DangerButton
+                  onClick={() => {
+                    leave.setError(null)
+                    setLeaving(true)
+                  }}
+                  disabled={lastOwner}
+                  data-sw-leave-workspace
+                >
                   Leave
                 </DangerButton>
               </Tooltip>
@@ -279,7 +298,14 @@ export function SettingsSection() {
               }
               actions={
                 <Tooltip content={!deletable ? 'Disabled in the demo so the sample workspace stays available.' : null}>
-                  <DangerButton disabled={!deletable} onClick={() => setDeleting(true)} data-sw-delete-workspace>
+                  <DangerButton
+                    disabled={!deletable}
+                    onClick={() => {
+                      destroy.setError(null)
+                      setDeleting(true)
+                    }}
+                    data-sw-delete-workspace
+                  >
                     Delete workspace
                   </DangerButton>
                 </Tooltip>
