@@ -48,7 +48,12 @@ export function boardPaletteActions({
     chatAvailable ? { id: 'agent', label: 'Chat with your agent', icon: Bot, run: reopenChat } : null,
     canChecks ? { id: 'checks', label: 'Open page checks', icon: Flag, run: () => openChecks() } : null,
     openWhiteboardExport
-      ? { id: 'whiteboard-export', label: 'Export for whiteboard (Excalidraw, tldraw, PNGs)', icon: Download, run: openWhiteboardExport }
+      ? {
+          id: 'whiteboard-export',
+          label: 'Export for whiteboard (Excalidraw, tldraw, Mermaid, PNGs)',
+          icon: Download,
+          run: openWhiteboardExport,
+        }
       : null,
   ].filter(Boolean)
 }

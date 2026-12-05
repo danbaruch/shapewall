@@ -333,9 +333,9 @@ export const SECTIONS = {
       --title TEXT          [--note TEXT] [--source TEXT] [--id ID] [--viewport desktop,phone]
                             the id is --id, else the title as a slug plus 4 random characters
   variant remove ID | variant list`,
-  export: `  export                    static read-only copy of the boards, or whiteboard export (Excalidraw, tldraw, grouped PNGs)
+  export: `  export                    static read-only copy of the boards, or whiteboard export (Excalidraw, tldraw, Mermaid, grouped PNGs)
                             (view static exports with "npx serve shapewall-export"; opening index.html from disk does not work)
-      --format FORMAT       static (default) | excalidraw | tldraw | images
+      --format FORMAT       static (default) | excalidraw | tldraw | mermaid | images
       --board ID            which board to export (whiteboard formats; default: first board)
       --journey ID          export only one named journey as a step-by-step flow (whiteboard formats)
       --viewport MODE       desktop (default) | phone | all (whiteboard formats)

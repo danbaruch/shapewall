@@ -10,7 +10,15 @@ import path from 'node:path'
 import { getBoard } from './config.js'
 import { boardView } from './server/app.js'
 import { resolveFile } from './store.js'
-import { WHITEBOARD_FORMATS, buildExcalidraw, buildTldraw, imageDimensions, planWhiteboard, safeSlug } from './shared/whiteboard.js'
+import {
+  WHITEBOARD_FORMATS,
+  buildExcalidraw,
+  buildMermaid,
+  buildTldraw,
+  imageDimensions,
+  planWhiteboard,
+  safeSlug,
+} from './shared/whiteboard.js'
 
 export { WHITEBOARD_FORMATS }
 
@@ -18,6 +26,7 @@ export function defaultWhiteboardOut({ format, boardId, journeyId = null }) {
   const base = journeyId ? `${safeSlug(boardId, 'board')}-${safeSlug(journeyId, 'journey')}` : safeSlug(boardId, 'board')
   if (format === 'excalidraw') return `${base}.excalidraw`
   if (format === 'tldraw') return `${base}.tldr`
+  if (format === 'mermaid') return `${base}.mmd`
   if (format === 'images') return `${base}-screens`
   return 'shapewall-export'
 }
@@ -157,6 +166,25 @@ export function exportWhiteboard(
     includeArrows,
   })
   const target = path.resolve(out || defaultWhiteboardOut({ format: fmt, boardId: board.id, journeyId: plan.journey?.id || null }))
+
+  if (fmt === 'mermaid') {
+    if (fs.existsSync(target) && fs.statSync(target).isDirectory()) {
+      throw new Error(`${target} is a folder; pass a file path ending in .mmd.`)
+    }
+    const text = buildMermaid(plan)
+    fs.mkdirSync(path.dirname(target), { recursive: true })
+    fs.writeFileSync(target, text, 'utf8')
+    return {
+      format: fmt,
+      out: target,
+      board: board.id,
+      journey: plan.journey ? plan.journey.id : null,
+      screens: plan.screens.length,
+      groups: plan.frames.length,
+      arrows: plan.arrows.length,
+      files: 1,
+    }
+  }
 
   if (fmt === 'excalidraw' || fmt === 'tldraw') {
     if (fs.existsSync(target) && fs.statSync(target).isDirectory()) {

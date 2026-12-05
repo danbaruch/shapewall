@@ -19,7 +19,7 @@ const GROUP_GAP_Y = 120
 const PAGES_PER_ROW = 4
 const GROUPS_PER_ROW = 2
 
-export const WHITEBOARD_FORMATS = ['excalidraw', 'tldraw', 'images']
+export const WHITEBOARD_FORMATS = ['excalidraw', 'tldraw', 'images', 'mermaid']
 
 export function safeSlug(value, fallback = 'item') {
   const clean = String(value || '')
@@ -327,15 +327,62 @@ export function planWhiteboard({
       if (block.height > rowMaxH) rowMaxH = block.height
     })
 
-    // Add real discovered page-to-page link arrows.
+    // Add real discovered page-to-page link arrows, filtering out global & section-wide
+    // navbar/sidebar/footer hubs (>=50% of pages overall or within a group, min 3) so
+    // whole-board exports show meaningful flows instead of navbar spaghetti.
     if (includeArrows && links && typeof links === 'object') {
-      const seen = new Set()
+      const normalized = new Map()
       for (const [fromId, list] of Object.entries(links)) {
-        const fromScreen = primaryScreenByPage.get(fromId)
-        if (!fromScreen || !Array.isArray(list)) continue
+        if (!primaryScreenByPage.has(fromId) || !Array.isArray(list)) continue
+        const targets = new Set()
         for (const item of list) {
           const toId = typeof item === 'string' ? item : item?.to || item?.target || item?.pageId
-          if (!toId || toId === fromId) continue
+          if (toId && toId !== fromId && primaryScreenByPage.has(toId)) targets.add(toId)
+        }
+        if (targets.size) normalized.set(fromId, targets)
+      }
+
+      // 1. Global nav hubs (linked from >=50% of pages with outgoing links, min 3)
+      const hiddenTargets = new Set()
+      if (normalized.size >= 3) {
+        const globalCounts = new Map()
+        for (const targets of normalized.values()) {
+          for (const t of targets) globalCounts.set(t, (globalCounts.get(t) || 0) + 1)
+        }
+        const globalThreshold = Math.max(3, Math.ceil(normalized.size * 0.45))
+        for (const [t, count] of globalCounts) {
+          if (count >= globalThreshold) hiddenTargets.add(t)
+        }
+      }
+
+      // 2. Per-group nav hubs (e.g., Marketing header/footer linked from >=50% of pages in that group, min 3)
+      const hiddenByGroup = new Map()
+      const sourcesByGroup = new Map()
+      for (const fromId of normalized.keys()) {
+        const g = pageById.get(fromId)?.group || 'Pages'
+        if (!sourcesByGroup.has(g)) sourcesByGroup.set(g, [])
+        sourcesByGroup.get(g).push(fromId)
+      }
+      for (const [g, groupSources] of sourcesByGroup) {
+        if (groupSources.length < 3) continue
+        const counts = new Map()
+        for (const fromId of groupSources) {
+          for (const t of normalized.get(fromId) || []) counts.set(t, (counts.get(t) || 0) + 1)
+        }
+        const threshold = Math.max(3, Math.ceil(groupSources.length * 0.5))
+        const hide = new Set()
+        for (const [t, count] of counts) {
+          if (count >= threshold) hide.add(t)
+        }
+        if (hide.size) hiddenByGroup.set(g, hide)
+      }
+
+      const seen = new Set()
+      for (const [fromId, targets] of normalized) {
+        const fromScreen = primaryScreenByPage.get(fromId)
+        const groupHide = hiddenByGroup.get(pageById.get(fromId)?.group || 'Pages')
+        for (const toId of targets) {
+          if (hiddenTargets.has(toId) || groupHide?.has(toId)) continue
           const toScreen = primaryScreenByPage.get(toId)
           if (!toScreen) continue
           const key = `${fromScreen.id}->${toScreen.id}`
@@ -516,7 +563,10 @@ export function buildExcalidraw(plan, assetsByScreenId, { now = Date.now() } = {
     )
   }
 
-  // 3. Bound flow arrows
+  // 3. Bound flow arrows (teal for journeys, quieter slate for whole-board link graphs)
+  const isJourney = Boolean(plan.journey)
+  const arrowColor = isJourney ? '#0f766e' : '#64748b'
+  const arrowOpacity = isJourney ? 85 : 55
   for (const arrow of plan.arrows) {
     const a = screenById.get(arrow.fromScreenId)
     const b = screenById.get(arrow.toScreenId)
@@ -532,8 +582,9 @@ export function buildExcalidraw(plan, assetsByScreenId, { now = Date.now() } = {
         y: y1,
         width: Math.abs(dx),
         height: Math.abs(dy),
-        strokeColor: '#0f766e',
-        strokeWidth: 2,
+        strokeColor: arrowColor,
+        strokeWidth: isJourney ? 2 : 1.5,
+        opacity: arrowOpacity,
         points: [
           [0, 0],
           [dx, dy],
@@ -778,7 +829,7 @@ export function buildTldraw(plan, assetsByScreenId) {
       y: y1,
       rotation: 0,
       isLocked: false,
-      opacity: 1,
+      opacity: plan.journey ? 0.9 : 0.6,
       meta: {},
       parentId: pageId,
       index: nextIndex(),
@@ -788,7 +839,7 @@ export function buildTldraw(plan, assetsByScreenId) {
         dash: 'draw',
         size: 's',
         fill: 'none',
-        color: 'green',
+        color: plan.journey ? 'green' : 'grey',
         labelColor: 'black',
         bend: 0,
         start: { x: 0, y: 0 },
@@ -838,6 +889,83 @@ export function buildTldraw(plan, assetsByScreenId) {
     schema: TLDRAW_SCHEMA,
     records,
   }
+}
+
+// ---- Mermaid flowchart (.mmd) -- works natively in FigJam, Miro, Notion, GitHub, Linear, Lucidchart ----
+
+function mermaidId(prefix, raw) {
+  const clean = String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 36)
+  return `${prefix}_${clean || 'node'}`
+}
+
+function mermaidLabel(text) {
+  return String(text || '')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/"/g, "'")
+    .trim()
+}
+
+export function buildMermaid(plan) {
+  const isJourney = Boolean(plan.journey)
+  const lines = [isJourney ? 'flowchart LR' : 'flowchart TB']
+
+  // One node per unique pageId (Mermaid represents screens/flows, not duplicate viewports).
+  const nodeByPage = new Map()
+  const uniqueScreens = []
+  for (const screen of plan.screens) {
+    if (nodeByPage.has(screen.pageId)) continue
+    let id = mermaidId('p', screen.pageId)
+    while ([...nodeByPage.values()].includes(id)) id = `${id}_${nodeByPage.size}`
+    nodeByPage.set(screen.pageId, id)
+    uniqueScreens.push({ id, screen })
+  }
+
+  if (isJourney) {
+    for (const { id, screen } of uniqueScreens) {
+      const text = screen.stepNumber !== null ? `${screen.stepNumber}. ${screen.title}` : screen.title
+      lines.push(`  ${id}["${mermaidLabel(text)}"]`)
+    }
+  } else {
+    const byFrame = new Map()
+    for (const frame of plan.frames) byFrame.set(frame.id, { frame, items: [] })
+    for (const item of uniqueScreens) {
+      const bucket = byFrame.get(item.screen.frameId)
+      if (bucket) bucket.items.push(item)
+    }
+    const usedSubIds = new Set()
+    for (const { frame, items } of byFrame.values()) {
+      if (!items.length) continue
+      let subId = mermaidId('g', frame.title)
+      while (usedSubIds.has(subId)) subId = `${subId}_${usedSubIds.size}`
+      usedSubIds.add(subId)
+      lines.push(`  subgraph ${subId}["${mermaidLabel(frame.title)}"]`)
+      for (const { id, screen } of items) {
+        lines.push(`    ${id}["${mermaidLabel(screen.title)}"]`)
+      }
+      lines.push('  end')
+    }
+  }
+
+  const seenEdges = new Set()
+  for (const arrow of plan.arrows) {
+    const from = nodeByPage.get(arrow.fromPageId)
+    const to = nodeByPage.get(arrow.toPageId)
+    if (!from || !to || from === to) continue
+    const edgeKey = `${from}->${to}:${arrow.label || ''}`
+    if (seenEdges.has(edgeKey)) continue
+    seenEdges.add(edgeKey)
+    if (arrow.label) {
+      lines.push(`  ${from} -->|"${mermaidLabel(arrow.label)}"| ${to}`)
+    } else {
+      lines.push(`  ${from} --> ${to}`)
+    }
+  }
+
+  return `${lines.join('\n')}\n`
 }
 
 // ---- Zero-dependency uncompressed Store ZIP builder (for browser PNG pack downloads) ----

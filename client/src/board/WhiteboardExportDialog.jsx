@@ -1,9 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Download, FileImage, Layers, Loader2, Shapes, Sparkles } from 'lucide-react'
+import { Check, Copy, Download, FileImage, GitBranch, Layers, Loader2, Shapes, Sparkles } from 'lucide-react'
 import { fileUrl } from '../lib/api'
 import { cn } from '../lib/utils'
 import { Button, Dialog, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ToggleGroup } from '../components/ui'
-import { buildExcalidraw, buildTldraw, buildZip, imageDimensions, planWhiteboard, safeSlug } from '../../../src/shared/whiteboard.js'
+import {
+  buildExcalidraw,
+  buildMermaid,
+  buildTldraw,
+  buildZip,
+  imageDimensions,
+  planWhiteboard,
+  safeSlug,
+} from '../../../src/shared/whiteboard.js'
 
 const ALL_PAGES = '__all'
 const LARGE_EMBED_THRESHOLD = 40
@@ -14,21 +22,28 @@ const FORMATS = [
     title: 'Excalidraw',
     ext: '.excalidraw',
     icon: Shapes,
-    summary: 'Screens, group frames, and bound flow arrows. Drop into excalidraw.com or Obsidian.',
+    summary: 'Screens, frames & arrows for excalidraw.com or Obsidian.',
   },
   {
     id: 'tldraw',
     title: 'tldraw',
     ext: '.tldr',
     icon: Layers,
-    summary: 'Screens, group frames, and flow arrows. Drop straight into tldraw.com.',
+    summary: 'Screens, frames & arrows for tldraw.com.',
+  },
+  {
+    id: 'mermaid',
+    title: 'Mermaid',
+    ext: '.mmd',
+    icon: GitBranch,
+    summary: 'Flowchart for FigJam, Miro, Notion, GitHub, or Linear.',
   },
   {
     id: 'images',
     title: 'Images (.zip)',
     ext: '.zip',
     icon: FileImage,
-    summary: 'Grouped screenshots + manifest.json. Drag into FigJam, Miro, Lucidchart, or Slides.',
+    summary: 'Grouped screenshots + manifest.json for any canvas.',
   },
 ]
 
@@ -73,9 +88,10 @@ export default function WhiteboardExportDialog({
   const [format, setFormat] = useState('excalidraw')
   const [scope, setScope] = useState(ALL_PAGES)
   const [viewport, setViewport] = useState('desktop')
-  const [includeArrows, setIncludeArrows] = useState(true)
+  const [arrowsOverride, setArrowsOverride] = useState(null)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState(null)
+  const [copied, setCopied] = useState(false)
   const [error, setError] = useState(null)
   const abortRef = useRef(null)
 
@@ -92,10 +108,18 @@ export default function WhiteboardExportDialog({
     if (!open) return
     setScope(activeJourney?.id || ALL_PAGES)
     setViewport(currentMode === 'all' || viewportNames.includes(currentMode) ? currentMode : viewportNames[0] || 'desktop')
+    setArrowsOverride(null)
     setError(null)
     setProgress(null)
+    setCopied(false)
     setBusy(false)
   }, [open, activeJourney?.id, currentMode, viewportNames])
+
+  useEffect(() => {
+    if (!copied) return undefined
+    const timer = window.setTimeout(() => setCopied(false), 2000)
+    return () => window.clearTimeout(timer)
+  }, [copied])
 
   // Abort any in-flight export if unmounted or closed.
   useEffect(() => {
@@ -108,6 +132,13 @@ export default function WhiteboardExportDialog({
     () => (scope === ALL_PAGES ? null : journeys.find((item) => item.id === scope) || null),
     [scope, journeys],
   )
+
+  const isMermaid = format === 'mermaid'
+  const isImages = format === 'images'
+  // Smart arrows default: ON for journeys and Mermaid (flow graphs); OFF for whole-board Excalidraw/tldraw
+  // so large boards export as a clean grid unless the user explicitly enables link arrows.
+  const defaultArrows = Boolean(selectedJourney) || isMermaid
+  const includeArrows = isImages ? false : arrowsOverride !== null ? arrowsOverride : defaultArrows
 
   const availableByKey = useMemo(() => {
     const set = new Set()
@@ -130,11 +161,14 @@ export default function WhiteboardExportDialog({
       viewports: data.viewports || {},
       links: data.links || {},
       journey: selectedJourney,
-      viewport,
-      includeArrows,
-      availableByKey,
+      viewport: isMermaid ? viewportNames[0] || 'desktop' : viewport,
+      includeArrows: isImages ? true : includeArrows,
+      // Mermaid graphs work from board structure even if a screen hasn't been captured yet.
+      availableByKey: isMermaid ? null : availableByKey,
     })
-  }, [data, boardId, selectedJourney, viewport, includeArrows, availableByKey])
+  }, [data, boardId, selectedJourney, isMermaid, isImages, viewport, viewportNames, includeArrows, availableByKey])
+
+  const mermaidText = useMemo(() => (isMermaid && previewPlan ? buildMermaid(previewPlan) : ''), [isMermaid, previewPlan])
 
   const handleClose = () => {
     abortRef.current?.abort()
@@ -143,8 +177,27 @@ export default function WhiteboardExportDialog({
     onClose()
   }
 
+  const copyMermaid = async () => {
+    if (!mermaidText) return
+    try {
+      await navigator.clipboard.writeText(mermaidText)
+      setCopied(true)
+    } catch {
+      setError('Clipboard permission denied -- use Download .mmd instead.')
+    }
+  }
+
   const runExport = async () => {
     if (!previewPlan || !previewPlan.screens.length || busy) return
+    const baseName = selectedJourney
+      ? `${safeSlug(boardId, 'board')}-${safeSlug(selectedJourney.id, 'journey')}`
+      : safeSlug(boardId, 'board')
+
+    if (isMermaid) {
+      triggerDownload(new Blob([mermaidText], { type: 'text/plain;charset=utf-8' }), `${baseName}.mmd`)
+      return
+    }
+
     const controller = new AbortController()
     abortRef.current = controller
     setBusy(true)
@@ -200,14 +253,10 @@ export default function WhiteboardExportDialog({
         links: data.links || {},
         journey: selectedJourney,
         viewport,
-        includeArrows,
+        includeArrows: isImages ? true : includeArrows,
         dimensionsByKey,
         availableByKey,
       })
-
-      const baseName = selectedJourney
-        ? `${safeSlug(boardId, 'board')}-${safeSlug(selectedJourney.id, 'journey')}`
-        : safeSlug(boardId, 'board')
 
       if (format === 'excalidraw' || format === 'tldraw') {
         const assets = new Map()
@@ -263,14 +312,26 @@ export default function WhiteboardExportDialog({
       open={open}
       onClose={handleClose}
       title="Export for whiteboard"
-      description="Take your captured screens and flow arrows into Excalidraw, tldraw, FigJam, Miro, or Lucidchart."
+      description="Export screens and flows for Excalidraw, tldraw, FigJam, Miro, Notion, or Lucidchart."
       wrapDescription
-      className="sm:max-w-lg"
+      className="sm:max-w-xl"
       footer={
         <>
           <Button size={touch ? 'touch' : 'md'} onClick={handleClose}>
             {busy ? 'Cancel' : 'Close'}
           </Button>
+          {isMermaid ? (
+            <Button
+              size={touch ? 'touch' : 'md'}
+              variant="secondary"
+              disabled={!mermaidText}
+              onClick={copyMermaid}
+              data-sw-whiteboard-copy-mermaid="true"
+            >
+              {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+              {copied ? 'Copied' : 'Copy Mermaid'}
+            </Button>
+          ) : null}
           <Button
             size={touch ? 'touch' : 'md'}
             variant="default"
@@ -284,10 +345,10 @@ export default function WhiteboardExportDialog({
         </>
       }
     >
-      <div className="space-y-4 p-5" data-sw-whiteboard-dialog="true">
+      <div className="space-y-3.5 p-4 sm:p-5" data-sw-whiteboard-dialog="true">
         <div>
-          <p className="mb-2 text-xs font-medium tracking-wide text-muted uppercase">Format</p>
-          <div className="grid gap-2" role="radiogroup" aria-label="Export format">
+          <p className="mb-1.5 text-[11px] font-medium tracking-wide text-muted uppercase">Format</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Export format">
             {FORMATS.map((item) => {
               const Icon = item.icon
               const selected = format === item.id
@@ -298,28 +359,32 @@ export default function WhiteboardExportDialog({
                   role="radio"
                   aria-checked={selected}
                   disabled={busy}
-                  onClick={() => setFormat(item.id)}
+                  onClick={() => {
+                    setFormat(item.id)
+                    setArrowsOverride(null)
+                    setError(null)
+                  }}
                   data-sw-whiteboard-format={item.id}
                   className={cn(
-                    'flex min-h-11 items-start gap-3 rounded-lg border p-3 text-left transition-colors outline-none focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50',
+                    'flex min-h-11 items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors outline-none focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50',
                     selected ? 'border-accent bg-accent/5' : 'border-line bg-surface hover:bg-surface-2',
                   )}
                 >
                   <span
                     className={cn(
-                      'mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md',
+                      'mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md',
                       selected ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted',
                     )}
                     aria-hidden="true"
                   >
-                    <Icon size={15} />
+                    <Icon size={14} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2 text-sm font-medium text-fg">
+                    <span className="flex items-center gap-1.5 text-sm font-medium text-fg">
                       {item.title}
                       <span className="font-mono text-[11px] font-normal text-muted">{item.ext}</span>
                     </span>
-                    <span className="mt-0.5 block text-xs text-muted">{item.summary}</span>
+                    <span className="mt-0.5 block text-[11.5px] leading-snug text-muted">{item.summary}</span>
                   </span>
                 </button>
               )
@@ -327,12 +392,19 @@ export default function WhiteboardExportDialog({
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className={cn('grid gap-3', isMermaid ? 'grid-cols-1' : 'sm:grid-cols-2')}>
           <div>
-            <label htmlFor="sw-wb-scope" className="mb-1.5 block text-xs font-medium tracking-wide text-muted uppercase">
+            <label htmlFor="sw-wb-scope" className="mb-1 block text-[11px] font-medium tracking-wide text-muted uppercase">
               Screens to include
             </label>
-            <Select value={scope} onValueChange={setScope} disabled={busy}>
+            <Select
+              value={scope}
+              onValueChange={(value) => {
+                setScope(value)
+                setArrowsOverride(null)
+              }}
+              disabled={busy}
+            >
               <SelectTrigger id="sw-wb-scope" size={touch ? 'touch' : 'sm'} className="w-full" data-sw-whiteboard-scope="true">
                 <SelectValue />
               </SelectTrigger>
@@ -346,60 +418,76 @@ export default function WhiteboardExportDialog({
               </SelectContent>
             </Select>
           </div>
-          <div>
-            <p className="mb-1.5 text-xs font-medium tracking-wide text-muted uppercase">Screen size</p>
-            <ToggleGroup label="Screen size" options={viewportOptions} value={viewport} onChange={setViewport} large={touch} />
-          </div>
+          {!isMermaid ? (
+            <div>
+              <p className="mb-1 text-[11px] font-medium tracking-wide text-muted uppercase">Screen size</p>
+              <ToggleGroup label="Screen size" options={viewportOptions} value={viewport} onChange={setViewport} large={touch} />
+            </div>
+          ) : null}
         </div>
 
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={includeArrows}
-          disabled={busy}
-          onClick={() => setIncludeArrows((v) => !v)}
-          data-sw-whiteboard-arrows="true"
-          className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-line px-3 py-2 text-left text-sm text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
-        >
-          <span
-            className={cn(
-              'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border',
-              includeArrows ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface',
-            )}
-            aria-hidden="true"
+        {!isImages ? (
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={includeArrows}
+            disabled={busy}
+            onClick={() => setArrowsOverride(!includeArrows)}
+            data-sw-whiteboard-arrows="true"
+            className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-line px-3 py-2 text-left text-sm text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
           >
-            {includeArrows ? <Check size={14} /> : null}
-          </span>
-          <span className="min-w-0">
-            <span className="block font-medium">Include flow arrows</span>
-            <span className="block text-xs text-muted">
-              {selectedJourney ? 'Connects each step of the journey in order.' : 'Connects pages using links discovered during capture.'}
+            <span
+              className={cn(
+                'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border',
+                includeArrows ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface',
+              )}
+              aria-hidden="true"
+            >
+              {includeArrows ? <Check size={14} /> : null}
             </span>
-          </span>
-        </button>
+            <span className="min-w-0">
+              <span className="block font-medium">Include flow arrows</span>
+              <span className="block text-xs text-muted">
+                {selectedJourney
+                  ? 'Connects each step of the journey in order.'
+                  : 'Connects screens with unique page-to-page links (common navbar & sidebar links are filtered out).'}
+              </span>
+            </span>
+          </button>
+        ) : null}
 
-        <div className="rounded-lg border border-line bg-surface-2/60 px-3 py-2.5 text-xs text-muted" data-sw-whiteboard-summary="true">
+        {isMermaid && mermaidText ? (
+          <pre
+            className="max-h-36 overflow-auto rounded-lg border border-line bg-surface-2/70 p-2.5 font-mono text-[11.5px] leading-relaxed text-fg"
+            data-sw-whiteboard-mermaid-preview="true"
+          >
+            {mermaidText}
+          </pre>
+        ) : null}
+
+        <div className="rounded-lg border border-line bg-surface-2/60 px-3 py-2 text-xs text-muted" data-sw-whiteboard-summary="true">
           {screenCount > 0 ? (
             <p className="font-medium text-fg">
               {screenCount} {screenCount === 1 ? 'screen' : 'screens'} · {groupCount} {groupCount === 1 ? 'group' : 'groups'}
-              {includeArrows ? ` · ${arrowCount} ${arrowCount === 1 ? 'arrow' : 'arrows'}` : ''}
+              {!isImages && includeArrows ? ` · ${arrowCount} ${arrowCount === 1 ? 'arrow' : 'arrows'}` : ''}
+              {isImages ? ' · includes manifest.json' : ''}
             </p>
           ) : (
             <p className="font-medium text-bad">No captured screenshots match this selection yet.</p>
           )}
           {showLargeWarning ? (
-            <p className="mt-1 text-muted">
-              This board has {screenCount} screens -- picking a single journey or Images (.zip) creates a much lighter file.
+            <p className="mt-0.5 text-muted">
+              Large board ({screenCount} screens) -- pick a single journey or Images (.zip) for a lighter file.
             </p>
           ) : null}
         </div>
 
-        <p className="flex items-start gap-2 rounded-lg border border-line/70 bg-surface px-3 py-2.5 text-xs text-muted">
-          <Sparkles size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+        <p className="flex items-start gap-2 rounded-lg border border-line/70 bg-surface px-3 py-2 text-[11.5px] leading-snug text-muted">
+          <Sparkles size={13} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
           <span>
             Using <strong className="font-medium text-fg">FigJam</strong> or <strong className="font-medium text-fg">Miro</strong> with
-            Claude Code or Codex? Ask your agent to call Shapewall&apos;s <code className="font-mono text-fg">whiteboard_manifest</code>{' '}
-            tool and upload straight through the Figma or Miro MCP.
+            Claude Code or Codex? Ask your agent to call <code className="font-mono text-fg">whiteboard_manifest</code> and upload via the
+            Figma or Miro MCP.
           </span>
         </p>
 

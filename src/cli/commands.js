@@ -163,6 +163,7 @@ export async function exportCommand(flags, out) {
     )
     if (format === 'excalidraw') out('Open it: drag the .excalidraw file into excalidraw.com (or Obsidian / VS Code Excalidraw).')
     else if (format === 'tldraw') out('Open it: drag the .tldr file into tldraw.com.')
+    else if (format === 'mermaid') out('Open it: paste the Mermaid diagram into FigJam, Miro, Notion, GitHub, Linear, or Lucidchart.')
     else out('Open it: drag the grouped PNGs into FigJam, Miro, Lucidchart, or Slides (manifest.json holds layout & flow arrows).')
     return 0
   }

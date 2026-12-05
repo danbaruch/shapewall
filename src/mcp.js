@@ -42,6 +42,7 @@ import { captureHistory, compareDescription, compareResult, pickPair, readPair, 
 import { mcpInstructions } from './mcp-instructions.js'
 import { localUserName } from './server/local-user.js'
 import { buildLocalWhiteboardPlan } from './whiteboard-export.js'
+import { buildMermaid } from './shared/whiteboard.js'
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
@@ -630,11 +631,22 @@ export function createMcpServer({
       ]
         .filter(Boolean)
         .join(' ')
+      const safePlan =
+        ownersOnly && built.plan.journey?.source === 'board'
+          ? {
+              ...built.plan,
+              journey: { id: built.plan.journey.id, name: built.plan.journey.id },
+              frames: built.plan.frames.map((frame) => ({ ...frame, title: built.plan.journey.id })),
+              arrows: built.plan.arrows.map(({ label: _drop, ...rest }) => rest),
+            }
+          : built.plan
       return json({
         ...manifest,
+        ...(safePlan.screens.length <= 60 ? { mermaid: buildMermaid(safePlan) } : {}),
         cli: {
           excalidraw: `shapewall export --format excalidraw ${cliFlags}`.trim(),
           tldraw: `shapewall export --format tldraw ${cliFlags}`.trim(),
+          mermaid: `shapewall export --format mermaid ${cliFlags}`.trim(),
           images: `shapewall export --format images ${cliFlags}`.trim(),
         },
       })

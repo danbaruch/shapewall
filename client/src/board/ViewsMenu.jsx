@@ -277,7 +277,7 @@ export function ViewsMenu({
                 <Download size={15} aria-hidden="true" />
                 <span className="min-w-0">
                   <span className="block">Export for whiteboard...</span>
-                  <span className="block text-caption text-muted">Excalidraw, tldraw, or PNGs</span>
+                  <span className="block text-caption text-muted">Excalidraw, tldraw, Mermaid, or PNGs</span>
                 </span>
               </DropdownMenuItem>
             </>

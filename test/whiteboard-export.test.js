@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { encodePng } from '../src/png.js'
-import { buildExcalidraw, buildTldraw, buildZip, imageDimensions, planWhiteboard } from '../src/shared/whiteboard.js'
+import { buildExcalidraw, buildMermaid, buildTldraw, buildZip, imageDimensions, planWhiteboard } from '../src/shared/whiteboard.js'
 import { defaultWhiteboardOut, exportWhiteboard } from '../src/whiteboard-export.js'
 import { main } from '../src/cli.js'
 
@@ -221,6 +221,18 @@ test('CLI shapewall export --format excalidraw, tldraw, and images writes valid 
       assert.equal(s.sourcePath, undefined, 'portable manifest omits machine path')
     }
 
+    const mmdOut = path.join(root, 'upgrade.mmd')
+    const code4 = await main(['export', '--config', configPath, '--format', 'mermaid', '--journey', 'upgrade', '--out', mmdOut], {
+      out: () => {},
+      err: () => {},
+    })
+    assert.equal(code4, 0)
+    const mmdText = fs.readFileSync(mmdOut, 'utf8')
+    assert.match(mmdText, /^flowchart LR\n/)
+    assert.match(mmdText, /p_home\["1\. Home"\]/)
+    assert.match(mmdText, /p_home --> p_pricing/)
+    assert.match(mmdText, /p_pricing --> p_settings/)
+
     // Overwrite safety: refuses non-empty unrelated folder
     const busyDir = path.join(root, 'unrelated')
     fs.mkdirSync(busyDir)
@@ -231,8 +243,45 @@ test('CLI shapewall export --format excalidraw, tldraw, and images writes valid 
 
     assert.equal(defaultWhiteboardOut({ format: 'excalidraw', boardId: 'app', journeyId: 'upgrade' }), 'app-upgrade.excalidraw')
     assert.equal(defaultWhiteboardOut({ format: 'tldraw', boardId: 'app' }), 'app.tldr')
+    assert.equal(defaultWhiteboardOut({ format: 'mermaid', boardId: 'app', journeyId: 'upgrade' }), 'app-upgrade.mmd')
     assert.equal(defaultWhiteboardOut({ format: 'images', boardId: 'app' }), 'app-screens')
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('planWhiteboard filters global and section-wide navbar hubs and buildMermaid emits subgraphs', () => {
+  const pages = [
+    { id: 'home', title: 'Home', path: '/', group: 'Marketing' },
+    { id: 'features', title: 'Features', path: '/features', group: 'Marketing' },
+    { id: 'pricing', title: 'Pricing', path: '/pricing', group: 'Marketing' },
+    { id: 'blog', title: 'Blog', path: '/blog', group: 'Marketing' },
+    { id: 'checkout', title: 'Checkout', path: '/checkout', group: 'App' },
+  ]
+  // Every marketing page links to the other marketing pages (navbar), while only pricing links to checkout (real flow).
+  const links = {
+    home: ['features', 'pricing', 'blog'],
+    features: ['home', 'pricing', 'blog'],
+    pricing: ['home', 'features', 'blog', 'checkout'],
+    blog: ['home', 'features', 'pricing'],
+  }
+  const plan = planWhiteboard({
+    title: 'Nav Filter',
+    boardId: 'app',
+    pages,
+    groups: ['Marketing', 'App'],
+    links,
+    includeArrows: true,
+  })
+  // Navbar targets (home, pricing, features, blog linked by >=50% of Marketing pages) are filtered out;
+  // only the unique pricing -> checkout flow survives!
+  assert.deepEqual(
+    plan.arrows.map((a) => [a.fromPageId, a.toPageId]),
+    [['pricing', 'checkout']],
+  )
+  const mmd = buildMermaid(plan)
+  assert.match(mmd, /^flowchart TB\n/)
+  assert.match(mmd, /subgraph g_marketing\["Marketing"\]/)
+  assert.match(mmd, /subgraph g_app\["App"\]/)
+  assert.match(mmd, /p_pricing --> p_checkout/)
 })

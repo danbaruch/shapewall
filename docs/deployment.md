@@ -48,6 +48,7 @@ Export your captured screens, group frames, and flow arrows into other whiteboar
 ```sh
 shapewall export --format excalidraw --out wall.excalidraw      # drop into excalidraw.com or Obsidian
 shapewall export --format tldraw --out wall.tldr                # drop into tldraw.com
+shapewall export --format mermaid --out flow.mmd                # paste into FigJam, Miro, Notion, GitHub, Linear, or Lucidchart
 shapewall export --format images --out ./screens                # grouped PNGs + manifest.json for FigJam, Miro, Lucidchart, Slides
 shapewall export --format excalidraw --journey onboarding       # export one named flow with step arrows
 shapewall export --format excalidraw --viewport all             # desktop + phone side by side

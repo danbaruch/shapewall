@@ -25,15 +25,15 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 
 ## Checks, compare, GitHub & export
 
-| Command                                                                | What it does                                                                                  |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `shapewall checks [run                                                 | lighthouse                                                                                    | accessibility | flow]`      | Run reliability, SEO, Lighthouse, accessibility, or scripted flow audits ([page checks](/docs/page-checks)). |
-| `shapewall journeys` / `shapewall links`                               | Inspect or rebuild navigation link arrows and named journeys.                                 |
-| `shapewall variant`                                                    | Capture and manage side-by-side design variants on the wall.                                  |
-| `shapewall github [issue                                               | link                                                                                          | sync          | app-setup]` | Link comments to GitHub issues/PRs or set up a self-hosted GitHub App ([GitHub connect](/docs/github)).      |
-| `shapewall notify [list \| add \| remove \| test]`                     | Test and manage Slack, Discord, Telegram, webhook, or email notifications.                    |
-| `shapewall export [--format static \| excalidraw \| tldraw \| images]` | Export a static read-only board or whiteboard files (Excalidraw, tldraw, grouped PNGs).       |
-| `shapewall ci`                                                         | Capture a pull request and update its PR diff comment ([pull requests](/docs/pull-requests)). |
+| Command                                                                           | What it does                                                                                  |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `shapewall checks [run                                                            | lighthouse                                                                                    | accessibility | flow]`      | Run reliability, SEO, Lighthouse, accessibility, or scripted flow audits ([page checks](/docs/page-checks)). |
+| `shapewall journeys` / `shapewall links`                                          | Inspect or rebuild navigation link arrows and named journeys.                                 |
+| `shapewall variant`                                                               | Capture and manage side-by-side design variants on the wall.                                  |
+| `shapewall github [issue                                                          | link                                                                                          | sync          | app-setup]` | Link comments to GitHub issues/PRs or set up a self-hosted GitHub App ([GitHub connect](/docs/github)).      |
+| `shapewall notify [list \| add \| remove \| test]`                                | Test and manage Slack, Discord, Telegram, webhook, or email notifications.                    |
+| `shapewall export [--format static \| excalidraw \| tldraw \| mermaid \| images]` | Export a static read-only board or whiteboard files (Excalidraw, tldraw, Mermaid, PNGs).      |
+| `shapewall ci`                                                                    | Capture a pull request and update its PR diff comment ([pull requests](/docs/pull-requests)). |
 
 ## Hosted team server commands
 
@@ -406,9 +406,9 @@ Commands
       --title TEXT          [--note TEXT] [--source TEXT] [--id ID] [--viewport desktop,phone]
                             the id is --id, else the title as a slug plus 4 random characters
   variant remove ID | variant list
-  export                    static read-only copy of the boards, or whiteboard export (Excalidraw, tldraw, grouped PNGs)
+  export                    static read-only copy of the boards, or whiteboard export (Excalidraw, tldraw, Mermaid, grouped PNGs)
                             (view static exports with "npx serve shapewall-export"; opening index.html from disk does not work)
-      --format FORMAT       static (default) | excalidraw | tldraw | images
+      --format FORMAT       static (default) | excalidraw | tldraw | mermaid | images
       --board ID            which board to export (whiteboard formats; default: first board)
       --journey ID          export only one named journey as a step-by-step flow (whiteboard formats)
       --viewport MODE       desktop (default) | phone | all (whiteboard formats)
