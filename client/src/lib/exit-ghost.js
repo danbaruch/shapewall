@@ -67,6 +67,12 @@ function snapshot(node) {
     if (!copy) return
     if ('value' in element && (element.tagName === 'TEXTAREA' || element.tagName === 'INPUT')) copy.value = element.value
     if (element.scrollTop || element.scrollLeft) scrolled.push([copy, element.scrollTop, element.scrollLeft])
+    // Stop cloned children from replaying CSS enter animations (like *:animate-fade-in)
+    // when the exit ghost is appended to document.body.
+    if (copy.style) {
+      copy.style.animation = 'none'
+      copy.style.transition = 'none'
+    }
     for (const attribute of [...copy.attributes]) if (NAMING.test(attribute.name)) copy.removeAttribute(attribute.name)
   })
   const wrapper = node.closest('[data-radix-popper-content-wrapper]')

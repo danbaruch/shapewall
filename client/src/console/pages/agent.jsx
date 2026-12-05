@@ -3,7 +3,7 @@
 // can only narrow these rules. The server checks and enforces all of it.
 
 import { useEffect, useMemo, useState } from 'react'
-import { Check, Gauge, Globe, Plus, ShieldCheck, Terminal, Users, X } from 'lucide-react'
+import { Check, Gauge, Globe, Search, ShieldCheck, Terminal, Users, X } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -49,8 +49,6 @@ const TIER_CHOICES = [
   ['team', 'Team', 'Caps turns at the team tier even for the agent’s owner.'],
   ['open', 'Open (strictest)', 'Caps every turn at the open tier (strictest sandbox, no full shell).'],
 ]
-
-const HANDLE_RE = /^[a-z][\w.-]{0,39}$/
 
 function normalizePolicy(policy) {
   return {
@@ -127,8 +125,7 @@ function PolicyForm({ policy, members, boards, url, onSaved }) {
     Object.fromEntries(LIMITS.map(([key, , , fallback]) => [key, String(initial[key] ?? fallback)])),
   )
   const [overrides, setOverrides] = useState(() => JSON.stringify(initial.boards || {}, null, 2))
-  const [extraHandle, setExtraHandle] = useState('')
-  const [handleError, setHandleError] = useState(null)
+  const [memberFilter, setMemberFilter] = useState('')
   const action = useAction()
   const set = (key, value) => setDraft((current) => ({ ...current, [key]: value }))
 
@@ -165,6 +162,15 @@ function PolicyForm({ policy, members, boards, url, onSaved }) {
   }, [currentPayload, initial])
 
   const memberHandles = useMemo(() => new Set(members.map((m) => m.handle.toLowerCase())), [members])
+  const uncoveredMembers = useMemo(
+    () => members.filter((member) => !draft.trustedRoles.includes(member.role)),
+    [members, draft.trustedRoles],
+  )
+  const shownMembers = useMemo(() => {
+    const q = memberFilter.trim().toLowerCase()
+    if (!q) return uncoveredMembers
+    return uncoveredMembers.filter((m) => m.displayName.toLowerCase().includes(q) || m.handle.toLowerCase().includes(q))
+  }, [uncoveredMembers, memberFilter])
   const extraSavedHandles = useMemo(() => draft.trustedHandles.filter((h) => !memberHandles.has(h)), [draft.trustedHandles, memberHandles])
   const showBoardOverrides = boards.length > 1 || Object.keys(initial.boards || {}).length > 0
 
@@ -174,28 +180,11 @@ function PolicyForm({ policy, members, boards, url, onSaved }) {
     set('trustedHandles', exists ? draft.trustedHandles.filter((item) => item !== lower) : [...draft.trustedHandles, lower].sort())
   }
 
-  const addCustomHandle = () => {
-    const entries = extraHandle
-      .split(',')
-      .map((s) => s.trim().replace(/^@/, '').toLowerCase())
-      .filter(Boolean)
-    if (!entries.length) return
-    const bad = entries.find((h) => !HANDLE_RE.test(h))
-    if (bad) {
-      setHandleError(`Invalid handle "${bad}". Handles start with a letter and use letters, numbers, dots, hyphens, or underscores.`)
-      return
-    }
-    setHandleError(null)
-    set('trustedHandles', [...new Set([...draft.trustedHandles, ...entries])].sort())
-    setExtraHandle('')
-  }
-
   const reset = () => {
     setDraft(initial)
     setLimits(Object.fromEntries(LIMITS.map(([key, , , fallback]) => [key, String(initial[key] ?? fallback)])))
     setOverrides(JSON.stringify(initial.boards || {}, null, 2))
-    setExtraHandle('')
-    setHandleError(null)
+    setMemberFilter('')
     action.setError(null)
   }
 
@@ -252,49 +241,50 @@ function PolicyForm({ policy, members, boards, url, onSaved }) {
             <span>Extra trusted people</span>
             <InfoTip
               label="About extra trusted people"
-              content="Pick specific members whose comments can trigger an agent even when their role above is not checked."
+              content="Pick specific workspace members whose comments can trigger an agent even when their role above is not checked."
             />
           </div>
-          {members.length ? (
+          {uncoveredMembers.length > 8 ? (
+            <Input
+              icon={Search}
+              size="touch"
+              className="mb-2 max-w-xs lg:h-8 lg:text-xs"
+              value={memberFilter}
+              onChange={(event) => setMemberFilter(event.target.value)}
+              placeholder="Filter workspace members"
+              aria-label="Filter workspace members"
+            />
+          ) : null}
+          {uncoveredMembers.length || extraSavedHandles.length ? (
             <div className="flex flex-wrap gap-1.5" data-sw-policy-member-chips>
-              {members.map((member) => {
+              {shownMembers.map((member) => {
                 const lower = member.handle.toLowerCase()
-                const byRole = draft.trustedRoles.includes(member.role)
                 const explicit = draft.trustedHandles.includes(lower)
-                const active = byRole || explicit
                 return (
                   <button
                     key={member.userId}
                     type="button"
-                    disabled={byRole}
-                    aria-pressed={active}
+                    aria-pressed={explicit}
                     onClick={() => toggleHandle(lower)}
                     data-sw-policy-member={lower}
                     className={cn(
                       'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors duration-(--motion-fast) ease-standard outline-none focus-visible:outline-2 focus-visible:outline-accent',
-                      byRole
-                        ? 'cursor-default border-line bg-surface-2/70 text-muted'
-                        : explicit
-                          ? 'border-accent/50 bg-accent/10 text-fg'
-                          : 'border-line bg-surface text-fg hover:border-line-strong hover:bg-surface-2/50',
+                      explicit
+                        ? 'border-accent/50 bg-accent/10 text-fg'
+                        : 'border-line bg-surface text-fg hover:border-line-strong hover:bg-surface-2/50',
                     )}
                   >
                     <span
                       className={cn(
                         'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
-                        byRole
-                          ? 'border-line-strong bg-surface text-muted'
-                          : explicit
-                            ? 'border-accent bg-accent text-accent-fg'
-                            : 'border-line bg-surface',
+                        explicit ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface',
                       )}
                       aria-hidden="true"
                     >
-                      {active ? <Check size={10} /> : null}
+                      {explicit ? <Check size={10} /> : null}
                     </span>
                     <span>{member.displayName}</span>
                     <span className="text-muted">@{member.handle}</span>
-                    {byRole ? <span className="text-[10.5px] text-faint">· by role</span> : null}
                   </button>
                 )
               })}
@@ -307,45 +297,16 @@ function PolicyForm({ policy, members, boards, url, onSaved }) {
                   data-sw-policy-extra-handle={handle}
                 >
                   <span>@{handle}</span>
+                  <span className="text-[10.5px] text-muted">· left</span>
                   <X size={12} aria-hidden="true" className="text-muted" />
                 </button>
               ))}
             </div>
-          ) : null}
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <Input
-              size="touch"
-              className="w-48 lg:h-8 lg:text-xs"
-              value={extraHandle}
-              onChange={(event) => {
-                setExtraHandle(event.target.value)
-                if (handleError) setHandleError(null)
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault()
-                  addCustomHandle()
-                }
-              }}
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder="Add handle (e.g. ada)"
-              aria-label="Add trusted handle"
-              data-sw-policy-add-handle-input
-            />
-            <Button
-              type="button"
-              size="touch"
-              variant="secondary"
-              className="lg:h-8 lg:text-xs"
-              disabled={!extraHandle.trim()}
-              onClick={addCustomHandle}
-              data-sw-policy-add-handle
-            >
-              <Plus size={13} aria-hidden="true" /> Add handle
-            </Button>
-          </div>
-          {handleError ? <p className="mt-1 text-xs text-bad">{handleError}</p> : null}
+          ) : (
+            <p className="text-xs text-muted" data-sw-policy-all-covered>
+              Everyone in the workspace is already covered by Trusted roles above.
+            </p>
+          )}
         </div>
 
         <CheckToggle
