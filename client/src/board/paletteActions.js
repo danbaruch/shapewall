@@ -1,4 +1,4 @@
-import { Bot, Flag, GitCompare, Map as MapIcon, Maximize, MessageSquarePlus, Waypoints } from 'lucide-react'
+import { Bot, Download, Flag, GitCompare, Map as MapIcon, Maximize, MessageSquarePlus, Waypoints } from 'lucide-react'
 
 // The board's own actions in the command palette (Ctrl/Cmd+K), after pages,
 // journeys and comments: what this person can do on this board right now.
@@ -22,6 +22,7 @@ export function boardPaletteActions({
   reopenChat,
   canChecks,
   openChecks,
+  openWhiteboardExport = null,
 }) {
   return [
     canComment
@@ -46,5 +47,8 @@ export function boardPaletteActions({
     wide ? { id: 'minimap', label: minimapOn ? 'Hide the minimap' : 'Show the minimap', icon: MapIcon, run: toggleMinimap } : null,
     chatAvailable ? { id: 'agent', label: 'Chat with your agent', icon: Bot, run: reopenChat } : null,
     canChecks ? { id: 'checks', label: 'Open page checks', icon: Flag, run: () => openChecks() } : null,
+    openWhiteboardExport
+      ? { id: 'whiteboard-export', label: 'Export for whiteboard (Excalidraw, tldraw, PNGs)', icon: Download, run: openWhiteboardExport }
+      : null,
   ].filter(Boolean)
 }

@@ -1,4 +1,4 @@
-import { Check, Eye, GitCompare, Link2Off, Map as MapIcon, Plus, Route, Search, Waypoints, X } from 'lucide-react'
+import { Check, Download, Eye, GitCompare, Link2Off, Map as MapIcon, Plus, Route, Search, Waypoints, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { cn } from '../lib/utils'
 import {
@@ -53,6 +53,7 @@ export function ViewsMenu({
   toggleCompare,
   minimapOn,
   toggleMinimap,
+  openWhiteboardExport = null,
   compact,
   // The toolbar's quiet box (BoardToolbar BOXED), worn while no journey is open.
   boxed = 'text-fg',
@@ -259,6 +260,24 @@ export function ViewsMenu({
                 </span>
                 <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-bad px-1.5 text-[11px] leading-5 font-semibold text-bad-fg tabular">
                   {broken}
+                </span>
+              </DropdownMenuItem>
+            </>
+          ) : null}
+          {openWhiteboardExport ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className={item}
+                onSelect={() => {
+                  afterClose.current = openWhiteboardExport
+                }}
+                data-sw-whiteboard-export-open="true"
+              >
+                <Download size={15} aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="block">Export for whiteboard...</span>
+                  <span className="block text-caption text-muted">Excalidraw, tldraw, or PNGs</span>
                 </span>
               </DropdownMenuItem>
             </>

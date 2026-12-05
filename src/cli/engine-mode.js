@@ -99,9 +99,10 @@ export async function engineMode(command, flags, { env = process.env, err = () =
     // No config here: the command says what is missing itself.
     return null
   }
-  // export --no-comments reads the board capture folders only (commands.js): no engine token needed, even in an
-  // agent's process or while `serve` runs.
-  if (command === 'export' && flags['no-comments']) {
+  // export --no-comments and whiteboard formats (excalidraw, tldraw, images) read the board capture folders only:
+  // no engine token needed, even in an agent's process or while `serve` runs.
+  const whiteboardExport = command === 'export' && flags.format && String(flags.format).toLowerCase() !== 'static'
+  if ((command === 'export' && flags['no-comments']) || whiteboardExport) {
     const held = (await boardHome(config, { env })).engine
     if (held) return { target: null, config, stop: null }
     assertMigrationAllows(config, { local: true })

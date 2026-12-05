@@ -145,6 +145,27 @@ export async function exportCommand(flags, out) {
   // Once the engine holds the project: its captures from its folders, and its comments through its token API
   // (engine-mode.js points flags at it, started for this command when it does not run).
   const config = await projectConfig(flags)
+  const format = String(flags.format || 'static').toLowerCase()
+  if (format !== 'static') {
+    const { exportWhiteboard } = await import('../whiteboard-export.js')
+    const result = exportWhiteboard(config, {
+      format,
+      out: flags.out || null,
+      boardId: flags.board || null,
+      journey: flags.journey || null,
+      viewport: flags.viewport || 'desktop',
+      includeArrows: !flags['no-arrows'],
+    })
+    const shown = path.relative(process.cwd(), result.out) || '.'
+    const scope = result.journey ? `journey "${result.journey}"` : `board "${result.board}"`
+    out(
+      `Exported ${result.screens} screen${result.screens === 1 ? '' : 's'} (${result.groups} group${result.groups === 1 ? '' : 's'}, ${result.arrows} arrow${result.arrows === 1 ? '' : 's'}) from ${scope} to ${shown}`,
+    )
+    if (format === 'excalidraw') out('Open it: drag the .excalidraw file into excalidraw.com (or Obsidian / VS Code Excalidraw).')
+    else if (format === 'tldraw') out('Open it: drag the .tldr file into tldraw.com.')
+    else out('Open it: drag the grouped PNGs into FigJam, Miro, Lucidchart, or Slides (manifest.json holds layout & flow arrows).')
+    return 0
+  }
   const { exportStatic } = await import('../export.js')
   let commentSource = null
   if (flags.remote !== undefined && !flags['no-comments']) {

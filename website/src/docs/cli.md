@@ -25,15 +25,15 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 
 ## Checks, compare, GitHub & export
 
-| Command                                            | What it does                                                                                  |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `shapewall checks [run                             | lighthouse                                                                                    | accessibility | flow]`      | Run reliability, SEO, Lighthouse, accessibility, or scripted flow audits ([page checks](/docs/page-checks)). |
-| `shapewall journeys` / `shapewall links`           | Inspect or rebuild navigation link arrows and named journeys.                                 |
-| `shapewall variant`                                | Capture and manage side-by-side design variants on the wall.                                  |
-| `shapewall github [issue                           | link                                                                                          | sync          | app-setup]` | Link comments to GitHub issues/PRs or set up a self-hosted GitHub App ([GitHub connect](/docs/github)).      |
-| `shapewall notify [list \| add \| remove \| test]` | Test and manage Slack, Discord, Telegram, webhook, or email notifications.                    |
-| `shapewall export --out DIR [--no-comments]`       | Build a static, read-only HTML copy of the board.                                             |
-| `shapewall ci`                                     | Capture a pull request and update its PR diff comment ([pull requests](/docs/pull-requests)). |
+| Command                                                                | What it does                                                                                  |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `shapewall checks [run                                                 | lighthouse                                                                                    | accessibility | flow]`      | Run reliability, SEO, Lighthouse, accessibility, or scripted flow audits ([page checks](/docs/page-checks)). |
+| `shapewall journeys` / `shapewall links`                               | Inspect or rebuild navigation link arrows and named journeys.                                 |
+| `shapewall variant`                                                    | Capture and manage side-by-side design variants on the wall.                                  |
+| `shapewall github [issue                                               | link                                                                                          | sync          | app-setup]` | Link comments to GitHub issues/PRs or set up a self-hosted GitHub App ([GitHub connect](/docs/github)).      |
+| `shapewall notify [list \| add \| remove \| test]`                     | Test and manage Slack, Discord, Telegram, webhook, or email notifications.                    |
+| `shapewall export [--format static \| excalidraw \| tldraw \| images]` | Export a static read-only board or whiteboard files (Excalidraw, tldraw, grouped PNGs).       |
+| `shapewall ci`                                                         | Capture a pull request and update its PR diff comment ([pull requests](/docs/pull-requests)). |
 
 ## Hosted team server commands
 
@@ -406,14 +406,19 @@ Commands
       --title TEXT          [--note TEXT] [--source TEXT] [--id ID] [--viewport desktop,phone]
                             the id is --id, else the title as a slug plus 4 random characters
   variant remove ID | variant list
-  export                    static read-only copy of the boards, for any static web server
-                            (view it with "npx serve shapewall-export"; opening index.html from disk does not work)
-      --include-checks      explicitly include private diagnostic reports
+  export                    static read-only copy of the boards, or whiteboard export (Excalidraw, tldraw, grouped PNGs)
+                            (view static exports with "npx serve shapewall-export"; opening index.html from disk does not work)
+      --format FORMAT       static (default) | excalidraw | tldraw | images
+      --board ID            which board to export (whiteboard formats; default: first board)
+      --journey ID          export only one named journey as a step-by-step flow (whiteboard formats)
+      --viewport MODE       desktop (default) | phone | all (whiteboard formats)
+      --no-arrows           omit flow and link arrows (whiteboard formats)
+      --include-checks      explicitly include private diagnostic reports (static)
       --include-guests      also include share link guests' comments and images (untrusted; off by default)
-      --out DIR             default shapewall-export
-      --no-comments         leave comments (their text, authors and replies) out
-      --browser-comments    visitors may comment; their comments stay in their own browser
-      --no-index            ask search engines not to index the export
+      --out PATH            output folder (static, images) or file path (excalidraw, tldraw)
+      --no-comments         leave comments (their text, authors and replies) out (static)
+      --browser-comments    visitors may comment; their comments stay in their own browser (static)
+      --no-index            ask search engines not to index the export (static)
   share --remote URL        move local captures, history and comments to a shared project
                             (a 1.x board; a solo engine board is refused: invite people with serve's team mode)
       --include-checks      explicitly include private diagnostic reports
