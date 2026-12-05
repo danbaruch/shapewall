@@ -78,6 +78,7 @@ test('tools are listed; read-only drops every write', async () => {
     'reply_to_comment',
     'resolve_comment',
     'set_comment_status',
+    'whiteboard_manifest',
   ])
   const readOnly = (await readOnlyClient.listTools()).tools.map((item) => item.name).sort()
   assert.deepEqual(readOnly, [
@@ -89,6 +90,7 @@ test('tools are listed; read-only drops every write', async () => {
     'list_journeys',
     'list_pages',
     'list_selectors',
+    'whiteboard_manifest',
   ])
 })
 

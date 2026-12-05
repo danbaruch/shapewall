@@ -7,6 +7,7 @@ const SettingsDialog = lazyPanel(() => import('../settings/AgentSettings').then(
 const HistoryDialog = lazyPanel(() => import('./History'))
 const ShareDialog = lazyPanel(() => import('../share/ShareDialog').then((module) => ({ default: module.ShareDialog })))
 const LocalSettings = lazyPanel(() => import('../settings/LocalSettings'))
+const WhiteboardExportDialog = lazyPanel(() => import('./WhiteboardExportDialog'))
 
 // A dialog whose code did not load: the same place, a small dialog with the retry.
 const failedDialog =
@@ -48,9 +49,15 @@ export function BoardDialogs({
   focusedPage,
   findPage,
   startCapture,
+  whiteboardExportOpen = false,
+  setWhiteboardExportOpen = () => {},
+  journeys = [],
+  activeJourney = null,
+  currentMode = 'desktop',
 }) {
   const shareOpened = useOpened(shareOpen)
   const settingsOpened = useOpened(settingsOpen)
+  const whiteboardOpened = useOpened(whiteboardExportOpen)
   return (
     <>
       {info?.shareEnabled && shareOpened ? (
@@ -116,6 +123,26 @@ export function BoardDialogs({
               }}
               touch={!wide}
               onImageError={onImageError}
+            />
+          </Suspense>
+        </PanelBoundary>
+      ) : null}
+
+      {whiteboardOpened ? (
+        <PanelBoundary
+          retry={WhiteboardExportDialog}
+          fallback={failedDialog('Export for whiteboard', whiteboardExportOpen, () => setWhiteboardExportOpen(false))}
+        >
+          <Suspense fallback={null}>
+            <WhiteboardExportDialog
+              open={whiteboardExportOpen}
+              onClose={() => setWhiteboardExportOpen(false)}
+              boardId={boardId}
+              data={data}
+              journeys={journeys}
+              activeJourney={activeJourney}
+              currentMode={currentMode}
+              touch={!wide}
             />
           </Suspense>
         </PanelBoundary>

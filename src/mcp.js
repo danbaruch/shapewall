@@ -41,6 +41,8 @@ import { ambiguousPage, authorFilter, filterArgs, narrowComments, pageByName, st
 import { captureHistory, compareDescription, compareResult, pickPair, readPair, versionArg } from './compare-captures.js'
 import { mcpInstructions } from './mcp-instructions.js'
 import { localUserName } from './server/local-user.js'
+import { buildLocalWhiteboardPlan } from './whiteboard-export.js'
+import { buildMermaid } from './shared/whiteboard.js'
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
@@ -583,6 +585,70 @@ export function createMcpServer({
         crop: crop || null,
         link: links.compare(target.id, page.id, wanted),
         versions: history,
+      })
+    }),
+  )
+
+  registerTool(
+    'whiteboard_manifest',
+    {
+      title: 'Whiteboard export manifest',
+      description:
+        'Returns a whiteboard-ready layout of captured screens (local PNG file paths, group frames, x/y/width/height coordinates, and flow arrows) for the whole board or a single journey. Use this with Figma MCP (upload_assets + use_figma), Miro MCP, or `shapewall export --format excalidraw|tldraw|images` to place screens onto external whiteboards.',
+      inputSchema: {
+        board: boardArg,
+        journey: z.string().min(1).max(80).optional().describe('Optional journey id or name to export as a single step-by-step flow.'),
+        viewport: z
+          .enum(['desktop', 'phone', 'all'])
+          .optional()
+          .describe('Which viewport(s) to include: desktop (default), phone, or all.'),
+        includeArrows: z.boolean().optional().describe('Include flow/link arrows between screens (default true).'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    tool(({ board, journey, viewport, includeArrows }) => {
+      const target = boardFor(board)
+      const built = buildLocalWhiteboardPlan(config, {
+        boardId: target.id,
+        journey: journey || null,
+        viewport: viewport || 'desktop',
+        includeArrows: includeArrows !== false,
+      })
+      const manifest =
+        ownersOnly && built.plan.journey?.source === 'board'
+          ? {
+              ...built.manifest,
+              journey: { id: built.plan.journey.id, name: built.plan.journey.id },
+              frames: built.manifest.frames.map((frame) => ({ ...frame, title: built.plan.journey.id })),
+              arrows: built.manifest.arrows.map(({ label: _drop, ...rest }) => rest),
+            }
+          : built.manifest
+      const cliFlags = [
+        `--board ${target.id}`,
+        built.plan.journey ? `--journey ${built.plan.journey.id}` : null,
+        viewport && viewport !== 'desktop' ? `--viewport ${viewport}` : null,
+        includeArrows === false ? '--no-arrows' : null,
+      ]
+        .filter(Boolean)
+        .join(' ')
+      const safePlan =
+        ownersOnly && built.plan.journey?.source === 'board'
+          ? {
+              ...built.plan,
+              journey: { id: built.plan.journey.id, name: built.plan.journey.id },
+              frames: built.plan.frames.map((frame) => ({ ...frame, title: built.plan.journey.id })),
+              arrows: built.plan.arrows.map(({ label: _drop, ...rest }) => rest),
+            }
+          : built.plan
+      return json({
+        ...manifest,
+        ...(safePlan.screens.length <= 60 ? { mermaid: buildMermaid(safePlan) } : {}),
+        cli: {
+          excalidraw: `shapewall export --format excalidraw ${cliFlags}`.trim(),
+          tldraw: `shapewall export --format tldraw ${cliFlags}`.trim(),
+          mermaid: `shapewall export --format mermaid ${cliFlags}`.trim(),
+          images: `shapewall export --format images ${cliFlags}`.trim(),
+        },
       })
     }),
   )

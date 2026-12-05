@@ -360,6 +360,7 @@ export function BoardToolbar({
   // one thread that needs the person.
   activity = { state: 'idle', count: 0, text: '', target: null },
   openAgentThread = () => {},
+  openWhiteboardExport = null,
 }) {
   const shown = useShownActivity(activity)
   const boardTitle = boards.find((item) => item.id === boardId)?.title || data?.board?.title || boardId
@@ -602,6 +603,7 @@ export function BoardToolbar({
           toggleCompare={toggleCompare}
           minimapOn={minimapOn}
           toggleMinimap={toggleMinimap}
+          openWhiteboardExport={openWhiteboardExport}
           compact={off.view}
           boxed={BOXED}
           labelMax={fit.journey || TOOLBAR.journey[Math.min(fit.step, TOOLBAR.journey.length - 1)]}

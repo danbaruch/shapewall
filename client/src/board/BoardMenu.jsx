@@ -1,6 +1,6 @@
 import { cn } from '../lib/utils'
 import { useState } from 'react'
-import { Bot, Camera, Eye, Flag, GitCompare, LocateFixed, Plus, Route, Search, Settings, Waypoints } from 'lucide-react'
+import { Bot, Camera, Download, Eye, Flag, GitCompare, LocateFixed, Plus, Route, Search, Settings, Waypoints } from 'lucide-react'
 import { Button, Dialog, Input, ToggleGroup } from '../components/ui'
 import { BrokenBadge } from './BrokenLinks'
 import { CaptureLine } from './CaptureStatus'
@@ -39,6 +39,7 @@ export function BoardMenu({
   toggleCompare,
   settingsAvailable,
   openSettings,
+  openWhiteboardExport = null,
   capture,
   canCapture,
   busy,
@@ -244,6 +245,20 @@ export function BoardMenu({
               data-sw-compare-toggle="true"
             >
               <GitCompare size={15} aria-hidden="true" /> {comparePair ? 'Leave compare mode' : 'Compare environments'}
+            </Button>
+          ) : null}
+          {openWhiteboardExport ? (
+            <Button
+              size="touch"
+              className="w-full justify-start"
+              variant="secondary"
+              onClick={() => {
+                setMenuOpen(false)
+                openWhiteboardExport()
+              }}
+              data-sw-whiteboard-export-open="true"
+            >
+              <Download size={15} aria-hidden="true" /> Export for whiteboard...
             </Button>
           ) : null}
           {settingsAvailable ? (

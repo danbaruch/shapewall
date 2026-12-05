@@ -6,6 +6,7 @@
 #        website/deploy/deploy.sh media-prune [--yes] list (or, with --yes, delete) media files no release on the host uses
 #        website/deploy/deploy.sh rollback            swap current and previous
 #        website/deploy/deploy.sh smoke               only the checks a release ends with, against the live site (read-only)
+#        website/deploy/deploy.sh smoke-browser       headless Chromium smoke check across live pages and /demo/ (read-only)
 #        website/deploy/deploy.sh prune [--dry-run]   only the release retention (--dry-run prints the plan, deletes nothing)
 # After the smoke checks pass, deploy/release-retention.sh keeps 3 releases on the host (current, previous and one more)
 # and the newest 5 backups/pre-*, deletes older ones with its safety checks, and prints what it did. It never fails a
@@ -54,6 +55,7 @@ usage() {
   echo "       deploy.sh media-prune [--yes] list media files no release on the host uses (--yes deletes them)"
   echo "       deploy.sh rollback            swap current and previous"
   echo "       deploy.sh smoke               only the checks a release ends with, against the live site (read-only)"
+  echo "       deploy.sh smoke-browser       headless Chromium smoke check against the live site (read-only)"
   echo "       deploy.sh prune [--dry-run]   only the release retention (--dry-run prints the plan, deletes nothing)"
 }
 COMMAND=release
@@ -66,7 +68,7 @@ if [ $# -gt 0 ]; then
       exit 0
     } ;;
     --dry-run) [ $# -eq 1 ] && COMMAND=release && DRY_RUN=1 ;;
-    smoke | rollback) [ $# -eq 1 ] ;;
+    smoke | smoke-browser | rollback) [ $# -eq 1 ] ;;
     prune | media) [ $# -eq 1 ] || { [ $# -eq 2 ] && [ "$2" = --dry-run ] && DRY_RUN=1; } ;;
     media-prune) [ $# -eq 1 ] || { [ $# -eq 2 ] && { [ "$2" = --dry-run ] || [ "$2" = --yes ]; }; } ;;
     *) false ;;
@@ -97,7 +99,7 @@ if [ "$TARGET" = staging ]; then
 fi
 
 HOST="${DEPLOY_HOST:-}"
-if [ "$COMMAND" != smoke ] && [ -z "$HOST" ]; then
+if [ "$COMMAND" != smoke ] && [ "$COMMAND" != smoke-browser ] && [ -z "$HOST" ]; then
   echo "Set DEPLOY_HOST to the SSH destination for this installation." >&2
   exit 2
 fi
@@ -129,7 +131,7 @@ MANIFEST="${SHAPEWALL_MEDIA_MANIFEST:-src/media.json}"
 # for that), and old releases are then not pruned.
 smoke() {
   local path code failed=0 poster
-  local paths=(/ /robots.txt /sitemap.xml /docs/getting-started)
+  local paths=(/ /robots.txt /sitemap.xml /features /changelog /contact /privacy /docs/getting-started)
   [ "${SHAPEWALL_DEMO:-1}" = 1 ] && paths+=(/demo/ /brackwell /lumen)
   poster=$(grep -oE 'launch-film-poster\.[0-9a-f]{10}\.jpg' "$MANIFEST" 2>/dev/null | head -n 1 || true)
   [ -n "$poster" ] && paths+=("/media/$poster")
@@ -256,8 +258,24 @@ media_upload() {
   echo "[media] all ${#MEDIA_FILES[@]} files on the host, sizes checked"
 }
 
+smoke_browser() {
+  if [ "$TARGET" = staging ]; then
+    [ -n "${SHAPEWALL_SMOKE_COOKIE:-}" ] || {
+      echo "smoke-browser FAIL: SHAPEWALL_SMOKE_COOKIE is required for staging" >&2
+      return 1
+    }
+    printf '%s\n' "$SHAPEWALL_SMOKE_COOKIE" | node deploy/deploy-smoke-browser.mjs --url "$SITE" --cookie-stdin --demo "${SHAPEWALL_DEMO:-1}"
+  else
+    node deploy/deploy-smoke-browser.mjs --url "$SITE" --demo "${SHAPEWALL_DEMO:-1}"
+  fi
+}
+
 if [ "$COMMAND" = smoke ]; then
   smoke
+  exit
+fi
+if [ "$COMMAND" = smoke-browser ]; then
+  smoke_browser
   exit
 fi
 if [ "$COMMAND" = prune ]; then
@@ -289,7 +307,12 @@ fi
 export SHAPEWALL_ERROR_DSN="${SHAPEWALL_ERROR_DSN:-}"
 export SHAPEWALL_ERROR_ENVIRONMENT="${SHAPEWALL_ERROR_ENVIRONMENT:-production}"
 # Readable stack traces for those reports: the site and demo builds upload their source maps (scripts/sourcemaps.mjs).
+# When error reporting is configured (SHAPEWALL_ERROR_DSN is set), a missing or failing sourcemap upload fails the release
+# instead of shipping unsymbolicated stack traces silently.
 export SHAPEWALL_SOURCEMAPS="${SHAPEWALL_SOURCEMAPS:-1}"
+if [ "${SHAPEWALL_SOURCEMAPS}" = 1 ] && [ -n "${SHAPEWALL_ERROR_DSN}" ]; then
+  export SHAPEWALL_SOURCEMAPS_REQUIRED="${SHAPEWALL_SOURCEMAPS_REQUIRED:-1}"
+fi
 # A release always checks its media: the build fails when a file src/media.json names is missing locally.
 export SHAPEWALL_MEDIA_CHECK=1
 if [ "$COMMAND" = rollback ]; then

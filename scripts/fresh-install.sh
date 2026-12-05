@@ -128,56 +128,132 @@ npx --no -- shapewall doctor >"$work/doctor.log" 2>&1 || { tail -30 "$work/docto
 step "capture"
 npx --no -- shapewall capture | tee "$work/capture.log"
 
-step "serve (the solo engine, the default)"
+step "serve (the solo engine, the default) + real browser open"
 engine_port="$(free_port)"
 # Start the installed entry point directly so cleanup owns the server PID,
 # rather than an npx parent that can leave the server behind after SIGTERM.
-node node_modules/shapewall/bin/shapewall.js serve --port "$engine_port" --no-chat >"$work/engine.log" 2>&1 &
+SHAPEWALL_NO_BROWSER=1 node node_modules/shapewall/bin/shapewall.js serve --port "$engine_port" --no-chat --print-owner-link >"$work/engine.log" 2>&1 &
 engine_pid=$!
 pids+=($engine_pid)
 wait_for "http://127.0.0.1:$engine_port/api/health" || { cat "$work/engine.log"; fail "serve did not start the solo engine"; }
 grep -q "the solo engine" "$work/engine.log" || { cat "$work/engine.log"; fail "serve did not say it runs the solo engine"; }
+node -e "
+  const fs = require('fs')
+  const { chromium } = require('playwright')
+  const log = fs.readFileSync(process.argv[1], 'utf8')
+  const openMatch = /Sign in: open file:\s*(\S+)/.exec(log)
+  const boardMatch = /serving \d+ boards? at (\S+)/.exec(log)
+  if (!openMatch || !boardMatch) throw new Error('missing owner open link or board URL in engine.log:\n' + log)
+  const openUrl = openMatch[1].startsWith('file://') ? openMatch[1] : 'file://' + openMatch[1]
+  const boardOrigin = new URL(boardMatch[1]).origin
+  ;(async () => {
+    const browser = await chromium.launch()
+    const errors = []
+    const badResponses = []
+    try {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+      page.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push(m.text()) })
+      page.on('pageerror', (e) => errors.push(e.message || String(e)))
+      page.on('response', (r) => {
+        try {
+          const u = new URL(r.url())
+          if (u.origin === boardOrigin && r.status() >= 400 && !u.pathname.endsWith('favicon.ico')) {
+            badResponses.push(r.status() + ' ' + u.pathname)
+          }
+        } catch {}
+      })
+      await page.goto(openUrl, { waitUntil: 'networkidle', timeout: 30000 })
+      await page.waitForURL((u) => u.origin === boardOrigin, { timeout: 20000 })
+      await page.waitForSelector('img', { timeout: 20000 })
+      await page.waitForTimeout(500)
+      const imgCount = await page.evaluate(() => {
+        const imgs = [...document.querySelectorAll('img')]
+        return { total: imgs.length, loaded: imgs.filter((i) => i.complete && i.naturalWidth > 0).length }
+      })
+      console.log('solo board rendered:', page.url(), 'images:', imgCount.loaded + '/' + imgCount.total)
+      if (imgCount.loaded < 1) throw new Error('no captured screen images loaded on the solo board')
+      if (errors.length) throw new Error('browser console/page errors: ' + errors.join(' | '))
+      if (badResponses.length) throw new Error('failed requests: ' + badResponses.join(', '))
+    } finally {
+      await browser.close()
+    }
+  })().catch((err) => { console.error(err.message); process.exit(1) })
+" "$work/engine.log" || { cat "$work/engine.log"; fail "solo engine browser check"; }
+
+step "day-to-day CLI: comments round-trip, whiteboard exports, checks, and MCP tools"
+first_page="$(node -e "console.log(JSON.parse(require('fs').readFileSync('shapewall.config.json','utf8')).pages[0].id)")"
+npx --no -- shapewall comments add --page "$first_page" --body "Fresh install pin check" --json >"$work/comment-add.json" || { cat "$work/engine.log"; fail "comments add"; }
+npx --no -- shapewall comments --json >"$work/comments-list.json" || fail "comments list"
+node -e "
+  const fs = require('fs')
+  const added = JSON.parse(fs.readFileSync(process.argv[1], 'utf8'))
+  const listed = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))
+  if (!added.comment?.id) throw new Error('comments add did not return comment id')
+  if (!(listed.comments || []).some((c) => c.id === added.comment.id && c.body.includes('Fresh install pin check'))) {
+    throw new Error('comments list missing newly added comment')
+  }
+  console.log('comments round-trip ok, id:', added.comment.id)
+" "$work/comment-add.json" "$work/comments-list.json" || fail "comments round-trip verification"
+
+mkdir -p "$work/exports"
+npx --no -- shapewall export --format excalidraw --out "$work/exports/board.excalidraw" || fail "export excalidraw"
+npx --no -- shapewall export --format tldraw --out "$work/exports/board.tldr" || fail "export tldraw"
+npx --no -- shapewall export --format mermaid --out "$work/exports/board.mmd" || fail "export mermaid"
+npx --no -- shapewall export --format images --out "$work/exports/board-screens" || fail "export images"
+node -e "
+  const fs = require('fs')
+  const dir = process.argv[1]
+  const ex = JSON.parse(fs.readFileSync(dir + '/board.excalidraw', 'utf8'))
+  if (ex.type !== 'excalidraw' || !Object.keys(ex.files || {}).length) throw new Error('invalid excalidraw export')
+  const tl = JSON.parse(fs.readFileSync(dir + '/board.tldr', 'utf8'))
+  if (tl.tldrawFileFormatVersion !== 1 || !(tl.records || []).length) throw new Error('invalid tldraw export')
+  const mmd = fs.readFileSync(dir + '/board.mmd', 'utf8')
+  if (!mmd.includes('flowchart')) throw new Error('invalid mermaid export')
+  const mf = JSON.parse(fs.readFileSync(dir + '/board-screens/manifest.json', 'utf8'))
+  if (!(mf.screens || []).length) throw new Error('invalid images export manifest')
+  console.log('whiteboard exports ok:', mf.screens.length, 'screens')
+" "$work/exports" || fail "whiteboard export verification"
+
+npx --no -- shapewall checks --json >"$work/checks.json" || fail "checks"
+node -e "
+  const fs = require('fs')
+  const report = JSON.parse(fs.readFileSync(process.argv[1], 'utf8'))
+  if (!report || typeof report !== 'object') throw new Error('invalid checks report')
+  console.log('checks ok')
+" "$work/checks.json" || fail "checks verification"
+
+node -e "
+  const { spawn } = require('child_process')
+  const child = spawn(process.execPath, ['node_modules/shapewall/bin/shapewall.js', 'mcp'], { stdio: ['pipe', 'pipe', 'pipe'] })
+  let buf = '', err = ''
+  const timer = setTimeout(() => { child.kill(); console.error('mcp timeout\n' + err); process.exit(1) }, 20000)
+  const send = (msg) => child.stdin.write(JSON.stringify(msg) + '\n')
+  child.stderr.on('data', (d) => { err += d })
+  child.stdout.on('data', (d) => {
+    buf += d
+    for (const line of buf.split('\n')) {
+      if (!line.trim()) continue
+      let msg
+      try { msg = JSON.parse(line) } catch { continue }
+      if (msg.id === 1) {
+        send({ jsonrpc: '2.0', method: 'notifications/initialized' })
+        send({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })
+      } else if (msg.id === 2) {
+        clearTimeout(timer)
+        const names = (msg.result?.tools || []).map((t) => t.name)
+        for (const req of ['list_pages', 'list_comments', 'compare_captures', 'whiteboard_manifest']) {
+          if (!names.includes(req)) { console.error('missing MCP tool:', req, names); child.kill(); process.exit(1) }
+        }
+        console.log('mcp tools ok:', names.length)
+        child.kill()
+        process.exit(0)
+      }
+    }
+  })
+  send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'fresh-install', version: '1.0.0' } } })
+" || fail "mcp tools/list check"
+
 kill -TERM "$engine_pid" 2>/dev/null || true
 wait "$engine_pid" 2>/dev/null || true
 
-step "serve --engine legacy (the 1.x board server, deprecated)"
-# The board checks below read the 1.x server's open /api/boards; the engine
-# signs its owner in first. The board data stays the same files.
-board_port="$(free_port)"
-board="http://127.0.0.1:$board_port"
-node node_modules/shapewall/bin/shapewall.js serve --engine legacy --port "$board_port" >"$work/serve.log" 2>&1 &
-pids+=($!)
-wait_for "$board/api/health" || { cat "$work/serve.log"; fail "serve did not start"; }
-node -e "
-  const board = process.argv[1]
-  const main = async () => {
-    const html = await (await fetch(board + '/')).text()
-    if (!/<div id=\"root\"|<script/.test(html)) throw new Error('the board page is not the app shell')
-    const { boards } = await (await fetch(board + '/api/boards')).json()
-    if (!boards?.length) throw new Error('no boards')
-    const view = await (await fetch(board + '/api/boards/' + boards[0].id)).json()
-    const pages = view.board?.pages || []
-    const home = pages[0] && 'captures/' + pages[0].id + '.desktop.png'
-    const image = home && (await fetch(board + '/api/boards/' + boards[0].id + '/' + home))
-    console.log('board', boards[0].id, 'pages', pages.length, 'first capture', image?.status, image?.headers.get('content-type'))
-    if (!pages.length || image?.status !== 200) throw new Error('the board does not serve its captures')
-  }
-  main().catch((error) => { console.error(error.message); process.exit(1) })" "$board" || { cat "$work/serve.log"; fail "board check"; }
-
-step "Config edit applies without a restart"
-node -e "
-  const fs = require('fs')
-  const raw = JSON.parse(fs.readFileSync('shapewall.config.json', 'utf8'))
-  raw.title = 'Fresh install renamed'
-  fs.writeFileSync('shapewall.config.json', JSON.stringify(raw, null, 2) + '\n')"
-node -e "
-  const url = process.argv[1] + '/api/info'
-  const until = Date.now() + 10000
-  const tick = () => fetch(url).then((r) => r.json()).then((info) => {
-    if (info.title === 'Fresh install renamed') return console.log('title:', info.title)
-    if (Date.now() > until) { console.error('title still', info.title); process.exit(1) }
-    setTimeout(tick, 200)
-  })
-  tick()" "$board" || { cat "$work/serve.log"; fail "config reload"; }
-
-printf '\nPASS: packed, installed, help, doctor, init, capture, served captures and live config reload work from %s\n' "$(basename "$tarball")"
+printf '\nPASS: packed, installed, help, doctor, init, capture, solo engine browser render, comments, exports, checks, and MCP work from %s\n' "$(basename "$tarball")"

@@ -55,6 +55,12 @@
       "page": "arg",
       "viewport": "arg"
     },
+    "whiteboard_manifest": {
+      "board": "arg",
+      "includeArrows": "arg",
+      "journey": "arg",
+      "viewport": "arg"
+    },
     "reply_to_comment": {
       "author": "arg",
       "board": "arg",

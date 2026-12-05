@@ -27,3 +27,14 @@ jobs:
           docker logs sw
           exit 1
       - run: docker run --rm -v "$PWD/work:/work" shapewall:ci doctor
+      - name: Real capture inside the container
+        run: |
+          docker rm -f sw || true
+          mkdir -p capwork && chmod 777 capwork
+          node -e 'require("http").createServer((req, res) => { res.writeHead(200, {"content-type":"text/html"}); res.end("<!doctype html><html><body><h1>Docker Capture OK</h1></body></html>"); }).listen(4611, "127.0.0.1")' &
+          srv=$!
+          trap 'kill $srv 2>/dev/null || true' EXIT
+          echo '{"baseUrl":"http://127.0.0.1:4611","pages":[{"id":"home","path":"/","title":"Home"}]}' > capwork/shapewall.config.json
+          docker run --rm --network host -v "$PWD/capwork:/work" shapewall:ci capture
+          test -s capwork/.shapewall/site/captures/home.desktop.png
+          test -s capwork/.shapewall/site/captures/home.phone.png
