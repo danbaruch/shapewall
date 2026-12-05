@@ -364,6 +364,7 @@ test('mcp --remote lists, reads with a screenshot crop, replies and resolves; sc
     'reply_to_comment',
     'resolve_comment',
     'set_comment_status',
+    'whiteboard_manifest',
   ])
   const pages = JSON.parse((await client.callTool({ name: 'list_pages', arguments: {} })).content[0].text)
   assert.equal(pages.pages.length, 3)
@@ -399,6 +400,7 @@ test('mcp --remote lists, reads with a screenshot crop, replies and resolves; sc
     'list_journeys',
     'list_pages',
     'list_selectors',
+    'whiteboard_manifest',
   ])
   await readOnly.close()
 })

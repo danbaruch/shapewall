@@ -53,10 +53,9 @@ jobs:
         run: npm run check:pack
 
   peer-check:
-    # Tailnet sign-in's peer check reads each system's socket table its own way (src/tailnet-platform.js).
-    # This runs the real check on macOS and Windows: it must recognise this process's own connection.
-    # Built-in modules only, so no npm ci.
-    name: Tailnet peer check (${{ matrix.os }})
+    # Real OS checks on macOS and Windows: tailnet socket table check plus OS-agnostic core unit tests
+    # (config, whiteboard exports, package manifest, CLI docs sync).
+    name: Cross-OS core checks (${{ matrix.os }})
     timeout-minutes: 10
     runs-on: ${{ matrix.os }}
     strategy:
@@ -70,7 +69,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - run: node --test test/tailnet-platform.test.js
+          cache: npm
+      - run: npm ci
+      - run: node --test --test-timeout=120000 test/tailnet-platform.test.js test/config.test.js test/whiteboard-export.test.js test/docs-help.test.js test/package.test.js
 
   sandbox:
     # The OS sandbox agent commands run in (src/agent/sandbox-exec.js): bubblewrap on Linux, Seatbelt on
@@ -113,11 +114,8 @@ jobs:
 
   website:
     name: Website (build and SEO checks)
-    timeout-minutes: 10
+    timeout-minutes: 15
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: website
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -126,9 +124,18 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: website/package-lock.json
       - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm ci
+        working-directory: website
       - run: npm test
+        working-directory: website
+      - run: npm run build
+        working-directory: website
+        env:
+          SHAPEWALL_MEDIA_CHECK: '0'
+      - run: npm run test:e2e
+        working-directory: website
 
   e2e:
     name: End to end (Playwright Chromium, shard ${{ matrix.shard }}/4)
@@ -170,3 +177,45 @@ jobs:
           retention-days: 3
           path: e2e-screenshots
           if-no-files-found: ignore
+
+  fresh-install:
+    name: Fresh install (packed tarball)
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event_name == 'push' ||
+      (github.event_name == 'pull_request' && (github.base_ref == 'main' || github.base_ref == 'staging'))
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: bash scripts/fresh-install.sh
+
+  webkit-smoke:
+    name: WebKit smoke (Safari engine)
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event_name == 'push' ||
+      (github.event_name == 'pull_request' && (github.base_ref == 'main' || github.base_ref == 'staging'))
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run build
+      - run: npm run test:webkit

@@ -9,9 +9,11 @@
 // 2. Always deletes every .map file from the dist dir, so they are never deployed.
 // It never modifies the built JS (hashed file names must keep matching their bytes).
 //
-// Step 1 is optional and never fails the build: no sentry-cli, no token, no release
-// id or an unreachable GlitchTip only print a warning. Step 2 always runs; a failure
-// there does fail the build (maps must not ship).
+// Step 1 is optional by default (local builds): no sentry-cli, no token, no release
+// id or an unreachable GlitchTip only print a warning. Set SHAPEWALL_SOURCEMAPS_REQUIRED=1
+// (as website/deploy/deploy.sh does when SHAPEWALL_ERROR_DSN is set) to make an upload
+// failure fail the release instead of silently shipping without symbolication. Step 2
+// always runs; a failure there always fails the build (maps must not ship).
 //
 // Upload config comes from the environment (SENTRY_URL, SENTRY_ORG,
 // SENTRY_AUTH_TOKEN) or from a KEY=value file named by $GLITCHTIP_UPLOAD_ENV
@@ -89,6 +91,14 @@ if (maps.length === 0) {
   process.exit(0)
 }
 
+const required = process.env.SHAPEWALL_SOURCEMAPS_REQUIRED === '1'
+let uploadFailed = null
+function reportUploadFailure(message) {
+  uploadFailed = message
+  if (required) console.error(`[sourcemaps] FAIL: ${message}`)
+  else warn(message)
+}
+
 try {
   const withIds = maps.filter((map) => {
     try {
@@ -99,24 +109,24 @@ try {
   }).length
   const cli = process.env.SENTRY_CLI || 'sentry-cli'
   if (withIds === 0) {
-    warn('maps carry no debug ids (is the glitchtip-debug-ids Vite plugin enabled?); maps not uploaded')
+    reportUploadFailure('maps carry no debug ids (is the glitchtip-debug-ids Vite plugin enabled?); maps not uploaded')
   } else if (!/^[0-9a-zA-Z._-]{1,64}$/.test(release)) {
-    warn('no release id; maps not uploaded')
+    reportUploadFailure('no release id; maps not uploaded')
   } else {
     const config = readUploadConfig()
     const probe = config ? sentryCli(cli, ['--version'], {}, 20_000) : null
     if (!config) {
-      warn('no GlitchTip upload token configured; maps not uploaded')
+      reportUploadFailure('no GlitchTip upload token configured; maps not uploaded')
     } else if (!probe.ok) {
-      warn(`sentry-cli not available (${probe.detail}); maps not uploaded`)
+      reportUploadFailure(`sentry-cli not available (${probe.detail}); maps not uploaded`)
     } else {
       const upload = sentryCli(cli, ['sourcemaps', 'upload', '--project', project, '--release', release, dist], config, UPLOAD_TIMEOUT_MS)
       if (upload.ok) console.log(`[sourcemaps] uploaded ${withIds} source maps to GlitchTip project ${project}, release ${release}`)
-      else warn(`upload to GlitchTip failed (${upload.detail}); deploy continues without symbolication`)
+      else reportUploadFailure(`upload to GlitchTip failed (${upload.detail})`)
     }
   }
 } catch (error) {
-  warn(`unexpected error (${error.message}); continuing`)
+  reportUploadFailure(`unexpected error (${error.message})`)
 } finally {
   for (const file of maps) rmSync(file, { force: true })
   const left = listMaps(dist)
@@ -126,3 +136,4 @@ try {
   }
   console.log(`[sourcemaps] removed ${maps.length} .map files from ${dist}`)
 }
+if (required && uploadFailed) process.exit(1)

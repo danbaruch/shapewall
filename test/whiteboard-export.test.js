@@ -294,3 +294,42 @@ test('planWhiteboard filters global and section-wide navbar hubs and buildMermai
   assert.match(mmd, /subgraph g_app\["App"\]/)
   assert.match(mmd, /p_pricing --> p_checkout/)
 })
+
+test('tldraw export maintains valid schema sequences and non-empty ProseMirror richText nodes', () => {
+  const pages = [
+    { id: 'home', title: 'Home', path: '/', group: 'Marketing' },
+    { id: 'pricing', title: 'Pricing', path: '/pricing', group: 'Marketing' },
+  ]
+  const plan = planWhiteboard({
+    title: 'Schema Check',
+    boardId: 'app',
+    pages,
+    groups: ['Marketing'],
+    links: { home: ['pricing'] },
+    viewport: 'desktop',
+    includeArrows: true,
+  })
+  const assets = new Map()
+  for (const s of plan.screens) {
+    assets.set(s.id, { mimeType: 'image/png', dataURL: 'data:image/png;base64,AAAA' })
+  }
+  const tldr = buildTldraw(plan, assets)
+  assert.equal(tldr.schema.schemaVersion, 2)
+  assert.ok(tldr.schema.sequences['com.tldraw.shape.arrow'] >= 8, 'arrow schema must be >= 8 (richText)')
+  assert.ok(tldr.schema.sequences['com.tldraw.shape.text'] >= 3, 'text schema must be >= 3 (richText)')
+  assert.ok(tldr.schema.sequences['com.tldraw.shape.frame'] >= 1, 'frame schema must be >= 1')
+  assert.ok(tldr.schema.sequences['com.tldraw.binding.arrow'] >= 1, 'arrow binding schema must be >= 1')
+
+  const walkRichText = (node, context) => {
+    if (!node || typeof node !== 'object') return
+    if (node.type === 'text') {
+      assert.ok(typeof node.text === 'string' && node.text.length > 0, `${context}: ProseMirror rejects empty text nodes`)
+    }
+    if (Array.isArray(node.content)) {
+      for (const child of node.content) walkRichText(child, context)
+    }
+  }
+  for (const record of tldr.records) {
+    if (record.props?.richText) walkRichText(record.props.richText, `${record.typeName}:${record.id}`)
+  }
+})

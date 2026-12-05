@@ -40,6 +40,7 @@ import { createIssue, engineGithubStore, githubSettings, linkPull } from '../git
 import { pushPages } from './cli.js'
 import { REMOTE_HEARTBEAT_MS } from './remote-watch.js'
 import { terminalSafe } from './terminal.js'
+import { planWhiteboard } from '../shared/whiteboard.js'
 
 // How long `mcp --remote` keeps one comment's claim alive without the agent
 // finishing it (docs/hosted.md, "A claim has a heartbeat").
@@ -410,6 +411,78 @@ export async function createRemoteMcpServer({
       const target = boardFor(board)
       const answer = await remote.pages(target)
       return json({ board: remoteBoardRef(target, answer), journeys: answer.journeys || [] })
+    }),
+  )
+
+  server.registerTool(
+    'whiteboard_manifest',
+    {
+      title: 'Whiteboard export manifest',
+      description:
+        'Returns a whiteboard-ready layout of captured screens (capture URLs, group frames, x/y/width/height coordinates, and flow arrows) for the whole board or a single journey. Use this with Figma MCP, Miro MCP, or `shapewall export --format excalidraw|tldraw|mermaid|images` to place screens onto external whiteboards.',
+      inputSchema: {
+        board: boardArg,
+        journey: z.string().min(1).max(80).optional().describe('Optional journey id or name to export as a single step-by-step flow.'),
+        viewport: z
+          .enum(['desktop', 'phone', 'all'])
+          .optional()
+          .describe('Which viewport(s) to include: desktop (default), phone, or all.'),
+        includeArrows: z.boolean().optional().describe('Include flow/link arrows between screens (default true).'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    tool(async ({ board, journey, viewport, includeArrows }) => {
+      const target = boardFor(board)
+      const answer = await remote.pages(target)
+      const pages = answer.pages || []
+      const journeys = answer.journeys || []
+      const vpMode = String(viewport || 'desktop').toLowerCase()
+      let pickedJourney = null
+      if (journey) {
+        const needle = String(journey).trim().toLowerCase()
+        pickedJourney =
+          journeys.find((item) => item.id === journey || item.id.toLowerCase() === needle) ||
+          journeys.find((item) => String(item.name || '').toLowerCase() === needle)
+        if (!pickedJourney) {
+          const available = journeys.map((item) => item.id).join(', ')
+          throw new Error(
+            available
+              ? `Unknown journey "${journey}". Available journeys: ${available}.`
+              : `No journeys are configured on board "${target}".`,
+          )
+        }
+      }
+      const available = new Set()
+      for (const page of pages) {
+        for (const vp of page.captured || []) available.add(`${page.id}:${vp}`)
+      }
+      const plan = planWhiteboard({
+        title: answer.board?.title || target,
+        boardId: target,
+        pages,
+        groups: [],
+        viewports: { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } },
+        links: null,
+        journey: pickedJourney,
+        viewport: vpMode,
+        includeArrows: includeArrows !== false,
+        availableByKey: (pageId, vp) => available.has(`${pageId}:${vp}`),
+      })
+      if (!plan.screens.length) {
+        throw new Error(
+          pickedJourney
+            ? `No captured screenshots found for journey "${pickedJourney.name}". Push captures first: shapewall push`
+            : `No captured screenshots found for board "${target}". Push captures first: shapewall push`,
+        )
+      }
+      return json({
+        board: remoteBoardRef(target, answer),
+        ...plan.manifest,
+        screens: plan.manifest.screens.map((screen) => ({
+          ...screen,
+          captureUrl: captureUrl(target, `${screen.pageId}.${screen.viewport}.png`),
+        })),
+      })
     }),
   )
 

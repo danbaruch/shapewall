@@ -126,6 +126,7 @@ export const BOARD_READ_TOOLS = [
   'board_link',
   'compare_captures',
   'list_selectors',
+  'whiteboard_manifest',
 ]
 const BOARD_WRITE_TOOLS = ['reply_to_comment', 'set_comment_status', 'resolve_comment', 'recapture_pages', 'add_comment']
 export const boardWriteToolName = (name) => {
