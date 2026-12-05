@@ -49,7 +49,8 @@ import { DEMO } from '../../lib/demo'
 
 const PROJECT_TABS = [
   { id: 'boards', label: 'Boards & sharing', icon: LayoutDashboard },
-  { id: 'agents', label: 'Agents & tokens', icon: Bot },
+  { id: 'agents', label: 'Agents', icon: Bot },
+  { id: 'tokens', label: 'API tokens', icon: KeyRound },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'settings', label: 'Settings', icon: Settings },
 ]
@@ -100,9 +101,12 @@ export function ProjectPage({ projectId }) {
       setMakingPrivate(false)
       toast(next ? 'This project is public' : 'This project is private again. The public URL stopped working.')
     })
-  const projectTabs = PROJECT_TABS.map((tab) =>
-    tab.id === 'boards' && project.boards.length ? { ...tab, count: project.boards.length } : tab,
-  )
+  const activeTokenCount = tokens.data && !tokens.error ? tokens.data.tokens.filter((item) => item.status === 'active').length : 0
+  const projectTabs = PROJECT_TABS.map((tab) => {
+    if (tab.id === 'boards' && project.boards.length) return { ...tab, count: project.boards.length }
+    if (tab.id === 'tokens' && activeTokenCount) return { ...tab, count: activeTokenCount }
+    return tab
+  })
   return (
     <>
       <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-sm text-muted">
@@ -193,7 +197,7 @@ export function ProjectPage({ projectId }) {
                 </ul>
               ) : (
                 <EmptyState icon={LayoutDashboard} title="Nothing pushed yet">
-                  Make a token with the push scope in Agents &amp; tokens, then run shapewall push --remote {serverOrigin()}
+                  Make a token with the push scope in API tokens, then run shapewall push --remote {serverOrigin()}
                 </EmptyState>
               )}
             </Card>
@@ -274,32 +278,35 @@ export function ProjectPage({ projectId }) {
           <>
             {!DEMO ? <ProjectAgentsCard workspaceId={workspaceId} projectId={projectId} /> : null}
             <AgentPolicySection workspaceId={workspaceId} projectId={projectId} />
-            <Card>
-              <CardHeader
-                icon={KeyRound}
-                title="API tokens"
-                description="For the CLI, CI and agents working in this project."
-                actions={
-                  <Button size="touch" variant="secondary" onClick={() => setTokenOpen(true)} className="lg:h-9" data-sw-project-new-token>
-                    <Plus size={16} aria-hidden="true" /> New token
-                  </Button>
-                }
-              />
-              {tokens.loading ? <Loading /> : null}
-              {tokens.error ? (
-                <div className="p-4">
-                  <LoadError error={tokens.error} onRetry={tokens.reload} />
-                </div>
-              ) : null}
-              {tokens.data && !tokens.error ? (
-                tokens.data.tokens.length ? (
-                  <TokenList tokens={tokens.data.tokens} onChanged={tokens.reload} />
-                ) : (
-                  <EmptyState icon={KeyRound} title="No tokens yet" />
-                )
-              ) : null}
-            </Card>
           </>
+        ) : null}
+
+        {isAdmin && activeTab === 'tokens' ? (
+          <Card>
+            <CardHeader
+              icon={KeyRound}
+              title="API tokens"
+              description="For the CLI, CI and agents working in this project."
+              actions={
+                <Button size="touch" variant="default" onClick={() => setTokenOpen(true)} className="lg:h-9" data-sw-project-new-token>
+                  <Plus size={16} aria-hidden="true" /> New token
+                </Button>
+              }
+            />
+            {tokens.loading ? <Loading /> : null}
+            {tokens.error ? (
+              <div className="p-4">
+                <LoadError error={tokens.error} onRetry={tokens.reload} />
+              </div>
+            ) : null}
+            {tokens.data && !tokens.error ? (
+              tokens.data.tokens.length ? (
+                <TokenList tokens={tokens.data.tokens} onChanged={tokens.reload} />
+              ) : (
+                <EmptyState icon={KeyRound} title="No tokens yet" />
+              )
+            ) : null}
+          </Card>
         ) : null}
 
         {isAdmin && activeTab === 'notifications' ? (

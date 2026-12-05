@@ -130,7 +130,7 @@ test('sign up with a passkey, push, comment on the hosted board, sign in again',
   await page.fill('[data-sw-project-name]', 'Demo site')
   await page.click('[data-sw-project-create]')
   await page.waitForSelector('[data-sw-project-shares]')
-  await page.click('[data-sw-project-tab="agents"]')
+  await page.click('[data-sw-project-tab="tokens"]')
   await page.click('[data-sw-project-new-token]')
   await page.fill('[data-sw-token-name]', 'CI')
   await page.click('[data-sw-scope="push"]')
