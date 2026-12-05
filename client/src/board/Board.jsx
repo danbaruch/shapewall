@@ -135,6 +135,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const was = useCallback((key) => paramsRef.current.get(key), [])
   // A static export is read-only, unless it keeps comments in the browser.
   const [shareOpen, setShareOpen] = useState(false)
+  const [whiteboardExportOpen, setWhiteboardExportOpen] = useState(false)
   const canAct = !info?.readOnly && (!STATIC || BROWSER_COMMENTS)
   // Local-only features: on a local board, or on the solo engine once it serves them (solo.js).
   const canEditJourneys = canAct && !STATIC && hostedOrSolo(info, 'journeys')
@@ -1922,6 +1923,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     reopenChat,
     canChecks,
     openChecks,
+    openWhiteboardExport: () => setWhiteboardExportOpen(true),
   })
 
   // What the toolbar and the phone menu both need.
@@ -1957,6 +1959,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     toggleCompare: toggleCompareLeaving,
     settingsAvailable,
     openSettings,
+    openWhiteboardExport: () => setWhiteboardExportOpen(true),
     capture,
     canCapture,
     busy,
@@ -2603,6 +2606,11 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
         focusedPage={focusedPage}
         findPage={findPage}
         startCapture={startCapture}
+        whiteboardExportOpen={whiteboardExportOpen}
+        setWhiteboardExportOpen={setWhiteboardExportOpen}
+        journeys={journeys}
+        activeJourney={journey}
+        currentMode={mode}
       />
       <CommandPalette
         open={paletteOpen}

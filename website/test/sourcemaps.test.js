@@ -64,3 +64,44 @@ test('sourcemaps step deletes every map and leaves JS untouched without a token 
     fs.rmSync(dist, { recursive: true, force: true })
   }
 })
+
+test('SHAPEWALL_SOURCEMAPS_REQUIRED=1 fails nonzero when upload cannot run and still deletes every map', () => {
+  const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-sourcemaps-req-'))
+  try {
+    fs.mkdirSync(path.join(dist, 'assets'))
+    fs.writeFileSync(path.join(dist, 'assets', 'a.js'), 'console.log(1)\n')
+    fs.writeFileSync(
+      path.join(dist, 'assets', 'a.js.map'),
+      JSON.stringify({ version: 3, debug_id: '00000000-0000-4000-8000-000000000000' }),
+    )
+    const env = {
+      ...process.env,
+      SHAPEWALL_SOURCEMAPS_REQUIRED: '1',
+      SENTRY_CLI: path.join(dist, 'missing-sentry-cli'),
+      GLITCHTIP_UPLOAD_ENV: path.join(dist, 'missing.env'),
+    }
+    delete env.SENTRY_URL
+    delete env.SENTRY_ORG
+    delete env.SENTRY_AUTH_TOKEN
+    let failed = null
+    try {
+      execFileSync(
+        process.execPath,
+        [path.join(REPO, 'scripts', 'sourcemaps.mjs'), '--dist', dist, '--project', 'shapewall', '--release', 'abc1234'],
+        { env, stdio: 'pipe', encoding: 'utf8' },
+      )
+    } catch (error) {
+      failed = error
+    }
+    assert.ok(failed, 'required sourcemaps must exit nonzero without upload config')
+    assert.equal(failed.status, 1)
+    assert.match(String(failed.stderr || ''), /\[sourcemaps\] FAIL:/)
+    assert.deepEqual(
+      walk(dist).map((file) => path.relative(dist, file)),
+      [path.join('assets', 'a.js')],
+      '.map files are still deleted before exiting nonzero',
+    )
+  } finally {
+    fs.rmSync(dist, { recursive: true, force: true })
+  }
+})
