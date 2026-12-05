@@ -1075,3 +1075,49 @@ test('the demo console: a token name over 60 characters is refused when a token 
   assert.equal(state.tokens.length, count)
   assert.equal((await call('POST', url, { name: 'y'.repeat(60), scopes: ['read'] })).status, 201)
 })
+
+test('the demo console: hosted agents overview, project list, edits, default, audience, approval, and revoke', async () => {
+  const { call, state } = demo()
+  const wsId = state.workspaces[0].id
+  const overview = await call('GET', `/api/workspaces/${wsId}/agents`)
+  assert.equal(overview.status, 200)
+  assert.equal(overview.json.agents.length >= 3, true)
+  const first = overview.json.agents[0]
+  assert.equal(first.state, 'online')
+  assert.equal(first.isDefault, true)
+
+  const projectAgents = await call('GET', `/api/workspaces/${wsId}/projects/${first.projectId}/agents`)
+  assert.equal(projectAgents.status, 200)
+  assert.equal(projectAgents.json.defaultAgentId, first.id)
+
+  const renamed = await call('PATCH', `/api/workspaces/${wsId}/projects/${first.projectId}/agents/${first.id}`, {
+    name: 'Atlas',
+    icon: 'owl',
+    tint: 'green',
+  })
+  assert.equal(renamed.status, 200)
+  assert.equal(renamed.json.agent.name, 'Atlas')
+  assert.equal(renamed.json.agent.icon, 'owl')
+
+  const audience = await call('PUT', `/api/workspaces/${wsId}/projects/${first.projectId}/agents/${first.id}/audience`, {
+    audience: 'owner',
+    users: [],
+  })
+  assert.equal(audience.status, 200)
+  assert.equal(audience.json.agent.audience.kind, 'owner')
+
+  const approval = await call('PUT', `/api/workspaces/${wsId}/projects/${first.projectId}/agents/${first.id}/approval`, {
+    rule: 'auto',
+  })
+  assert.equal(approval.status, 200)
+  assert.equal(approval.json.agent.approval.effectiveRule, 'auto')
+
+  const revoked = await call('DELETE', `/api/workspaces/${wsId}/projects/${first.projectId}/agents/${first.id}`)
+  assert.equal(revoked.status, 200)
+  const after = await call('GET', `/api/workspaces/${wsId}/projects/${first.projectId}/agents`)
+  assert.equal(after.json.agents.find((a) => a.id === first.id).state, 'revoked')
+
+  // Viewers cannot list or manage hosted agents.
+  const viewer = demo(as('viewer'))
+  assert.equal((await viewer.call('GET', `/api/workspaces/${wsId}/agents`)).status, 403)
+})

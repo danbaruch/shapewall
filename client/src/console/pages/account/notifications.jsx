@@ -137,7 +137,7 @@ export function AccountNotifications() {
       <CardHeader
         icon={Bell}
         title="Notifications"
-        description="Choose what reaches you directly across Slack, Discord, Buzz, Telegram, webhooks, or optional email."
+        description="Personal alerts just for you across Slack, Discord, Buzz, Telegram, webhooks, or optional email. Shared team channels live in Workspace or Project -> Notifications."
       />
       {loaded.loading && !loaded.data ? (
         <div className="p-4">

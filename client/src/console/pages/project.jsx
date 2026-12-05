@@ -6,7 +6,9 @@ import {
   ArrowUpRight,
   Bell,
   Bot,
+  Check,
   ChevronRight,
+  ChevronsUpDown,
   FolderKanban,
   Globe,
   KeyRound,
@@ -16,7 +18,17 @@ import {
   Settings,
   Trash2,
 } from 'lucide-react'
-import { Badge, Button, EmptyState, Tooltip } from '../../components/ui'
+import {
+  Badge,
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+  EmptyState,
+  Tooltip,
+} from '../../components/ui'
 import { fade, m } from '../../lib/animate'
 import {
   Card,
@@ -36,16 +48,16 @@ import {
 } from '../components'
 import { api, serverOrigin, wsUrl } from '../lib/api'
 import { formatDate } from '../lib/format'
-import { Link, currentHash, leaveTo, setSearch, useSearch, withParam } from '../lib/router'
+import { Link, currentHash, leaveTo, navigateSoon, setSearch, useSearch, withParam } from '../lib/router'
+import { ActiveBoard } from '../shell'
 import { useAction, useLoad, useToast } from '../state'
 import { CreateShare, ShareList, SharesOff } from './shares'
 import { CreateToken, TokenList } from './tokens'
 import { useWorkspace } from './workspace'
 import { AgentPolicySection } from './agent'
-import { ProjectAgentsCard } from './agents'
+import { ProjectAgentsPage } from './agents'
 import { ProjectNotificationsCard } from './notifications'
 import { GettingStarted } from './getting-started'
-import { DEMO } from '../../lib/demo'
 
 const PROJECT_TABS = [
   { id: 'boards', label: 'Boards & sharing', icon: LayoutDashboard },
@@ -58,11 +70,14 @@ const PROJECT_TABS = [
 export function ProjectPage({ projectId }) {
   const { workspaceId, data, isAdmin, isOwner, reload } = useWorkspace()
   const search = useSearch()
-  const rawTab = new URLSearchParams(search).get('tab')
+  const searchParams = new URLSearchParams(search)
+  const rawTab = searchParams.get('tab')
+  const selectedAgentId = searchParams.get('agent') || null
   const hashDefault = currentHash() === '#agent-policy' ? 'agents' : 'boards'
   const activeTab = isAdmin && PROJECT_TABS.some((t) => t.id === rawTab) ? rawTab : isAdmin ? hashDefault : 'boards'
   const selectTab = (id) => {
     const params = new URLSearchParams(search)
+    params.delete('agent')
     if (id === 'boards') params.delete('tab')
     else params.set('tab', id)
     setSearch(params.toString())
@@ -71,6 +86,7 @@ export function ProjectPage({ projectId }) {
   const project = data.projects.find((item) => item.id === projectId)
   const shares = useLoad(isAdmin && project ? wsUrl(workspaceId, `/projects/${projectId}/shares`) : null)
   const tokens = useLoad(isAdmin && project ? wsUrl(workspaceId, `/projects/${projectId}/tokens`) : null)
+  const agents = useLoad(isAdmin && project ? wsUrl(workspaceId, `/projects/${projectId}/agents`) : null)
   const [sharing, setSharing] = useState(false)
   const [tokenOpen, setTokenOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -101,14 +117,21 @@ export function ProjectPage({ projectId }) {
       setMakingPrivate(false)
       toast(next ? 'This project is public' : 'This project is private again. The public URL stopped working.')
     })
+  const activeAgentCount = agents.data && !agents.error ? agents.data.agents.filter((item) => item.state !== 'revoked').length : 0
   const activeTokenCount = tokens.data && !tokens.error ? tokens.data.tokens.filter((item) => item.status === 'active').length : 0
   const projectTabs = PROJECT_TABS.map((tab) => {
     if (tab.id === 'boards' && project.boards.length) return { ...tab, count: project.boards.length }
+    if (tab.id === 'agents' && activeAgentCount) return { ...tab, count: activeAgentCount }
     if (tab.id === 'tokens' && activeTokenCount) return { ...tab, count: activeTokenCount }
     return tab
   })
+  const switchProject = (nextId) => {
+    const suffix = activeTab === 'boards' ? '' : `?tab=${encodeURIComponent(activeTab)}`
+    navigateSoon(`/w/${workspaceId}/projects/${nextId}${suffix}`)
+  }
   return (
     <>
+      <ActiveBoard href={project.boardUrl} label={project.name} />
       <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-sm text-muted">
         <Link
           to={`/w/${workspaceId}`}
@@ -117,7 +140,28 @@ export function ProjectPage({ projectId }) {
           Projects
         </Link>
         <ChevronRight size={14} aria-hidden="true" className="text-faint" />
-        <span className="truncate font-medium text-fg">{project.name}</span>
+        {data.projects.length > 1 ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className="inline-flex h-11 max-w-full items-center gap-1 rounded-md px-1.5 font-medium text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent lg:h-7"
+              data-sw-project-switcher
+            >
+              <span className="truncate">{project.name}</span>
+              <ChevronsUpDown size={13} aria-hidden="true" className="shrink-0 text-muted" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              <DropdownMenuLabel>Switch project</DropdownMenuLabel>
+              {data.projects.map((item) => (
+                <DropdownMenuItem key={item.id} onSelect={() => switchProject(item.id)} data-sw-project-switch-item={item.id}>
+                  <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                  {item.id === project.id ? <Check size={14} aria-hidden="true" className="shrink-0 text-accent" /> : null}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <span className="truncate font-medium text-fg">{project.name}</span>
+        )}
       </nav>
       <PageHeader
         title={project.name}
@@ -138,7 +182,7 @@ export function ProjectPage({ projectId }) {
       {isAdmin ? (
         <IconTabBar tabs={projectTabs} active={activeTab} label="Project sections" onSelect={selectTab} testAttr="data-sw-project-tab" />
       ) : null}
-      <m.div key={activeTab} {...fade} className="grid gap-5">
+      <m.div key={`${activeTab}:${selectedAgentId || ''}`} {...fade} className="grid gap-5">
         {activeTab === 'boards' ? (
           <>
             {isAdmin && !project.boards.length ? (
@@ -154,7 +198,7 @@ export function ProjectPage({ projectId }) {
               <CardHeader
                 icon={LayoutDashboard}
                 title="Boards"
-                description="Each board is one shapewall.config.json board, updated by every push."
+                description="Usually one board per app: a visual wall of its screens. Add another board only if you want to split surfaces (like web app vs. marketing site)."
               />
               {project.boards.length ? (
                 <ul className="divide-y divide-line">
@@ -276,8 +320,8 @@ export function ProjectPage({ projectId }) {
 
         {isAdmin && activeTab === 'agents' ? (
           <>
-            {!DEMO ? <ProjectAgentsCard workspaceId={workspaceId} projectId={projectId} /> : null}
-            <AgentPolicySection workspaceId={workspaceId} projectId={projectId} />
+            <ProjectAgentsPage key={projectId} projectId={projectId} agentId={selectedAgentId} embedded onChanged={agents.reload} />
+            {!selectedAgentId ? <AgentPolicySection workspaceId={workspaceId} projectId={projectId} /> : null}
           </>
         ) : null}
 
@@ -286,7 +330,7 @@ export function ProjectPage({ projectId }) {
             <CardHeader
               icon={KeyRound}
               title="API tokens"
-              description="For the CLI, CI and agents working in this project."
+              description="Credentials for CI, CLI pushes (shapewall push), and custom scripts in this project. Connected coding agents live in the Agents tab."
               actions={
                 <Button size="touch" variant="default" onClick={() => setTokenOpen(true)} className="lg:h-9" data-sw-project-new-token>
                   <Plus size={16} aria-hidden="true" /> New token

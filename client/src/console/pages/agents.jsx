@@ -58,6 +58,7 @@ import {
   Notice,
   PageHeader,
   Time,
+  WorkspaceBadge,
 } from '../components'
 import { api, serverOrigin, wsUrl } from '../lib/api'
 import { ROLE_LABEL, formatDateTime } from '../lib/format'
@@ -293,10 +294,11 @@ export function AgentsOverview() {
     <>
       <PageHeader
         title={isAdmin ? 'Agents' : 'My agents'}
+        badge={<WorkspaceBadge />}
         description={
           isAdmin
-            ? 'Every agent in this workspace, the project each one serves and who may send it work. Only the person who connected an agent can widen who may use it; admins and owners can narrow or revoke any agent, and only owners change who answers approvals.'
-            : 'Agents you connected from your own machine. Only you can widen who may use your agents; workspace admins can narrow or revoke them.'
+            ? 'Coding agents connected from laptops or build machines to chat and fix comments. Each agent serves one project; click Manage to edit its rules or permissions.'
+            : 'Coding agents you connected from your own machine. Only you can widen who may use your agents; workspace admins can narrow or revoke them.'
         }
       />
       <Card data-sw-agents-overview>
@@ -384,7 +386,11 @@ export function AgentsOverview() {
                       </div>
                       <div role="cell" className="md:w-20 md:text-right">
                         <Link
-                          to={`/w/${workspaceId}/agents/${agent.projectId}/${agent.id}`}
+                          to={
+                            isAdmin
+                              ? `/w/${workspaceId}/projects/${agent.projectId}?tab=agents&agent=${agent.id}`
+                              : `/w/${workspaceId}/agents/${agent.projectId}/${agent.id}`
+                          }
                           className="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
                           aria-label={`Manage ${agent.name} in ${agent.projectName}`}
                           data-sw-overview-manage={agent.name}
@@ -420,7 +426,7 @@ export function AgentsOverview() {
               <li key={project.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm sm:px-5">
                 <span className="min-w-0 flex-1 truncate font-medium text-fg">{project.name}</span>
                 <Link
-                  to={`/w/${workspaceId}/agents/${project.id}`}
+                  to={isAdmin ? `/w/${workspaceId}/projects/${project.id}?tab=agents` : `/w/${workspaceId}/agents/${project.id}`}
                   className="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
                   data-sw-overview-connect={project.name}
                 >
@@ -437,7 +443,7 @@ export function AgentsOverview() {
 
 // ---- One project's agents (list view at /agents/:pid, focused Manage view at /agents/:pid/:aid) ----
 
-export function ProjectAgentsPage({ projectId, agentId = null }) {
+export function ProjectAgentsPage({ projectId, agentId = null, embedded = false, onChanged = null }) {
   const { workspaceId, data, role, isAdmin } = useWorkspace()
   const meUserId = data.me?.userId || null
   const project = data.projects.find((item) => item.id === projectId)
@@ -535,7 +541,14 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <Button asChild size="touch" variant="default" className="lg:h-8">
-              <Link to={`/w/${workspaceId}/agents/${projectId}/${agent.id}`} data-sw-agent-manage={agent.name}>
+              <Link
+                to={
+                  embedded
+                    ? `/w/${workspaceId}/projects/${projectId}?tab=agents&agent=${agent.id}`
+                    : `/w/${workspaceId}/agents/${projectId}/${agent.id}`
+                }
+                data-sw-agent-manage={agent.name}
+              >
                 Manage <ChevronRight size={14} aria-hidden="true" />
               </Link>
             </Button>
@@ -768,39 +781,44 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
     )
   }
 
+  const backToList = embedded ? `/w/${workspaceId}/projects/${projectId}?tab=agents` : `/w/${workspaceId}/agents/${projectId}`
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <Link
-          to={agentId ? `/w/${workspaceId}/agents/${projectId}` : `/w/${workspaceId}/agents`}
-          className="inline-flex h-11 items-center gap-1.5 rounded-md text-sm text-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent lg:h-8"
-          data-sw-agents-back
-        >
-          <ArrowLeft size={15} aria-hidden="true" />{' '}
-          {agentId ? (isAdmin ? `Agents of ${project.name}` : `My agents in ${project.name}`) : isAdmin ? 'All agents' : 'My agents'}
-        </Link>
-        {agentId ? (
+      {!embedded || agentId ? (
+        <div className={cn('flex flex-wrap items-center gap-3', embedded ? 'mb-1' : 'mb-3')}>
           <Link
-            to={`/w/${workspaceId}/agents`}
-            className="inline-flex h-11 items-center rounded-md text-xs text-muted underline-offset-2 outline-none hover:text-fg hover:underline lg:h-8"
+            to={agentId ? backToList : `/w/${workspaceId}/agents`}
+            className="inline-flex h-11 items-center gap-1.5 rounded-md text-sm text-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent lg:h-8"
+            data-sw-agents-back
           >
-            {isAdmin ? 'All workspace agents' : 'All my agents'}
+            <ArrowLeft size={15} aria-hidden="true" />{' '}
+            {agentId ? (isAdmin ? `Agents of ${project.name}` : `My agents in ${project.name}`) : isAdmin ? 'All agents' : 'My agents'}
           </Link>
-        ) : null}
-      </div>
+          {agentId && !embedded ? (
+            <Link
+              to={`/w/${workspaceId}/agents`}
+              className="inline-flex h-11 items-center rounded-md text-xs text-muted underline-offset-2 outline-none hover:text-fg hover:underline lg:h-8"
+            >
+              {isAdmin ? 'All workspace agents' : 'All my agents'}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
       {agentId ? (
         <>
-          <PageHeader
-            title={selected ? `Manage ${selected.name}` : `Manage agent`}
-            description={`Settings, access, approvals and capabilities for this agent in ${project.name}.`}
-            actions={
-              isAdmin ? (
-                <Button asChild size="touch" className="lg:h-9">
-                  <Link to={`/w/${workspaceId}/projects/${projectId}`}>Project page</Link>
-                </Button>
-              ) : null
-            }
-          />
+          {!embedded ? (
+            <PageHeader
+              title={selected ? `Manage ${selected.name}` : `Manage agent`}
+              description={`Settings, access, approvals and capabilities for this agent in ${project.name}.`}
+              actions={
+                isAdmin ? (
+                  <Button asChild size="touch" className="lg:h-9">
+                    <Link to={`/w/${workspaceId}/projects/${projectId}`}>Project page</Link>
+                  </Button>
+                ) : null
+              }
+            />
+          ) : null}
           {load.loading && !load.data ? <Loading /> : null}
           {load.error ? (
             <Card className="p-4">
@@ -814,10 +832,7 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
               <Card className="p-8 text-center">
                 <h2 className="text-base font-semibold text-fg">Agent not found</h2>
                 <p className="mt-1 text-sm text-muted">It may have been revoked or belongs to another project.</p>
-                <Link
-                  to={`/w/${workspaceId}/agents/${projectId}`}
-                  className="mt-3 inline-block text-sm font-medium text-accent underline-offset-2 hover:underline"
-                >
+                <Link to={backToList} className="mt-3 inline-block text-sm font-medium text-accent underline-offset-2 hover:underline">
                   Back to {isAdmin ? `agents of ${project.name}` : `my agents in ${project.name}`}
                 </Link>
               </Card>
@@ -826,21 +841,23 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
         </>
       ) : (
         <>
-          <PageHeader
-            title={isAdmin ? `Agents of ${project.name}` : `My agents in ${project.name}`}
-            description={
-              isAdmin
-                ? 'Choose an agent to manage its identity, access, approvals and capabilities. Each runs where the code is; this server never runs an agent.'
-                : 'Agents you connected to this project from your own machine. Only you can widen who may use them.'
-            }
-            actions={
-              isAdmin ? (
-                <Button asChild size="touch" className="lg:h-9">
-                  <Link to={`/w/${workspaceId}/projects/${projectId}`}>Project page</Link>
-                </Button>
-              ) : null
-            }
-          />
+          {!embedded ? (
+            <PageHeader
+              title={isAdmin ? `Agents of ${project.name}` : `My agents in ${project.name}`}
+              description={
+                isAdmin
+                  ? 'Choose an agent to manage its identity, access, approvals and capabilities. Each runs where the code is; this server never runs an agent.'
+                  : 'Agents you connected to this project from your own machine. Only you can widen who may use them.'
+              }
+              actions={
+                isAdmin ? (
+                  <Button asChild size="touch" className="lg:h-9">
+                    <Link to={`/w/${workspaceId}/projects/${projectId}`}>Project page</Link>
+                  </Button>
+                ) : null
+              }
+            />
+          ) : null}
           <div className="grid gap-5">
             <Card data-sw-project-agents>
               <CardHeader
@@ -970,6 +987,7 @@ export function ProjectAgentsPage({ projectId, agentId = null }) {
             setRevoking(null)
             toast('Agent revoked')
             await load.reload()
+            onChanged?.()
           })
         }
       >
@@ -1604,7 +1622,7 @@ export function ProjectAgentsCard({ workspaceId, projectId }) {
           </ul>
         ) : (
           <p className="px-4 py-4 text-sm text-muted sm:px-5">
-            No agent is connected. Comments sent to an agent wait until a machine that has the code runs shapewall watch --remote.
+            No agent is connected. Run shapewall agent connect on a machine that has this project's code.
           </p>
         )
       ) : null}

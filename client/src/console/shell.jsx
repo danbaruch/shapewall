@@ -106,6 +106,7 @@ function HeldPasskeyNotice({ passkey, onRemoved }) {
 // ...; the account's profile, passkeys, ...): the page publishes them with
 // <SidebarSections>, the shell shows them under the places.
 const SectionsContext = createContext(() => {})
+const ActiveBoardContext = createContext(() => {})
 
 export function SidebarSections({ label, sections }) {
   const set = useContext(SectionsContext)
@@ -115,6 +116,17 @@ export function SidebarSections({ label, sections }) {
     return () => set(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [set, label, key])
+  return null
+}
+
+// When viewing a specific project in the console, point the rail's "Board" link
+// at that project's board instead of whichever board was last visited.
+export function ActiveBoard({ href, label = null }) {
+  const set = useContext(ActiveBoardContext)
+  useEffect(() => {
+    set(href ? { href, label } : null)
+    return () => set(null)
+  }, [set, href, label])
   return null
 }
 
@@ -128,7 +140,9 @@ export function AppShell({ children }) {
   const wide = useMediaQuery(DESKTOP_LAYOUT_QUERY)
   const [expanded, toggle] = useSidebarExpanded(wide)
   const [pageSections, setPageSections] = useState(null)
-  const board = lastBoard() || (demo ? 'index.html' : null)
+  const [activeBoard, setActiveBoard] = useState(null)
+  const board = activeBoard?.href || lastBoard() || (demo ? 'index.html' : null)
+  const boardLabel = activeBoard?.label ? `Board · ${activeBoard.label}` : 'Board'
   const signOut = useSignOut()
 
   const profile = (inRail, named) => (
@@ -157,7 +171,7 @@ export function AppShell({ children }) {
   )
   // Desktop: the app rail, the same as on the board (components/app-rail.jsx).
   const railItems = [
-    ...(board ? [{ id: 'board', label: 'Board', icon: LayoutDashboard, href: board }] : []),
+    ...(board ? [{ id: 'board', label: boardLabel, icon: LayoutDashboard, href: board }] : []),
     {
       id: 'workspace',
       // (Its name is in the switcher at the top of the page, once.)
@@ -171,130 +185,132 @@ export function AppShell({ children }) {
 
   return (
     <SectionsContext.Provider value={setPageSections}>
-      <div className="flex min-h-dvh">
-        {/* The first stop for the keyboard: past the sidebar and the header to the page. */}
-        <a
-          href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-surface focus:p-3 focus:text-fg focus:shadow-card focus:outline-2 focus:outline-accent"
-          data-sw-skip-link
-        >
-          Skip to content
-        </a>
-        {wide ? (
-          <AppRail
-            expanded={expanded}
-            onToggle={toggle}
-            homeTo="/"
-            homeLabel="Shapewall, your workspaces"
-            title="Shapewall"
-            link={Link}
-            logo={<Logo />}
-            items={railItems}
-            sections={pageSections?.sections || []}
-            sectionsLabel={pageSections?.label}
-            profile={(named) => profile(true, named)}
-            className="sticky top-0 h-dvh"
-          />
-        ) : null}
-        <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
-            <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:px-6">
-              {wide ? null : (
-                <>
-                  {/* A finger's size (44 px) around the logo, which stays its own size. */}
-                  <Link
-                    to="/"
-                    className="-ml-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md px-1 outline-none focus-visible:outline-2 focus-visible:outline-accent"
-                    aria-label="Shapewall, your workspaces"
-                    data-sw-header-home
-                  >
-                    <Logo />
-                    <span className="hidden text-[15px] font-semibold text-fg sm:inline">Shapewall</span>
-                  </Link>
-                  <span className="hidden text-line sm:inline" aria-hidden="true">
-                    /
-                  </span>
-                </>
-              )}
-              {/* Beside the sidebar, the switcher's name lines up with the page heading below. */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="touch"
-                    className={cn('min-w-0 shrink gap-2 px-2 text-fg lg:h-9', wide && '-ml-2')}
-                    data-sw-workspace-switcher
-                  >
-                    <span className="truncate font-semibold">{workspace ? workspace.name : 'Workspaces'}</span>
-                    <ChevronsUpDown size={14} className="shrink-0 text-faint" aria-hidden="true" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-72">
-                  <DropdownMenuLabel>Your workspaces</DropdownMenuLabel>
-                  {me.workspaces.map((item) => (
-                    <DropdownMenuItem key={item.id} onSelect={() => navigateSoon(`/w/${item.id}`)} data-sw-workspace={item.id}>
-                      <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                      <span className="text-xs text-faint">{ROLE_LABEL[item.role]}</span>
-                      {item.id === current ? <Check size={14} className="text-accent" aria-hidden="true" /> : null}
-                    </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => navigateSoon('/#new')}>
-                    <Plus size={14} aria-hidden="true" /> New workspace
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <div className="flex-1" />
-              <DemoBanner variant="chip" />
-              {wide ? null : profile(false, true)}
-            </div>
-          </header>
-          {me.viaRecovery ? (
-            <div className="mx-auto max-w-6xl px-3 pt-4 sm:px-6">
-              <Notice
-                tone="warn"
-                title="You signed in with a recovery code"
-                action={
-                  path === '/account' ? null : (
-                    <Button size="touch" variant="secondary" onClick={() => navigate('/account#add-passkey')} className="lg:h-8">
-                      Add a passkey
-                    </Button>
-                  )
-                }
-              >
-                Add a new passkey now. For the next 30 minutes this session can add one, and nothing else that is sensitive.
-              </Notice>
-            </div>
-          ) : null}
-          {me.securityNotice ? <SecurityNotice notice={me.securityNotice} onSeen={refresh} /> : null}
-          {(me.heldPasskeys || []).map((passkey) => (
-            <HeldPasskeyNotice key={passkey.id} passkey={passkey} onRemoved={refresh} />
-          ))}
-          {demo?.storageFull ? (
-            <div className="mx-auto max-w-6xl px-3 pt-4 sm:px-6" data-sw-demo-storage-full>
-              <Notice
-                tone="warn"
-                title="The demo ran out of browser storage"
-                action={
-                  <Button size="touch" variant="secondary" onClick={demo.reset} className="lg:h-8">
-                    Reset the demo
-                  </Button>
-                }
-              >
-                New changes last only until you leave this page. Resetting the demo frees the space.
-              </Notice>
-            </div>
-          ) : null}
-          <main
-            className="mx-auto w-full max-w-6xl flex-1 animate-fade-in px-3 pt-5 pb-10 outline-none sm:px-6 sm:pt-8"
-            id="main"
-            tabIndex={-1}
+      <ActiveBoardContext.Provider value={setActiveBoard}>
+        <div className="flex min-h-dvh">
+          {/* The first stop for the keyboard: past the sidebar and the header to the page. */}
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-surface focus:p-3 focus:text-fg focus:shadow-card focus:outline-2 focus:outline-accent"
+            data-sw-skip-link
           >
-            {children}
-          </main>
-          <ConsoleFooter transport={api} />
+            Skip to content
+          </a>
+          {wide ? (
+            <AppRail
+              expanded={expanded}
+              onToggle={toggle}
+              homeTo="/"
+              homeLabel="Shapewall, your workspaces"
+              title="Shapewall"
+              link={Link}
+              logo={<Logo />}
+              items={railItems}
+              sections={pageSections?.sections || []}
+              sectionsLabel={pageSections?.label}
+              profile={(named) => profile(true, named)}
+              className="sticky top-0 h-dvh"
+            />
+          ) : null}
+          <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
+            <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
+              <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:px-6">
+                {wide ? null : (
+                  <>
+                    {/* A finger's size (44 px) around the logo, which stays its own size. */}
+                    <Link
+                      to="/"
+                      className="-ml-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md px-1 outline-none focus-visible:outline-2 focus-visible:outline-accent"
+                      aria-label="Shapewall, your workspaces"
+                      data-sw-header-home
+                    >
+                      <Logo />
+                      <span className="hidden text-[15px] font-semibold text-fg sm:inline">Shapewall</span>
+                    </Link>
+                    <span className="hidden text-line sm:inline" aria-hidden="true">
+                      /
+                    </span>
+                  </>
+                )}
+                {/* Beside the sidebar, the switcher's name lines up with the page heading below. */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="touch"
+                      className={cn('min-w-0 shrink gap-2 px-2 text-fg lg:h-9', wide && '-ml-2')}
+                      data-sw-workspace-switcher
+                    >
+                      <span className="truncate font-semibold">{workspace ? workspace.name : 'Workspaces'}</span>
+                      <ChevronsUpDown size={14} className="shrink-0 text-faint" aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-72">
+                    <DropdownMenuLabel>Your workspaces</DropdownMenuLabel>
+                    {me.workspaces.map((item) => (
+                      <DropdownMenuItem key={item.id} onSelect={() => navigateSoon(`/w/${item.id}`)} data-sw-workspace={item.id}>
+                        <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                        <span className="text-xs text-faint">{ROLE_LABEL[item.role]}</span>
+                        {item.id === current ? <Check size={14} className="text-accent" aria-hidden="true" /> : null}
+                      </DropdownMenuItem>
+                    ))}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => navigateSoon('/#new')}>
+                      <Plus size={14} aria-hidden="true" /> New workspace
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <div className="flex-1" />
+                <DemoBanner variant="chip" />
+                {wide ? null : profile(false, true)}
+              </div>
+            </header>
+            {me.viaRecovery ? (
+              <div className="mx-auto max-w-6xl px-3 pt-4 sm:px-6">
+                <Notice
+                  tone="warn"
+                  title="You signed in with a recovery code"
+                  action={
+                    path === '/account' ? null : (
+                      <Button size="touch" variant="secondary" onClick={() => navigate('/account#add-passkey')} className="lg:h-8">
+                        Add a passkey
+                      </Button>
+                    )
+                  }
+                >
+                  Add a new passkey now. For the next 30 minutes this session can add one, and nothing else that is sensitive.
+                </Notice>
+              </div>
+            ) : null}
+            {me.securityNotice ? <SecurityNotice notice={me.securityNotice} onSeen={refresh} /> : null}
+            {(me.heldPasskeys || []).map((passkey) => (
+              <HeldPasskeyNotice key={passkey.id} passkey={passkey} onRemoved={refresh} />
+            ))}
+            {demo?.storageFull ? (
+              <div className="mx-auto max-w-6xl px-3 pt-4 sm:px-6" data-sw-demo-storage-full>
+                <Notice
+                  tone="warn"
+                  title="The demo ran out of browser storage"
+                  action={
+                    <Button size="touch" variant="secondary" onClick={demo.reset} className="lg:h-8">
+                      Reset the demo
+                    </Button>
+                  }
+                >
+                  New changes last only until you leave this page. Resetting the demo frees the space.
+                </Notice>
+              </div>
+            ) : null}
+            <main
+              className="mx-auto w-full max-w-6xl flex-1 animate-fade-in px-3 pt-5 pb-10 outline-none sm:px-6 sm:pt-8"
+              id="main"
+              tabIndex={-1}
+            >
+              {children}
+            </main>
+            <ConsoleFooter transport={api} />
+          </div>
         </div>
-      </div>
+      </ActiveBoardContext.Provider>
     </SectionsContext.Provider>
   )
 }

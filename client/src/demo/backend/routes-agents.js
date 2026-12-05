@@ -14,8 +14,11 @@
 
 import { cleanAgentName, isAgentTint, isBuiltInIcon } from '../../../../src/agent/identity.js'
 import { logoForAgent } from '../../../../src/agent/agent-logos.js'
+import { roleAtLeast } from '../../../../src/shared/permissions.js'
 import { DEMO_AGENTS, demoAgentState, fail } from './util.js'
 import { demoWorld } from '../world.js'
+import { WORKSPACE_ID } from '../fixtures.js'
+import { usageAgents } from '../usage/world.js'
 
 export const DEMO_NOTE = 'In the demo nothing runs on a computer. On your install this connects the agent.'
 const SAVE_NOTE = 'In the demo nothing is saved on a computer. On your install this saves the endpoint and chat uses it.'
@@ -58,11 +61,159 @@ export const demoSource = () => demoWorld().source
 export const DEMO_ENDPOINT = { baseUrl: 'https://api.example.com/v1', model: 'example-model', label: 'Example endpoint' }
 
 export function agentRoutes(ctx) {
-  const { state } = ctx
+  const { state, iso, now, inWorkspace, projectIn, userById, roleOf, audit } = ctx
   const isScripted = (id) => DEMO_AGENTS.some((agent) => agent.id === id)
   // The names and icons given on this page stay through the other changes.
   const write = (next) => {
     state.agents = { default: next.default, removed: next.removed, ...(state.agents?.identity ? { identity: state.agents.identity } : {}) }
+  }
+
+  // ---- Hosted console demo agents (/api/workspaces/:ws/agents...) -----------
+  // Backed by the 4 fictional hosted agents in usage/world.js and their API
+  // tokens in state.tokens, with edits persisted in state.hostedAgents.
+  const HOSTED_OPTIONS = {
+    audiences: ['owner', 'members', 'trusted'],
+    approvalRules: ['ask', 'auto'],
+    approvalRoles: ['admin', 'owner'],
+    kinds: ['watcher', 'claude', 'codex', 'goose', 'antigravity', 'gemini', 'custom'],
+  }
+  const ensureHostedAgents = () => {
+    if (!state.hostedAgents) {
+      const defaults = {}
+      const items = usageAgents().map((seed) => {
+        if (!defaults[seed.projectId]) defaults[seed.projectId] = seed.id
+        const interactive = seed.kind !== 'custom' && seed.kind !== 'watcher'
+        return {
+          id: seed.id,
+          workspaceId: WORKSPACE_ID,
+          projectId: seed.projectId,
+          tokenId: seed.token.id,
+          name: seed.name,
+          kind: seed.kind,
+          icon: null,
+          tint: null,
+          machine: seed.machine,
+          createdBy: seed.owner,
+          createdAt: new Date(now() - seed.connectedDays * 86_400_000).toISOString(),
+          connectedAt: interactive ? new Date(now() - 4 * 3_600_000).toISOString() : null,
+          interactive,
+          audience: seed.audience || 'trusted',
+          audienceUsers: [],
+          approvalRule: seed.rule || 'ask',
+          answerRole: 'admin',
+          changeRole: 'owner',
+        }
+      })
+      state.hostedAgents = { items, defaults }
+    }
+    return state.hostedAgents
+  }
+
+  const personInfo = (ws, userId) => {
+    const u = userById(userId)
+    if (!u) return null
+    return { userId: u.id, handle: u.handle, displayName: u.displayName, left: !roleOf(u.id, ws) }
+  }
+
+  const formatAudienceText = (ws, item) => {
+    if (item.audience === 'trusted') return "Everyone this project's agent policy trusts"
+    if (item.audience === 'members') {
+      const names = [item.createdBy, ...(item.audienceUsers || [])]
+        .filter((v, i, a) => v && a.indexOf(v) === i)
+        .map((id) => userById(id)?.displayName || 'a member')
+      return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+    }
+    return `Only ${userById(item.createdBy)?.displayName || 'its connector'}`
+  }
+
+  const hostedAgentView = (ws, item) => {
+    const store = ensureHostedAgents()
+    const token = state.tokens.find((t) => t.id === item.tokenId) || null
+    const project = state.projects.find((p) => p.id === item.projectId && p.workspaceId === ws)
+    const revoked = Boolean(token?.revokedAt || item.revokedAt)
+    const connected = Boolean(item.interactive && !revoked)
+    const mode = !connected ? 'none' : item.approvalRule === 'auto' ? 'auto' : 'ask'
+    const machineAuto = connected ? ['edits'] : []
+    return {
+      id: item.id,
+      name: token?.name || item.name,
+      kind: item.kind,
+      icon: item.icon || null,
+      tint: item.tint || null,
+      logo: logoForAgent(item.kind),
+      machine: item.machine || null,
+      state: revoked ? 'revoked' : 'online',
+      lastSeenAt: token?.lastUsedAt || iso(),
+      projectId: item.projectId,
+      projectName: project?.name || 'Project',
+      isDefault: !revoked && store.defaults[item.projectId] === item.id,
+      audience: {
+        kind: item.audience,
+        text: formatAudienceText(ws, item),
+        inherited: false,
+        users: item.audience === 'members' ? (item.audienceUsers || []).map((id) => personInfo(ws, id)).filter(Boolean) : [],
+      },
+      approval: {
+        rule: item.approvalRule,
+        effectiveRule: connected ? item.approvalRule : 'ask',
+        autoAvailable: connected,
+        changeRole: item.changeRole || 'owner',
+        answerRole: item.answerRole || 'admin',
+        mode,
+        machine: {
+          approvals: connected ? 'admins' : 'none',
+          commands: connected ? ['npm test'] : [],
+          auto: machineAuto,
+        },
+        rules: {
+          edits: item.approvalRule === 'auto' && connected ? 'auto' : 'ask',
+          commands: 'ask',
+        },
+        autoBy: 'role',
+      },
+      counts: { working: 0, queued: 0 },
+      link: connected
+        ? {
+            connected: true,
+            chats: true,
+            connectedAt: item.connectedAt || iso(),
+            version: '1.2.6',
+            policy: { audience: item.audience, respond: 'mention' },
+            instructions: [],
+            streams: 1,
+          }
+        : { connected: false, chats: false, connectedAt: null, streams: 0 },
+      createdAt: item.createdAt,
+      createdBy: personInfo(ws, item.createdBy),
+      token: token
+        ? { id: token.id, prefix: token.prefix, scopes: [...token.scopes], expiresAt: token.expiresAt, revokedAt: token.revokedAt }
+        : { id: item.tokenId, prefix: 'swp_demo', scopes: ['claim', 'read', 'reply', 'status'], expiresAt: null, revokedAt: null },
+    }
+  }
+
+  const requireHostedAgentScope = (ws) => {
+    const { user, role } = inWorkspace(ws, 'activity')
+    if (!roleAtLeast(role, 'member')) fail(403, 'forbidden', 'Managing agents needs the member role or higher.')
+    const isAdmin = roleAtLeast(role, 'admin')
+    return { user, role, isAdmin, ownerId: isAdmin ? null : user.id, scope: isAdmin ? 'workspace' : 'own' }
+  }
+
+  const listHostedAgents = (ws, projectId = null, ownerId = null) => {
+    const store = ensureHostedAgents()
+    const validProjects = new Set(state.projects.filter((p) => p.workspaceId === ws).map((p) => p.id))
+    const all = store.items
+      .filter((item) => item.workspaceId === ws && validProjects.has(item.projectId) && (!projectId || item.projectId === projectId))
+      .filter((item) => !ownerId || item.createdBy === ownerId)
+      .map((item) => hostedAgentView(ws, item))
+    return [...all.filter((a) => a.state !== 'revoked'), ...all.filter((a) => a.state === 'revoked')]
+  }
+
+  const findHostedAgent = (ws, pid, aid, { isAdmin, user }) => {
+    const store = ensureHostedAgents()
+    const item = store.items.find((entry) => entry.workspaceId === ws && entry.projectId === pid && entry.id === aid)
+    if (!item) fail(404, 'unknown_agent', 'No such agent.')
+    if (!isAdmin && item.createdBy !== user.id) fail(403, 'forbidden', "Managing another person's agent needs the admin role or higher.")
+    return item
   }
 
   const view = () => {
@@ -129,6 +280,150 @@ export function agentRoutes(ctx) {
   }
 
   return [
+    // Hosted console agent routes (workspace overview + per-project management).
+    [
+      'GET',
+      /^\/api\/workspaces\/([a-z0-9_]+)\/agents$/,
+      ({ params }) => {
+        const { ownerId, scope } = requireHostedAgentScope(params[0])
+        return {
+          agents: listHostedAgents(params[0], null, ownerId),
+          scope,
+          memberAgents: true,
+          options: HOSTED_OPTIONS,
+        }
+      },
+    ],
+    [
+      'GET',
+      /^\/api\/workspaces\/([a-z0-9_]+)\/projects\/([a-z0-9_]+)\/agents$/,
+      ({ params }) => {
+        const ws = params[0]
+        const pid = params[1]
+        const { isAdmin, ownerId, scope } = requireHostedAgentScope(ws)
+        const project = projectIn(ws, pid)
+        const store = ensureHostedAgents()
+        const policy = project.agentPolicy || { trustedHandles: [], trustedRoles: ['admin', 'owner'] }
+        const members = state.memberships
+          .filter((m) => m.workspaceId === ws && roleAtLeast(m.role, 'member'))
+          .map((m) => {
+            const u = userById(m.userId)
+            const trusted = policy.trustedRoles.includes(m.role) || (policy.trustedHandles || []).includes(u.handle)
+            return { userId: u.id, handle: u.handle, displayName: u.displayName, role: m.role, trusted }
+          })
+          .sort((a, b) => a.displayName.localeCompare(b.displayName))
+        const agents = listHostedAgents(ws, pid, ownerId)
+        const defaultId = store.defaults[pid] || null
+        const activeDefault = agents.some((a) => a.id === defaultId && a.state !== 'revoked') ? defaultId : null
+        return {
+          agents,
+          defaultAgentId: isAdmin ? activeDefault : null,
+          members,
+          policy: { trustedRoles: policy.trustedRoles, trustedHandles: policy.trustedHandles || [] },
+          claimTokens: 0,
+          scope,
+          memberAgents: true,
+          connect: { origin: typeof window !== 'undefined' ? window.location.origin : 'https://shapewall.example.com' },
+          options: HOSTED_OPTIONS,
+        }
+      },
+    ],
+    [
+      'PUT',
+      /^\/api\/workspaces\/([a-z0-9_]+)\/projects\/([a-z0-9_]+)\/default-agent$/,
+      ({ params, body }) => {
+        const ws = params[0]
+        const pid = params[1]
+        inWorkspace(ws, 'tokens')
+        projectIn(ws, pid)
+        const store = ensureHostedAgents()
+        const aid = body?.agentId || null
+        if (aid && !store.items.some((item) => item.workspaceId === ws && item.projectId === pid && item.id === aid && !item.revokedAt)) {
+          fail(404, 'unknown_agent', 'No such agent.')
+        }
+        store.defaults[pid] = aid
+        audit(ws, 'project_default_agent_changed', { target: pid, detail: { agentId: aid } })
+        return { defaultAgentId: aid }
+      },
+    ],
+    [
+      'PATCH',
+      /^\/api\/workspaces\/([a-z0-9_]+)\/projects\/([a-z0-9_]+)\/agents\/([a-z0-9_]+)$/,
+      ({ params, body }) => {
+        const [ws, pid, aid] = params
+        const scope = requireHostedAgentScope(ws)
+        projectIn(ws, pid)
+        const item = findHostedAgent(ws, pid, aid, scope)
+        if (Object.hasOwn(body || {}, 'name')) {
+          const { name, problem } = cleanAgentName(body.name)
+          if (problem || !name) fail(400, 'invalid_name', problem || 'Give it a name.')
+          item.name = name
+          const token = state.tokens.find((t) => t.id === item.tokenId)
+          if (token) token.name = name
+        }
+        if (Object.hasOwn(body || {}, 'icon')) {
+          if (body.icon === null || body.icon === '') item.icon = null
+          else if (isBuiltInIcon(body.icon)) item.icon = body.icon
+          else fail(400, 'invalid_icon', 'icon: one of the built-in icons, or null for none.')
+        }
+        if (Object.hasOwn(body || {}, 'tint')) {
+          if (body.tint === null || body.tint === '') item.tint = null
+          else if (isAgentTint(body.tint)) item.tint = body.tint
+          else fail(400, 'invalid_tint', 'tint: one of the accent colours, or null for none.')
+        }
+        if (Object.hasOwn(body || {}, 'kind') && HOSTED_OPTIONS.kinds.includes(body.kind)) {
+          item.kind = body.kind
+        }
+        return { agent: hostedAgentView(ws, item) }
+      },
+    ],
+    [
+      'PUT',
+      /^\/api\/workspaces\/([a-z0-9_]+)\/projects\/([a-z0-9_]+)\/agents\/([a-z0-9_]+)\/audience$/,
+      ({ params, body }) => {
+        const [ws, pid, aid] = params
+        const scope = requireHostedAgentScope(ws)
+        projectIn(ws, pid)
+        const item = findHostedAgent(ws, pid, aid, scope)
+        if (!HOSTED_OPTIONS.audiences.includes(body?.audience)) fail(400, 'invalid_audience', 'Invalid audience.')
+        item.audience = body.audience
+        item.audienceUsers = body.audience === 'members' && Array.isArray(body.users) ? body.users : []
+        return { agent: hostedAgentView(ws, item) }
+      },
+    ],
+    [
+      'PUT',
+      /^\/api\/workspaces\/([a-z0-9_]+)\/projects\/([a-z0-9_]+)\/agents\/([a-z0-9_]+)\/approval$/,
+      ({ params, body }) => {
+        const [ws, pid, aid] = params
+        const scope = requireHostedAgentScope(ws)
+        projectIn(ws, pid)
+        const item = findHostedAgent(ws, pid, aid, scope)
+        if (body?.rule && HOSTED_OPTIONS.approvalRules.includes(body.rule)) item.approvalRule = body.rule
+        if (body?.answerRole && HOSTED_OPTIONS.approvalRoles.includes(body.answerRole)) item.answerRole = body.answerRole
+        if (body?.changeRole && HOSTED_OPTIONS.approvalRoles.includes(body.changeRole)) item.changeRole = body.changeRole
+        return { agent: hostedAgentView(ws, item) }
+      },
+    ],
+    [
+      'DELETE',
+      /^\/api\/workspaces\/([a-z0-9_]+)\/projects\/([a-z0-9_]+)\/agents\/([a-z0-9_]+)$/,
+      ({ params }) => {
+        const [ws, pid, aid] = params
+        const scope = requireHostedAgentScope(ws)
+        projectIn(ws, pid)
+        const item = findHostedAgent(ws, pid, aid, scope)
+        const at = iso()
+        item.revokedAt = at
+        const token = state.tokens.find((t) => t.id === item.tokenId)
+        if (token && !token.revokedAt) token.revokedAt = at
+        const store = ensureHostedAgents()
+        if (store.defaults[pid] === aid) store.defaults[pid] = null
+        audit(ws, 'agent_revoked', { target: aid })
+        return { ok: true }
+      },
+    ],
+
     ['GET', /^\/api\/agent\/settings$/, () => view()],
     [
       // What a scripted agent is called and how it looks, with the server's

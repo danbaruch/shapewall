@@ -158,7 +158,8 @@ test('desktop: copy, rate with reasons and a note, toggle, regenerate with versi
     // The owner's review in the same tab (it holds the settings token).
     await page.goto(`${base}console?section=feedback`)
     await page.waitForSelector('[data-sw-agent-feedback-totals="1/1"]')
-    assert.equal(await page.locator('[data-sw-nav="feedback"][aria-current="page"]').count(), 1)
+    assert.equal(await page.locator('[data-sw-section-tab="feedback"][aria-current="page"]').count(), 1)
+    assert.equal(await page.locator('[data-sw-nav="agents"][aria-current="page"]').count(), 1)
     assert.match(await page.locator('[data-sw-agent-feedback-item="down"]').textContent(), /Wrong[\s\S]*Hi there[\s\S]*Hello from the stub/)
     await shot(page, 'feedback-console-desktop')
     await page.click('[data-sw-agent-feedback-filters] [data-sw-option="down"]')
@@ -187,7 +188,7 @@ test('without the owner link the review is refused and the nav hides it', async 
   try {
     await page.waitForSelector('[data-sw-local-console]')
     await page.waitForSelector('[data-sw-nav="settings"]')
-    assert.equal(await page.locator('[data-sw-nav="feedback"]').count(), 0)
+    assert.equal(await page.locator('[data-sw-section-tab="feedback"], [data-sw-nav="feedback"]').count(), 0)
     await page.goto(`${base}console?section=feedback`)
     await page.getByText('Only the owner can see agent ratings').waitFor()
     assert.deepEqual(errors, [])

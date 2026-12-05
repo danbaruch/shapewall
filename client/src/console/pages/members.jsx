@@ -19,7 +19,7 @@ import {
   SelectValue,
   Tooltip,
 } from '../../components/ui'
-import { Avatar, Card, CheckToggle, ConfirmDialog, PageHeader, RoleBadge, Time } from '../components'
+import { Avatar, Card, CheckToggle, ConfirmDialog, PageHeader, RoleBadge, Time, WorkspaceBadge } from '../components'
 import { api, wsUrl } from '../lib/api'
 import { ROLES, ROLE_LABEL, ROLE_SUMMARY } from '../lib/format'
 import { roleInSentence } from '../lib/role-words'
@@ -106,6 +106,7 @@ export function MembersSection() {
     <>
       <PageHeader
         title="Members"
+        badge={<WorkspaceBadge />}
         description={`${data.members.length} ${data.members.length === 1 ? 'person' : 'people'} in ${data.workspace.name}. Roles apply to every project.`}
         actions={
           <>

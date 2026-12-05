@@ -2,7 +2,7 @@
 // cards, headers, notices, copy fields, confirm dialogs, role badges.
 
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
-import { AlertTriangle, Check, CircleAlert, Copy, Info, KeyRound, RefreshCw } from 'lucide-react'
+import { AlertTriangle, Check, CircleAlert, Copy, Globe, Info, KeyRound, RefreshCw } from 'lucide-react'
 import { Badge, Button, Dialog, InfoTip, Input, Skeleton, Spinner, Tooltip } from '../components/ui'
 import { LayoutMotion, SPRING, m } from '../lib/animate'
 import { cn } from '../lib/utils'
@@ -16,12 +16,26 @@ import { useReauth } from './state'
 // keeping Title -> Description -> Tabs -> Cards identical across every page.
 export const HubHeaderContext = createContext(null)
 
+// Scope pill shown beside Workspace-level page headings so users can tell at a
+// glance they are editing workspace-wide settings vs. a single Project.
+export function WorkspaceBadge() {
+  return (
+    <Badge tone="neutral">
+      <Globe size={11} aria-hidden="true" /> Workspace
+    </Badge>
+  )
+}
+
 export function IconTabBar({ tabs, active, label = 'Section tabs', onSelect = null, testAttr = 'data-sw-section-tab', className }) {
   const indicatorId = useId()
+  const listRef = useRef(null)
+  useEffect(() => {
+    listRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+  }, [active])
   return (
     <LayoutMotion>
       <nav aria-label={label} className={cn('mb-5 border-b border-line', className)} data-sw-section-tabs>
-        <ul className="sw-scroll-x -mb-px flex flex-nowrap gap-1 overflow-x-auto">
+        <ul ref={listRef} className="sw-scroll-x -mb-px flex flex-nowrap gap-1 overflow-x-auto">
           {tabs.map((tab) => {
             const on = tab.id === active
             const Icon = tab.icon
@@ -130,7 +144,7 @@ export function PageHeader({ title, description, actions, badge }) {
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
-      {hub?.tabs ? <IconTabBar tabs={hub.tabs} active={hub.active} /> : null}
+      {hub?.tabs ? <IconTabBar tabs={hub.tabs} active={hub.active} onSelect={hub.onSelect} /> : null}
     </>
   )
 }

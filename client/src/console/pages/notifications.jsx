@@ -33,7 +33,20 @@ import {
   SelectValue,
   Spinner,
 } from '../../components/ui'
-import { Card, CardHeader, CheckToggle, ConfirmDialog, Field, FormError, LoadError, Loading, PageHeader, Switch, Time } from '../components'
+import {
+  Card,
+  CardHeader,
+  CheckToggle,
+  ConfirmDialog,
+  Field,
+  FormError,
+  LoadError,
+  Loading,
+  PageHeader,
+  Switch,
+  Time,
+  WorkspaceBadge,
+} from '../components'
 import { api, wsUrl } from '../lib/api'
 import { Link } from '../lib/router'
 import { useAction, useLoad, useToast } from '../state'
@@ -899,11 +912,7 @@ export function WorkspaceNotificationsPage({ workspaceId, projects = [] }) {
     <>
       <PageHeader
         title="Notifications"
-        badge={
-          <Badge tone="neutral">
-            <Globe size={11} aria-hidden="true" /> Workspace
-          </Badge>
-        }
+        badge={<WorkspaceBadge />}
         description="Connect Slack, Discord, Buzz, Telegram, Email (BYO SMTP/Resend), or webhooks across the whole workspace or per project."
       />
       <div className="grid gap-5">

@@ -16,6 +16,7 @@ import {
   Notice,
   PageHeader,
   Switch,
+  WorkspaceBadge,
   demoNote,
 } from '../components'
 import { DEMO } from '../../lib/demo'
@@ -87,8 +88,9 @@ export function SettingsSection() {
   return (
     <>
       <PageHeader
-        title="Settings"
-        description="The workspace name, sharing, what asks you to confirm again, export, and leaving or deleting it."
+        title="Workspace settings"
+        badge={<WorkspaceBadge />}
+        description="Workspace name, workspace-wide sharing and agent policies, passkey confirmations, export, and leaving or deleting it."
       />
       <div className="grid gap-5">
         <Card>

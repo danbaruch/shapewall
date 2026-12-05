@@ -258,12 +258,8 @@ test('the console: a project with no agent says how to connect one; then each ag
   await page.click('[data-sw-agent-policy-dialog-link]')
   await page.waitForSelector('#agent-policy')
   assert.ok(page.url().endsWith(`/w/${ws}/projects/${project.id}#agent-policy`), `expected #agent-policy URL, got ${page.url()}`)
-  await page.waitForSelector('[data-sw-project-agents-card] [data-sw-project-agent="Scout"]')
-  assert.equal(
-    await page.locator('[data-sw-project-agents-card] [data-sw-project-agent="Scout"] [data-sw-project-agent-role]').textContent(),
-    'Watcher',
-  )
-  assert.match(await page.getAttribute('[data-sw-project-agents-open]', 'href'), new RegExp(`/w/${ws}/agents/${project.id}$`))
+  await page.waitForSelector('[data-sw-project-agents] [data-sw-agent-row="Scout"]')
+  assert.match(await page.locator('[data-sw-project-agents] [data-sw-agent-row="Scout"]').textContent(), /Watcher/)
   assert.deepEqual(errors, [])
 })
 
@@ -285,7 +281,7 @@ test('the workspace overview: every agent, the project it serves, its state and 
   await page.click('[data-sw-overview-manage="Scout"]')
   await page.waitForSelector('[data-sw-agent-detail] [data-sw-agent-row="Scout"]')
   assert.match(await page.locator('[data-sw-agent-detail] [data-sw-agent-owner]').textContent(), /Owner:\s*Ada\s*\(you\)/)
-  assert.ok(page.url().endsWith(`/w/${ws}/agents/${project.id}/${scout.agentId}`))
+  assert.ok(page.url().endsWith(`/w/${ws}/projects/${project.id}?tab=agents&agent=${scout.agentId}`))
   // With memberAgents on (default), a member sees "My agents" with none of Ada's agents,
   // cannot open or revoke Ada's agent by direct URL, and sees no admin nav tabs or Project page links.
   const member = await open(cyd)

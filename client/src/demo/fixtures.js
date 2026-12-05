@@ -89,7 +89,7 @@ export const EXPORT_AGENT = 'Coding agent'
 // fixturesAt: the moment the export's times stand for (data/info.json); the
 // backend moves them by timeShift so they sit on the same clock as these.
 // 5: the Brackwell world became one project with two boards. 6: its workspace and project got neutral demo names.
-export const STATE_VERSION = 7
+export const STATE_VERSION = 8
 export function seedState(now = Date.now(), { fixturesAt = null } = {}) {
   const at = (days) => new Date(now - days * DAY).toISOString()
   const ahead = (days) => new Date(now + days * DAY).toISOString()

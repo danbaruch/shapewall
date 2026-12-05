@@ -45,9 +45,18 @@ export function GettingStarted({ workspaceId, data, project = null, tokens = nul
       extra: project ? <CopyField value={`shapewall push --remote ${serverOrigin()}`} testId="start-push" className="mt-2" /> : null,
     },
     {
+      id: 'agent',
+      title: 'Connect a coding agent (optional)',
+      body: 'Link Claude Code, Codex, or another agent from a machine that has the code so it can chat and fix comments on the board.',
+      done: false,
+      extra: project ? (
+        <CopyField value={`shapewall agent connect --remote ${serverOrigin()}`} testId="start-agent" className="mt-2" />
+      ) : null,
+    },
+    {
       id: 'invite',
       title: 'Invite your team',
-      body: 'Teammates comment on the board; agents pick the comments up.',
+      body: 'Teammates comment on the board; connected agents pick the comments up.',
       done: invited,
       action: (
         <Button

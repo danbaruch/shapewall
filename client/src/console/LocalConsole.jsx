@@ -23,7 +23,7 @@ import { ProfileMenu } from '../components/profile-menu'
 import { ConsoleFooter } from './legal-links'
 import { PairingScreen } from '../pairing/Pairing'
 import { GeneralSettings } from '../settings/LocalSettings'
-import { Card, LoadError, Loading, Logo, PageHeader } from './components'
+import { Card, HubHeaderContext, LoadError, Loading, Logo, PageHeader } from './components'
 import { AgentFeedbackView } from './pages/agent-feedback'
 import { AGENTS_DESCRIPTION, AgentsPage } from './pages/local-agents'
 import { PanelBoundary, lazyPanel } from '../components/chunk-boundary'
@@ -32,12 +32,12 @@ import { PanelBoundary, lazyPanel } from '../components/chunk-boundary'
 const LocalUsage = lazyPanel(() => import('./usage/LocalUsage.jsx'))
 
 const SECTIONS = [
-  ['projects', 'Projects', FolderKanban],
+  ['projects', 'Boards', LayoutDashboard],
   ['agents', 'Agents', Bot],
   ['usage', 'Usage', BarChart3],
-  ['feedback', 'Agent ratings', MessageSquareText],
   ['settings', 'Settings', Settings],
 ]
+const VALID_SECTIONS = ['projects', 'agents', 'usage', 'feedback', 'settings']
 
 // Local installations use their own board APIs and capabilities. They do not
 // sign in to the hosted console or manufacture hosted workspaces/accounts.
@@ -55,7 +55,8 @@ export default function LocalConsole({ account = null, onSignOut = null }) {
   const [params, updateParams] = useParams()
   // The Agents card used to head Settings: an old `?section=settings#agents` link opens Agents.
   const asked = params.get('section') === 'settings' && window.location.hash === '#agents' ? 'agents' : params.get('section')
-  const section = SECTIONS.some(([id]) => id === asked) ? asked : 'projects'
+  const section = VALID_SECTIONS.includes(asked) ? asked : 'projects'
+  const navActive = section === 'feedback' ? 'agents' : section
   const wide = useMediaQuery(DESKTOP_LAYOUT_QUERY)
   const [expanded, toggle] = useSidebarExpanded(wide)
   const updates = useRef(null)
@@ -67,7 +68,8 @@ export default function LocalConsole({ account = null, onSignOut = null }) {
     void list.refetch()
   }
   useEffect(() => {
-    document.title = `${SECTIONS.find(([id]) => id === section)?.[1] || 'Projects'} · Shapewall`
+    const title = section === 'feedback' ? 'Agent ratings' : SECTIONS.find(([id]) => id === section)?.[1] || 'Boards'
+    document.title = `${title} · Shapewall`
   }, [section])
   // Phones: the section pills scroll sideways; keep the current one in view.
   useEffect(() => {
@@ -113,16 +115,28 @@ export default function LocalConsole({ account = null, onSignOut = null }) {
   // Agent ratings: where the board has chat, for the owner (the server checks too).
   // Usage, like the ratings, is the owner's: who used which agent on this computer.
   const showUsage = Boolean(info.data?.agent?.ownerWrites) || section === 'usage'
-  const sections = SECTIONS.filter(([id]) => (id !== 'feedback' || showFeedback) && (id !== 'usage' || showUsage))
+  const sections = SECTIONS.filter(([id]) => id !== 'usage' || showUsage)
   const railSections = sections.map(([id, label, Icon]) => ({
     id: `local-${id}`,
     label,
     icon: Icon,
     href: id === 'projects' ? '/console' : `/console?section=${id}`,
     onClick: go(id),
-    active: section === id,
+    active: navActive === id,
     'data-sw-nav': id,
   }))
+  const agentHubHeader =
+    showFeedback && (section === 'agents' || section === 'feedback')
+      ? {
+          title: 'Agents',
+          active: section,
+          tabs: [
+            { id: 'agents', label: 'Connected agents', icon: Bot },
+            { id: 'feedback', label: 'Agent ratings', icon: MessageSquareText },
+          ],
+          onSelect: navigate,
+        }
+      : null
   return (
     <TooltipProvider>
       <div className="flex min-h-dvh">
@@ -195,7 +209,7 @@ export default function LocalConsole({ account = null, onSignOut = null }) {
                           variant="ghost"
                           className={cn(
                             'gap-2.5 rounded-full border px-3.5 text-sm lg:h-9 lg:w-full lg:justify-start lg:rounded-md lg:border-transparent lg:px-2.5',
-                            section === id
+                            navActive === id
                               ? 'border-accent/40 bg-accent/10 text-fg'
                               : 'border-line bg-surface text-muted lg:bg-transparent',
                           )}
@@ -208,10 +222,10 @@ export default function LocalConsole({ account = null, onSignOut = null }) {
                                 navigate(id)
                               }
                             }}
-                            aria-current={section === id ? 'page' : undefined}
+                            aria-current={navActive === id ? 'page' : undefined}
                             data-sw-nav={id}
                           >
-                            <Icon size={16} aria-hidden="true" className={section === id ? 'text-accent' : ''} />
+                            <Icon size={16} aria-hidden="true" className={navActive === id ? 'text-accent' : ''} />
                             {label}
                           </a>
                         </Button>
@@ -220,87 +234,89 @@ export default function LocalConsole({ account = null, onSignOut = null }) {
                   </ul>
                 </nav>
               )}
-              <div className="min-w-0">
-                {info.loading || list.loading ? (
-                  <Card>
-                    <Loading label="Loading your installation" />
-                  </Card>
-                ) : error ? (
-                  <Card className="p-4">
-                    <LoadError error={error} onRetry={retry} />
-                  </Card>
-                ) : section === 'feedback' ? (
-                  <AgentFeedbackView baseUrl="/api/agent/ratings" get={api.get} touch={!wide} />
-                ) : section === 'usage' ? (
-                  <PanelBoundary retry={LocalUsage}>
-                    <Suspense fallback={<Loading label="Loading usage" rows={4} />}>
-                      <LocalUsage />
-                    </Suspense>
-                  </PanelBoundary>
-                ) : section === 'agents' ? (
-                  <>
-                    <PageHeader title="Agents" description={AGENTS_DESCRIPTION} />
-                    <AgentsPage info={info.data} touch={!wide} onChanged={info.refetch} />
-                  </>
-                ) : section === 'settings' ? (
-                  <>
-                    <PageHeader title="Settings" description="Preferences for this browser, and this installation." />
-                    <Card className="p-5" data-sw-local-console-settings>
-                      <GeneralSettings
-                        info={info.data}
-                        boardCount={boards.length}
-                        touch={!wide}
-                        onOpenUpdates={() => updates.current?.open()}
-                      />
+              <HubHeaderContext.Provider value={agentHubHeader}>
+                <div className="min-w-0">
+                  {info.loading || list.loading ? (
+                    <Card>
+                      <Loading label="Loading your installation" />
                     </Card>
-                  </>
-                ) : (
-                  <>
-                    <PageHeader
-                      title="Projects"
-                      description="Open a board to see its screens and comments."
-                      badge={
-                        <Badge>
-                          {boards.length} {boards.length === 1 ? 'board' : 'boards'}
-                        </Badge>
-                      }
-                    />
-                    {boards.length ? (
-                      <div className="grid gap-3 md:grid-cols-2" data-sw-local-projects>
-                        {boards.map((board) => (
-                          <Card key={board.id} className="flex min-w-0 flex-col p-4" data-sw-local-project={board.id}>
-                            <div className="flex items-start gap-3">
-                              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
-                                <FolderKanban size={18} aria-hidden="true" />
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                <h2 className="truncate font-semibold text-fg">{board.title}</h2>
-                                <p className="mt-0.5 text-xs text-muted">
-                                  1 board · {board.pageCount} {board.pageCount === 1 ? 'page' : 'pages'}
-                                </p>
-                              </div>
-                            </div>
-                            <div className="mt-4">
-                              <Button asChild size="touch" variant="default" className="lg:h-9">
-                                <a href={`/?board=${encodeURIComponent(board.id)}`} data-sw-local-open-board={board.id}>
-                                  Open board
-                                  <ArrowUpRight size={15} aria-hidden="true" />
-                                </a>
-                              </Button>
-                            </div>
-                          </Card>
-                        ))}
-                      </div>
-                    ) : (
-                      <Card>
-                        <EmptyState icon={LayoutDashboard} title="No boards yet">
-                          Add pages to this installation's configuration, then capture them to see every screen on the wall.
-                        </EmptyState>
+                  ) : error ? (
+                    <Card className="p-4">
+                      <LoadError error={error} onRetry={retry} />
+                    </Card>
+                  ) : section === 'feedback' ? (
+                    <AgentFeedbackView baseUrl="/api/agent/ratings" get={api.get} touch={!wide} />
+                  ) : section === 'usage' ? (
+                    <PanelBoundary retry={LocalUsage}>
+                      <Suspense fallback={<Loading label="Loading usage" rows={4} />}>
+                        <LocalUsage />
+                      </Suspense>
+                    </PanelBoundary>
+                  ) : section === 'agents' ? (
+                    <>
+                      <PageHeader title="Agents" description={AGENTS_DESCRIPTION} />
+                      <AgentsPage info={info.data} touch={!wide} onChanged={info.refetch} />
+                    </>
+                  ) : section === 'settings' ? (
+                    <>
+                      <PageHeader title="Settings" description="Preferences for this browser, and this installation." />
+                      <Card className="p-5" data-sw-local-console-settings>
+                        <GeneralSettings
+                          info={info.data}
+                          boardCount={boards.length}
+                          touch={!wide}
+                          onOpenUpdates={() => updates.current?.open()}
+                        />
                       </Card>
-                    )}
-                  </>
-                )}
-              </div>
+                    </>
+                  ) : (
+                    <>
+                      <PageHeader
+                        title="Boards"
+                        description="Each board is a visual wall of one app's screens and comments."
+                        badge={
+                          <Badge>
+                            {boards.length} {boards.length === 1 ? 'board' : 'boards'}
+                          </Badge>
+                        }
+                      />
+                      {boards.length ? (
+                        <div className="grid gap-3 md:grid-cols-2" data-sw-local-projects>
+                          {boards.map((board) => (
+                            <Card key={board.id} className="flex min-w-0 flex-col p-4" data-sw-local-project={board.id}>
+                              <div className="flex items-start gap-3">
+                                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
+                                  <FolderKanban size={18} aria-hidden="true" />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <h2 className="truncate font-semibold text-fg">{board.title}</h2>
+                                  <p className="mt-0.5 text-xs text-muted">
+                                    1 board · {board.pageCount} {board.pageCount === 1 ? 'page' : 'pages'}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="mt-4">
+                                <Button asChild size="touch" variant="default" className="lg:h-9">
+                                  <a href={`/?board=${encodeURIComponent(board.id)}`} data-sw-local-open-board={board.id}>
+                                    Open board
+                                    <ArrowUpRight size={15} aria-hidden="true" />
+                                  </a>
+                                </Button>
+                              </div>
+                            </Card>
+                          ))}
+                        </div>
+                      ) : (
+                        <Card>
+                          <EmptyState icon={LayoutDashboard} title="No boards yet">
+                            Add pages to this installation's configuration, then capture them to see every screen on the wall.
+                          </EmptyState>
+                        </Card>
+                      )}
+                    </>
+                  )}
+                </div>
+              </HubHeaderContext.Provider>
             </div>
           </main>
           <ConsoleFooter legal={false} updatesRef={updates} transport={api} />

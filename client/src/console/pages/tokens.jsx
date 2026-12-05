@@ -33,6 +33,7 @@ import {
   SecretResultDialog,
   ShownOnceNotice,
   Time,
+  WorkspaceBadge,
   useSecretResult,
 } from '../components'
 import { api, serverOrigin, wsUrl } from '../lib/api'
@@ -66,7 +67,8 @@ export function TokensSection() {
     <>
       <PageHeader
         title="API tokens"
-        description="Tokens let the CLI, CI and agents push captures and work on comments in one project."
+        badge={<WorkspaceBadge />}
+        description="Credentials for CI, CLI pushes (shapewall push), and custom scripts across your projects. Connected coding agents also use a token under the hood; manage them in Agents."
         actions={
           <Button
             variant="default"
