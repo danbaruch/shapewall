@@ -321,7 +321,7 @@ export function ProjectPage({ projectId }) {
         {isAdmin && activeTab === 'agents' ? (
           <>
             <ProjectAgentsPage key={projectId} projectId={projectId} agentId={selectedAgentId} embedded onChanged={agents.reload} />
-            {!selectedAgentId ? <AgentPolicySection workspaceId={workspaceId} projectId={projectId} /> : null}
+            {!selectedAgentId ? <AgentPolicySection workspaceId={workspaceId} projectId={projectId} boards={project.boards} /> : null}
           </>
         ) : null}
 

@@ -860,14 +860,16 @@ test('hosted starter: shell approval on the board, a fixture edit and a mocked p
   const { page } = owner
   const project = hosted.db.prepare('SELECT id FROM projects WHERE workspace_id = ? ORDER BY created_at LIMIT 1').get(workspaceId)
   await page.goto(`${hosted.origin}/w/${workspaceId}/projects/${project.id}`)
+  await page.click('[data-sw-project-tab="agents"]')
   await page.getByLabel('Runs per day (UTC)').fill('51')
-  await page.getByLabel('Trusted handles (comma separated)').fill('fixture-one, fixture-two')
+  await page.fill('[data-sw-policy-add-handle-input]', 'fixture-one, fixture-two')
+  await page.click('[data-sw-policy-add-handle]')
   const saved = page.waitForResponse(
     (response) => response.request().method() === 'PUT' && response.url().endsWith(`/projects/${project.id}/agent`),
   )
   await page.getByRole('button', { name: 'Save agent policy' }).click()
   assert.equal((await saved).status(), 200)
-  await page.getByLabel('Trusted handles (comma separated)').waitFor()
+  await page.waitForSelector('[data-sw-policy-extra-handle="fixture-one"]')
   await shot(page, 'agent-policy')
   await page.setViewportSize({ width: 390, height: 844 })
   await phoneChecks(page, 'agent policy')

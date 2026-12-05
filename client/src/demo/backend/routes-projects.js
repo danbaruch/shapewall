@@ -14,6 +14,9 @@ const DEFAULT_AGENT_POLICY = {
   dailyTurns: 200,
   approveNonAdmin: true,
   draftPr: true,
+  maxTier: 'solo',
+  shell: true,
+  browser: true,
 }
 // The server's rules for an agent policy (src/hosted/agent-policy.js
 // cleanPolicy), so the demo refuses what a server refuses and keeps only
@@ -30,7 +33,11 @@ function cleanAgentPolicy(input) {
     if (!Array.isArray(input[key]) || input[key].length > 100 || !input[key].every(ok)) bad(key)
     out[key] = [...new Set(input[key])]
   }
-  for (const key of ['onlyMentions', 'approveNonAdmin', 'draftPr']) {
+  if (input.maxTier !== undefined) {
+    if (!['open', 'team', 'solo'].includes(input.maxTier)) fail(400, 'invalid_policy', 'maxTier: solo, team or open.')
+    out.maxTier = input.maxTier
+  }
+  for (const key of ['onlyMentions', 'approveNonAdmin', 'draftPr', 'shell', 'browser']) {
     if (input[key] === undefined) continue
     if (typeof input[key] !== 'boolean') bad(key)
     out[key] = input[key]

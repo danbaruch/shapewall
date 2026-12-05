@@ -454,6 +454,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
   const [audience, setAudience] = useState(null)
   const [approval, setApproval] = useState(null)
   const [revoking, setRevoking] = useState(null)
+  const [connectOpen, setConnectOpen] = useState(false)
   const [tokenOpen, setTokenOpen] = useState(false)
   const makeDefault = useAction()
   const revoke = useAction()
@@ -868,6 +869,19 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                     ? "The default agent is the one Send to agent names, and where a trusted member's new comment goes. Click Manage on any agent to configure it."
                     : 'Agents you connected to this project. Click Manage on any agent to configure it.'
                 }
+                actions={
+                  live.length ? (
+                    <Button
+                      size="touch"
+                      variant="default"
+                      className="lg:h-9"
+                      onClick={() => setConnectOpen(true)}
+                      data-sw-open-connect-agent
+                    >
+                      <Plus size={16} aria-hidden="true" /> Connect agent
+                    </Button>
+                  ) : null
+                }
               />
               {load.loading ? <Loading /> : null}
               {load.error ? (
@@ -918,7 +932,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               </div>
             </Card>
 
-            <ConnectCard project={project} isAdmin={isAdmin} onNewToken={() => setTokenOpen(true)} />
+            {!live.length ? <ConnectCard project={project} isAdmin={isAdmin} onNewToken={() => setTokenOpen(true)} /> : null}
 
             {revoked.length ? (
               <Card data-sw-agents-revoked>
@@ -996,6 +1010,16 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
           it go to any agent. This cannot be undone: connect it again with a new token.
         </p>
       </ConfirmDialog>
+      <ConnectAgentDialog
+        open={connectOpen}
+        onClose={() => setConnectOpen(false)}
+        project={project}
+        isAdmin={isAdmin}
+        onNewToken={() => {
+          setConnectOpen(false)
+          setTokenOpen(true)
+        }}
+      />
       <CreateToken
         open={tokenOpen}
         onClose={() => setTokenOpen(false)}
@@ -1008,26 +1032,13 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
   )
 }
 
-// How to connect a machine, with this server's address filled in.
-function ConnectCard({ project, isAdmin = true, onNewToken }) {
+function ConnectAgentBody({ isAdmin = true }) {
   const origin = serverOrigin()
   const step = 'flex gap-3'
   const number =
     'mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[11px] font-semibold text-fg'
   return (
-    <Card data-sw-connect-agent>
-      <CardHeader
-        icon={Plug}
-        title="Connect an agent"
-        description={`On a machine that has the code of ${project.name}. The agent runs there; this server only passes messages.`}
-        actions={
-          isAdmin ? (
-            <Button size="touch" variant="secondary" className="lg:h-9" onClick={onNewToken} data-sw-connect-agent-token>
-              <Plus size={16} aria-hidden="true" /> New agent token
-            </Button>
-          ) : null
-        }
-      />
+    <>
       <div className={cn('space-y-2 px-4 py-4 text-sm text-muted sm:px-5', isAdmin && 'border-b border-line')} data-sw-connect-agent-chat>
         <p className="font-medium text-fg">Chat with your coding agent on the board</p>
         <p>
@@ -1091,7 +1102,58 @@ function ConnectCard({ project, isAdmin = true, onNewToken }) {
         </a>{' '}
         has recipes for Claude Code, Codex and goose, and how to run it as a service.
       </p>
+    </>
+  )
+}
+
+// Inline empty-state card (shown when a project has no agents connected yet).
+function ConnectCard({ project, isAdmin = true, onNewToken }) {
+  return (
+    <Card data-sw-connect-agent>
+      <CardHeader
+        icon={Plug}
+        title="Connect an agent"
+        description={`On a machine that has the code of ${project.name}. The agent runs there; this server only passes messages.`}
+        actions={
+          isAdmin ? (
+            <Button size="touch" variant="secondary" className="lg:h-9" onClick={onNewToken} data-sw-connect-agent-token>
+              <Plus size={16} aria-hidden="true" /> New agent token
+            </Button>
+          ) : null
+        }
+      />
+      <ConnectAgentBody isAdmin={isAdmin} />
     </Card>
+  )
+}
+
+// Modal dialog opened from "+ Connect agent" when the project already has agents.
+function ConnectAgentDialog({ open, onClose, project, isAdmin = true, onNewToken }) {
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={`Connect an agent to ${project.name}`}
+      description="Run on a machine that has this project's code. The agent runs there; this server only passes messages."
+      wrapDescription
+      className="sm:max-w-2xl"
+      footer={
+        <>
+          {isAdmin ? (
+            <Button size="touch" variant="secondary" className="lg:h-9" onClick={onNewToken} data-sw-connect-agent-token>
+              <Plus size={16} aria-hidden="true" /> New agent token
+            </Button>
+          ) : null}
+          <Button size="touch" variant="default" className="lg:h-9" onClick={onClose}>
+            Done
+          </Button>
+        </>
+      }
+    >
+      <div data-sw-connect-agent>
+        <ConnectAgentBody isAdmin={isAdmin} />
+      </div>
+    </Dialog>
   )
 }
 
