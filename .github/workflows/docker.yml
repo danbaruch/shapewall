@@ -30,11 +30,14 @@ jobs:
       - name: Real capture inside the container
         run: |
           docker rm -f sw || true
-          mkdir -p capwork && chmod 777 capwork
-          node -e 'require("http").createServer((req, res) => { res.writeHead(200, {"content-type":"text/html"}); res.end("<!doctype html><html><body><h1>Docker Capture OK</h1></body></html>"); }).listen(4611, "127.0.0.1")' &
+          mkdir -p capwork capsite && chmod 777 capwork
+          printf '<!doctype html><html><body><h1>Docker Capture OK</h1></body></html>\n' > capsite/index.html
+          python3 -m http.server 4611 --bind 127.0.0.1 --directory capsite >/dev/null 2>&1 &
           srv=$!
           trap 'kill $srv 2>/dev/null || true' EXIT
+          for i in $(seq 1 25); do curl -fsS http://127.0.0.1:4611/ >/dev/null && break; sleep 0.2; done
+          curl -fsS http://127.0.0.1:4611/ >/dev/null
           echo '{"baseUrl":"http://127.0.0.1:4611","pages":[{"id":"home","path":"/","title":"Home"}]}' > capwork/shapewall.config.json
-          docker run --rm --network host -v "$PWD/capwork:/work" shapewall:ci capture
+          docker run --rm --ipc=host --network host -v "$PWD/capwork:/work" shapewall:ci capture
           test -s capwork/.shapewall/site/captures/home.desktop.png
           test -s capwork/.shapewall/site/captures/home.phone.png
