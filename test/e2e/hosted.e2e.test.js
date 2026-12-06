@@ -861,6 +861,7 @@ test('hosted starter: shell approval on the board, a fixture edit and a mocked p
   const project = hosted.db.prepare('SELECT id FROM projects WHERE workspace_id = ? ORDER BY created_at LIMIT 1').get(workspaceId)
   await page.goto(`${hosted.origin}/w/${workspaceId}/projects/${project.id}`)
   await page.click('[data-sw-project-tab="agents"]')
+  await page.click('[data-sw-project-guardrails-toggle]')
   await page.getByLabel('Runs per day (UTC)').fill('51')
   const saved = page.waitForResponse(
     (response) => response.request().method() === 'PUT' && response.url().endsWith(`/projects/${project.id}/agent`),
