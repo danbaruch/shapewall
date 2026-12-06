@@ -1410,6 +1410,7 @@ test('migration 12: the claim tokens of a 0.3.4 database become watcher agents t
     DELETE FROM schema_migrations WHERE version = 15;
     UPDATE api_tokens SET scopes = '["read","comment"]' WHERE name = 'Old comment token';
     DELETE FROM schema_migrations WHERE version = 21;
+    DELETE FROM schema_migrations WHERE version = 28;
     PRAGMA user_version = 11;
   `)
   old.close()
@@ -1417,7 +1418,7 @@ test('migration 12: the claim tokens of a 0.3.4 database become watcher agents t
   let db = await openDatabase(file)
   // Migrations 13 (connected agents) and 14 (approvals from the board) were applied before and stay;
   // 15 (usage and activity) adds its columns to the usage records again.
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 27)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 28)
   // Migration 21: the legacy "comment" scope became what it always meant.
   assert.deepEqual(JSON.parse(db.prepare("SELECT scopes FROM api_tokens WHERE name = 'Old comment token'").get().scopes), [
     'read',
@@ -1490,5 +1491,134 @@ test('migration 12: the claim tokens of a 0.3.4 database become watcher agents t
     assert.equal((await again.setAgentStatus('sample', fromAdmin.id, 'done')).changed, true, 'and it keeps working')
   } finally {
     await upgraded.close()
+  }
+})
+
+// ---- Per-agent settings (migration 28) ----
+
+test('per-agent settings: independent shell, mention filter, draftPr and limits per agent, bounded by project guardrails', async () => {
+  await fresh(ada)
+  const alphaTok = await makeToken(ada, 'Alpha')
+  const betaTok = await makeToken(ada, 'Beta')
+  const alpha = { id: alphaTok.id, token: alphaTok.token, agent: await agentNamed('Alpha') }
+  const beta = { id: betaTok.id, token: betaTok.token, agent: await agentNamed('Beta') }
+  try {
+    // Configure Alpha strictly; Beta keeps defaults.
+    const saved = await api(ada, 'PUT', consoleUrl(`/agents/${alpha.agent.id}/settings`), {
+      shell: false,
+      browser: false,
+      maxTier: 'team',
+      draftPr: false,
+      onlyMentions: true,
+      dailyClaims: 1,
+      maxOpenClaims: 1,
+      dailyTurns: 10,
+    })
+    assert.equal(saved.status, 200, saved.text)
+    assert.deepEqual(saved.json.agent.settings, {
+      maxTier: 'team',
+      shell: false,
+      browser: false,
+      draftPr: false,
+      onlyMentions: true,
+      dailyClaims: 1,
+      maxOpenClaims: 1,
+      dailyTurns: 10,
+    })
+
+    // Beta in the same project stays completely independent.
+    const listed = (await ada.browser.get(consoleUrl('/agents'))).json.agents
+    const betaView = listed.find((item) => item.id === beta.agent.id)
+    assert.equal(betaView.settings.shell, true)
+    assert.equal(betaView.settings.maxTier, 'solo')
+    assert.equal(betaView.settings.draftPr, true)
+    assert.equal(betaView.settings.onlyMentions, false)
+    assert.ok(betaView.settings.dailyClaims >= 50, 'Beta keeps project default dailyClaims, unaffected by Alpha')
+
+    // Non-admin member cannot modify Ada's agent settings; viewer gets 403.
+    assert.equal(
+      (await api(cy, 'PUT', consoleUrl(`/agents/${alpha.agent.id}/settings`), { shell: true })).status,
+      403,
+      'member cannot edit another person agent settings',
+    )
+    assert.equal(
+      (await api(di, 'PUT', consoleUrl(`/agents/${alpha.agent.id}/settings`), { shell: true })).status,
+      403,
+      'viewer cannot edit agent settings',
+    )
+
+    // Invalid payload is rejected cleanly with 400.
+    assert.equal((await api(ada, 'PUT', consoleUrl(`/agents/${alpha.agent.id}/settings`), { maxTier: 'root' })).status, 400)
+    assert.equal((await api(ada, 'PUT', consoleUrl(`/agents/${alpha.agent.id}/settings`), { dailyTurns: -1 })).status, 400)
+
+    // Per-agent onlyMentions: plain comment is hidden/refused for Alpha (404 unknown_comment), accepted by Beta.
+    const plain = await comment(ada, 'Fix the spacing on the footer')
+    const alphaRefused = await tokenCall(hosted, alpha.token, 'POST', `/api/v1/boards/sample/comments/${plain.id}/agent-status`, {
+      body: { agentStatus: 'queued' },
+    })
+    assert.equal(alphaRefused.status, 404, alphaRefused.text)
+    assert.equal(alphaRefused.json.error.code, 'unknown_comment')
+    const betaAccepted = await tokenCall(hosted, beta.token, 'POST', `/api/v1/boards/sample/comments/${plain.id}/agent-status`, {
+      body: { agentStatus: 'queued' },
+    })
+    assert.equal(betaAccepted.status, 200, betaAccepted.text)
+    await tokenCall(hosted, beta.token, 'POST', `/api/v1/boards/sample/comments/${plain.id}/agent-status`, {
+      body: { agentStatus: 'done' },
+    })
+
+    // Per-agent dailyClaims (1): Alpha claims one @agent comment, then hits 429 on a second; Beta can still claim.
+    const firstMention = await comment(ada, '@agent update the button label')
+    assert.equal(
+      (
+        await tokenCall(hosted, alpha.token, 'POST', `/api/v1/boards/sample/comments/${firstMention.id}/agent-status`, {
+          body: { agentStatus: 'queued' },
+        })
+      ).status,
+      200,
+    )
+    await tokenCall(hosted, alpha.token, 'POST', `/api/v1/boards/sample/comments/${firstMention.id}/agent-status`, {
+      body: { agentStatus: 'done' },
+    })
+    const secondMention = await comment(ada, '@agent update the subtitle too')
+    const alphaOverBudget = await tokenCall(
+      hosted,
+      alpha.token,
+      'POST',
+      `/api/v1/boards/sample/comments/${secondMention.id}/agent-status`,
+      {
+        body: { agentStatus: 'queued' },
+      },
+    )
+    assert.equal(alphaOverBudget.status, 429, alphaOverBudget.text)
+    assert.equal(alphaOverBudget.json.error.code, 'agent_budget')
+    const betaStillRuns = await tokenCall(hosted, beta.token, 'POST', `/api/v1/boards/sample/comments/${secondMention.id}/agent-status`, {
+      body: { agentStatus: 'queued' },
+    })
+    assert.equal(betaStillRuns.status, 200, betaStillRuns.text)
+    await tokenCall(hosted, beta.token, 'POST', `/api/v1/boards/sample/comments/${secondMention.id}/agent-status`, {
+      body: { agentStatus: 'done' },
+    })
+
+    // Project guardrails cannot be widened by per-agent settings.
+    const beforePolicy = (await ada.browser.get(consoleUrl('/agent'))).json.policy
+    assert.equal((await api(ada, 'PUT', consoleUrl('/agent'), { ...beforePolicy, shell: false, maxTier: 'open' })).status, 200)
+    const triedWiden = await api(ada, 'PUT', consoleUrl(`/agents/${beta.agent.id}/settings`), { shell: true, maxTier: 'solo' })
+    assert.equal(triedWiden.status, 200, triedWiden.text)
+    assert.equal(triedWiden.json.agent.settings.shell, false, 'project guardrail keeps shell off')
+    assert.equal(triedWiden.json.agent.settings.maxTier, 'open', 'project guardrail caps trust tier')
+    assert.equal(triedWiden.json.agent.projectCaps.shell, false)
+    assert.equal(triedWiden.json.agent.projectCaps.maxTier, 'open')
+    // Restore project policy.
+    assert.equal((await api(ada, 'PUT', consoleUrl('/agent'), beforePolicy)).status, 200)
+
+    // Audit log recorded agent_settings_changed.
+    const auditEntry = hosted.db
+      .prepare("SELECT target, detail FROM audit_log WHERE workspace_id = ? AND action = 'agent_settings_changed' AND target = ?")
+      .get(ws, alpha.agent.id)
+    assert.ok(auditEntry, 'agent_settings_changed audited')
+    assert.equal(JSON.parse(auditEntry.detail).after.shell, false)
+  } finally {
+    await api(ada, 'DELETE', consoleUrl(`/tokens/${alpha.id}`))
+    await api(ada, 'DELETE', consoleUrl(`/tokens/${beta.id}`))
   }
 })

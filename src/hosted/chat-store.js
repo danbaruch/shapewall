@@ -476,13 +476,18 @@ export function createChatStore(t, { now = () => new Date() } = {}) {
         agent: agentId,
       },
     )
-  // Today's turns of a project, from the usage records: they stay when a
-  // thread is deleted, so deleting one never gives turns back.
-  const turnsToday = (projectId) =>
-    t.get(
-      "SELECT COUNT(*) AS n FROM agent_runs WHERE workspace_id = :ws AND project_id = :project AND kind IN ('chat', 'review', 'push') AND started_at >= :start",
-      { project: projectId, start: `${iso().slice(0, 10)}T00:00:00.000Z` },
-    ).n
+  // Today's turns of a project (or one agent), from the usage records: they
+  // stay when a thread is deleted, so deleting one never gives turns back.
+  const turnsToday = (projectId, agentId = null) =>
+    agentId
+      ? t.get(
+          "SELECT COUNT(*) AS n FROM agent_runs WHERE workspace_id = :ws AND project_id = :project AND agent_id = :agent AND kind IN ('chat', 'review', 'push') AND started_at >= :start",
+          { project: projectId, agent: agentId, start: `${iso().slice(0, 10)}T00:00:00.000Z` },
+        ).n
+      : t.get(
+          "SELECT COUNT(*) AS n FROM agent_runs WHERE workspace_id = :ws AND project_id = :project AND kind IN ('chat', 'review', 'push') AND started_at >= :start",
+          { project: projectId, start: `${iso().slice(0, 10)}T00:00:00.000Z` },
+        ).n
   // Every turn the database still calls open (after a restart: none is).
   const openTurns = () => t.all("SELECT * FROM chat_turns WHERE workspace_id = :ws AND state IN ('queued', 'running') ORDER BY created_at")
   function setRunning(turnId) {

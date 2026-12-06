@@ -178,6 +178,8 @@ export function describeAudit(entry) {
       return `changed who may send work to ${d.name || target}: from ${AGENT_AUDIENCE_LABEL[d.before?.audience] || 'unknown'} to ${AGENT_AUDIENCE_LABEL[d.after?.audience] || 'unknown'}`
     case 'agent_approval_rule_changed':
       return `changed the approval settings of ${d.name || target}`
+    case 'agent_settings_changed':
+      return `changed the safety and behavior settings of ${d.name || target}`
     case 'agent_revoked':
       return `revoked the agent ${d.name || target}${(d.released || 0) + (d.held || 0) ? ` (${count((d.released || 0) + (d.held || 0), 'comment', 'comments')} went to any agent)` : ''}`
     case 'agent_queue_released':

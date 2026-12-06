@@ -703,27 +703,27 @@ test('migration 17 (sign-in) and 16 (usage layouts) reach a database in either o
   const layoutsTable = (db) => db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'usage_layouts'").get().n
   const file = path.join(tempDir('migration-17'), 'shapewall.db')
   let db = await openDatabase(file)
-  assert.deepEqual(versions(db).slice(-12), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27])
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 27)
+  assert.deepEqual(versions(db).slice(-13), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28])
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 28)
   // 17 first, 16 later: a database made by this branch before 16 was merged (16 absent, 17 ran).
   db.exec('DROP TABLE usage_layouts; DELETE FROM schema_migrations WHERE version = 16;')
-  assert.deepEqual(versions(db).slice(-12), [15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27])
+  assert.deepEqual(versions(db).slice(-13), [15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28])
   db.close()
   db = await openDatabase(file)
   assert.deepEqual(
-    versions(db).slice(-12),
-    [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27],
+    versions(db).slice(-13),
+    [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28],
     '16 runs when it arrives, 17 is not run again',
   )
   assert.equal(layoutsTable(db), 1)
   assert.ok(columns(db, 'users').includes('tailnet_user_id'))
   // Roll back 18 first (its check names sessions.tailnet_login, which 17's rollback drops), then 17.
   db.exec(ROLLBACK_18)
-  assert.deepEqual(versions(db).slice(-12), [15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 26, 27])
+  assert.deepEqual(versions(db).slice(-13), [15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28])
   assert.match(ROLLBACK_17, /DELETE FROM schema_migrations WHERE version = 17;$/)
   db.exec(ROLLBACK_17)
   db.exec('PRAGMA user_version = 16')
-  assert.deepEqual(versions(db).slice(-10), [16, 19, 20, 21, 22, 23, 24, 25, 26, 27])
+  assert.deepEqual(versions(db).slice(-11), [16, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28])
   for (const gone of ['tailnet_login', 'tailnet_linked_at', 'tailnet_user_id']) assert.ok(!columns(db, 'users').includes(gone), gone)
   assert.ok(!columns(db, 'passkeys').includes('tailnet_added_from'))
   assert.ok(!columns(db, 'workspaces').includes('step_up'))
@@ -734,8 +734,8 @@ test('migration 17 (sign-in) and 16 (usage layouts) reach a database in either o
   // 16 first (a database that ran only 16, as staging's build left it), then this build: 17 runs, 16 is not run again.
   db = await openDatabase(file)
   assert.equal(layoutsTable(db), 1)
-  assert.deepEqual(versions(db).slice(-12), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27])
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 27)
+  assert.deepEqual(versions(db).slice(-13), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28])
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 28)
   assert.ok(columns(db, 'users').includes('tailnet_user_id'))
   assert.ok(columns(db, 'workspaces').includes('step_up'))
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'server_settings'").get().n, 1)
@@ -773,13 +773,13 @@ test('a database from an early build of this release, where the sign-in migratio
       VALUES ('us_early', 'ada', 'Ada', 'w', '2026-11-01T00:00:00.000Z', 'ada@example.com', '2026-11-01T00:00:00.000Z');
     ${early}
   `)
-  assert.deepEqual(versions(db).slice(-10), [16, 19, 20, 21, 22, 23, 24, 25, 26, 27])
+  assert.deepEqual(versions(db).slice(-11), [16, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28])
   assert.equal(layoutsTable(db), 0)
   db.close()
   // This build opens it: no "duplicate column", 17 marked, and the real 16 (the layouts) runs once.
   db = await openDatabase(file)
-  assert.deepEqual(versions(db).slice(-12), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27])
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 27)
+  assert.deepEqual(versions(db).slice(-13), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28])
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 28)
   assert.equal(layoutsTable(db), 1, 'the layouts table is made')
   assert.ok(columns(db, 'usage_layouts').includes('layout'))
   assert.ok(columns(db, 'users').includes('tailnet_user_id'))
@@ -790,8 +790,8 @@ test('a database from an early build of this release, where the sign-in migratio
   // Opened again: with the layouts there, 16 is theirs; nothing to repair, nothing run twice.
   db = await openDatabase(file)
   assert.deepEqual(
-    versions(db).slice(-12),
-    [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27],
+    versions(db).slice(-13),
+    [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28],
     'with the layouts there, 16 is theirs: left alone',
   )
   db.close()
@@ -804,7 +804,7 @@ test('a database from an early build of this release, where the sign-in migratio
   assert.equal(layoutsTable(db), 0, 'skipped: the ledger said 16')
   db.close()
   db = await openDatabase(second)
-  assert.deepEqual(versions(db).slice(-12), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27])
+  assert.deepEqual(versions(db).slice(-13), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28])
   assert.equal(layoutsTable(db), 1)
   assert.ok(columns(db, 'usage_layouts').includes('layout'), 'the real 16, not a stand-in')
   db.close()

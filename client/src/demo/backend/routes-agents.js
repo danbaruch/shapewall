@@ -172,6 +172,22 @@ export function agentRoutes(ctx) {
         autoBy: 'role',
       },
       counts: { working: 0, queued: 0 },
+      settings: {
+        maxTier: 'solo',
+        shell: true,
+        browser: true,
+        draftPr: true,
+        onlyMentions: false,
+        dailyClaims: 50,
+        maxOpenClaims: 3,
+        dailyTurns: 200,
+        ...(item.settings || {}),
+      },
+      projectCaps: {
+        maxTier: project?.agentPolicy?.maxTier || 'solo',
+        shell: project?.agentPolicy?.shell !== false,
+        browser: project?.agentPolicy?.browser !== false,
+      },
       link: connected
         ? {
             connected: true,
@@ -402,6 +418,31 @@ export function agentRoutes(ctx) {
         if (body?.rule && HOSTED_OPTIONS.approvalRules.includes(body.rule)) item.approvalRule = body.rule
         if (body?.answerRole && HOSTED_OPTIONS.approvalRoles.includes(body.answerRole)) item.answerRole = body.answerRole
         if (body?.changeRole && HOSTED_OPTIONS.approvalRoles.includes(body.changeRole)) item.changeRole = body.changeRole
+        return { agent: hostedAgentView(ws, item) }
+      },
+    ],
+    [
+      'PUT',
+      /^\/api\/workspaces\/([a-z0-9_]+)\/projects\/([a-z0-9_]+)\/agents\/([a-z0-9_]+)\/settings$/,
+      ({ params, body }) => {
+        const [ws, pid, aid] = params
+        const scope = requireHostedAgentScope(ws)
+        projectIn(ws, pid)
+        const item = findHostedAgent(ws, pid, aid, scope)
+        const next = { ...(item.settings || {}) }
+        if (body?.maxTier !== undefined && ['solo', 'team', 'open'].includes(body.maxTier)) next.maxTier = body.maxTier
+        for (const key of ['shell', 'browser', 'draftPr', 'onlyMentions']) {
+          if (typeof body?.[key] === 'boolean') next[key] = body[key]
+        }
+        for (const [key, max] of [
+          ['dailyClaims', 10000],
+          ['maxOpenClaims', 100],
+          ['dailyTurns', 100000],
+        ]) {
+          if (Number.isInteger(body?.[key]) && body[key] >= 0 && body[key] <= max) next[key] = body[key]
+        }
+        item.settings = next
+        audit(ws, 'agent_settings_changed', { target: aid, detail: { project: pid, name: item.name, after: next } })
         return { agent: hostedAgentView(ws, item) }
       },
     ],

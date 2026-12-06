@@ -987,6 +987,13 @@ const MIGRATIONS = [
     updated_at TEXT NOT NULL
   );
   `,
+  // 28. Per-agent settings (safety narrowing, PR draft mode, @agent mention filter,
+  // and daily/concurrency limits) stored directly on each agent so agents can be
+  // configured independently without a separate project-wide policy form.
+  `
+  ALTER TABLE agents ADD COLUMN settings TEXT NOT NULL DEFAULT '{}'
+    CHECK (json_valid(settings) AND json_type(settings) = 'object');
+  `,
 ]
 
 export const openDatabase = (file) => openSqlite(file, migrate)

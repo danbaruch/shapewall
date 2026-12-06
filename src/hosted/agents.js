@@ -41,7 +41,15 @@ import { extractMentions, handleFor as mentionHandle } from '../mentions.js'
 import { agentHandles } from '../agent/triggers.js'
 import { cleanCapabilitySummary, LINE_IDS, SUMMARY_PATHS } from '../agent/capability-render.js'
 import { compactCard, summaryCard, viewerTier } from '../agent/capability-views.js'
-import { agentPolicy, narrowingOf, trustedMember } from './agent-policy.js'
+import {
+  agentPolicy,
+  cleanAgentSettings,
+  effectiveAgentSettings,
+  narrowingForAgent,
+  narrowingOf,
+  parseAgentSettings,
+  trustedMember,
+} from './agent-policy.js'
 import { newId } from './crypto.js'
 import { RUN_DURATION } from './usage-shape.js'
 import { CLAIM_HEARTBEAT } from './claim-sweep.js'
@@ -804,8 +812,8 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       // states, src/agent/capability-render.js). null: an older machine.
       summary: cleanCapabilitySummary(caps.summary),
       // The "What it can do" card (src/agent/capability-views.js): those
-      // states, with the project's own narrowing over them.
-      card: summaryCard(cleanCapabilitySummary(caps.summary), { narrowing: narrowingOf(t, row.project_id), remote: origin }),
+      // states, with this agent's and the project's narrowing over them.
+      card: summaryCard(cleanCapabilitySummary(caps.summary), { narrowing: narrowingForAgent(t, row), remote: origin }),
       maxTurns: Number.isInteger(caps.maxTurns) ? caps.maxTurns : null,
       // The instruction files its sessions read, as its last hello said (names and hashes, no content).
       instructions: presence?.instructionsOf(t.workspaceId, row.id) || [],
@@ -906,6 +914,12 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       return { ok: false, code: 'addressed_elsewhere', message: 'This comment was sent to another agent.' }
     if (!inAudience(agent, row.dispatch_by))
       return { ok: false, code: 'agent_audience', message: "This comment was sent by someone outside this agent's audience." }
+    if (typeof row?.body === 'string' && effectiveAgentSettings(t, agent, row?.board_id || null).onlyMentions) {
+      const mentioned = extractMentions(row.body)
+      const handles = triggerHandles(agent)
+      if (!mentioned.includes('agent') && !handles.some((h) => mentioned.includes(h)))
+        return { ok: false, code: 'mention_required', message: 'This agent only takes comments that mention @agent or its name.' }
+    }
     return { ok: true, code: null, message: null }
   }
 
@@ -1163,7 +1177,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       can: (() => {
         const summary = linked(row) ? cleanCapabilitySummary(capsOf(row).summary) : null
         if (!summary) return null
-        const narrowing = narrowingOf(t, row.project_id, boardId)
+        const narrowing = narrowingForAgent(t, row, boardId)
         const tier = viewerTier(summary, {
           audience: row.audience,
           machineAudience: machinePolicy(row).audience,
@@ -1234,6 +1248,8 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
         autoBy: ownerOnly(row) ? 'owner' : 'role',
       },
       counts: { working: working.length, queued: queued.length },
+      settings: effectiveAgentSettings(t, row),
+      projectCaps: narrowingOf(t, row.project_id),
       link: { ...linkView(row), streams: linkOf(row)?.streams || 0 },
       createdAt: row.created_at,
       createdBy: row.created_by
@@ -1442,6 +1458,31 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
     return after(projectId, agentId)
   }
 
+  // Per-agent behavior, safety narrowing, and daily limits.
+  // Effective narrowing still combines with any stricter project guardrail.
+  function setSettings(actor, projectId, agentId, changes = {}) {
+    const row = need(projectId, agentId)
+    mayManageRow(actor, row)
+    if (!live(row)) throw new HttpError(409, 'agent_revoked', 'This agent was revoked.')
+    let cleaned
+    try {
+      cleaned = cleanAgentSettings(changes)
+    } catch (err) {
+      throw new HttpError(err?.statusCode || 400, err?.code || 'invalid_settings', err?.message || 'Invalid agent settings.')
+    }
+    const before = effectiveAgentSettings(t, row)
+    const stored = { ...parseAgentSettings(row.settings), ...cleaned }
+    t.run('UPDATE agents SET settings = :settings WHERE workspace_id = :ws AND id = :id', {
+      settings: JSON.stringify(stored),
+      id: row.id,
+    })
+    const updated = after(projectId, agentId)
+    if (JSON.stringify(before) !== JSON.stringify(updated.settings)) {
+      actor.audit('agent_settings_changed', row.id, { project: projectId, name: row.name, before, after: updated.settings })
+    }
+    return updated
+  }
+
   // Revokes the agent's token. What it held and what waited for it go to
   // any agent; it stops being the default.
   function revoke(actor, projectId, agentId) {
@@ -1524,6 +1565,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
     setDefault,
     setAudience,
     setApprovalRule,
+    setSettings,
     revoke,
     afterRevoke,
     forget,

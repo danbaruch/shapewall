@@ -57,7 +57,7 @@ import { validateFiles } from '../agent/composer.js'
 import { validateUserMessage } from '../agent/threads.js'
 import { cleanChoices } from '../agent/backends/acp.js'
 import { QUERY_MAX, THREAD_RE, CHAT_RE, threadKind } from '../agent/thread-history.js'
-import { agentPolicy, dispatchHash } from './agent-policy.js'
+import { agentPolicy, dispatchHash, effectiveAgentSettings } from './agent-policy.js'
 import { LINK_LIMITS } from './agent-link.js'
 import { LINK_TURNS_MAX } from './agents.js'
 import { CARD_HASH_RE, CARD_ID_RE, cardSubjectHash } from '../agent/card-hash.js'
@@ -756,6 +756,9 @@ export function mountChatRoutes(
     const policy = agentPolicy(req.t, req.project.id, ctx.board.id)
     if (store.turnsToday(req.project.id) >= policy.dailyTurns)
       throw new HttpError(429, 'turn_budget', "This project has used today's agent turns (the agent policy sets the number).")
+    const agentRow = agentsFor(req.t).get(req.project.id, agent.id) || { project_id: req.project.id, settings: '{}' }
+    if (store.turnsToday(req.project.id, agent.id) >= effectiveAgentSettings(req.t, agentRow, ctx.board.id).dailyTurns)
+      throw new HttpError(429, 'turn_budget', `${agent.name} has reached its daily chat turn limit.`)
     checkStorageQuota(req.t, Buffer.byteLength(JSON.stringify(body)), quotaOf(req))
     const { row: thread, created } = store.ensure(req.project.id, ctx.board.id, threadId, { userId: req.user.id, agentId: agent.id })
     if (thread.agent_id !== agent.id) store.setAgent(req.project.id, ctx.board.id, threadId, agent.id)

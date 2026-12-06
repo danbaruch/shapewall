@@ -74,8 +74,8 @@ const LINKS = {
 test('a new database has migration 25: comments.github, empty', async () => {
   const db = await openDatabase(path.join(tempDir('migration-25-new'), 'shapewall.db'))
   try {
-    assert.equal(userVersion(db), 27)
-    assert.deepEqual(versions(db).slice(-5), [23, 24, 25, 26, 27])
+    assert.equal(userVersion(db), 28)
+    assert.deepEqual(versions(db).slice(-6), [23, 24, 25, 26, 27, 28])
     assert.ok(columns(db).includes('github TEXT 0 null 0'))
     assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok')
   } finally {
@@ -99,7 +99,7 @@ test('migration 25 on a version 24 database keeps every comment with no links, r
 
   // Up: every comment as it was, with no links; the comment shape has no github field for it.
   db = await openDatabase(file)
-  assert.equal(userVersion(db), 27)
+  assert.equal(userVersion(db), 28)
   assert.deepEqual(
     rows(db),
     commentsBefore.map((row) => ({ ...row, github: null })),
@@ -122,7 +122,7 @@ test('migration 25 on a version 24 database keeps every comment with no links, r
 
   // Opened again: 25 does not run twice (the links stay).
   db = await openDatabase(file)
-  assert.deepEqual(versions(db).slice(-4), [24, 25, 26, 27])
+  assert.deepEqual(versions(db).slice(-5), [24, 25, 26, 27, 28])
   assert.deepEqual(JSON.parse(db.prepare('SELECT github FROM comments WHERE number = 1').get().github), LINKS)
 
   // The rollback exactly as docs/hosted.md gives it.
@@ -138,7 +138,7 @@ test('migration 25 on a version 24 database keeps every comment with no links, r
 
   // And up again: 25 runs once more, with no links.
   db = await openDatabase(file)
-  assert.equal(userVersion(db), 27)
+  assert.equal(userVersion(db), 28)
   assert.deepEqual(
     db
       .prepare('SELECT number, github FROM comments ORDER BY number')
