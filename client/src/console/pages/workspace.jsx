@@ -1,16 +1,15 @@
-// /w/:ws/...: a workspace with its sections, organized into 2 rail groups
+// /w/:ws/...: a workspace with its sections, organized into 2 honest rail groups
 // (Projects vs. Workspace-wide) with hub tabs for People (Members / Invites /
-// Access), Agents (Connected agents / Agent ratings), and Usage & activity
-// (Usage / Activity). Every legacy deep URL stays valid.
+// Access) and Usage & activity (Usage / Activity / Agent ratings). Per-project
+// settings (Boards & sharing, Agents, API tokens, Notifications, Settings) live
+// inside each Project. Every legacy deep URL (/agents, /tokens, /feedback) stays valid.
 
 import { Suspense, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import {
   Activity,
   BarChart3,
   Bell,
-  Bot,
   FolderKanban,
-  KeyRound,
   Layers,
   Lock,
   MailPlus,
@@ -39,7 +38,7 @@ import { TokensSection } from './tokens'
 import { AuditSection } from './audit'
 import { SettingsSection } from './settings'
 import { AgentFeedbackView } from './agent-feedback'
-import { AgentsOverview, ProjectAgentsPage } from './agents'
+import { AgentsOverview } from './agents'
 import { WorkspaceNotificationsPage } from './notifications'
 import { PanelBoundary, lazyPanel } from '../../components/chunk-boundary'
 
@@ -58,9 +57,10 @@ const ALL_ROUTES = {
   members: { title: 'Members', least: 'viewer', navId: 'members' },
   invites: { title: 'Invites', least: 'admin', navId: 'members' },
   access: { title: 'Access', least: 'admin', navId: 'members' },
-  agents: { title: 'Agents', least: 'admin', navId: 'agents' },
-  feedback: { title: 'Agent ratings', least: 'admin', navId: 'agents' },
-  tokens: { title: 'API tokens', least: 'admin', navId: 'tokens' },
+  // Legacy/deep-link cross-project views: Agents and API tokens belong to individual projects.
+  agents: { title: 'Agents', least: 'admin', navId: 'projects' },
+  feedback: { title: 'Agent ratings', least: 'admin', navId: 'usage' },
+  tokens: { title: 'API tokens', least: 'admin', navId: 'projects' },
   notifications: { title: 'Notifications', least: 'admin', navId: 'notifications' },
   usage: { title: 'Usage', least: 'member', navId: 'usage' },
   activity: { title: 'Activity', least: 'viewer', navId: 'usage' },
@@ -134,17 +134,10 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
     return list
   })()
 
+  // Only genuinely workspace-wide sections belong in Workspace-wide.
+  // Agents and API tokens are strictly per-project and live inside each Project.
   const workspaceItems = [
     { id: 'members', label: 'People', icon: Users, group: 'Workspace-wide', to: `/w/${workspaceId}/members`, show: true },
-    {
-      id: 'agents',
-      label: role === 'member' && memberAgentsOn ? 'My agents' : 'Agents',
-      icon: Bot,
-      group: 'Workspace-wide',
-      to: `/w/${workspaceId}/agents`,
-      show: isAdmin || (role === 'member' && memberAgentsOn),
-    },
-    { id: 'tokens', label: 'API tokens', icon: KeyRound, group: 'Workspace-wide', to: `/w/${workspaceId}/tokens`, show: isAdmin },
     {
       id: 'notifications',
       label: 'Notifications',
@@ -173,11 +166,10 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
   const requested = routeRule(section)
   const needs = requested && !roleAtLeast(role, requested.least) ? requested : null
   const current = needs ? section : requested ? section : 'projects'
-  // A project's Agents route (/w/:ws/agents/:pid) keeps the project highlighted
-  // for admins (and falls back to My agents for non-admin members).
+  // Any project route (including legacy /w/:ws/agents/:pid) highlights that project in Projects.
   const projectAgents = Boolean(projectId) && section === 'agents'
   const currentNavId = current === 'activity' && !isMember ? 'activity' : ALL_ROUTES[current]?.navId || 'projects'
-  const active = projectAgents && !isAdmin ? 'agents' : projectId ? 'projects' : currentNavId
+  const active = projectId ? 'projects' : currentNavId
 
   const sidebarSections = [
     {
@@ -195,7 +187,7 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
       icon: Layers,
       group: 'Projects',
       to: `/w/${workspaceId}/projects/${proj.id}`,
-      active: (!projectAgents || isAdmin) && projectId === proj.id,
+      active: projectId === proj.id,
       'data-sw-nav-project': proj.id,
     })),
     ...workspaceItems.map((item) => ({
@@ -223,17 +215,7 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
           { id: 'access', label: 'Access', icon: ShieldCheck, to: `/w/${workspaceId}/access` },
         ],
       }
-    } else if (['agents', 'feedback'].includes(current) && isAdmin && hasFeedback) {
-      hubHeader = {
-        title: 'Agents',
-        badge: <WorkspaceBadge />,
-        active: current,
-        tabs: [
-          { id: 'agents', label: 'Connected agents', icon: Bot, to: `/w/${workspaceId}/agents` },
-          { id: 'feedback', label: 'Agent ratings', icon: MessageSquareText, to: `/w/${workspaceId}/feedback` },
-        ],
-      }
-    } else if (['usage', 'activity'].includes(current) && isMember) {
+    } else if (['usage', 'activity', 'feedback'].includes(current) && isMember) {
       hubHeader = {
         title: 'Usage & activity',
         badge: <WorkspaceBadge />,
@@ -241,6 +223,9 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
         tabs: [
           { id: 'usage', label: 'Usage', icon: BarChart3, to: `/w/${workspaceId}/usage` },
           { id: 'activity', label: 'Activity', icon: Activity, to: `/w/${workspaceId}/activity` },
+          ...(isAdmin && hasFeedback
+            ? [{ id: 'feedback', label: 'Agent ratings', icon: MessageSquareText, to: `/w/${workspaceId}/feedback` }]
+            : []),
         ],
       }
     }
@@ -248,7 +233,7 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
 
   let body
   if (needs) body = <NeedsRole section={needs.title} least={needs.least} role={role} workspaceId={workspaceId} />
-  else if (projectAgents) body = <ProjectAgentsPage key={projectId} projectId={projectId} agentId={agentId} />
+  else if (projectAgents) body = <ProjectPage projectId={projectId} defaultTab="agents" initialAgentId={agentId} />
   else if (projectId) body = <ProjectPage projectId={projectId} />
   else if (current === 'members') body = <MembersSection />
   else if (current === 'invites') body = <InvitesSection />

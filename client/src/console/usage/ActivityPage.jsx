@@ -736,7 +736,7 @@ export function AgentPage({ agentId }) {
         actions={
           // The demo has no Agents page per project: every agent is on its API tokens page, by its token.
           <Link
-            to={DEMO ? `/w/${workspaceId}/tokens` : `/w/${workspaceId}/agents/${agent.projectId}`}
+            to={DEMO ? `/w/${workspaceId}/tokens` : `/w/${workspaceId}/projects/${agent.projectId}?tab=agents`}
             className={cn(linkClass, 'inline-flex min-h-11 items-center gap-1 text-sm lg:min-h-0')}
             data-sw-agent-settings
           >
@@ -757,7 +757,7 @@ export function AgentPage({ agentId }) {
             )}
             <span className="text-muted"> on {formatDate(agent.createdAt)}</span>
           </Fact>
-          <Fact label="Who may use it">{agent.audience.text || AGENT_AUDIENCE_LABEL[agent.audience.kind]}</Fact>
+          <Fact label="Who can send work">{agent.audience.text || AGENT_AUDIENCE_LABEL[agent.audience.kind]}</Fact>
           <Fact label="Edits and commands">
             {agent.approval.effectiveRule === 'auto' ? 'Allowed without asking, where its machine says so' : 'Always wait for a person'}
           </Fact>
@@ -930,7 +930,7 @@ function AccessReview() {
           },
           { label: 'Project', cell: (row) => row.projectName },
           { label: 'Machine', cell: (row) => row.machine || dash },
-          { label: 'Who may send it work', cell: (row) => row.audienceLabel || dash },
+          { label: 'Who can send work', cell: (row) => row.audienceLabel || dash },
           { label: 'Approvals', cell: (row) => (row.approvalRule === 'auto' ? 'Without asking' : 'Always ask') },
           { label: 'Connected by', cell: maker },
           { label: 'Last seen', cell: (row) => when(row.lastSeenAt) },

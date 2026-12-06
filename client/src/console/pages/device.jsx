@@ -195,8 +195,8 @@ export function DevicePage() {
                     <Link
                       to={
                         done.agent.id
-                          ? `/w/${done.workspace.id}/agents/${done.project.id}/${done.agent.id}`
-                          : `/w/${done.workspace.id}/agents/${done.project.id}`
+                          ? `/w/${done.workspace.id}/projects/${done.project.id}?tab=agents&agent=${done.agent.id}`
+                          : `/w/${done.workspace.id}/projects/${done.project.id}?tab=agents`
                       }
                     >
                       Manage {done.info?.name || 'agent'}
