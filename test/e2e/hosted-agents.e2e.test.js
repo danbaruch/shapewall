@@ -619,3 +619,46 @@ test("a phone: the console's Agents page fits, with touch targets", async () => 
   await shot(page, 'console-overview-390-light')
   assert.deepEqual(errors, [])
 })
+
+test('per-agent safety & behavior lives inside Manage; project guardrails stay collapsed until opened', async () => {
+  fresh()
+  const { page, errors } = await open(ada)
+  await page.goto(`${hosted.origin}/w/${ws}/projects/${project.id}?tab=agents`)
+  await page.waitForSelector('[data-sw-agent-row="Scout"]')
+  // Project guardrails are collapsed by default so everyday agent setup stays clean.
+  assert.equal(await page.getAttribute('[data-sw-project-guardrails-toggle]', 'aria-expanded'), 'false')
+  assert.equal(await page.locator('[data-sw-agent-policy] form').count(), 0)
+
+  // Open Scout's Manage view and edit safety & behavior directly on the agent.
+  await page.click('[data-sw-agent-manage="Scout"]')
+  await page.waitForSelector('[data-sw-agent-settings-panel="Scout"]')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting="shell"]', 'aria-checked'), 'true')
+  await page.click('[data-sw-agent-setting="shell"]')
+  await page.click('[data-sw-agent-setting="draftPr"]')
+  await page.click('[data-sw-agent-setting-tier="team"]')
+  await page.click('[data-sw-agent-limits-toggle]')
+  await page.fill('[data-sw-agent-limit="dailyTurns"]', '75')
+  await page.click('[data-sw-agent-settings-save]')
+  await page.waitForFunction(() => document.querySelector('[data-sw-agent-settings-save]')?.disabled === true)
+
+  // Persists across reload, and leaves Builder's settings untouched.
+  await page.reload()
+  await page.waitForSelector('[data-sw-agent-settings-panel="Scout"]')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting="shell"]', 'aria-checked'), 'false')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting="draftPr"]', 'aria-checked'), 'false')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting-tier="team"]', 'aria-checked'), 'true')
+  assert.equal(await page.inputValue('[data-sw-agent-limit="dailyTurns"]'), '75')
+
+  await page.goto(`${hosted.origin}/w/${ws}/projects/${project.id}?tab=agents&agent=${builder.agentId}`)
+  await page.waitForSelector('[data-sw-agent-settings-panel="Builder"]')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting="shell"]', 'aria-checked'), 'true')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting-tier="solo"]', 'aria-checked'), 'true')
+
+  // Clicking Project guardrails expands the optional project-wide form on demand.
+  await page.click('[data-sw-agents-back]')
+  await page.waitForSelector('[data-sw-project-guardrails-toggle]')
+  await page.click('[data-sw-project-guardrails-toggle]')
+  await page.waitForSelector('[data-sw-agent-policy] form')
+  assert.equal(await page.getAttribute('[data-sw-project-guardrails-toggle]', 'aria-expanded'), 'true')
+  assert.deepEqual(errors, [])
+})

@@ -145,6 +145,19 @@ export function mountAgentRoutes(consoleApi, { db, publicOrigin, handle, inWorks
     }),
   )
 
+  // Per-agent safety narrowing, PR draft mode, @agent mention filter, and daily/concurrency limits.
+  consoleApi.put(
+    '/workspaces/:ws/projects/:pid/agents/:aid/settings',
+    inWorkspace('member'),
+    stepUp('agents'),
+    inProject,
+    handle((req, res) => {
+      requireAgentScope(req)
+      const agent = transaction(db, () => agentsFor(req.t).setSettings(actorOf(req), req.project.id, req.params.aid, req.body || {}))
+      res.json({ agent })
+    }),
+  )
+
   // The project's default agent: { agentId } (null: any agent).
   consoleApi.put(
     '/workspaces/:ws/projects/:pid/default-agent',
