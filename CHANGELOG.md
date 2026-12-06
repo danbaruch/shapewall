@@ -5,6 +5,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.3.1 - 2026-12-05
+
+### Added
+
+- **Whiteboard export (Excalidraw, tldraw, Mermaid, and grouped PNGs):** Added `shapewall export --format excalidraw|tldraw|mermaid|images` (with `--journey`, `--viewport`, and `--no-arrows`), a compact in-board **Views -> Export for whiteboard** dialog with live Mermaid preview and one-click copy, and a read-only `whiteboard_manifest` MCP tool across both local and remote/hosted MCP servers so coding agents can push captured screens and flow coordinates into FigJam or Miro.
+- **Smart flow-arrow filtering:** Automatically filters repeated navbar/sidebar hub links on whole-board whiteboard exports (defaulting arrows off on whole-board Excalidraw/tldraw exports and on for Journeys and Mermaid flowcharts).
+
+### Fixed
+
+- **tldraw v2 import compatibility & phone dialog polish:** Updated `.tldr` schema sequences and ProseMirror `richText` nodes so exported `.tldr` files open cleanly in live `tldraw.com` with zero migration or editor errors, and tightened the Mermaid Copy button label on narrow phone viewports.
+- **Cross-platform, fresh-install, and end-to-end reliability:** Added full-suite CI verification for packed-tarball solo-engine installs, WebKit (Safari engine) rendering, macOS and Windows core checks, hosted SQLite upgrade and CLI backup/restore parity, Notifications and Whiteboard Export UI flows, and rendered website/docs link and anchor checks.
+
 ## 1.3.0 - 2026-12-05
 
 ### Added
