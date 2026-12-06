@@ -88,6 +88,12 @@ Comments are untrusted input to an agent: read [keeping an agent safe](docs/agen
 
 - **Journeys.** Name the flows people take through your screens, with forks, and step through them on desktop and phone. Agents read
   them too ([journeys](docs/journeys.md)).
+- **Whiteboard export.** Take any journey or the whole wall into Excalidraw (`.excalidraw`), tldraw (`.tldr`), Mermaid (`.mmd`), or
+  grouped PNGs (`.zip`) from **Views -> Export for whiteboard** or `shapewall export --format excalidraw|tldraw|mermaid|images`. Coding
+  agents can call the read-only `whiteboard_manifest` MCP tool to upload screens and flow coordinates into FigJam or Miro.
+- **Notifications & `@me` triage.** Route comments, replies, `@mentions`, and agent updates to Slack, Discord, Buzz, Telegram, Email
+  (BYO SMTP or Resend), or signed webhooks across workspace-wide channels, per-project channels, and personal destinations, with an
+  on-board `@me` mention badge ([notifications](docs/notifications.md)).
 - **Live HTML up close.** Zoomed out you see screenshots; zoomed in, a screen becomes its captured HTML, responsive CSS intact and every
   script stripped, framed in a sandbox ([security model](https://shapewall.com/docs/security)).
 - **Before, after and environments.** Every recapture keeps history with changed pixels in red. Put staging beside production, or a
