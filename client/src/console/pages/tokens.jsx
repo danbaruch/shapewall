@@ -2,7 +2,7 @@
 // such a token is inactive), when it was last used. Tokens are shown once, when made.
 
 import { useMemo, useState } from 'react'
-import { AlertTriangle, Bot, KeyRound, Pencil, Plus, Terminal } from 'lucide-react'
+import { AlertTriangle, Bot, FolderKanban, KeyRound, Pencil, Plus, Terminal } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -33,7 +33,6 @@ import {
   SecretResultDialog,
   ShownOnceNotice,
   Time,
-  WorkspaceBadge,
   useSecretResult,
 } from '../components'
 import { api, serverOrigin, wsUrl } from '../lib/api'
@@ -67,8 +66,12 @@ export function TokensSection() {
     <>
       <PageHeader
         title="API tokens"
-        badge={<WorkspaceBadge />}
-        description="Credentials for CI, CLI pushes (shapewall push), and custom scripts across your projects. Connected coding agents also use a token under the hood; manage them in Agents."
+        badge={
+          <Badge tone="neutral">
+            <FolderKanban size={11} aria-hidden="true" /> Across projects
+          </Badge>
+        }
+        description="API tokens belong to individual projects. Open a project's API tokens tab to manage tokens in context, or review tokens across projects here."
         actions={
           <Button
             variant="default"

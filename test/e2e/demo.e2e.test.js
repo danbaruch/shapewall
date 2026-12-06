@@ -199,10 +199,10 @@ test('view as: each role sees what it may do, on the board and in the console', 
     await page.waitForSelector('[data-sw-members]')
     assert.match(page.url(), /#\/w\/ws_[a-f0-9]{24}\/members$/)
     nav = await navSections(page)
-    assert.ok(nav.includes('tokens') && nav.includes('notifications') && nav.includes('audit'), nav.join(','))
-    // Consolidated workspace rail order: Agents -> API tokens -> Notifications -> Audit log -> Settings.
-    const order = [...new Set(nav)].filter((id) => ['agents', 'tokens', 'notifications', 'audit', 'settings'].includes(id))
-    assert.deepEqual(order, ['agents', 'tokens', 'notifications', 'audit', 'settings'], nav.join(','))
+    assert.ok(nav.includes('notifications') && nav.includes('audit') && !nav.includes('agents') && !nav.includes('tokens'), nav.join(','))
+    // Consolidated workspace rail order (per-project Agents & API tokens live inside each Project).
+    const order = [...new Set(nav)].filter((id) => ['members', 'notifications', 'usage', 'audit', 'settings'].includes(id))
+    assert.deepEqual(order, ['members', 'notifications', 'usage', 'audit', 'settings'], nav.join(','))
 
     // The guest has no console.
     await page.click('[data-sw-account-menu]')
@@ -588,7 +588,9 @@ test('the demo console has the real hosted Agents page: every agent, its role, d
     assert.match(await page.locator('[data-sw-overview-agent="Demo agent"]').textContent(), /Default/)
     assert.equal((await page.locator('h1').first().textContent()).trim(), 'Agents')
     assert.match(await page.title(), /^Agents · /)
-    assert.equal((await page.locator('[data-sw-nav="agents"][aria-current="page"]').count()) > 0, true)
+    assert.equal(await page.locator('[data-sw-nav="agents"]').count(), 0, 'Agents is per-project, not Workspace-wide')
+    assert.equal(await page.locator('[data-sw-nav="tokens"]').count(), 0, 'API tokens is per-project, not Workspace-wide')
+    assert.equal((await page.locator('[data-sw-nav="projects"][aria-current="page"]').count()) > 0, true)
     // Settings keeps the general workspace settings only.
     await page.locator('[data-sw-nav="settings"]').first().click()
     await page.waitForSelector('[data-sw-settings-name]')

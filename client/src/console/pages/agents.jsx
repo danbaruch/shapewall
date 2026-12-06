@@ -18,6 +18,7 @@ import {
   Bot,
   Check,
   ChevronRight,
+  FolderKanban,
   Laptop,
   MessageSquare,
   Pencil,
@@ -58,7 +59,6 @@ import {
   Notice,
   PageHeader,
   Time,
-  WorkspaceBadge,
 } from '../components'
 import { api, serverOrigin, wsUrl } from '../lib/api'
 import { ROLE_LABEL, formatDateTime } from '../lib/format'
@@ -294,11 +294,15 @@ export function AgentsOverview() {
     <>
       <PageHeader
         title={isAdmin ? 'Agents' : 'My agents'}
-        badge={<WorkspaceBadge />}
+        badge={
+          <Badge tone="neutral">
+            <FolderKanban size={11} aria-hidden="true" /> Across projects
+          </Badge>
+        }
         description={
           isAdmin
-            ? 'Coding agents connected from laptops or build machines to chat and fix comments. Each agent serves one project; click Manage to edit its rules or permissions.'
-            : 'Coding agents you connected from your own machine. Only you can widen who may use your agents; workspace admins can narrow or revoke them.'
+            ? 'Agents belong to individual projects. Open a project in the sidebar or click Manage below to edit its agents and policy.'
+            : 'Agents you connected from your own machine, grouped across your projects. Open a project to manage its agents; only you can widen who can use them.'
         }
       />
       <Card data-sw-agents-overview>
@@ -318,7 +322,7 @@ export function AgentsOverview() {
                 <span>Agent</span>
                 <span>Project</span>
                 <span>State</span>
-                <span>Who may send it work</span>
+                <span>Who can send work</span>
                 <span>Owner</span>
                 <span className="w-20 text-right" />
               </div>
@@ -383,11 +387,7 @@ export function AgentsOverview() {
                       </div>
                       <div className="md:w-20 md:text-right">
                         <Link
-                          to={
-                            isAdmin
-                              ? `/w/${workspaceId}/projects/${agent.projectId}?tab=agents&agent=${agent.id}`
-                              : `/w/${workspaceId}/agents/${agent.projectId}/${agent.id}`
-                          }
+                          to={`/w/${workspaceId}/projects/${agent.projectId}?tab=agents&agent=${agent.id}`}
                           className="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
                           aria-label={`Manage ${agent.name} in ${agent.projectName}`}
                           data-sw-overview-manage={agent.name}
@@ -423,7 +423,7 @@ export function AgentsOverview() {
               <li key={project.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm sm:px-5">
                 <span className="min-w-0 flex-1 truncate font-medium text-fg">{project.name}</span>
                 <Link
-                  to={isAdmin ? `/w/${workspaceId}/projects/${project.id}?tab=agents` : `/w/${workspaceId}/agents/${project.id}`}
+                  to={`/w/${workspaceId}/projects/${project.id}?tab=agents`}
                   className="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
                   data-sw-overview-connect={project.name}
                 >
@@ -467,11 +467,8 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
     return (
       <Card className="p-8 text-center">
         <h1 className="text-lg font-semibold text-fg">Project not found</h1>
-        <Link
-          to={`/w/${workspaceId}/agents`}
-          className="mt-3 inline-block text-sm font-medium text-accent underline-offset-2 hover:underline"
-        >
-          Back to agents
+        <Link to={`/w/${workspaceId}`} className="mt-3 inline-block text-sm font-medium text-accent underline-offset-2 hover:underline">
+          Back to projects
         </Link>
       </Card>
     )
@@ -650,10 +647,10 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
           <dl className="grid gap-3 text-xs sm:grid-cols-2">
             <div className="rounded-lg border border-line bg-surface-2/50 p-3" data-sw-agent-audience={agent.audience.kind}>
               <dt className="flex items-center gap-1.5 font-medium text-fg">
-                <Users size={13} aria-hidden="true" /> {agent.link?.connected ? 'Who may use it' : 'Who may send it work'}
+                <Users size={13} aria-hidden="true" /> Who can send work
                 <InfoTip
-                  label="About agent audience"
-                  content="Controls which members can send prompts to this agent; only the person who connected it can widen this list."
+                  label="About who can send work"
+                  content="Controls who can send prompts or comments to this agent. Individual agents can only narrow this project's Agent policy, and only the person who connected it can widen this list."
                 />
               </dt>
               <dd className="mt-1 text-muted">
@@ -918,7 +915,10 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                     {load.data.claimTokens === 1 ? 'One token' : `${load.data.claimTokens} tokens`} of this project may take comments but{' '}
                     {load.data.claimTokens === 1 ? 'is' : 'are'} not listed here: nothing was heard from{' '}
                     {load.data.claimTokens === 1 ? 'it' : 'them'} in 90 days. Nothing was deleted.{' '}
-                    <Link to={`/w/${workspaceId}/tokens`} className="font-medium text-accent underline-offset-2 hover:underline">
+                    <Link
+                      to={`/w/${workspaceId}/projects/${projectId}?tab=tokens`}
+                      className="font-medium text-accent underline-offset-2 hover:underline"
+                    >
                       See API tokens
                     </Link>
                   </Notice>
@@ -1299,7 +1299,7 @@ function AudienceDialog({ agent, members, meUserId = null, policyHref = null, ur
     <Dialog
       open={Boolean(agent)}
       onClose={() => (save.busy ? null : onClose())}
-      title={`Who may send work to ${agent?.name || 'this agent'}`}
+      title={`Who can send work to ${agent?.name || 'this agent'}`}
       description="Work sent to an agent runs on the machine of the person who connected it."
       wrapDescription
       size="md"

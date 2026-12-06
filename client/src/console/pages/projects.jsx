@@ -1,7 +1,7 @@
 // The workspace's projects: each one's boards come from `shapewall push`.
 
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, FolderKanban, MessageSquare, Plus, Settings2, UserRoundCheck } from 'lucide-react'
+import { ArrowUpRight, Bot, FolderKanban, MessageSquare, Plus, Settings2, UserRoundCheck } from 'lucide-react'
 import { Badge, Button, Dialog, EmptyState, Input, Spinner, Tooltip } from '../../components/ui'
 import { Card, Field, FormError, PageHeader, Time } from '../components'
 import { api, wsUrl } from '../lib/api'
@@ -11,7 +11,8 @@ import { useWorkspace } from './workspace'
 import { GettingStarted } from './getting-started'
 
 export function ProjectsSection() {
-  const { data, isAdmin, workspaceId, reload } = useWorkspace()
+  const { data, role, isAdmin, workspaceId, reload } = useWorkspace()
+  const canManageOwnAgents = !isAdmin && role === 'member' && data.workspace.settings?.memberAgents !== false
   const [open, setOpen] = useState(false)
   const toast = useToast()
   return (
@@ -30,7 +31,13 @@ export function ProjectsSection() {
       {data.projects.length ? (
         <div className="grid animate-fade-in gap-4 md:grid-cols-2" data-sw-project-grid>
           {data.projects.map((project) => (
-            <ProjectCard key={project.id} project={project} isAdmin={isAdmin} workspaceId={workspaceId} />
+            <ProjectCard
+              key={project.id}
+              project={project}
+              isAdmin={isAdmin}
+              canManageOwnAgents={canManageOwnAgents}
+              workspaceId={workspaceId}
+            />
           ))}
         </div>
       ) : isAdmin ? (
@@ -107,7 +114,7 @@ function NewProject({ open, onClose, onCreated, workspaceId }) {
 // One project: a cover (the board's first captured page, when the server
 // sends board summaries), what needs attention, and the two ways in. The whole
 // card opens the board; Project settings sits above that link.
-function ProjectCard({ project, isAdmin, workspaceId }) {
+function ProjectCard({ project, isAdmin, canManageOwnAgents, workspaceId }) {
   const last = project.boards
     .map((board) => board.pushedAt)
     .filter(Boolean)
@@ -195,6 +202,12 @@ function ProjectCard({ project, isAdmin, workspaceId }) {
             <Button asChild size="touch" variant="secondary" className="lg:h-9">
               <Link to={`/w/${workspaceId}/projects/${project.id}`} data-sw-manage-project={project.name}>
                 <Settings2 size={15} aria-hidden="true" /> Project settings
+              </Link>
+            </Button>
+          ) : canManageOwnAgents ? (
+            <Button asChild size="touch" variant="secondary" className="lg:h-9">
+              <Link to={`/w/${workspaceId}/projects/${project.id}?tab=agents`} data-sw-project-my-agents={project.name}>
+                <Bot size={15} aria-hidden="true" /> My agents
               </Link>
             </Button>
           ) : null}

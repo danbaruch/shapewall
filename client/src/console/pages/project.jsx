@@ -67,15 +67,30 @@ const PROJECT_TABS = [
   { id: 'settings', label: 'Settings', icon: Settings },
 ]
 
-export function ProjectPage({ projectId }) {
-  const { workspaceId, data, isAdmin, isOwner, reload } = useWorkspace()
+export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId = null }) {
+  const { workspaceId, data, role, isAdmin, isOwner, reload } = useWorkspace()
+  const memberAgentsOn = data.workspace.settings?.memberAgents !== false
+  const canManageOwnAgents = !isAdmin && role === 'member' && memberAgentsOn
+  const visibleTabs = isAdmin
+    ? PROJECT_TABS
+    : canManageOwnAgents
+      ? [
+          { id: 'boards', label: 'Boards', icon: LayoutDashboard },
+          { id: 'agents', label: 'My agents', icon: Bot },
+        ]
+      : []
   const search = useSearch()
   const searchParams = new URLSearchParams(search)
   const rawTab = searchParams.get('tab')
-  const selectedAgentId = searchParams.get('agent') || null
-  const hashDefault = currentHash() === '#agent-policy' ? 'agents' : 'boards'
-  const activeTab = isAdmin && PROJECT_TABS.some((t) => t.id === rawTab) ? rawTab : isAdmin ? hashDefault : 'boards'
+  const selectedAgentId = searchParams.get('agent') || initialAgentId || null
+  const fallbackTab =
+    isAdmin && currentHash() === '#agent-policy' ? 'agents' : visibleTabs.some((t) => t.id === defaultTab) ? defaultTab : 'boards'
+  const activeTab = visibleTabs.some((t) => t.id === rawTab) ? rawTab : fallbackTab
   const selectTab = (id) => {
+    if (defaultTab !== 'boards' || initialAgentId) {
+      navigateSoon(`/w/${workspaceId}/projects/${projectId}${id === 'boards' ? '' : `?tab=${encodeURIComponent(id)}`}`)
+      return
+    }
     const params = new URLSearchParams(search)
     params.delete('agent')
     if (id === 'boards') params.delete('tab')
@@ -86,7 +101,7 @@ export function ProjectPage({ projectId }) {
   const project = data.projects.find((item) => item.id === projectId)
   const shares = useLoad(isAdmin && project ? wsUrl(workspaceId, `/projects/${projectId}/shares`) : null)
   const tokens = useLoad(isAdmin && project ? wsUrl(workspaceId, `/projects/${projectId}/tokens`) : null)
-  const agents = useLoad(isAdmin && project ? wsUrl(workspaceId, `/projects/${projectId}/agents`) : null)
+  const agents = useLoad((isAdmin || canManageOwnAgents) && project ? wsUrl(workspaceId, `/projects/${projectId}/agents`) : null)
   const [sharing, setSharing] = useState(false)
   const [tokenOpen, setTokenOpen] = useState(false)
   const [tokenDefaultScopes, setTokenDefaultScopes] = useState(undefined)
@@ -94,7 +109,7 @@ export function ProjectPage({ projectId }) {
   const [makingPrivate, setMakingPrivate] = useState(false)
   const reloadAgentsAndTokens = () => {
     agents.reload()
-    tokens.reload()
+    if (isAdmin) tokens.reload()
   }
   const openNewToken = (scopes = undefined) => {
     setTokenDefaultScopes(scopes)
@@ -128,7 +143,7 @@ export function ProjectPage({ projectId }) {
     })
   const activeAgentCount = agents.data && !agents.error ? agents.data.agents.filter((item) => item.state !== 'revoked').length : 0
   const activeTokenCount = tokens.data && !tokens.error ? tokens.data.tokens.filter((item) => item.status === 'active').length : 0
-  const projectTabs = PROJECT_TABS.map((tab) => {
+  const projectTabs = visibleTabs.map((tab) => {
     if (tab.id === 'boards' && project.boards.length) return { ...tab, count: project.boards.length }
     if (tab.id === 'agents' && activeAgentCount) return { ...tab, count: activeAgentCount }
     if (tab.id === 'tokens' && activeTokenCount) return { ...tab, count: activeTokenCount }
@@ -188,7 +203,7 @@ export function ProjectPage({ projectId }) {
           </Button>
         }
       />
-      {isAdmin ? (
+      {projectTabs.length > 1 ? (
         <IconTabBar tabs={projectTabs} active={activeTab} label="Project sections" onSelect={selectTab} testAttr="data-sw-project-tab" />
       ) : null}
       <m.div key={`${activeTab}:${selectedAgentId || ''}`} {...fade} className="grid gap-5">
@@ -339,10 +354,12 @@ export function ProjectPage({ projectId }) {
           </>
         ) : null}
 
-        {isAdmin && activeTab === 'agents' ? (
+        {(isAdmin || canManageOwnAgents) && activeTab === 'agents' ? (
           <>
             <ProjectAgentsPage key={projectId} projectId={projectId} agentId={selectedAgentId} embedded onChanged={reloadAgentsAndTokens} />
-            {!selectedAgentId ? <AgentPolicySection workspaceId={workspaceId} projectId={projectId} boards={project.boards} /> : null}
+            {isAdmin && !selectedAgentId ? (
+              <AgentPolicySection workspaceId={workspaceId} projectId={projectId} boards={project.boards} />
+            ) : null}
           </>
         ) : null}
 
