@@ -128,20 +128,20 @@ For a quick temporary look without Tailscale, you can forward the port over SSH:
 Generate a ready-to-run Docker Compose + Caddy setup:
 
 ```sh
-shapewall hosted setup --origin https://wall.example.com --dir ./shapewall-deploy
+shapewall hosted setup --domain wall.example.com --dir ./shapewall-deploy
 ```
 
-This writes a locked-down `docker-compose.yml`, `Caddyfile`, and `.env` template. Point DNS for `wall.example.com` (and optionally a separate sandbox origin `SHAPEWALL_HOSTED_USERCONTENT_ORIGIN`, for example `usercontent.wall.example.com`) at your server and start Caddy + Shapewall.
+This writes a locked-down `docker-compose.yml`, `Caddyfile`, and `.env` template. Point DNS for `wall.example.com` (and optionally a separate sandbox origin with `--usercontent-domain usercontent.wall.example.com`, which sets `SHAPEWALL_HOSTED_USERCONTENT_ORIGIN`) at your server and start Caddy + Shapewall.
 
 Optional environment variables:
 
-| Variable                                                     | Purpose                                                              |
-| ------------------------------------------------------------ | -------------------------------------------------------------------- |
-| `SHAPEWALL_HOSTED_SECRET` / `_FILE`                          | Session signing secret (auto-generated if omitted).                  |
-| `SHAPEWALL_HOSTED_USERCONTENT_ORIGIN`                        | Separate origin for sandboxed live HTML snapshots.                   |
-| `RESEND_API_KEY`, `SHAPEWALL_EMAIL_FROM`                     | Send invite emails automatically.                                    |
-| `SHAPEWALL_TURNSTILE_SITE_KEY`, `SHAPEWALL_TURNSTILE_SECRET` | Cloudflare Turnstile bot protection on open sign-up and guest links. |
-| `SHAPEWALL_HOSTED_TERMS_URL`, `SHAPEWALL_HOSTED_ABUSE_EMAIL` | Links shown in sign-up and footer.                                   |
+| Variable                                                                                     | Purpose                                                              |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `SHAPEWALL_HOSTED_SECRET` / `_FILE`                                                          | Session signing secret (auto-generated if omitted).                  |
+| `SHAPEWALL_HOSTED_USERCONTENT_ORIGIN`                                                        | Separate origin for sandboxed live HTML snapshots.                   |
+| `RESEND_API_KEY`, `SHAPEWALL_EMAIL_FROM`                                                     | Send invite emails automatically.                                    |
+| `SHAPEWALL_TURNSTILE_SITE_KEY`, `SHAPEWALL_TURNSTILE_SECRET`                                 | Cloudflare Turnstile bot protection on open sign-up and guest links. |
+| `SHAPEWALL_HOSTED_TERMS_URL`, `SHAPEWALL_HOSTED_PRIVACY_URL`, `SHAPEWALL_HOSTED_ABUSE_EMAIL` | Legal and abuse links shown in sign-up and footer.                   |
 
 ## Moving to a new origin <a id="moving-to-a-new-origin"></a>
 
@@ -158,9 +158,11 @@ Keep the old host running temporarily with `SHAPEWALL_HOSTED_PREVIOUS_ORIGIN` se
 Everything lives inside `--data`: `shapewall.db` (SQLite) plus uploaded capture files under `files/`. Always use Shapewall's backup commands rather than copying the SQLite file while the server is running:
 
 ```sh
-shapewall hosted backup --data ./shapewall-data --out ./backups/2026-12-04
-shapewall hosted restore --from ./backups/2026-12-04 --data ./shapewall-data-restored
+shapewall hosted backup --data ./shapewall-data --to ./backups
+shapewall hosted restore --from ./backups --data ./shapewall-data-restored
 ```
+
+`hosted backup --to DIR` writes a timestamped snapshot folder `DIR/shapewall-backup-<timestamp>/`. `hosted restore --from DIR` accepts either the parent directory (restoring the latest valid snapshot) or a specific snapshot directory. Use `--check` for a read-only restore drill.
 
 - **Retention:** Automatic cleanup keeps recent capture history plus any version pinned by an open or resolved comment.
 - **Quotas & admin CLI:** Inspect workspaces, adjust storage/project quotas, suspend abusive workspaces, or export data with `shapewall hosted admin --help`.
@@ -168,10 +170,10 @@ shapewall hosted restore --from ./backups/2026-12-04 --data ./shapewall-data-res
 ## Before you invite the team <a id="before-you-invite-the-team"></a> <a id="secrets-logs-and-legal-text"></a>
 
 1. **HTTPS everywhere:** Use `--tailscale` or Caddy/nginx with TLS in front of `--trust-proxy`.
-2. **Backups tested:** Run one `shapewall hosted backup` and verify a `restore` before onboarding teammates.
+2. **Backups tested:** Run one `shapewall hosted backup` and verify a `restore --check` before onboarding teammates.
 3. **Health & errors:** Point your uptime probe at `/api/health` and optionally set `SHAPEWALL_ERROR_DSN` ([Monitoring](monitoring.md)).
 4. **Signup & share links:** Keep `--signup invite` unless you intentionally want open registration. Turn on share links only for projects that need guest access.
-5. **Secrets & legal:** Keep API keys in environment variables or `0600` files (never logged). If hosting publicly, review the legal templates under `/legal/terms` and `/legal/privacy`.
+5. **Secrets & legal:** Keep API keys in environment variables or `0600` files (never logged). If hosting publicly, review the legal templates in the repository under `examples/hosted/legal/` and publish them via `SHAPEWALL_HOSTED_TERMS_URL` and `SHAPEWALL_HOSTED_PRIVACY_URL`.
 
 <a id="what-was-and-was-not-checked-against-real-tailscale"></a>
 <a id="moving-a-local-project-into-the-engine-shapewall-migrate"></a>

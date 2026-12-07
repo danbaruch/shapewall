@@ -15,7 +15,7 @@ npx shapewall agent setup --claude
 **Automatic watcher (`shapewall watch`):**
 
 ```sh
-npx shapewall watch --exec 'claude -p "Read and fix Shapewall comment #{{id}} on {{page}} ({{url}}): {{body}}. Recapture with npx shapewall capture --page {{page}} and reply."'
+npx shapewall watch --exec 'claude -p "Read and fix Shapewall comment #{{id}} on {{page}} ({{url}}): {{body}}. Recapture with npx shapewall capture --only {{page}} and reply."'
 ```
 
 ## Codex
@@ -31,7 +31,7 @@ npx shapewall agent setup --codex
 **Automatic watcher:**
 
 ```sh
-npx shapewall watch --exec 'codex exec "Fix Shapewall comment #{{id}} on {{page}} ({{url}}): {{body}}. Recapture with npx shapewall capture --page {{page}}."'
+npx shapewall watch --exec 'codex exec "Fix Shapewall comment #{{id}} on {{page}} ({{url}}): {{body}}. Recapture with npx shapewall capture --only {{page}}."'
 ```
 
 ## Antigravity

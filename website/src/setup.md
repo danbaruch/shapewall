@@ -25,7 +25,7 @@ Check the following before talking to the user:
 Ask the user at most 1 to 4 short questions to fill gaps you could not determine from the repo:
 
 1. **Target URL:** confirm the URL to capture (dev server, preview, or staging). If the dev server is not running, ask whether you should start it or whether they want to start it.
-2. **Public vs signed-in screens:** if the app has authenticated pages, ask whether to start with public screens only or also record a sign-in (`npx shapewall auth record <url>`) for logged-in screens.
+2. **Public vs signed-in screens:** if the app has authenticated pages, ask whether to start with public screens only or also record a sign-in (`npx shapewall auth record --url <url>`) for logged-in screens.
 3. **Install preference:** run via `npx shapewall` or pin it as a devDependency (`npm install --save-dev %INSTALL_PACKAGE%`).
 4. **Local vs team:** default to a local board (`npx shapewall serve --open`). Only set up tailnet sharing (`npx shapewall serve --team`) or a self-hosted team server (`https://shapewall.com/docs/hosted.md`) if the user asks for teammates.
 
@@ -62,7 +62,7 @@ Then improve `shapewall.config.json` using what you learned in Step 1 (which is 
 - Add the real screens you found in the codebase with clear `id` (lowercase, dashes), `path`, `title`, and `group`.
 - Define top-level `groups` in a sensible reading order (for example `["Marketing", "App", "Settings"]`).
 - Add `waitFor` selectors for screens that load async data, and `note` labels where helpful (for example `"Signed-out state"` or `"Sample data"`).
-- If the user wants authenticated screens captured, have them sign in interactively with `npx shapewall auth record <LOGIN_URL>` (never type passwords for the user) and wire `auth` into the config.
+- If the user wants authenticated screens captured, have them sign in interactively with `npx shapewall auth record --url <LOGIN_URL>` (never type passwords for the user); capture picks up the saved `.shapewall-auth/*.auth.json` file automatically.
 - Full config schema (viewports, `actions`, `auth`, `journeys`, multiple boards, CI): `https://shapewall.com/docs/config.md`.
 
 ## 5. Capture and open the wall
@@ -73,7 +73,7 @@ Run the first capture:
 npx shapewall capture
 ```
 
-- Check the output for failed pages or capture warnings (blank screens, 4xx/5xx, slow APIs). If a page needs a `waitFor` selector, a sample route ID, or a click `action`, fix it and recapture that page (`npx shapewall capture --page <id>`).
+- Check the output for failed pages or capture warnings (blank screens, 4xx/5xx, slow APIs). If a page needs a `waitFor` selector, a sample route ID, or a click `action`, fix it and recapture that page (`npx shapewall capture --only <id>`).
 - Open the wall:
 
 ```sh

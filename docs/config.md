@@ -8,7 +8,7 @@
 {
   "title": "My app",
   "baseUrl": "http://localhost:3000",
-  "auth": "./app.auth.json",
+  "auth": { "storageState": ".shapewall-auth/default.auth.json" },
   "groups": ["Marketing", "App", "Settings"],
   "pages": [
     { "id": "home", "path": "/", "title": "Home", "group": "Marketing" },
@@ -26,21 +26,21 @@
 
 ## Top level <a id="top-level"></a>
 
-| Key             | Purpose                                                                                                               |
-| --------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `title`         | Board title shown in the header.                                                                                      |
-| `baseUrl`       | Default URL to capture from (for example `http://localhost:3000`).                                                    |
-| `outputDir`     | Where Shapewall stores board data (default `.shapewall`).                                                             |
-| `groups`        | Display order of wall sections (for example `["Marketing", "App", "Settings"]`).                                      |
-| `pages`         | Array of screens to capture (see [Page](#page)).                                                                      |
-| `viewports`     | Screen sizes to capture (default: desktop `1440x900` and phone `390x844`).                                            |
-| `auth`          | Path to a Playwright storage-state file recorded with `shapewall auth record`, or `{ "file": "...", "headers": {} }`. |
-| `browser`       | `{ "channel": "chrome" }` to reuse installed Chrome, or `{ "executablePath": "..." }`.                                |
-| `setup`         | Shared `localStorage`, cookies, or pre-capture actions run before every page.                                         |
-| `block`         | URL patterns to block during capture (analytics, chat widgets, third-party scripts).                                  |
-| `reducedMotion` | Set `true` to freeze CSS animations before taking screenshots.                                                        |
-| `boardUrl`      | Public URL for links in notifications and GitHub issues (overridden by `SHAPEWALL_BOARD_URL`).                        |
-| `capturePacing` | Slow down foreground captures for rate-limited backends (`{ "concurrency": 1, "delayMs": 300 }`).                     |
+| Key             | Purpose                                                                                                                                |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`         | Board title shown in the header.                                                                                                       |
+| `baseUrl`       | Default URL to capture from (for example `http://localhost:3000`).                                                                     |
+| `outputDir`     | Where Shapewall stores board data (default `.shapewall`).                                                                              |
+| `groups`        | Display order of wall sections (for example `["Marketing", "App", "Settings"]`).                                                       |
+| `pages`         | Array of screens to capture (see [Page](#page)).                                                                                       |
+| `viewports`     | Screen sizes to capture (default: desktop `1440x900` and phone `390x844`).                                                             |
+| `auth`          | Optional `{ "storageState": ".shapewall-auth/default.auth.json", "loginScript": "./scripts/login.js" }` (omit if using `auth record`). |
+| `browser`       | `{ "channel": "chrome" }` to reuse installed Chrome, or `{ "executablePath": "..." }`.                                                 |
+| `setup`         | Shared `localStorage`, cookies, or pre-capture actions run before every page.                                                          |
+| `block`         | URL patterns to block during capture (analytics, chat widgets, third-party scripts).                                                   |
+| `reducedMotion` | Set `true` to freeze CSS animations before taking screenshots.                                                                         |
+| `boardUrl`      | Public URL for links in notifications and GitHub issues (overridden by `SHAPEWALL_BOARD_URL`).                                         |
+| `capturePacing` | Slow down foreground captures for rate-limited backends (`{ "concurrency": 1, "delayMs": 300 }`).                                      |
 
 ## Page <a id="page"></a>
 
@@ -68,10 +68,10 @@ Each entry in `pages` needs at least `id` (lowercase, dashes) and `path`:
 ### 1. Record a sign-in
 
 ```sh
-npx shapewall auth record http://localhost:3000/login --out app.auth.json
+npx shapewall auth record --url http://localhost:3000/login
 ```
 
-A real Chromium window opens so **you** sign in yourself (Shapewall never asks for your password). Press Enter in the terminal when logged in to save cookies and storage state to `app.auth.json` (`*.auth.json` is gitignored automatically). Point `"auth": "./app.auth.json"` in `shapewall.config.json`.
+A real Chromium window opens so **you** sign in yourself (Shapewall never asks for your password). Press Enter in the terminal when logged in to save cookies and storage state under `.shapewall-auth/<board>[.<env>].auth.json` (private and gitignored automatically). Capture picks up that recorded file automatically without changing your config, or you can point to a specific file with `"auth": { "storageState": ".shapewall-auth/default.auth.json" }`.
 
 ### 2. Trigger modals, tabs, or states with `actions`
 
@@ -118,7 +118,7 @@ Preview what a sitemap will import anytime with `shapewall sitemap http://localh
 ## Multiple boards & environments <a id="versions"></a>
 
 - **Multiple boards:** Use top-level `"boards": [{ "id": "marketing", ... }, { "id": "app", ... }]` to keep separate walls in one project.
-- **Environments (staging vs production):** Define `"environments": { "production": "https://app.example.com", "staging": "https://staging.example.com" }`, capture each with `shapewall capture --env staging`, and compare them side by side on the wall ([Before, after and staging](/docs/compare)).
+- **Environments (staging vs production):** Define `"environments": [{ "id": "staging", "baseUrl": "https://staging.example.com" }, { "id": "production", "baseUrl": "https://app.example.com" }]` (the first entry is the default), capture any environment with `shapewall capture --env production`, and compare them side by side on the wall ([Before, after and staging](/docs/compare)).
 - **Versions:** Every capture saves a timestamped snapshot automatically so resolved comments always keep their exact before/after view.
 
 ## GitHub, CI, Agent & Commands <a id="ci"></a> <a id="commands"></a>

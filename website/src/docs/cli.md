@@ -6,8 +6,8 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | `shapewall doctor [--install-browser]`     | Check Node.js, Chromium, port 4600, and config. Downloads Chromium with `--install-browser`.                          |
 | `shapewall init [--base-url URL] [--ci]`   | Scan your app, write `shapewall.config.json`, update `.gitignore` and `AGENTS.md`. `--ci` adds a PR capture workflow. |
-| `shapewall auth record [URL]`              | Open a real browser so you can sign in and save a gitignored `.auth.json` session for captures.                       |
-| `shapewall capture [--page ID] [--env ID]` | Capture every configured screen at desktop and phone width.                                                           |
+| `shapewall auth record [--url URL]`        | Open a real browser so you can sign in and save a private `.shapewall-auth/*.auth.json` session for captures.         |
+| `shapewall capture [--only ID] [--env ID]` | Capture every configured screen at desktop and phone width.                                                           |
 | `shapewall serve [--open] [--team]`        | Start the local board on port 4600 (`--open` opens it; `--team` shares it over Tailscale).                            |
 | `shapewall open [--page ID] [--comment N]` | Open or print (`--print`) a direct link to the board, a screen, a comment, or before/after.                           |
 
@@ -25,22 +25,22 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 
 ## Checks, compare, GitHub & export
 
-| Command                                                                           | What it does                                                                                  |
-| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `shapewall checks [run                                                            | lighthouse                                                                                    | accessibility | flow]`      | Run reliability, SEO, Lighthouse, accessibility, or scripted flow audits ([page checks](/docs/page-checks)). |
-| `shapewall journeys` / `shapewall links`                                          | Inspect or rebuild navigation link arrows and named journeys.                                 |
-| `shapewall variant`                                                               | Capture and manage side-by-side design variants on the wall.                                  |
-| `shapewall github [issue                                                          | link                                                                                          | sync          | app-setup]` | Link comments to GitHub issues/PRs or set up a self-hosted GitHub App ([GitHub connect](/docs/github)).      |
-| `shapewall notify [list \| add \| remove \| test]`                                | Test and manage Slack, Discord, Telegram, webhook, or email notifications.                    |
-| `shapewall export [--format static \| excalidraw \| tldraw \| mermaid \| images]` | Export a static read-only board or whiteboard files (Excalidraw, tldraw, Mermaid, PNGs).      |
-| `shapewall ci`                                                                    | Capture a pull request and update its PR diff comment ([pull requests](/docs/pull-requests)). |
+| Command                                                                           | What it does                                                                                                 |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `shapewall checks [run \| lighthouse \| accessibility \| flow]`                   | Run reliability, SEO, Lighthouse, accessibility, or scripted flow audits ([page checks](/docs/page-checks)). |
+| `shapewall journeys` / `shapewall links`                                          | Inspect or rebuild navigation link arrows and named journeys.                                                |
+| `shapewall variant`                                                               | Capture and manage side-by-side design variants on the wall.                                                 |
+| `shapewall github [issue \| link \| sync \| app-setup]`                           | Link comments to GitHub issues/PRs or set up a self-hosted GitHub App ([GitHub connect](/docs/github)).      |
+| `shapewall notify [list \| add \| remove \| test]`                                | Test and manage Slack, Discord, Telegram, webhook, or email notifications.                                   |
+| `shapewall export [--format static \| excalidraw \| tldraw \| mermaid \| images]` | Export a static read-only board or whiteboard files (Excalidraw, tldraw, Mermaid, PNGs).                     |
+| `shapewall ci`                                                                    | Capture a pull request and update its PR diff comment ([pull requests](/docs/pull-requests)).                |
 
 ## Hosted team server commands
 
 | Command                                              | What it does                                                                            |
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `shapewall hosted [--tailscale] [--tailnet-sign-in]` | Run the self-hosted team server (beta) on port 4700 ([hosted guide](/docs/hosted)).     |
-| `shapewall hosted setup --origin URL --dir DIR`      | Generate a locked-down Docker Compose + Caddy setup for your own domain.                |
+| `shapewall hosted setup --domain HOST --dir DIR`     | Generate a locked-down Docker Compose + Caddy setup for your own domain.                |
 | `shapewall hosted setup-link --data DIR`             | Print the one-time owner setup link for a new hosted server.                            |
 | `shapewall hosted backup` / `restore`                | Take or restore a consistent SQLite + capture files backup.                             |
 | `shapewall hosted move-origin`                       | Generate passkey rebind links when moving a hosted server to a new domain.              |

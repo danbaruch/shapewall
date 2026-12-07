@@ -111,9 +111,17 @@ export function prepareOrigins({ db, origin, rpId, previousOrigin = null, solo =
     const rp = previous ? new URL(previous).hostname : rpId
     accounts(db).run('UPDATE passkeys SET rp_id = :rp WHERE rp_id IS NULL', { rp })
   } else if (!solo && stored.origin !== origin && stored.origin !== previous) {
-    log(
-      `Warning: this server ran at ${stored.origin} and now runs at ${origin} without a move. Passkeys made for ${new URL(stored.origin).hostname} do not work here; people sign in with a recovery code. See "shapewall hosted move-origin".`,
-    )
+    const prevUrl = new URL(stored.origin)
+    const nextUrl = new URL(origin)
+    if (prevUrl.hostname !== nextUrl.hostname) {
+      log(
+        `Warning: this server ran at ${stored.origin} and now runs at ${origin} without a move. Passkeys made for ${prevUrl.hostname} do not work here; people sign in with a recovery code. See "shapewall hosted move-origin".`,
+      )
+    } else {
+      log(
+        `Note: this server ran at ${stored.origin} and now runs at ${origin} without a move. Passkeys made for ${prevUrl.hostname} still work on this hostname, though saved links pointing at the previous port or scheme should be updated.`,
+      )
+    }
   }
   if (!previous) {
     setState(db, 'origin', { origin }, now())
