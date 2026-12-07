@@ -28,10 +28,28 @@
     {
       "pattern": "\\bunlock(s|ed|ing)? (your|the|new|a)\\b",
       "why": "filler"
+    },
+    {
+      "pattern": "\\b[a-z0-9-]+\\.(?!example\\b|tail\\d+\\b|tailnet\\b|tailabcd\\b|fixture\\b|demo\\b|test\\b)[a-z0-9-]+\\.ts\\.net\\b",
+      "why": "private Tailscale hostname (use *.example.ts.net or *.tail1234.ts.net)"
+    },
+    {
+      "pattern": "(?:/home/(?!runner\\b|user\\b|dev\\b|app\\b|node\\b|you\\b|me\\b|someone\\b|robin\\b|alice\\b|ada\\b|linuxbrew\\b)[a-z][a-z0-9._-]+/|/Users/(?!runner\\b|user\\b|you\\b|me\\b|someone\\b|robin\\b|alice\\b|ada\\b)[a-z][a-z0-9._-]+/)",
+      "why": "private workstation home path (use /home/user/ or a relative path)"
+    },
+    {
+      "pattern": "\\b[a-z0-9._%+-]+@gmail\\.com\\b",
+      "why": "personal email address (use @example.com)"
     }
   ],
   "names": [],
-  "exclude": ["scripts/release-text.config.json", "test/release-text.test.js", "package-lock.json", "website/package-lock.json"],
+  "exclude": [
+    "scripts/release-text.config.json",
+    "test/release-text.test.js",
+    "THIRD_PARTY.md",
+    "package-lock.json",
+    "website/package-lock.json"
+  ],
   "dashesAllowed": {
     "$comment": "Code that has to name the characters themselves: text-to-speech splitting, SEO width tables, an en dash as an empty cell, and tests that assert there is none.",
     "paths": [

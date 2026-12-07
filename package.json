@@ -121,8 +121,8 @@
     }
   },
   "peerDependencies": {
-    "@sentry/node": "11.12.0",
-    "lighthouse": "13.6.0"
+    "@sentry/node": "^11.0.0",
+    "lighthouse": "^13.0.0"
   },
   "peerDependenciesMeta": {
     "@sentry/node": {

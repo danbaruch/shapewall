@@ -78,6 +78,25 @@ test('the repository config parses and bans the dashes everywhere but its allow 
   assert.ok(rules.phrases.length > 0)
   const withPrivate = loadRules(undefined, { names: [{ name: 'Acme Corp', kind: 'employer' }], phrases: [] })
   assert.equal(check({ 'docs/b.md': [[2, 'at Acme Corp we']] }, withPrivate).length, 1)
+  // Public privacy/infrastructure leak patterns catch real tailnets, home paths, and personal emails while allowing placeholders.
+  const leaks = check(
+    {
+      'docs/leak.md': [
+        [1, 'https://board.example.ts.net/api/health'],
+        [2, 'https://workstation.tail1234.ts.net/api/health'],
+        [3, 'https://server.tail9f8e7d.ts.net/api/health'],
+        [4, '/home/runner/work/shapewall/'],
+        [5, '/home/jdoe/code/shapewall/'],
+        [6, 'ada@example.com'],
+        [7, 'someone@gmail.com'],
+      ],
+    },
+    rules,
+  )
+  assert.deepEqual(
+    leaks.map((hit) => hit.line),
+    [3, 5, 7],
+  )
 })
 
 test('an added line that starts with "++ " is still read: "+++ " is a file header only between hunks', () => {
