@@ -21,6 +21,7 @@ import { CommentComposer } from './CommentComposer'
 import { ThreadView } from './Thread'
 import { ComposerPopover, ThreadPopover } from './ThreadPopover'
 import { isUnread, useSeen } from '../lib/unread'
+import { projectAgentsUrlFor } from './railLinks'
 import { canDeleteComment, canEditComment } from '../../../src/shared/permissions.js'
 import { boardPeople, canonicalHandle, commentMentionsPerson, handleFor, isAgentHandle } from '../../../src/mentions.js'
 import { newChatId, threadForComment } from '../chat/threads'
@@ -1573,6 +1574,13 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
           : null,
       }
     : null
+  const manageAgentsUrl =
+    !info?.guest &&
+    info?.workspace?.id &&
+    info?.project?.id &&
+    (['admin', 'owner'].includes(info?.role) || (info?.role === 'member' && info?.workspace?.memberAgents !== false))
+      ? projectAgentsUrlFor(info?.consoleUrl, info.workspace.id, info.project.id)
+      : null
   const chatProps = {
     boardId,
     batch: batchProps,
@@ -1584,6 +1592,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
       commentsQuery.refetch()
     },
     agent: info?.agent,
+    manageAgentsUrl,
     threadId: chatThread || 'board',
     onThread: openChat,
     comments,

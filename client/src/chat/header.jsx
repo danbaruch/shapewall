@@ -3,7 +3,7 @@
 // not-connected state (ConnectAgent).
 
 import { useState } from 'react'
-import { Bot, ChevronDown, Copy, Download, ExternalLink, History, Settings2, SquarePen, Trash2, X } from 'lucide-react'
+import { Bot, ChevronDown, Copy, Download, ExternalLink, History, MoreHorizontal, Settings2, SquarePen, Trash2, X } from 'lucide-react'
 import { Badge, Button, EmptyState, IconButton, Popover, PopoverContent, PopoverTrigger, Tooltip } from '../components/ui'
 import { PanelHeader } from '../components/panel-header'
 import { cn } from '../lib/utils'
@@ -157,6 +157,7 @@ export function ChatSettings({
   onClear,
   canClear,
   onOpenSettings,
+  agentSettingsHref = null,
   settingsHint,
   onExport = null,
   touch,
@@ -166,89 +167,102 @@ export function ChatSettings({
   const unavailable = dictationUnavailable()
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <Tooltip content="Chat settings">
+      <Tooltip content="Chat options & voice">
         <PopoverTrigger asChild>
           <Button variant="ghost" size={touch ? 'icon' : 'icon-sm'} aria-label="Chat settings" data-sw-chat-settings="true">
-            <Settings2 size={15} aria-hidden="true" />
+            <MoreHorizontal size={15} aria-hidden="true" />
           </Button>
         </PopoverTrigger>
       </Tooltip>
       <PopoverContent align="end" className="max-h-[80vh] w-80 space-y-3 overflow-y-auto p-3">
-        <AgentDestination agent={agent} />
-        {onOpenSettings ? (
-          <Button
-            size={touch ? 'touch' : 'sm'}
-            className="w-full justify-start"
-            onClick={() => {
-              setOpen(false)
-              onOpenSettings()
-            }}
-            data-sw-settings-open="chat"
-          >
-            <Settings2 size={13} aria-hidden="true" /> Change the agent
-          </Button>
-        ) : settingsHint ? (
-          <p className="text-xs text-muted" data-sw-settings-hint="chat">
-            <SettingsHint />
-          </p>
-        ) : null}
-        <div className="space-y-1 text-xs text-muted" data-sw-chat-voice-privacy="true">
-          <p className="font-medium text-fg">Voice input</p>
-          <p>
-            Dictation uses your browser’s speech service, which may send audio to its provider. Check the transcript before sending. Only
-            text you send goes to the agent.
-          </p>
-          {unavailable ? <p>{unavailable}</p> : null}
-          <p>System read-aloud voices may use their provider. Downloaded natural voices run on this device.</p>
+        <div className="space-y-2" data-sw-chat-settings-agent="true">
+          <p className="text-[11px] font-medium tracking-wide text-faint uppercase">Agent</p>
+          <AgentDestination agent={agent} />
+          {onOpenSettings ? (
+            <Button
+              variant="secondary"
+              size={touch ? 'touch' : 'sm'}
+              className="w-full justify-start"
+              onClick={() => {
+                setOpen(false)
+                onOpenSettings()
+              }}
+              data-sw-settings-open="chat"
+            >
+              <Settings2 size={13} aria-hidden="true" /> Agent settings
+            </Button>
+          ) : agentSettingsHref ? (
+            <Button asChild variant="secondary" size={touch ? 'touch' : 'sm'} className="w-full justify-start">
+              <a href={agentSettingsHref} onClick={() => setOpen(false)} data-sw-chat-agent-settings="true">
+                <Settings2 size={13} aria-hidden="true" /> Agent settings
+              </a>
+            </Button>
+          ) : settingsHint ? (
+            <p className="text-xs text-muted" data-sw-settings-hint="chat">
+              <SettingsHint />
+            </p>
+          ) : null}
         </div>
-        <ReadAloudSettings settings={readAloud} onChange={onReadAloud} voiceUri={voiceUri} onVoice={onVoice} touch={touch} />
         {children}
+        <div className="space-y-2 border-t border-line pt-3" data-sw-chat-settings-voice="true">
+          <ReadAloudSettings settings={readAloud} onChange={onReadAloud} voiceUri={voiceUri} onVoice={onVoice} touch={touch} />
+          <div className="space-y-1 text-[11px] leading-4 text-muted" data-sw-chat-voice-privacy="true">
+            <p>
+              Dictation uses your browser’s speech service, which may send audio to its provider. Only text you send goes to the agent.
+              System voices may use their provider; downloaded natural voices run on this device.
+            </p>
+            {unavailable ? <p>{unavailable}</p> : null}
+          </div>
+        </div>
         {agent?.demo ? null : (
           <div className="border-t border-line pt-3">
             <McpSetup open touch={touch} />
           </div>
         )}
-        {onExport ? (
-          <div className="grid grid-cols-2 gap-2 border-t border-line pt-3" data-sw-chat-export="true">
-            <Button
-              variant="secondary"
-              size={touch ? 'touch' : 'sm'}
-              disabled={!canClear}
-              onClick={() => {
-                setOpen(false)
-                onExport('copy')
-              }}
-              data-sw-chat-export-copy="true"
-            >
-              <Copy size={13} aria-hidden="true" /> Copy as Markdown
-            </Button>
-            <Button
-              variant="secondary"
-              size={touch ? 'touch' : 'sm'}
-              disabled={!canClear}
-              onClick={() => {
-                setOpen(false)
-                onExport('download')
-              }}
-              data-sw-chat-export-download="true"
-            >
-              <Download size={13} aria-hidden="true" /> Download .md
-            </Button>
-          </div>
-        ) : null}
-        <Button
-          variant="danger"
-          size={touch ? 'touch' : 'sm'}
-          className="w-full justify-start"
-          disabled={!canClear}
-          onClick={() => {
-            setOpen(false)
-            onClear()
-          }}
-          data-sw-chat-clear="true"
-        >
-          <Trash2 size={13} aria-hidden="true" /> Clear this chat
-        </Button>
+        <div className="space-y-2 border-t border-line pt-3" data-sw-chat-settings-thread="true">
+          <p className="text-[11px] font-medium tracking-wide text-faint uppercase">This chat</p>
+          {onExport ? (
+            <div className="grid grid-cols-2 gap-2" data-sw-chat-export="true">
+              <Button
+                variant="secondary"
+                size={touch ? 'touch' : 'sm'}
+                disabled={!canClear}
+                onClick={() => {
+                  setOpen(false)
+                  onExport('copy')
+                }}
+                data-sw-chat-export-copy="true"
+              >
+                <Copy size={13} aria-hidden="true" /> Copy as Markdown
+              </Button>
+              <Button
+                variant="secondary"
+                size={touch ? 'touch' : 'sm'}
+                disabled={!canClear}
+                onClick={() => {
+                  setOpen(false)
+                  onExport('download')
+                }}
+                data-sw-chat-export-download="true"
+              >
+                <Download size={13} aria-hidden="true" /> Download .md
+              </Button>
+            </div>
+          ) : null}
+          <Button
+            variant="danger"
+            size={touch ? 'touch' : 'sm'}
+            className="w-full justify-start"
+            disabled={!canClear}
+            onClick={() => {
+              setOpen(false)
+              onClear()
+            }}
+            data-sw-chat-clear="true"
+          >
+            <Trash2 size={13} aria-hidden="true" /> Clear this chat
+          </Button>
+        </div>
       </PopoverContent>
     </Popover>
   )
@@ -390,6 +404,7 @@ export function ChatHeader({
   onClear,
   canClear,
   onOpenSettings,
+  agentSettingsHref = null,
   settingsHint,
   onClose,
   threadId,
@@ -419,6 +434,7 @@ export function ChatHeader({
             onClear={onClear}
             canClear={canClear}
             onOpenSettings={onOpenSettings}
+            agentSettingsHref={agentSettingsHref}
             settingsHint={settingsHint}
             onExport={onExport}
             touch={touch}
