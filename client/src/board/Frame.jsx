@@ -146,33 +146,38 @@ export function Frame({ targetId, frame, image, kind, version, emptyText, note }
   }, [reading, onReading])
   const focused = useBoardView((state) => state.focusedKey === liveKey)
   // An element map, or (local board, older capture) the frame's own DOM.
-  const mapFile = image?.live ? image.elements || null : null
+  const mapFile = image?.elements || null
   const opaque = Boolean(mapFile) || !board.domFallback
-  const { map: elementMap, state: mapState } = useElementMap(live && mapFile ? board.elementsUrl(kind, mapFile, version) : null)
+  const hasAnchoredPins = useMemo(() => pins.some((comment) => Boolean(comment.anchor)), [pins])
+  const { map: elementMap, state: mapState } = useElementMap(
+    (live || hasAnchoredPins) && mapFile ? board.elementsUrl(kind, mapFile, version) : null,
+  )
   const [frameLoaded, setFrameLoaded] = useState(false)
   const [doc, setDoc] = useState(null)
   const [layoutTick, setLayoutTick] = useState(0)
   const ready = live && (opaque ? frameLoaded && mapState !== 'loading' : Boolean(doc))
   const map = live && opaque ? elementMap : null
-  // Live pins sit on their element, so a recapture or a little text reflow cannot strand them.
+  const resolveMap = live ? map : elementMap
+  // Anchored pins sit on their element on both live and screenshot views so a
+  // recapture or text reflow follows the element whenever its selector matches.
   const positions = useMemo(() => {
-    if (!live || !(map || doc)) return null
+    if (live ? !(map || doc) : !(elementMap && hasAnchoredPins)) return null
     const out = new Map()
     for (const comment of pins) {
       if (!comment.anchor) continue
-      const point = map ? resolveOnMap(map, comment.anchor, native) : resolveAnchor(doc, comment.anchor, native)
+      const point = resolveMap ? resolveOnMap(resolveMap, comment.anchor, native) : resolveAnchor(doc, comment.anchor, native)
       out.set(comment.id, point || { x: comment.x, y: comment.y, moved: true })
     }
     return out
     // layoutTick re-resolves after the document resizes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, map, doc, pins, native, layoutTick])
+  }, [live, map, elementMap, resolveMap, hasAnchoredPins, doc, pins, native, layoutTick])
   // What each pinned element is called here, for its thread's "Pinned to".
   useEffect(() => {
-    if (!map || !positions) return
+    if (!resolveMap || !positions) return
     for (const [id, point] of positions)
-      if (point.element !== undefined) anchorNames.set(board.boardId, id, nameOnMap(map, point.element).text)
-  }, [board.boardId, map, positions])
+      if (point.element !== undefined) anchorNames.set(board.boardId, id, nameOnMap(resolveMap, point.element).text)
+  }, [board.boardId, resolveMap, positions])
   const landedId = useLandedPin(pins)
   const clusters = useFrameClusters({ pins, positions, frame, compact: compactPins, selectedCommentId })
   useEffect(() => {

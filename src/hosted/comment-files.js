@@ -148,15 +148,30 @@ export function removeCommentFiles(t, projectId, boardId, commentNumber) {
   })
 }
 
+const OPEN_IMPORT_SESSION_MS = 24 * 60 * 60 * 1000
+
 // Staged import images that no batch attached, older than STAGED_IMAGE_MS,
-// in every workspace (the server's staging sweep).
+// in every workspace (the server's staging sweep). Never sweeps images that
+// still belong to an open import session within OPEN_IMPORT_SESSION_MS.
 export function sweepStagedImages(db, now = new Date()) {
   const cutoff = new Date(now.getTime() - STAGED_IMAGE_MS).toISOString()
+  const sessionCutoff = new Date(now.getTime() - OPEN_IMPORT_SESSION_MS).toISOString()
   let removed = 0
   for (const workspace of allWorkspaces(db)) {
     const result = tenant(db, workspace.id).run(
-      'DELETE FROM comment_files WHERE workspace_id = :ws AND comment_number IS NULL AND created_at < :cutoff',
-      { cutoff },
+      `DELETE FROM comment_files
+       WHERE workspace_id = :ws
+         AND comment_number IS NULL
+         AND created_at < :cutoff
+         AND NOT EXISTS (
+           SELECT 1 FROM import_sessions s
+           WHERE s.workspace_id = comment_files.workspace_id
+             AND s.project_id = comment_files.project_id
+             AND s.session_id = comment_files.import_session
+             AND s.committed_at IS NULL
+             AND s.created_at >= :sessionCutoff
+         )`,
+      { cutoff, sessionCutoff },
     )
     removed += Number(result.changes || 0)
   }

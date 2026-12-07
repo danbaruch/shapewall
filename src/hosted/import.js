@@ -182,13 +182,66 @@ function attachImportImages(t, { project, board, number, session, item }) {
   return { images, replies }
 }
 
+// Explicit semantic columns hashed for conflict detection so future schema
+// additions to `comments` never turn already-imported comments into conflicts.
+const FINGERPRINT_COLS = [
+  'id',
+  'workspace_id',
+  'project_id',
+  'board_id',
+  'number',
+  'page_id',
+  'viewport',
+  'x',
+  'y',
+  'body',
+  'author',
+  'author_handle',
+  'author_user_id',
+  'author_token_id',
+  'author_share_id',
+  'anchor',
+  'capture_version',
+  'status',
+  'resolution',
+  'fix_ref',
+  'replies',
+  'reactions',
+  'edited_at',
+  'agent_status',
+  'agent_status_at',
+  'reopen_count',
+  'reopened_at',
+  'created_at',
+  'updated_at',
+  'resolved_at',
+  'dispatch_hash',
+  'dispatch_by',
+  'dispatch_at',
+  'imported',
+  'run_approved',
+  'import_author_kind',
+  'imported_by',
+  'imported_at',
+  'import_orphan',
+  'imported_reactions',
+  'agent_id',
+  'environment',
+  'github',
+]
 // Includes reactions as well as text: a remote reaction must not be silently
 // overwritten by a later local snapshot. Identities remain server-side here.
 // Rows without images or a drawing hash as they did before those columns
 // existed, so comments imported earlier do not all read as changed.
-const fingerprint = (row) => {
-  const { images, drawing, ...rest } = row
-  return digest(images || drawing ? row : rest)
+export const fingerprint = (row) => {
+  const base = {}
+  for (const col of FINGERPRINT_COLS) {
+    if (Object.hasOwn(row, col)) base[col] = row[col]
+  }
+  if (row.images || row.drawing) {
+    return digest({ ...base, images: row.images ?? null, drawing: row.drawing ?? null })
+  }
+  return digest(base)
 }
 
 export function importBatch({ db, t, projectId, board, token, tokenHash, input, now = new Date() }) {
