@@ -146,13 +146,14 @@ test('the optional peers match what the messages and Docker images install', () 
   for (const name of ['@sentry/node', 'lighthouse']) {
     assert.equal(PACKAGE.peerDependenciesMeta[name].optional, true)
     assert.ok(!PACKAGE.dependencies[name], `${name} is not a dependency`)
-    assert.equal(PACKAGE.devDependencies[name], PACKAGE.peerDependencies[name])
+    const major = String(PACKAGE.devDependencies[name]).split('.')[0]
+    assert.equal(PACKAGE.peerDependencies[name], `^${major}.0.0`)
   }
-  assert.equal(PACKAGE.peerDependencies.lighthouse, LIGHTHOUSE_VERSION)
-  assert.equal(LIGHTHOUSE_INSTALL, `npm install lighthouse@${PACKAGE.peerDependencies.lighthouse}`)
-  assert.equal(SENTRY_INSTALL, `npm install @sentry/node@${PACKAGE.peerDependencies['@sentry/node']}`)
+  assert.equal(PACKAGE.devDependencies.lighthouse, LIGHTHOUSE_VERSION)
+  assert.equal(LIGHTHOUSE_INSTALL, `npm install lighthouse@${PACKAGE.devDependencies.lighthouse}`)
+  assert.equal(SENTRY_INSTALL, `npm install @sentry/node@${PACKAGE.devDependencies['@sentry/node']}`)
   assert.match(read('Dockerfile'), new RegExp(`lighthouse@${LIGHTHOUSE_VERSION}`))
-  assert.match(read('Dockerfile.hosted'), new RegExp(`@sentry/node@${PACKAGE.peerDependencies['@sentry/node']}`))
+  assert.match(read('Dockerfile.hosted'), new RegExp(`@sentry/node@${PACKAGE.devDependencies['@sentry/node']}`))
   // The hosted image is pinned to one Node 22 release, in both stages.
   const froms = read('Dockerfile.hosted').match(/^FROM \S+/gm)
   assert.ok(froms.length >= 2)
