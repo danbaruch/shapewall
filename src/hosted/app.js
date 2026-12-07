@@ -62,7 +62,7 @@ import { mountBoardRoutes } from './board-routes.js'
 import { mountTokenApi } from './token-api.js'
 import { createAgentPresence } from './agent-presence.js'
 import { COMMENT_ROUTING, createAgentStore } from './agents.js'
-import { mountAgentRoutes } from './agent-routes.js'
+import { mountAgentIconUpload, mountAgentRoutes } from './agent-routes.js'
 import { mountUsageRoutes } from './usage-routes.js'
 import { createHostedNotifier } from './notifications.js'
 import { mountNotificationRoutes } from './notifications-routes.js'
@@ -500,6 +500,8 @@ export function createHostedApp({
     next()
   })
   consoleApi.use(guardWrites)
+  const limitSession = limit('session', (req) => req.user.id)
+  mountAgentIconUpload(consoleApi, { db, needSession, limitSession, handle, inWorkspace, inProject, auditOf, agentsFor })
   consoleApi.use(express.json({ limit: '64kb' }))
 
   const createApiToken = createApiTokens({ iso, auditOf, agentsFor })

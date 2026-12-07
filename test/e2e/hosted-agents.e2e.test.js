@@ -662,3 +662,31 @@ test('per-agent safety & behavior lives inside Manage; project guardrails stay c
   assert.equal(await page.getAttribute('[data-sw-project-guardrails-toggle]', 'aria-expanded'), 'true')
   assert.deepEqual(errors, [])
 })
+
+test('hosted console Edit agent: upload a custom picture, render on console and board, and reset cleanly', async () => {
+  const { page, errors } = await open(ada)
+  const pngBuffer = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+  )
+  await page.goto(`${hosted.origin}/w/${ws}/projects/${project.id}?tab=agents&agent=${scout.agentId}`)
+  await page.waitForSelector('[data-sw-agent-edit="Scout"]')
+  await page.click('[data-sw-agent-edit="Scout"]')
+  await page.waitForSelector('[data-sw-agent-icon-upload]', { state: 'attached' })
+  await page.setInputFiles('[data-sw-agent-icon-upload]', { name: 'avatar.png', mimeType: 'image/png', buffer: pngBuffer })
+  await page.waitForSelector('[data-sw-agent-icon-option="upload"]')
+  await page.click('[data-sw-agent-edit-save]')
+  await page.waitForSelector('[data-sw-agent-edit-dialog]', { state: 'detached' })
+  await page.waitForFunction(() => {
+    const img = document.querySelector('[data-sw-agent-row="Scout"] [data-sw-agent-avatar="upload"] img')
+    return Boolean(img && img.complete && img.naturalWidth === 256)
+  })
+
+  // Verify the same custom uploaded image renders on the hosted board's Agents panel.
+  await page.goto(boardPage('&ha=1'))
+  await page.waitForFunction(() => {
+    const img = document.querySelector('[data-sw-hosted-agent-name="Scout"] [data-sw-agent-avatar="upload"] img')
+    return Boolean(img && img.complete && img.naturalWidth === 256)
+  })
+  assert.deepEqual(errors, [])
+})

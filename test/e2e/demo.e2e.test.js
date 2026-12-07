@@ -577,6 +577,12 @@ test('the demo console has the real hosted Agents page: every agent, its role, d
     // Manage Second agent -> Make default switches the default to Second agent.
     await page.locator('[data-sw-overview-agent="Second agent"] a').click()
     await page.waitForSelector('[data-sw-agent-make-default="Second agent"]', { timeout: 15000 })
+    // Static public demo keeps custom agent picture upload off (real installs enable it).
+    await page.click('[data-sw-agent-edit="Second agent"]')
+    await page.waitForSelector('[data-sw-agent-edit-dialog]')
+    assert.equal(await page.locator('[data-sw-agent-icon-upload]').count(), 0, 'demo hides agent icon upload')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[data-sw-agent-edit-dialog]', { state: 'detached' })
     await page.click('[data-sw-agent-make-default="Second agent"]')
     await page.waitForSelector('[data-sw-agent-row="Second agent"] [data-sw-agent-default]')
 

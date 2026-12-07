@@ -9,11 +9,58 @@
 // and owners). Widening who may use an agent, and its approval rule, ask
 // for a fresh passkey check, like the agent policy.
 
+import express from 'express'
 import { agentPolicy } from './agent-policy.js'
 import { transaction } from './db.js'
 import { HttpError } from './http.js'
 import { AGENT_AUDIENCES, APPROVAL_ROLES, APPROVAL_RULES, NEEDS, canConnectAgent, roleAtLeast } from './permissions.js'
 import { AGENT_KINDS } from './agents.js'
+
+const sendPng = (res, icon, { immutable = false } = {}) => {
+  res.setHeader('Cache-Control', immutable ? 'private, max-age=31536000, immutable' : 'private, no-store')
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox")
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.type('png').send(icon.png)
+}
+
+// Mounted on consoleApi BEFORE the default 64kb JSON parser (just like user
+// avatar upload in src/accounts/avatar.js) so 256x256 PNG uploads up to 512 KiB
+// work without raising the JSON limit for every other console route.
+export function mountAgentIconUpload(consoleApi, { db, needSession, limitSession, handle, inWorkspace, inProject, auditOf, agentsFor }) {
+  const actorOf = (req) => ({
+    userId: req.user.id,
+    role: req.role,
+    audit: (action, target, detail) => auditOf(req, action, target, detail),
+  })
+  const requireAgentScope = (req) => {
+    const memberAgents = Boolean(req.t.get('SELECT member_agents FROM workspaces WHERE workspace_id = :ws')?.member_agents)
+    if (!canConnectAgent(req.role, { memberAgents })) {
+      throw new HttpError(
+        403,
+        req.role === 'member' ? 'member_agents_disabled' : 'forbidden',
+        req.role === 'member'
+          ? 'Only admins and owners may connect and manage agents in this workspace.'
+          : 'Managing agents needs the admin role or higher.',
+      )
+    }
+  }
+  consoleApi.put(
+    '/workspaces/:ws/projects/:pid/agents/:aid/icon',
+    needSession,
+    limitSession,
+    inWorkspace('member'),
+    inProject,
+    express.json({ limit: '700kb' }),
+    handle((req, res) => {
+      requireAgentScope(req)
+      if (!req.body || Object.keys(req.body).length !== 1 || typeof req.body.png !== 'string')
+        throw new HttpError(400, 'invalid_icon', 'Choose a 256 by 256 PNG image.')
+      const agent = transaction(db, () => agentsFor(req.t).setIcon(actorOf(req), req.project.id, req.params.aid, req.body.png))
+      res.json({ agent })
+    }),
+  )
+}
 
 export function mountAgentRoutes(consoleApi, { db, publicOrigin, handle, inWorkspace, inProject, stepUp, auditOf, agentsFor }) {
   const actorOf = (req) => ({
@@ -106,6 +153,19 @@ export function mountAgentRoutes(consoleApi, { db, publicOrigin, handle, inWorks
         agentsFor(req.t).setIdentity(actorOf(req), req.project.id, req.params.aid, { name, icon, tint, kind }),
       )
       res.json({ agent })
+    }),
+  )
+
+  // Serves a hosted agent's custom uploaded PNG icon to signed-in workspace members.
+  consoleApi.get(
+    '/workspaces/:ws/projects/:pid/agents/:aid/icon',
+    inWorkspace('viewer'),
+    inProject,
+    handle((req, res) => {
+      const icon = agentsFor(req.t).getIcon(req.project.id, req.params.aid)
+      if (!icon) throw new HttpError(404, 'icon_missing', 'No custom icon for this agent.')
+      const immutable = typeof req.query.v === 'string' && req.query.v === icon.digest.slice(0, 32)
+      sendPng(res, icon, { immutable })
     }),
   )
 

@@ -17,6 +17,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { PNG } from 'pngjs'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { openDatabase } from '../src/hosted/db.js'
@@ -1400,7 +1401,7 @@ test('migration 12: the claim tokens of a 0.3.4 database become watcher agents t
   const file = path.join(dataDir, 'shapewall.db')
   const old = await openDatabase(file)
   old.exec(`
-    DROP TABLE agent_runs; DROP TABLE agents;
+    DROP TABLE agent_icons; DROP TABLE agent_runs; DROP TABLE agents;
     ALTER TABLE projects DROP COLUMN default_agent_id;
     ALTER TABLE comments DROP COLUMN agent_id;
     ALTER TABLE agent_claims DROP COLUMN agent_id;
@@ -1411,6 +1412,7 @@ test('migration 12: the claim tokens of a 0.3.4 database become watcher agents t
     UPDATE api_tokens SET scopes = '["read","comment"]' WHERE name = 'Old comment token';
     DELETE FROM schema_migrations WHERE version = 21;
     DELETE FROM schema_migrations WHERE version = 28;
+    DELETE FROM schema_migrations WHERE version = 29;
     PRAGMA user_version = 11;
   `)
   old.close()
@@ -1418,7 +1420,7 @@ test('migration 12: the claim tokens of a 0.3.4 database become watcher agents t
   let db = await openDatabase(file)
   // Migrations 13 (connected agents) and 14 (approvals from the board) were applied before and stay;
   // 15 (usage and activity) adds its columns to the usage records again.
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 28)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 29)
   // Migration 21: the legacy "comment" scope became what it always meant.
   assert.deepEqual(JSON.parse(db.prepare("SELECT scopes FROM api_tokens WHERE name = 'Old comment token'").get().scopes), [
     'read',
@@ -1620,5 +1622,80 @@ test('per-agent settings: independent shell, mention filter, draftPr and limits 
   } finally {
     await api(ada, 'DELETE', consoleUrl(`/tokens/${alpha.id}`))
     await api(ada, 'DELETE', consoleUrl(`/tokens/${beta.id}`))
+  }
+})
+
+// ---- Custom uploaded agent icons (migration 29) ----
+
+test('custom uploaded agent icons: canonical 256x256 PNG validated, served on console and board with strict headers, cleaned on reset', async () => {
+  const png256 = (r, g, b) => {
+    const img = new PNG({ width: 256, height: 256 })
+    for (let i = 0; i < img.data.length; i += 4) {
+      img.data[i] = r
+      img.data[i + 1] = g
+      img.data[i + 2] = b
+      img.data[i + 3] = 255
+    }
+    return PNG.sync.write(img, { colorType: 6, inputColorType: 6, bitDepth: 8 }).toString('base64')
+  }
+  const iconTok = await makeToken(ada, 'IconBot')
+  const iconAgent = await agentNamed('IconBot')
+  try {
+    // Reject non-PNG / wrong size / extra fields cleanly with 400.
+    assert.equal((await api(ada, 'PUT', consoleUrl(`/agents/${iconAgent.id}/icon`), { png: 'not-base64!!!' })).status, 400)
+    const tiny = PNG.sync.write(new PNG({ width: 16, height: 16 }), { colorType: 6, inputColorType: 6, bitDepth: 8 }).toString('base64')
+    assert.equal((await api(ada, 'PUT', consoleUrl(`/agents/${iconAgent.id}/icon`), { png: tiny })).status, 400)
+    assert.equal((await api(ada, 'PUT', consoleUrl(`/agents/${iconAgent.id}/icon`), { png: png256(10, 20, 30), extra: 1 })).status, 400)
+
+    // Non-admin member & viewer cannot upload an icon for Ada's agent.
+    const validPng = png256(16, 185, 129)
+    assert.equal((await api(cy, 'PUT', consoleUrl(`/agents/${iconAgent.id}/icon`), { png: validPng })).status, 403)
+    assert.equal((await api(di, 'PUT', consoleUrl(`/agents/${iconAgent.id}/icon`), { png: validPng })).status, 403)
+
+    // Owner uploads a valid 256x256 PNG.
+    const uploaded = await api(ada, 'PUT', consoleUrl(`/agents/${iconAgent.id}/icon`), { png: validPng })
+    assert.equal(uploaded.status, 200, uploaded.text)
+    assert.match(uploaded.json.agent.icon, /^upload:[a-f0-9]{32}$/)
+    assert.equal(uploaded.json.agent.tint, null)
+    const hash = uploaded.json.agent.icon.slice('upload:'.length)
+    assert.equal(uploaded.json.agent.iconUrl, `/api/workspaces/${ws}/projects/${project.id}/agents/${iconAgent.id}/icon?v=${hash}`)
+
+    // Console icon URL returns PNG with strict security headers and immutable caching for matching version.
+    const cookieOf = (user) => [...user.browser.jar].map(([name, value]) => `${name}=${value}`).join('; ')
+    const fromConsole = await fetch(`${hosted.origin}${uploaded.json.agent.iconUrl}`, {
+      headers: { Cookie: cookieOf(ada) },
+    })
+    assert.equal(fromConsole.status, 200)
+    assert.match(fromConsole.headers.get('content-type') || '', /^image\/png/)
+    assert.equal(fromConsole.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(fromConsole.headers.get('content-security-policy'), "default-src 'none'; sandbox")
+    assert.equal(fromConsole.headers.get('cross-origin-resource-policy'), 'same-origin')
+    assert.match(fromConsole.headers.get('cache-control') || '', /immutable/)
+    const bytes = Buffer.from(await fromConsole.arrayBuffer())
+    assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+
+    // Board icon URL (resolved automatically by AgentFace from upload:<hash>) serves the same PNG to members.
+    const fromBoard = await fetch(`${hosted.origin}/w/${ws}/p/${project.id}/api/agent/icons/${hash}`, {
+      headers: { Cookie: cookieOf(cy) },
+    })
+    assert.equal(fromBoard.status, 200)
+    assert.match(fromBoard.headers.get('content-type') || '', /^image\/png/)
+    assert.deepEqual(Buffer.from(await fromBoard.arrayBuffer()), bytes)
+
+    // Unauthenticated request is refused (never public).
+    const anon = await fetch(`${hosted.origin}/w/${ws}/p/${project.id}/api/agent/icons/${hash}`)
+    assert.notEqual(anon.status, 200)
+
+    // Switching back to a built-in icon removes the stored PNG row cleanly.
+    const reset = await api(ada, 'PATCH', consoleUrl(`/agents/${iconAgent.id}`), { icon: 'owl' })
+    assert.equal(reset.status, 200, reset.text)
+    assert.equal(reset.json.agent.icon, 'owl')
+    assert.equal(reset.json.agent.iconUrl, null)
+    const gone = await fetch(`${hosted.origin}/w/${ws}/p/${project.id}/api/agent/icons/${hash}`, {
+      headers: { Cookie: cookieOf(ada) },
+    })
+    assert.equal(gone.status, 404)
+  } finally {
+    await api(ada, 'DELETE', consoleUrl(`/tokens/${iconTok.id}`))
   }
 })
