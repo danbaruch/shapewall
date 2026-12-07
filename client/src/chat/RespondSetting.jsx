@@ -37,6 +37,7 @@ export function RespondSetting({ boardId, threadId, respond, onChanged, touch = 
             Answer every message
           </p>
           <InfoTip
+            side="bottom"
             label="About Answer every message"
             content="When off, the agent only replies in this shared thread when mentioned with @ or triggered with Send to agent."
           />

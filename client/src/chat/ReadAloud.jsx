@@ -52,6 +52,7 @@ export function ReadAloudSettings({ settings, onChange, voiceUri, onVoice, touch
       <div className="flex items-center gap-1.5">
         <p className="text-[11px] font-medium tracking-wide text-faint uppercase">Read aloud</p>
         <InfoTip
+          side="bottom"
           label="About Read aloud"
           content="System voice uses your browser's built-in speech; Natural voices download once and run locally on this device."
         />

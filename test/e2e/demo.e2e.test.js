@@ -409,6 +409,11 @@ test('the scripted agent streams with its steps, asks before it edits, and stops
     assert.equal(await summary.locator('[data-sw-chat-card="list_comments"]').getAttribute('data-state'), 'done')
     // Natural voices are offered in the demo too, and say they run in this browser (nothing is downloaded here).
     await page.click('[data-sw-chat-settings]')
+    // Chat options clearly separate Agent settings, Project setting (branch mode), Read aloud, and This chat.
+    assert.match(
+      await page.locator('[data-sw-chat-agent-settings]').getAttribute('href'),
+      /^console\.html#\/w\/ws_[a-f0-9]+\/projects\/pr_[a-f0-9]+\?tab=agents$/,
+    )
     await page.click('[data-sw-tts-engine] [data-sw-option="natural"]')
     assert.match(await page.locator('[data-sw-tts-where]').textContent(), /^Natural voices run on this device, in your browser\./)
     await page.click('[data-sw-tts-engine] [data-sw-option="system"]')

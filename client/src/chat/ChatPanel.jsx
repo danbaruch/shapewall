@@ -115,6 +115,7 @@ export default function ChatPanel({
   touch = false,
   heading = true,
   onOpenSettings = null,
+  manageAgentsUrl = null,
   settingsHint = null,
   onAgentChanged = null,
   fixRequest = null,
@@ -677,11 +678,16 @@ export default function ChatPanel({
   // session and keeps the transcript, said once after it.
   const profileChoice = pickerProfiles(selectedThread)
   const agentSettingsHref = agent?.settingsUrl || (onOpenSettings ? '/console?section=agents' : null)
+  const hostedAgentSettingsHref =
+    manageAgentsUrl && hosted && /^ag_/.test(String(profileChoice.value || ''))
+      ? `${manageAgentsUrl}&agent=${encodeURIComponent(profileChoice.value)}`
+      : manageAgentsUrl
+  const effectiveAgentSettingsHref = hosted ? hostedAgentSettingsHref : manageAgentsUrl || agentSettingsHref
   const picker =
     (agent?.ownerWrites || hosted) &&
     selectedThread &&
     profileChoice.options.length &&
-    (profileChoice.show || hosted || onOpenSettings || agent?.settingsUrl)
+    (profileChoice.show || hosted || onOpenSettings || effectiveAgentSettingsHref)
       ? {
           options: profileChoice.known
             ? profileChoice.options
@@ -694,7 +700,7 @@ export default function ChatPanel({
             if (await chooseProfile(next)) setNotice({ tone: 'info', text: switchedNote(label) })
           },
           onConnect: hosted ? null : onOpenSettings,
-          settingsHref: hosted ? null : agentSettingsHref,
+          settingsHref: effectiveAgentSettingsHref,
           disabledReason: running
             ? 'Wait for the answer or stop it to switch'
             : agent?.state === 'testing' || profileChoice.options.some((option) => option.state === 'testing')
@@ -866,6 +872,7 @@ export default function ChatPanel({
           onClear={clear}
           canClear={!running && messages.length > 0 && (!hosted || isChatThread(threadId))}
           onOpenSettings={onOpenSettings}
+          agentSettingsHref={effectiveAgentSettingsHref}
           settingsHint={settingsHint}
           onClose={onClose}
           threadId={threadId}
