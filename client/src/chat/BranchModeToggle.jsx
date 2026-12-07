@@ -166,6 +166,7 @@ export default function BranchModeToggle({ touch = false, disabled = false }) {
   const on = Boolean(state.enabled)
   return (
     <div className="space-y-1.5 border-t border-line pt-3 text-xs" data-sw-chat-branch-mode={on ? 'on' : 'off'}>
+      <p className="text-[11px] font-medium tracking-wide text-faint uppercase">Project setting</p>
       <div className="flex items-center gap-2">
         <GitBranch size={13} className="shrink-0 text-muted" aria-hidden="true" />
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
