@@ -987,6 +987,25 @@ const MIGRATIONS = [
     updated_at TEXT NOT NULL
   );
   `,
+  // 28. Per-agent settings (safety narrowing, PR draft mode, @agent mention filter,
+  // and daily/concurrency limits) stored directly on each agent so agents can be
+  // configured independently without a separate project-wide policy form.
+  `
+  ALTER TABLE agents ADD COLUMN settings TEXT NOT NULL DEFAULT '{}'
+    CHECK (json_valid(settings) AND json_type(settings) = 'object');
+  `,
+  // 29. Custom uploaded icons for hosted agents: canonical 256x256 RGBA8 PNGs
+  // validated by cleanAvatar, tenant-scoped and cascade-deleted with the agent.
+  `
+  CREATE TABLE agent_icons (
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+    digest TEXT NOT NULL CHECK (length(digest) = 64),
+    png BLOB NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, agent_id)
+  );
+  `,
 ]
 
 export const openDatabase = (file) => openSqlite(file, migrate)

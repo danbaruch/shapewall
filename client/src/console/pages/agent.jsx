@@ -3,7 +3,7 @@
 // can only narrow these rules. The server checks and enforces all of it.
 
 import { useEffect, useMemo, useState } from 'react'
-import { Check, Gauge, Globe, Search, ShieldCheck, Terminal, Users, X } from 'lucide-react'
+import { Check, ChevronDown, Gauge, Globe, Search, ShieldCheck, Terminal, Users, X } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -67,38 +67,82 @@ function normalizePolicy(policy) {
   }
 }
 
+const DEFAULT_NORMALIZED = normalizePolicy({})
+
 export function AgentPolicySection({ workspaceId, projectId, boards = [] }) {
   const { data } = useWorkspace()
   const url = wsUrl(workspaceId, `/projects/${projectId}/agent`)
+  const [open, setOpen] = useState(() => currentHash() === '#agent-policy')
   const load = useLoad(url)
   useEffect(() => {
+    const sync = () => {
+      if (currentHash() === '#agent-policy') setOpen(true)
+    }
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [])
+  useEffect(() => {
     if (currentHash() !== '#agent-policy') return
+    setOpen(true)
     document.getElementById('agent-policy')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [load.loading])
   const members = useMemo(() => (data?.members || []).filter((item) => ['member', 'admin', 'owner'].includes(item.role)), [data?.members])
+  const isCustom = useMemo(() => {
+    if (!load.data?.policy) return false
+    return JSON.stringify(normalizePolicy(load.data.policy)) !== JSON.stringify(DEFAULT_NORMALIZED)
+  }, [load.data?.policy])
   return (
     <Card id="agent-policy" className="scroll-mt-20" data-sw-agent-policy>
-      <CardHeader
-        icon={ShieldCheck}
-        title="Agent policy"
-        description="Project-wide ceiling for every agent in this project. Individual agents (via Manage above) can only narrow these rules."
-      />
-      {load.loading ? (
-        <Loading />
-      ) : load.error ? (
-        <div className="p-4">
-          <LoadError error={load.error} onRetry={load.reload} />
+      <div className={cn('flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5', open && 'border-b border-line')}>
+        <div className="flex min-w-0 flex-1 items-start gap-2.5">
+          <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-muted">
+            <ShieldCheck size={15} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-fg">Project guardrails &amp; defaults</h2>
+              {load.data ? (
+                <Badge tone={isCustom ? 'accent' : 'neutral'} className="px-2 py-0.5 text-[11px]">
+                  {isCustom ? 'Customized' : 'Defaults'}
+                </Badge>
+              ) : null}
+            </div>
+            <p className="mt-0.5 text-xs text-muted">
+              Optional project-wide ceilings (role trust, admin approval for non-admins, hard safety caps). Everyday setup lives inside each
+              agent&apos;s Manage screen.
+            </p>
+          </div>
         </div>
-      ) : load.data ? (
-        // Keyed by the saved policy: the form starts over from what the server kept.
-        <PolicyForm
-          key={JSON.stringify(load.data.policy)}
-          policy={load.data.policy}
-          members={members}
-          boards={boards}
-          url={url}
-          onSaved={load.reload}
-        />
+        <Button
+          size="touch"
+          variant="secondary"
+          className="lg:h-8"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+          data-sw-project-guardrails-toggle
+        >
+          {open ? 'Hide' : 'Configure'}
+          <ChevronDown size={14} aria-hidden="true" className={cn('transition-transform', open && 'rotate-180')} />
+        </Button>
+      </div>
+      {open ? (
+        load.loading ? (
+          <Loading />
+        ) : load.error ? (
+          <div className="p-4">
+            <LoadError error={load.error} onRetry={load.reload} />
+          </div>
+        ) : load.data ? (
+          // Keyed by the saved policy: the form starts over from what the server kept.
+          <PolicyForm
+            key={JSON.stringify(load.data.policy)}
+            policy={load.data.policy}
+            members={members}
+            boards={boards}
+            url={url}
+            onSaved={load.reload}
+          />
+        ) : null
       ) : null}
     </Card>
   )

@@ -35,13 +35,23 @@
 //
 // Every query goes through the tenant handle `t` (src/hosted/tenancy.js).
 
+import { createHash } from 'node:crypto'
+import { cleanAvatar } from '../accounts/avatar.js'
 import { logoForAgent } from '../agent/agent-logos.js'
-import { cleanAgentName, isAgentTint, isBuiltInIcon } from '../agent/identity.js'
+import { cleanAgentName, isAgentTint, isBuiltInIcon, isUploadIcon } from '../agent/identity.js'
 import { extractMentions, handleFor as mentionHandle } from '../mentions.js'
 import { agentHandles } from '../agent/triggers.js'
 import { cleanCapabilitySummary, LINE_IDS, SUMMARY_PATHS } from '../agent/capability-render.js'
 import { compactCard, summaryCard, viewerTier } from '../agent/capability-views.js'
-import { agentPolicy, narrowingOf, trustedMember } from './agent-policy.js'
+import {
+  agentPolicy,
+  cleanAgentSettings,
+  effectiveAgentSettings,
+  narrowingForAgent,
+  narrowingOf,
+  parseAgentSettings,
+  trustedMember,
+} from './agent-policy.js'
 import { newId } from './crypto.js'
 import { RUN_DURATION } from './usage-shape.js'
 import { CLAIM_HEARTBEAT } from './claim-sweep.js'
@@ -804,8 +814,8 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       // states, src/agent/capability-render.js). null: an older machine.
       summary: cleanCapabilitySummary(caps.summary),
       // The "What it can do" card (src/agent/capability-views.js): those
-      // states, with the project's own narrowing over them.
-      card: summaryCard(cleanCapabilitySummary(caps.summary), { narrowing: narrowingOf(t, row.project_id), remote: origin }),
+      // states, with this agent's and the project's narrowing over them.
+      card: summaryCard(cleanCapabilitySummary(caps.summary), { narrowing: narrowingForAgent(t, row), remote: origin }),
       maxTurns: Number.isInteger(caps.maxTurns) ? caps.maxTurns : null,
       // The instruction files its sessions read, as its last hello said (names and hashes, no content).
       instructions: presence?.instructionsOf(t.workspaceId, row.id) || [],
@@ -906,6 +916,12 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       return { ok: false, code: 'addressed_elsewhere', message: 'This comment was sent to another agent.' }
     if (!inAudience(agent, row.dispatch_by))
       return { ok: false, code: 'agent_audience', message: "This comment was sent by someone outside this agent's audience." }
+    if (typeof row?.body === 'string' && effectiveAgentSettings(t, agent, row?.board_id || null).onlyMentions) {
+      const mentioned = extractMentions(row.body)
+      const handles = triggerHandles(agent)
+      if (!mentioned.includes('agent') && !handles.some((h) => mentioned.includes(h)))
+        return { ok: false, code: 'mention_required', message: 'This agent only takes comments that mention @agent or its name.' }
+    }
     return { ok: true, code: null, message: null }
   }
 
@@ -1122,10 +1138,14 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
   // ---- Views ----
 
   const face = (row) => ({
-    icon: isBuiltInIcon(row.icon) ? row.icon : null,
+    icon: isBuiltInIcon(row.icon) || isUploadIcon(row.icon) ? row.icon : null,
     tint: isAgentTint(row.tint) ? row.tint : null,
     logo: logoForAgent(row.kind),
   })
+  const iconUrlOf = (row) =>
+    isUploadIcon(row.icon)
+      ? `/api/workspaces/${t.workspaceId}/projects/${row.project_id}/agents/${row.id}/icon?v=${row.icon.slice('upload:'.length)}`
+      : null
   // An agent as a board member sees it. No token id, prefix or scope, and
   // no account id: names, a face, a state, and what this viewer may do.
   function boardView(row, viewer, { boardId = null } = {}) {
@@ -1138,6 +1158,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       name: row.name,
       kind: row.kind,
       ...face(row),
+      iconUrl: iconUrlOf(row),
       machine: row.machine || null,
       ...stateOf(row),
       isDefault: defaultId(row.project_id) === row.id,
@@ -1163,7 +1184,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       can: (() => {
         const summary = linked(row) ? cleanCapabilitySummary(capsOf(row).summary) : null
         if (!summary) return null
-        const narrowing = narrowingOf(t, row.project_id, boardId)
+        const narrowing = narrowingForAgent(t, row, boardId)
         const tier = viewerTier(summary, {
           audience: row.audience,
           machineAudience: machinePolicy(row).audience,
@@ -1211,6 +1232,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       name: row.name,
       kind: row.kind,
       ...face(row),
+      iconUrl: iconUrlOf(row),
       machine: row.machine || null,
       ...stateOf(row),
       projectId: row.project_id,
@@ -1234,6 +1256,8 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
         autoBy: ownerOnly(row) ? 'owner' : 'role',
       },
       counts: { working: working.length, queued: queued.length },
+      settings: effectiveAgentSettings(t, row),
+      projectCaps: narrowingOf(t, row.project_id),
       link: { ...linkView(row), streams: linkOf(row)?.streams || 0 },
       createdAt: row.created_at,
       createdBy: row.created_by
@@ -1322,9 +1346,61 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
         ...look(next),
         id: row.id,
       })
+      if (isUploadIcon(before.icon) && !isUploadIcon(next.icon)) {
+        t.run('DELETE FROM agent_icons WHERE workspace_id = :ws AND agent_id = :id', { id: row.id })
+      }
       actor.audit('agent_identity_changed', row.id, { project: projectId, name: next.name, before: look(before), after: look(next) })
     }
     return after(projectId, agentId)
+  }
+
+  // Custom uploaded icon (canonical 256x256 RGBA8 PNG validated by cleanAvatar).
+  function setIcon(actor, projectId, agentId, pngBase64) {
+    const row = need(projectId, agentId)
+    mayManageRow(actor, row)
+    if (!live(row)) throw new HttpError(409, 'agent_revoked', 'This agent was revoked.')
+    let png
+    try {
+      png = cleanAvatar(pngBase64)
+    } catch (err) {
+      throw new HttpError(err?.statusCode || 400, err?.code || 'invalid_icon', err?.message || 'Choose a 256 by 256 PNG image.')
+    }
+    const digest = createHash('sha256').update(png).digest('hex')
+    const icon = `upload:${digest.slice(0, 32)}`
+    const before = { icon: row.icon || null, tint: row.tint || null, kind: row.kind }
+    const next = { icon, tint: null, kind: row.kind }
+    t.run(
+      `INSERT INTO agent_icons (workspace_id, agent_id, digest, png, updated_at)
+       VALUES (:ws, :id, :digest, :png, :at)
+       ON CONFLICT(workspace_id, agent_id) DO UPDATE SET digest = excluded.digest, png = excluded.png, updated_at = excluded.updated_at`,
+      { id: row.id, digest, png, at: iso() },
+    )
+    t.run('UPDATE agents SET icon = :icon, tint = NULL WHERE workspace_id = :ws AND id = :id', { icon, id: row.id })
+    actor.audit('agent_identity_changed', row.id, { project: projectId, name: row.name, before, after: next })
+    return after(projectId, agentId)
+  }
+
+  function getIcon(projectId, agentId) {
+    if (!AGENT_ID_RE.test(String(agentId || ''))) return null
+    const row = t.get(
+      `SELECT i.digest, i.png FROM agent_icons i
+       JOIN agents a ON a.workspace_id = i.workspace_id AND a.id = i.agent_id
+       WHERE i.workspace_id = :ws AND a.project_id = :project AND i.agent_id = :id`,
+      { project: projectId, id: agentId },
+    )
+    return row ? { digest: row.digest, png: Buffer.from(row.png) } : null
+  }
+
+  function getIconByHash(projectId, hash) {
+    if (!/^[a-f0-9]{32}$/.test(String(hash || ''))) return null
+    const row = t.get(
+      `SELECT i.digest, i.png FROM agent_icons i
+       JOIN agents a ON a.workspace_id = i.workspace_id AND a.id = i.agent_id
+       WHERE i.workspace_id = :ws AND a.project_id = :project AND substr(i.digest, 1, 32) = :hash
+       LIMIT 1`,
+      { project: projectId, hash: String(hash) },
+    )
+    return row ? { digest: row.digest, png: Buffer.from(row.png) } : null
   }
 
   // The project's default agent: the one "Send to agent" names, and where a
@@ -1442,6 +1518,31 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
     return after(projectId, agentId)
   }
 
+  // Per-agent behavior, safety narrowing, and daily limits.
+  // Effective narrowing still combines with any stricter project guardrail.
+  function setSettings(actor, projectId, agentId, changes = {}) {
+    const row = need(projectId, agentId)
+    mayManageRow(actor, row)
+    if (!live(row)) throw new HttpError(409, 'agent_revoked', 'This agent was revoked.')
+    let cleaned
+    try {
+      cleaned = cleanAgentSettings(changes)
+    } catch (err) {
+      throw new HttpError(err?.statusCode || 400, err?.code || 'invalid_settings', err?.message || 'Invalid agent settings.')
+    }
+    const before = effectiveAgentSettings(t, row)
+    const stored = { ...parseAgentSettings(row.settings), ...cleaned }
+    t.run('UPDATE agents SET settings = :settings WHERE workspace_id = :ws AND id = :id', {
+      settings: JSON.stringify(stored),
+      id: row.id,
+    })
+    const updated = after(projectId, agentId)
+    if (JSON.stringify(before) !== JSON.stringify(updated.settings)) {
+      actor.audit('agent_settings_changed', row.id, { project: projectId, name: row.name, before, after: updated.settings })
+    }
+    return updated
+  }
+
   // Revokes the agent's token. What it held and what waited for it go to
   // any agent; it stops being the default.
   function revoke(actor, projectId, agentId) {
@@ -1518,12 +1619,16 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
     makeAgent,
     removeClaim,
     setIdentity,
+    setIcon,
+    getIcon,
+    getIconByHash,
     nameProblem,
     triggerHandles,
     mentionedAgent,
     setDefault,
     setAudience,
     setApprovalRule,
+    setSettings,
     revoke,
     afterRevoke,
     forget,

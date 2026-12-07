@@ -93,8 +93,8 @@ async function at23(name) {
 test('a new database has migration 24: environments on comments, local sessions, the solo binding', async () => {
   const db = await openDatabase(path.join(tempDir('migration-24-new'), 'shapewall.db'))
   try {
-    assert.equal(userVersion(db), 27)
-    assert.deepEqual(versions(db).slice(-6), [22, 23, 24, 25, 26, 27])
+    assert.equal(userVersion(db), 29)
+    assert.deepEqual(versions(db).slice(-8), [22, 23, 24, 25, 26, 27, 28, 29])
     assert.ok(columns(db, 'comments').includes("environment TEXT 1 'default' 0"))
     assert.match(tableSql(db, 'sessions'), /CHECK \(via IN \('passkey', 'recovery', 'tailnet', 'local'\)\)/)
     assert.ok(tableSql(db, 'solo_binding'))
@@ -135,7 +135,7 @@ test('migration 24 on a version 23 database keeps every row, runs once, and the 
 
   // Up: every session copied as it was, every comment on 'default'.
   db = await openDatabase(file)
-  assert.equal(userVersion(db), 27)
+  assert.equal(userVersion(db), 29)
   assert.deepEqual(rows(db, 'SELECT * FROM sessions ORDER BY token_hash'), sessionsBefore)
   assert.deepEqual(
     rows(db, 'SELECT * FROM comments ORDER BY id'),
@@ -160,7 +160,7 @@ test('migration 24 on a version 23 database keeps every row, runs once, and the 
   db.close()
   // Opened again: 24 does not run twice (the rows it would have rewritten stay).
   db = await openDatabase(file)
-  assert.deepEqual(versions(db).slice(-5), [23, 24, 25, 26, 27])
+  assert.deepEqual(versions(db).slice(-7), [23, 24, 25, 26, 27, 28, 29])
   assert.equal(db.prepare("SELECT via FROM sessions WHERE token_hash = 'h_local'").get().via, 'local')
   assert.equal(db.prepare('SELECT environment FROM comments WHERE number = 3').get().environment, 'staging')
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM solo_binding').get().n, 1)
@@ -182,7 +182,7 @@ test('migration 24 on a version 23 database keeps every row, runs once, and the 
 
   // And up again: 24 runs once more, on the rolled back rows.
   db = await openDatabase(file)
-  assert.equal(userVersion(db), 27)
+  assert.equal(userVersion(db), 29)
   assert.deepEqual(
     rows(db, 'SELECT number, environment FROM comments ORDER BY number'),
     [1, 2, 3].map((number) => ({ number, environment: 'default' })),

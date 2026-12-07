@@ -263,12 +263,18 @@ test('the console: a project with no agent says how to connect one; then each ag
   assert.deepEqual(errors, [])
 })
 
-test('the workspace overview: every agent, the project it serves, its state and audience, with a way to manage each', async () => {
+test('single-model IA: Agents and API tokens live per project (never in Workspace-wide), while legacy /agents stays valid', async () => {
   const docs = await createProject(ada, ws, 'Docs')
   const { page, errors } = await open(ada)
   await page.goto(`${hosted.origin}/w/${ws}`)
-  await page.click('[data-sw-nav="agents"]')
+  await page.waitForSelector('[data-sw-nav="projects"]')
+  // Per-project sections never appear under Workspace-wide.
+  assert.equal(await page.locator('[data-sw-nav="agents"]').count(), 0, 'Agents is not in Workspace-wide')
+  assert.equal(await page.locator('[data-sw-nav="tokens"]').count(), 0, 'API tokens is not in Workspace-wide')
+  // Legacy /agents deep link still works cleanly as an across-projects view and highlights Projects.
+  await page.goto(`${hosted.origin}/w/${ws}/agents`)
   await page.waitForSelector('[data-sw-agents-overview] [data-sw-overview-agent="Builder"]')
+  assert.equal(await page.locator('[data-sw-nav="projects"][aria-current="page"]').count(), 1)
   const row = page.locator('[data-sw-overview-agent="Scout"]')
   assert.equal(await row.getAttribute('data-sw-overview-project'), 'Site')
   assert.match(await row.locator('[data-sw-overview-owner]').textContent(), /Ada\s*\(you\)/)
@@ -282,24 +288,32 @@ test('the workspace overview: every agent, the project it serves, its state and 
   await page.waitForSelector('[data-sw-agent-detail] [data-sw-agent-row="Scout"]')
   assert.match(await page.locator('[data-sw-agent-detail] [data-sw-agent-owner]').textContent(), /Owner:\s*Ada\s*\(you\)/)
   assert.ok(page.url().endsWith(`/w/${ws}/projects/${project.id}?tab=agents&agent=${scout.agentId}`))
-  // With memberAgents on (default), a member sees "My agents" with none of Ada's agents,
-  // cannot open or revoke Ada's agent by direct URL, and sees no admin nav tabs or Project page links.
+  // Project stays highlighted in the sidebar with its project tabs visible.
+  assert.equal(await page.locator(`[data-sw-nav-project="${project.id}"][aria-current="page"]`).count(), 1)
+  // With memberAgents on (default), a member reaches My agents inside each Project (never in Workspace-wide),
+  // sees none of Ada's agents, cannot open or revoke Ada's agent by direct URL, and sees no admin controls.
   const member = await open(cyd)
   await member.page.goto(`${hosted.origin}/w/${ws}`)
-  await member.page.waitForSelector('[data-sw-nav="agents"]')
-  assert.match(await member.page.textContent('[data-sw-nav="agents"]'), /My agents/)
+  await member.page.waitForSelector('[data-sw-project-my-agents="Site"]')
+  assert.equal(await member.page.locator('[data-sw-nav="agents"]').count(), 0, 'member has no Workspace-wide Agents nav')
   for (const adminNav of ['invites', 'access', 'tokens', 'audit']) {
     assert.equal(await member.page.locator(`[data-sw-nav="${adminNav}"]`).count(), 0, `member hides ${adminNav} nav`)
   }
   assert.equal(await member.page.locator('[data-sw-new-project], [data-sw-manage-project]').count(), 0)
-  await member.page.click('[data-sw-nav="agents"]')
+  await member.page.click('[data-sw-project-my-agents="Site"]')
+  await member.page.waitForSelector('[data-sw-project-agents]')
+  assert.equal(await member.page.locator('[data-sw-project-tab="agents"][aria-current="page"]').count(), 1)
+  assert.equal(await member.page.locator('[data-sw-agent-row]').count(), 0, 'member never sees other people agents')
+  assert.equal(await member.page.locator('[data-sw-agent-policy]').count(), 0, 'member never sees admin Agent policy')
+  // Legacy /agents deep link for a member still shows only their own agents.
+  await member.page.goto(`${hosted.origin}/w/${ws}/agents`)
   await member.page.waitForSelector('[data-sw-agents-overview]')
   assert.equal(await member.page.locator('[data-sw-overview-agent]').count(), 0, 'member never sees other people agents')
-  // Direct URL to Ada's agent shows "Agent not found" with zero edit/revoke controls or admin Project page button.
+  // Direct URL to Ada's agent shows "Agent not found" with zero edit/revoke controls or admin tabs.
   await member.page.goto(`${hosted.origin}/w/${ws}/agents/${project.id}/${scout.agentId}`)
   await member.page.waitForSelector('text=Agent not found')
   assert.equal(await member.page.locator('[data-sw-agent-revoke], [data-sw-agent-edit], [data-sw-agent-make-default]').count(), 0)
-  assert.equal(await member.page.locator('a:has-text("Project page")').count(), 0)
+  assert.equal(await member.page.locator('[data-sw-project-tab="tokens"], [data-sw-project-tab="settings"]').count(), 0)
   // Viewer sees no Agents, Usage, or admin tabs, no dead "Agent usage" link on Activity, and NeedsRole on /agents.
   fresh()
   const viewerUser = await signUp(hosted, { handle: 'val', displayName: 'Val', invite: await invite(ada, ws, 'viewer') })
@@ -309,6 +323,7 @@ test('the workspace overview: every agent, the project it serves, its state and 
   for (const hiddenNav of ['agents', 'usage', 'invites', 'access', 'tokens', 'audit']) {
     assert.equal(await viewer.page.locator(`[data-sw-nav="${hiddenNav}"]`).count(), 0, `viewer hides ${hiddenNav} nav`)
   }
+  assert.equal(await viewer.page.locator('[data-sw-project-my-agents]').count(), 0, 'viewer hides My agents button')
   await viewer.page.goto(`${hosted.origin}/w/${ws}/activity`)
   await viewer.page.waitForSelector('[data-sw-activity="log"]')
   assert.equal(await viewer.page.locator('a:has-text("Agent usage")').count(), 0, 'viewer hides dead Agent usage link')
@@ -317,12 +332,15 @@ test('the workspace overview: every agent, the project it serves, its state and 
   await viewer.page.goto(`${hosted.origin}/w/${ws}/settings`)
   await viewer.page.waitForSelector('[data-sw-leave-workspace]')
   assert.equal(await viewer.page.locator('[data-sw-switch], [data-sw-export], [data-sw-delete-workspace]').count(), 0)
-  // When an owner turns memberAgents off, the member's Agents nav disappears and /agents requires admin.
+  // When an owner turns memberAgents off, the member's My agents button and tab disappear and /agents requires admin.
   fresh()
   assert.equal((await api(ada, 'PATCH', `/api/workspaces/${ws}/settings`, { memberAgents: false })).status, 200)
   await member.page.goto(`${hosted.origin}/w/${ws}`)
   await member.page.waitForSelector('[data-sw-nav="projects"]')
-  assert.equal(await member.page.locator('[data-sw-nav="agents"]').count(), 0)
+  assert.equal(await member.page.locator('[data-sw-project-my-agents]').count(), 0)
+  await member.page.goto(`${hosted.origin}/w/${ws}/projects/${project.id}`)
+  await member.page.waitForSelector('[data-sw-project-board]')
+  assert.equal(await member.page.locator('[data-sw-project-tab="agents"]').count(), 0)
   await member.page.goto(`${hosted.origin}/w/${ws}/agents`)
   await member.page.waitForSelector('[data-sw-needs-role="admin"]')
   assert.equal((await api(ada, 'PATCH', `/api/workspaces/${ws}/settings`, { memberAgents: true })).status, 200)
@@ -599,5 +617,76 @@ test("a phone: the console's Agents page fits, with touch targets", async () => 
   await page.waitForSelector('[data-sw-overview-agent="Builder"]')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll')
   await shot(page, 'console-overview-390-light')
+  assert.deepEqual(errors, [])
+})
+
+test('per-agent safety & behavior lives inside Manage; project guardrails stay collapsed until opened', async () => {
+  fresh()
+  const { page, errors } = await open(ada)
+  await page.goto(`${hosted.origin}/w/${ws}/projects/${project.id}?tab=agents`)
+  await page.waitForSelector('[data-sw-agent-row="Scout"]')
+  // Project guardrails are collapsed by default so everyday agent setup stays clean.
+  assert.equal(await page.getAttribute('[data-sw-project-guardrails-toggle]', 'aria-expanded'), 'false')
+  assert.equal(await page.locator('[data-sw-agent-policy] form').count(), 0)
+
+  // Open Scout's Manage view and edit safety & behavior directly on the agent.
+  await page.click('[data-sw-agent-manage="Scout"]')
+  await page.waitForSelector('[data-sw-agent-settings-panel="Scout"]')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting="shell"]', 'aria-checked'), 'true')
+  await page.click('[data-sw-agent-setting="shell"]')
+  await page.click('[data-sw-agent-setting="draftPr"]')
+  await page.click('[data-sw-agent-setting-tier="team"]')
+  await page.click('[data-sw-agent-limits-toggle]')
+  await page.fill('[data-sw-agent-limit="dailyTurns"]', '75')
+  await page.click('[data-sw-agent-settings-save]')
+  await page.waitForFunction(() => document.querySelector('[data-sw-agent-settings-save]')?.disabled === true)
+
+  // Persists across reload, and leaves Builder's settings untouched.
+  await page.reload()
+  await page.waitForSelector('[data-sw-agent-settings-panel="Scout"]')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting="shell"]', 'aria-checked'), 'false')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting="draftPr"]', 'aria-checked'), 'false')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting-tier="team"]', 'aria-checked'), 'true')
+  assert.equal(await page.inputValue('[data-sw-agent-limit="dailyTurns"]'), '75')
+
+  await page.goto(`${hosted.origin}/w/${ws}/projects/${project.id}?tab=agents&agent=${builder.agentId}`)
+  await page.waitForSelector('[data-sw-agent-settings-panel="Builder"]')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting="shell"]', 'aria-checked'), 'true')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting-tier="solo"]', 'aria-checked'), 'true')
+
+  // Clicking Project guardrails expands the optional project-wide form on demand.
+  await page.click('[data-sw-agents-back]')
+  await page.waitForSelector('[data-sw-project-guardrails-toggle]')
+  await page.click('[data-sw-project-guardrails-toggle]')
+  await page.waitForSelector('[data-sw-agent-policy] form')
+  assert.equal(await page.getAttribute('[data-sw-project-guardrails-toggle]', 'aria-expanded'), 'true')
+  assert.deepEqual(errors, [])
+})
+
+test('hosted console Edit agent: upload a custom picture, render on console and board, and reset cleanly', async () => {
+  const { page, errors } = await open(ada)
+  const pngBuffer = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+  )
+  await page.goto(`${hosted.origin}/w/${ws}/projects/${project.id}?tab=agents&agent=${scout.agentId}`)
+  await page.waitForSelector('[data-sw-agent-edit="Scout"]')
+  await page.click('[data-sw-agent-edit="Scout"]')
+  await page.waitForSelector('[data-sw-agent-icon-upload]', { state: 'attached' })
+  await page.setInputFiles('[data-sw-agent-icon-upload]', { name: 'avatar.png', mimeType: 'image/png', buffer: pngBuffer })
+  await page.waitForSelector('[data-sw-agent-icon-option="upload"]')
+  await page.click('[data-sw-agent-edit-save]')
+  await page.waitForSelector('[data-sw-agent-edit-dialog]', { state: 'detached' })
+  await page.waitForFunction(() => {
+    const img = document.querySelector('[data-sw-agent-row="Scout"] [data-sw-agent-avatar="upload"] img')
+    return Boolean(img && img.complete && img.naturalWidth === 256)
+  })
+
+  // Verify the same custom uploaded image renders on the hosted board's Agents panel.
+  await page.goto(boardPage('&ha=1'))
+  await page.waitForFunction(() => {
+    const img = document.querySelector('[data-sw-hosted-agent-name="Scout"] [data-sw-agent-avatar="upload"] img')
+    return Boolean(img && img.complete && img.naturalWidth === 256)
+  })
   assert.deepEqual(errors, [])
 })

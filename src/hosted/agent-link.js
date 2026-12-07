@@ -41,7 +41,7 @@ import { FRAME_LIMITS, cleanEvent, cleanReply, usageOf } from './chat-frames.js'
 import { createPermissionStore, permissionView } from './chat-permissions.js'
 import { JobError, buildJob } from './chat-job.js'
 import { INTERRUPTED_MESSAGE, threadRespond } from './chat-store.js'
-import { agentPolicy, narrowingOf } from './agent-policy.js'
+import { agentPolicy, effectiveAgentSettings, narrowingForAgent } from './agent-policy.js'
 import { cleanCapabilitySummary } from '../agent/capability-render.js'
 import { LINK_KINDS, LINK_TURNS_MAX } from './agents.js'
 import { rowToComment } from './comments.js'
@@ -642,9 +642,9 @@ export function mountAgentLink(
           // counts a turn's author as "the owner" only under that handle.
           owner: { handle: handleOf(req, req.agent.created_by) },
         },
-        // This project's ceiling under the machine's (agent-policy.js narrowingOf).
+        // This agent's and project's ceiling under the machine's (agent-policy.js narrowingForAgent).
         // Each turn's job carries it again, per board: a change applies from the next turn.
-        narrowing: narrowingOf(req.t, req.project.id),
+        narrowing: narrowingForAgent(req.t, row),
         limits: {
           batchBytes: FRAME_LIMITS.batchBytes,
           batchEvents: FRAME_LIMITS.batchEvents,
@@ -909,7 +909,7 @@ export function mountAgentLink(
       const row = ownTurn(req)
       const live = liveTurn(req, row)
       notAnothers(req, live)
-      res.json({ narrowing: narrowingOf(req.t, req.project.id, row.board_id) })
+      res.json({ narrowing: narrowingForAgent(req.t, req.agent, row.board_id) })
     }),
   )
 
@@ -945,8 +945,8 @@ export function mountAgentLink(
           agent: req.agent,
           rows,
           respond: threadRespond(thread),
-          // The project's and this board's ceiling under the machine's (agent-policy.js narrowingOf).
-          narrowing: narrowingOf(req.t, req.project.id, row.board_id),
+          // This agent's and the project/board ceiling under the machine's (agent-policy.js narrowingForAgent).
+          narrowing: narrowingForAgent(req.t, req.agent, row.board_id),
           // The same rule as sending it a comment: in its audience, and
           // trusted by the project's agent policy.
           inAudience,
@@ -958,7 +958,7 @@ export function mountAgentLink(
           // The approval rule in effect, per kind ("auto" only where this
           // agent's machine said so itself; the machine checks again).
           approvals: agents.approvalRules(req.agent),
-          pr: { draft: agentPolicy(req.t, req.project.id, row.board_id).draftPr !== false },
+          pr: { draft: effectiveAgentSettings(req.t, req.agent, row.board_id).draftPr !== false },
           choices: live.choices || null,
           // A comment reaches this agent only when the person asking wrote it,
           // or the agent holds it, or its author is in the agent's audience
@@ -1255,7 +1255,7 @@ export function mountAgentLink(
     // A command Shapewall runs for the agent (exec-mcp): never where this
     // project (or board) took commands away. The machine decided it may ask
     // (its resolved capabilities) and checks the answer again.
-    if (content.name === 'command' && narrowingOf(req.t, req.project.id, row.board_id)?.shell === false) return refuse()
+    if (content.name === 'command' && narrowingForAgent(req.t, req.agent, row.board_id)?.shell === false) return refuse()
     if (cardHash(row.id, content) !== data.hash) return refuse()
     // How long it waits is a length of time, counted here from now on this
     // server's clock (the machine counts the same length on its own), and
@@ -1365,6 +1365,8 @@ export function mountAgentLink(
         // A review counts as a turn of the day, as a person's chat does (chat-routes.js).
         if (store.turnsToday(req.project.id) >= agentPolicy(req.t, req.project.id, ctx.board.id).dailyTurns)
           throw new HttpError(429, 'turn_budget', "This project has used today's agent turns (the agent policy sets the number).")
+        if (store.turnsToday(req.project.id, req.agent.id) >= effectiveAgentSettings(req.t, req.agent, ctx.board.id).dailyTurns)
+          throw new HttpError(429, 'turn_budget', `${req.agent.name} has reached its daily chat turn limit.`)
         const { created } = store.ensure(req.project.id, ctx.board.id, threadId, {
           userId: comment.dispatch_by || null,
           agentId: req.agent.id,

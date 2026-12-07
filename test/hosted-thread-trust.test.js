@@ -41,7 +41,7 @@ test('migration 23: every thread that exists at upgrade is tainted, a new one st
   const file = path.join(tempDir('migration-23'), 'shapewall.db')
   let db = await openDatabase(file)
   assert.ok(columns(db).includes('tainted') && columns(db).includes('taint_authors'))
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 27)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 29)
   // Back to a version 22 database, as docs/hosted.md gives it (24 first), with a thread in it.
   db.exec(rollback24())
   db.exec(rollbackSql())
@@ -55,7 +55,7 @@ test('migration 23: every thread that exists at upgrade is tainted, a new one st
   db.close()
   // Up again: the old thread fails closed; a thread started now is clean.
   db = await openDatabase(file)
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 27)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 29)
   assert.equal(threadRow(db, 'board').tainted, 1)
   const store = createChatStore(tenant(db, WS))
   assert.equal(store.trust('prj_1', 'sample', 'board').tainted, true)

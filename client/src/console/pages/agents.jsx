@@ -18,6 +18,9 @@ import {
   Bot,
   Check,
   ChevronRight,
+  FolderKanban,
+  Gauge,
+  Globe,
   Laptop,
   MessageSquare,
   Pencil,
@@ -25,15 +28,20 @@ import {
   Plus,
   ShieldCheck,
   Star,
+  Terminal,
   UserRound,
   Users,
 } from 'lucide-react'
 import {
   Badge,
   Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
   Dialog,
   EmptyState,
   InfoTip,
+  Input,
   Select,
   SelectContent,
   SelectItem,
@@ -43,6 +51,7 @@ import {
   Tooltip,
 } from '../../components/ui'
 import { cn } from '../../lib/utils'
+import { DEMO } from '../../lib/demo.js'
 import { AgentFace } from '../../chat/agentIcons'
 import { IconPicker, NameField, nameProblem } from '../../settings/AgentIdentity'
 import {
@@ -58,7 +67,6 @@ import {
   Notice,
   PageHeader,
   Time,
-  WorkspaceBadge,
 } from '../components'
 import { api, serverOrigin, wsUrl } from '../lib/api'
 import { ROLE_LABEL, formatDateTime } from '../lib/format'
@@ -274,7 +282,7 @@ function LastSeen({ agent }) {
 }
 
 function Face({ agent, size = 'lg' }) {
-  return <AgentFace label={agent.name} icon={agent.icon} tint={agent.tint} logo={agent.logo} size={size} />
+  return <AgentFace label={agent.name} icon={agent.icon} tint={agent.tint} logo={agent.logo} src={agent.iconUrl || null} size={size} />
 }
 
 // Interactive agents (`agent connect`) hold a live link and chat/fix; watchers (`shapewall watch`) only pick up queued comments.
@@ -294,11 +302,15 @@ export function AgentsOverview() {
     <>
       <PageHeader
         title={isAdmin ? 'Agents' : 'My agents'}
-        badge={<WorkspaceBadge />}
+        badge={
+          <Badge tone="neutral">
+            <FolderKanban size={11} aria-hidden="true" /> Across projects
+          </Badge>
+        }
         description={
           isAdmin
-            ? 'Coding agents connected from laptops or build machines to chat and fix comments. Each agent serves one project; click Manage to edit its rules or permissions.'
-            : 'Coding agents you connected from your own machine. Only you can widen who may use your agents; workspace admins can narrow or revoke them.'
+            ? 'Agents belong to individual projects. Open a project in the sidebar or click Manage below to edit its agents and policy.'
+            : 'Agents you connected from your own machine, grouped across your projects. Open a project to manage its agents; only you can widen who can use them.'
         }
       />
       <Card data-sw-agents-overview>
@@ -318,7 +330,7 @@ export function AgentsOverview() {
                 <span>Agent</span>
                 <span>Project</span>
                 <span>State</span>
-                <span>Who may send it work</span>
+                <span>Who can send work</span>
                 <span>Owner</span>
                 <span className="w-20 text-right" />
               </div>
@@ -383,11 +395,7 @@ export function AgentsOverview() {
                       </div>
                       <div className="md:w-20 md:text-right">
                         <Link
-                          to={
-                            isAdmin
-                              ? `/w/${workspaceId}/projects/${agent.projectId}?tab=agents&agent=${agent.id}`
-                              : `/w/${workspaceId}/agents/${agent.projectId}/${agent.id}`
-                          }
+                          to={`/w/${workspaceId}/projects/${agent.projectId}?tab=agents&agent=${agent.id}`}
                           className="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
                           aria-label={`Manage ${agent.name} in ${agent.projectName}`}
                           data-sw-overview-manage={agent.name}
@@ -423,7 +431,7 @@ export function AgentsOverview() {
               <li key={project.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm sm:px-5">
                 <span className="min-w-0 flex-1 truncate font-medium text-fg">{project.name}</span>
                 <Link
-                  to={isAdmin ? `/w/${workspaceId}/projects/${project.id}?tab=agents` : `/w/${workspaceId}/agents/${project.id}`}
+                  to={`/w/${workspaceId}/projects/${project.id}?tab=agents`}
                   className="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
                   data-sw-overview-connect={project.name}
                 >
@@ -467,11 +475,8 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
     return (
       <Card className="p-8 text-center">
         <h1 className="text-lg font-semibold text-fg">Project not found</h1>
-        <Link
-          to={`/w/${workspaceId}/agents`}
-          className="mt-3 inline-block text-sm font-medium text-accent underline-offset-2 hover:underline"
-        >
-          Back to agents
+        <Link to={`/w/${workspaceId}`} className="mt-3 inline-block text-sm font-medium text-accent underline-offset-2 hover:underline">
+          Back to projects
         </Link>
       </Card>
     )
@@ -650,10 +655,10 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
           <dl className="grid gap-3 text-xs sm:grid-cols-2">
             <div className="rounded-lg border border-line bg-surface-2/50 p-3" data-sw-agent-audience={agent.audience.kind}>
               <dt className="flex items-center gap-1.5 font-medium text-fg">
-                <Users size={13} aria-hidden="true" /> {agent.link?.connected ? 'Who may use it' : 'Who may send it work'}
+                <Users size={13} aria-hidden="true" /> Who can send work
                 <InfoTip
-                  label="About agent audience"
-                  content="Controls which members can send prompts to this agent; only the person who connected it can widen this list."
+                  label="About who can send work"
+                  content="Controls who can send prompts or comments to this agent. Individual agents can only narrow this project's Agent policy, and only the person who connected it can widen this list."
                 />
               </dt>
               <dd className="mt-1 text-muted">
@@ -755,19 +760,33 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               ) : null}
             </div>
           </dl>
+          <AgentSettingsPanel
+            key={`${agent.id}:${JSON.stringify(agent.settings || {})}`}
+            agent={agent}
+            canEdit={canManageThis}
+            url={`${base(agent)}/settings`}
+            onSaved={async () => {
+              toast('Agent settings saved')
+              await load.reload()
+              onChanged?.()
+            }}
+          />
           <CapabilityCard
             id="capabilities"
             card={agent.link?.connected ? agent.link.card || null : null}
             empty={agent.link?.connected ? null : WATCHER_NOTE}
             note={agent.link?.connected && agent.link.card ? AS_NOTE : null}
             settingsLink={
-              isAdmin ? (
+              isAdmin &&
+              (agent.projectCaps?.shell === false ||
+                agent.projectCaps?.browser === false ||
+                (agent.projectCaps?.maxTier && agent.projectCaps.maxTier !== 'solo')) ? (
                 <Link
                   to={`/w/${workspaceId}/projects/${projectId}?tab=agents#agent-policy`}
                   className="font-medium text-accent underline-offset-2 hover:underline"
                   data-sw-cap-settings
                 >
-                  Change it in Agent policy
+                  Change project guardrails
                 </Link>
               ) : null
             }
@@ -918,7 +937,10 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                     {load.data.claimTokens === 1 ? 'One token' : `${load.data.claimTokens} tokens`} of this project may take comments but{' '}
                     {load.data.claimTokens === 1 ? 'is' : 'are'} not listed here: nothing was heard from{' '}
                     {load.data.claimTokens === 1 ? 'it' : 'them'} in 90 days. Nothing was deleted.{' '}
-                    <Link to={`/w/${workspaceId}/tokens`} className="font-medium text-accent underline-offset-2 hover:underline">
+                    <Link
+                      to={`/w/${workspaceId}/projects/${projectId}?tab=tokens`}
+                      className="font-medium text-accent underline-offset-2 hover:underline"
+                    >
                       See API tokens
                     </Link>
                   </Notice>
@@ -1161,8 +1183,9 @@ function ConnectAgentDialog({ open, onClose, project, isAdmin = true, onNewToken
 
 // ---- Dialogs ----
 
-// Name, icon, tint and what runs behind it. The fields are the local Agents
-// page's (settings/AgentIdentity.jsx); pictures are not uploaded here.
+// Name, icon, tint and what runs behind it. Uses the local Agents page's
+// IconPicker (settings/AgentIdentity.jsx); custom picture upload is enabled
+// on real hosted servers and disabled on the static public demo.
 function EditAgentDialog({ agent, kinds, url, onClose, onSaved }) {
   const id = useId()
   const [value, setValue] = useState({ name: '', icon: null, tint: null, png: null })
@@ -1178,18 +1201,20 @@ function EditAgentDialog({ agent, kinds, url, onClose, onSaved }) {
   const problem = nameProblem(value.name) || (agent && !name ? 'Give it a name.' : null)
   // The product mark the chosen kind shows by default.
   const logo = { claude: 'claude', codex: 'openai', goose: 'goose', gemini: 'gemini' }[kind] || null
+  const hasUpload = Boolean(value.png)
   const change = agent
     ? {
         ...(name !== agent.name ? { name } : {}),
-        ...(value.icon !== (agent.icon || null) ? { icon: value.icon } : {}),
-        ...(value.tint !== (agent.tint || null) ? { tint: value.tint } : {}),
+        ...(!hasUpload && value.icon !== (agent.icon || null) ? { icon: value.icon } : {}),
+        ...(!hasUpload && value.tint !== (agent.tint || null) ? { tint: value.tint } : {}),
         ...(kind !== agent.kind ? { kind } : {}),
       }
     : {}
-  const changed = Object.keys(change).length > 0
+  const changed = hasUpload || Object.keys(change).length > 0
   const submit = () =>
     save.run(async () => {
-      await api.patch(url, change)
+      if (Object.keys(change).length > 0) await api.patch(url, change)
+      if (value.png) await api.put(`${url}/icon`, { png: value.png })
       await onSaved()
       onClose()
     })
@@ -1257,7 +1282,8 @@ function EditAgentDialog({ agent, kinds, url, onClose, onSaved }) {
           onChange={setValue}
           label={name || agent?.name || 'Agent'}
           logo={logo}
-          upload={false}
+          upload={!DEMO}
+          existingSrc={agent?.iconUrl || null}
           disabled={save.busy}
         />
         <FormError error={save.error} />
@@ -1299,7 +1325,7 @@ function AudienceDialog({ agent, members, meUserId = null, policyHref = null, ur
     <Dialog
       open={Boolean(agent)}
       onClose={() => (save.busy ? null : onClose())}
-      title={`Who may send work to ${agent?.name || 'this agent'}`}
+      title={`Who can send work to ${agent?.name || 'this agent'}`}
       description="Work sent to an agent runs on the machine of the person who connected it."
       wrapDescription
       size="md"
@@ -1634,5 +1660,230 @@ function ApprovalDialog({ agent, role, meUserId = null, url, onClose, onSaved })
         </div>
       ) : null}
     </Dialog>
+  )
+}
+
+const TIER_RANK = { open: 0, team: 1, solo: 2 }
+const AGENT_TIER_CHOICES = [
+  ['solo', 'Solo (default)', "Allows up to this agent machine's solo tier when only its owner prompts it."],
+  ['team', 'Team', "Caps turns at the team tier even for this agent's owner."],
+  ['open', 'Open (strictest)', 'Caps every turn at the open tier (strictest sandbox, no full shell).'],
+]
+const AGENT_LIMIT_FIELDS = [
+  ['dailyClaims', 'Runs per day (UTC)', 10000, 50, '0 pauses comment runs on this agent.'],
+  ['maxOpenClaims', 'Runs in progress at once', 100, 3, '0 pauses comment runs on this agent.'],
+  ['dailyTurns', 'Chat turns per day (UTC)', 100000, 200, '0 pauses board chat on this agent.'],
+]
+
+function normalizeAgentSettings(settings) {
+  return {
+    maxTier: ['solo', 'team', 'open'].includes(settings?.maxTier) ? settings.maxTier : 'solo',
+    shell: settings?.shell !== false,
+    browser: settings?.browser !== false,
+    draftPr: settings?.draftPr !== false,
+    onlyMentions: Boolean(settings?.onlyMentions),
+    dailyClaims: Number(settings?.dailyClaims ?? 50),
+    maxOpenClaims: Number(settings?.maxOpenClaims ?? 3),
+    dailyTurns: Number(settings?.dailyTurns ?? 200),
+  }
+}
+
+// Per-agent safety, triggers, PR mode, and daily limits right inside Manage.
+function AgentSettingsPanel({ agent, canEdit, url, onSaved }) {
+  const saved = normalizeAgentSettings(agent.settings)
+  const caps = agent.projectCaps || { maxTier: 'solo', shell: true, browser: true }
+  const [draftPr, setDraftPr] = useState(saved.draftPr)
+  const [onlyMentions, setOnlyMentions] = useState(saved.onlyMentions)
+  const [shell, setShell] = useState(saved.shell)
+  const [browser, setBrowser] = useState(saved.browser)
+  const [maxTier, setMaxTier] = useState(saved.maxTier)
+  const [numbers, setNumbers] = useState({
+    dailyClaims: String(saved.dailyClaims),
+    maxOpenClaims: String(saved.maxOpenClaims),
+    dailyTurns: String(saved.dailyTurns),
+  })
+  const [limitsOpen, setLimitsOpen] = useState(() => saved.dailyClaims !== 50 || saved.maxOpenClaims !== 3 || saved.dailyTurns !== 200)
+  const save = useAction()
+
+  const shellCapped = caps.shell === false
+  const browserCapped = caps.browser === false
+  const capTierRank = TIER_RANK[caps.maxTier] ?? 2
+
+  const current = {
+    maxTier,
+    shell: shellCapped ? false : shell,
+    browser: browserCapped ? false : browser,
+    draftPr,
+    onlyMentions,
+    dailyClaims: Number(numbers.dailyClaims),
+    maxOpenClaims: Number(numbers.maxOpenClaims),
+    dailyTurns: Number(numbers.dailyTurns),
+  }
+  const numbersInvalid = AGENT_LIMIT_FIELDS.some(([key, , max]) => {
+    const raw = numbers[key].trim()
+    const parsed = Number(raw)
+    return !raw || !Number.isInteger(parsed) || parsed < 0 || parsed > max
+  })
+  const dirty = JSON.stringify(current) !== JSON.stringify(saved)
+
+  const submit = (event) => {
+    event.preventDefault()
+    if (!canEdit || save.busy || numbersInvalid || !dirty) return
+    save.run(async () => {
+      await api.put(url, current)
+      await onSaved()
+    })
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="space-y-4 rounded-lg border border-line bg-surface-2/40 p-3.5 sm:p-4"
+      data-sw-agent-settings-panel={agent.name}
+    >
+      <div>
+        <h3 className="flex items-center gap-1.5 text-xs font-semibold text-fg">
+          <ShieldCheck size={13} aria-hidden="true" className="text-accent" />
+          Safety &amp; behavior
+        </h3>
+        <p className="mt-0.5 text-xs text-muted">
+          Applies to {agent.name} only. Nothing here can widen what its machine or project guardrails allow.
+        </p>
+      </div>
+
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <CheckToggle checked={draftPr} disabled={!canEdit || save.busy} onChange={setDraftPr} data-sw-agent-setting="draftPr">
+          Open agent pull requests as drafts
+        </CheckToggle>
+        <CheckToggle
+          checked={onlyMentions}
+          disabled={!canEdit || save.busy}
+          onChange={setOnlyMentions}
+          data-sw-agent-setting="onlyMentions"
+        >
+          Only comments that mention @agent
+        </CheckToggle>
+        <CheckToggle
+          checked={shellCapped ? false : shell}
+          disabled={!canEdit || save.busy || shellCapped}
+          onChange={setShell}
+          data-sw-agent-setting="shell"
+        >
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Terminal size={13} aria-hidden="true" className="text-muted" />
+            <span>Allow shell commands</span>
+            {shellCapped ? <span className="text-[11px] text-muted">(off in project guardrails)</span> : null}
+          </span>
+        </CheckToggle>
+        <CheckToggle
+          checked={browserCapped ? false : browser}
+          disabled={!canEdit || save.busy || browserCapped}
+          onChange={setBrowser}
+          data-sw-agent-setting="browser"
+        >
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Globe size={13} aria-hidden="true" className="text-muted" />
+            <span>Allow browser actions</span>
+            {browserCapped ? <span className="text-[11px] text-muted">(off in project guardrails)</span> : null}
+          </span>
+        </CheckToggle>
+      </div>
+
+      <div>
+        <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-fg">
+          Maximum trust tier
+          <InfoTip
+            label="About maximum trust tier"
+            content="Caps the highest trust tier this agent may reach on any turn; cannot widen its machine or project guardrails."
+          />
+        </p>
+        <div role="radiogroup" aria-label="Maximum trust tier" className="grid gap-2 sm:grid-cols-3">
+          {AGENT_TIER_CHOICES.map(([value, label, hint]) => {
+            const blocked = (TIER_RANK[value] ?? 2) > capTierRank
+            const active = maxTier === value
+            return (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                disabled={!canEdit || save.busy || blocked}
+                onClick={() => (blocked ? null : setMaxTier(value))}
+                data-sw-agent-setting-tier={value}
+                className={cn(
+                  'flex min-h-11 flex-col items-start rounded-lg border px-3 py-2 text-left text-xs transition-colors outline-none focus-visible:outline-2 focus-visible:outline-accent',
+                  active ? 'border-accent/50 bg-accent/10 text-fg' : 'border-line bg-surface text-fg hover:bg-surface-2',
+                  blocked && 'cursor-not-allowed opacity-55 hover:bg-surface',
+                )}
+              >
+                <span className="flex w-full items-center justify-between gap-2 font-medium">
+                  <span>{label}</span>
+                  {active ? (
+                    <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg">
+                      <Check size={10} aria-hidden="true" />
+                    </span>
+                  ) : null}
+                </span>
+                <span className="mt-0.5 text-[11px] text-muted">{blocked ? 'Capped by project guardrails.' : hint}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <Collapsible open={limitsOpen} onOpenChange={setLimitsOpen}>
+        <CollapsibleTrigger
+          type="button"
+          className="inline-flex min-h-11 flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md text-left text-xs font-medium text-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent lg:min-h-8"
+          data-sw-agent-limits-toggle
+        >
+          <Gauge size={13} aria-hidden="true" className="shrink-0" />
+          <span>Daily &amp; concurrency limits</span>
+          <span className="text-[11px] font-normal text-faint">
+            ({current.dailyClaims} runs/day · {current.maxOpenClaims} at once · {current.dailyTurns} chat turns/day)
+          </span>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="pt-2">
+          <div className="grid gap-3 sm:grid-cols-3">
+            {AGENT_LIMIT_FIELDS.map(([key, label, max, , hint]) => (
+              <Field key={key} label={label} hint={hint}>
+                {(props) => (
+                  <Input
+                    {...props}
+                    type="number"
+                    min={0}
+                    max={max}
+                    step={1}
+                    size="touch"
+                    className="lg:h-9"
+                    disabled={!canEdit || save.busy}
+                    value={numbers[key]}
+                    onChange={(event) => setNumbers((prev) => ({ ...prev, [key]: event.target.value }))}
+                    data-sw-agent-limit={key}
+                  />
+                )}
+              </Field>
+            ))}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+
+      <FormError error={save.error} />
+      {canEdit ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+          <span className="text-xs text-muted">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
+          <Button
+            type="submit"
+            size="touch"
+            variant="default"
+            className="lg:h-8"
+            disabled={save.busy || !dirty || numbersInvalid}
+            data-sw-agent-settings-save
+          >
+            {save.busy ? <Spinner /> : null} Save settings
+          </Button>
+        </div>
+      ) : null}
+    </form>
   )
 }

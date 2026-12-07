@@ -5,6 +5,21 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.3.2 - 2026-12-07
+
+### Added
+
+- **Custom uploaded icons for hosted agents:** Hosted team workspaces can now upload a custom picture for each agent in **Edit agent** (reusing the same canonical 256x256 RGBA8 PNG validation used for user avatars, stored tenant-scoped in SQLite via Migration 29, served to signed-in workspace members on both Console and Board with strict sandboxed headers, and cleaned up when switching back to a built-in icon). Picture upload stays disabled in the static public demo.
+
+### Changed
+
+- **Single-model Console IA for per-project Agents and API tokens:** Removed duplicate `Agents` and `API tokens` entries from the **Workspace-wide** sidebar so per-project resources live inside each project; added a **My agents** entry inside projects for non-admin members; unified **Who can send work** wording; and kept legacy `/agents` and `/tokens` deep links valid as read-only overview pages.
+- **Per-agent safety, behavior, and limit setup:** Moved per-agent safety switches (draft PRs, `@agent` mention trigger, shell commands, browser actions, maximum trust tier) and collapsible daily/concurrency limits directly into **Manage <agent>** (Migration 28), while collapsing **Project guardrails & defaults** into a quiet disclosure row on **Project -> Agents**.
+
+### Fixed
+
+- **Security & Docker polish:** Resolved `zod` and `minimatch` Dependabot alerts and fixed Docker capture readiness waits.
+
 ## 1.3.1 - 2026-12-05
 
 ### Added

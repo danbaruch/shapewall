@@ -109,11 +109,93 @@ export function agentPolicy(t, project, board = null) {
 // board): the narrower of the project's setting and the board's own, never
 // the board's alone (a board override cannot lift the project's ceiling).
 export const NARROWING_KEYS = ['maxTier', 'shell', 'browser']
+export const DEFAULT_AGENT_SETTINGS = {
+  maxTier: 'solo',
+  shell: true,
+  browser: true,
+  draftPr: true,
+  onlyMentions: false,
+  dailyClaims: 50,
+  maxOpenClaims: 3,
+  dailyTurns: 200,
+}
+export const AGENT_SETTINGS_KEYS = Object.keys(DEFAULT_AGENT_SETTINGS)
+
+// Validate a partial or complete per-agent settings payload, returning only
+// the recognized keys that were explicitly supplied.
+export function cleanAgentSettings(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw new AgentPolicyError(400, 'invalid_settings', 'Expected an agent settings object.')
+  const out = {}
+  if (input.maxTier !== undefined) {
+    if (!TIERS.includes(input.maxTier)) throw new AgentPolicyError(400, 'invalid_settings', 'maxTier: solo, team or open.')
+    out.maxTier = input.maxTier
+  }
+  for (const key of ['onlyMentions', 'draftPr', 'shell', 'browser']) {
+    if (input[key] !== undefined && typeof input[key] !== 'boolean') throw new AgentPolicyError(400, 'invalid_settings', `Invalid ${key}.`)
+    if (input[key] !== undefined) out[key] = input[key]
+  }
+  for (const [key, max] of [
+    ['dailyClaims', 10000],
+    ['maxOpenClaims', 100],
+    ['dailyTurns', 100000],
+  ]) {
+    if (input[key] !== undefined && (!Number.isInteger(input[key]) || input[key] < 0 || input[key] > max))
+      throw new AgentPolicyError(400, 'invalid_settings', `Invalid ${key}.`)
+    if (input[key] !== undefined) out[key] = input[key]
+  }
+  return out
+}
+
+export function parseAgentSettings(raw) {
+  if (!raw) return {}
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
+    return cleanAgentSettings(parsed)
+  } catch {
+    return {}
+  }
+}
+
 export function narrowingOf(t, project, board = null) {
   const row = t.get('SELECT agent_policy FROM projects WHERE workspace_id = :ws AND id = :project', { project })
   const policy = cleanPolicy(JSON.parse(row?.agent_policy || '{}'))
   const pick = (value) => Object.fromEntries(NARROWING_KEYS.map((key) => [key, value[key] ?? DEFAULT_POLICY[key]]))
   return combineNarrowing(pick(policy), ...(board && policy.boards[board] ? [pick({ ...policy, ...policy.boards[board] })] : []))
+}
+
+// Effective narrowing for one agent: the stricter of the project/board ceiling
+// and this agent's own safety settings. Neither can widen the other or the machine.
+export function narrowingForAgent(t, agentRow, board = null) {
+  const projectId = agentRow?.project_id || agentRow?.projectId
+  const projectNarrowing = narrowingOf(t, projectId, board)
+  const own = parseAgentSettings(agentRow?.settings)
+  const ownNarrowing = {
+    maxTier: own.maxTier ?? DEFAULT_AGENT_SETTINGS.maxTier,
+    shell: own.shell ?? DEFAULT_AGENT_SETTINGS.shell,
+    browser: own.browser ?? DEFAULT_AGENT_SETTINGS.browser,
+  }
+  return combineNarrowing(projectNarrowing, ownNarrowing)
+}
+
+// Effective per-agent settings: explicit values saved on the agent, falling
+// back to the project's policy for any field not customized on the agent yet.
+// Safety narrowing keys (maxTier, shell, browser) always respect project caps.
+export function effectiveAgentSettings(t, agentRow, board = null) {
+  const projectId = agentRow?.project_id || agentRow?.projectId
+  const policy = agentPolicy(t, projectId, board)
+  const own = parseAgentSettings(agentRow?.settings)
+  const narrowing = narrowingForAgent(t, agentRow, board)
+  return {
+    maxTier: narrowing.maxTier,
+    shell: narrowing.shell,
+    browser: narrowing.browser,
+    draftPr: Object.hasOwn(own, 'draftPr') ? own.draftPr : policy.draftPr,
+    onlyMentions: Object.hasOwn(own, 'onlyMentions') ? own.onlyMentions : policy.onlyMentions,
+    dailyClaims: Object.hasOwn(own, 'dailyClaims') ? own.dailyClaims : policy.dailyClaims,
+    maxOpenClaims: Object.hasOwn(own, 'maxOpenClaims') ? own.maxOpenClaims : policy.maxOpenClaims,
+    dailyTurns: Object.hasOwn(own, 'dailyTurns') ? own.dailyTurns : policy.dailyTurns,
+  }
 }
 export function trustedMember(t, policy, user) {
   if (!user) return false
@@ -238,6 +320,25 @@ export function createAgentPolicy(t, { handleFor = () => null, now = () => new D
     }).n
     if (daily >= policy.dailyClaims || open >= policy.maxOpenClaims)
       throw new AgentPolicyError(429, 'agent_budget', 'The project agent budget is exhausted. Ask an admin to check Agent policy.')
+    if (agent) {
+      const agentRow = t.get('SELECT project_id, settings FROM agents WHERE workspace_id = :ws AND project_id = :project AND id = :id', {
+        project,
+        id: agent,
+      })
+      if (agentRow) {
+        const own = effectiveAgentSettings(t, agentRow, board)
+        const agentDaily = t.get(
+          'SELECT COUNT(*) AS n FROM agent_claims WHERE workspace_id = :ws AND project_id = :project AND agent_id = :agent AND created_at >= :start',
+          { project, agent, start: `${at.slice(0, 10)}T00:00:00.000Z` },
+        ).n
+        const agentOpen = t.get(
+          'SELECT COUNT(*) AS n FROM agent_claims WHERE workspace_id = :ws AND project_id = :project AND agent_id = :agent AND ended_at IS NULL',
+          { project, agent },
+        ).n
+        if (agentDaily >= own.dailyClaims || agentOpen >= own.maxOpenClaims)
+          throw new AgentPolicyError(429, 'agent_budget', "This agent's daily or concurrent run limit has been reached.")
+      }
+    }
     const id = randomBytes(16).toString('hex')
     t.run(
       'INSERT INTO agent_claims (workspace_id,id,project_id,board_id,comment_number,token_id,agent_id,hash,created_at,heartbeat_at) VALUES (:ws,:id,:project,:board,:number,:token,:agent,:hash,:at,:at)',
