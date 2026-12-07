@@ -47,9 +47,11 @@ import {
   agentPolicy,
   cleanAgentSettings,
   effectiveAgentSettings,
+  isAgentSettingsLoosening,
   narrowingForAgent,
   narrowingOf,
   parseAgentSettings,
+  projectAgentDefaults,
   trustedMember,
 } from './agent-policy.js'
 import { newId } from './crypto.js'
@@ -1257,6 +1259,8 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       },
       counts: { working: working.length, queued: queued.length },
       settings: effectiveAgentSettings(t, row),
+      overrides: parseAgentSettings(row.settings),
+      projectDefaults: projectAgentDefaults(t, row.project_id),
       projectCaps: narrowingOf(t, row.project_id),
       link: { ...linkView(row), streams: linkOf(row)?.streams || 0 },
       createdAt: row.created_at,
@@ -1519,19 +1523,34 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
   }
 
   // Per-agent behavior, safety narrowing, and daily limits.
-  // Effective narrowing still combines with any stricter project guardrail.
+  // Sparse overrides: passing `null` for a key clears its override so it
+  // inherits the project default again. Only the connector may loosen safety
+  // settings or raise limits on their own agent; admins/owners can tighten.
   function setSettings(actor, projectId, agentId, changes = {}) {
     const row = need(projectId, agentId)
     mayManageRow(actor, row)
     if (!live(row)) throw new HttpError(409, 'agent_revoked', 'This agent was revoked.')
     let cleaned
     try {
-      cleaned = cleanAgentSettings(changes)
+      cleaned = cleanAgentSettings(changes, { allowNull: true })
     } catch (err) {
       throw new HttpError(err?.statusCode || 400, err?.code || 'invalid_settings', err?.message || 'Invalid agent settings.')
     }
     const before = effectiveAgentSettings(t, row)
-    const stored = { ...parseAgentSettings(row.settings), ...cleaned }
+    const stored = { ...parseAgentSettings(row.settings) }
+    for (const [key, value] of Object.entries(cleaned)) {
+      if (value === null) delete stored[key]
+      else stored[key] = value
+    }
+    const nextEffective = effectiveAgentSettings(t, { ...row, settings: JSON.stringify(stored) })
+    const isConnector = Boolean(actor.userId && row.created_by === actor.userId)
+    if (!isConnector && row.created_by && isAgentSettingsLoosening(before, nextEffective)) {
+      throw new HttpError(
+        403,
+        'connector_only',
+        `Only ${personName(people().get(row.created_by))} can loosen safety settings or limits on ${row.name}. Admins and owners can only tighten them.`,
+      )
+    }
     t.run('UPDATE agents SET settings = :settings WHERE workspace_id = :ws AND id = :id', {
       settings: JSON.stringify(stored),
       id: row.id,

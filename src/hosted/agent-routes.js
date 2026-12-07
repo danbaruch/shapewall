@@ -27,7 +27,10 @@ const sendPng = (res, icon, { immutable = false } = {}) => {
 // Mounted on consoleApi BEFORE the default 64kb JSON parser (just like user
 // avatar upload in src/accounts/avatar.js) so 256x256 PNG uploads up to 512 KiB
 // work without raising the JSON limit for every other console route.
-export function mountAgentIconUpload(consoleApi, { db, needSession, limitSession, handle, inWorkspace, inProject, auditOf, agentsFor }) {
+export function mountAgentIconUpload(
+  consoleApi,
+  { db, needSession, limitSession, limitUpload = null, handle, inWorkspace, inProject, auditOf, agentsFor },
+) {
   const actorOf = (req) => ({
     userId: req.user.id,
     role: req.role,
@@ -45,10 +48,12 @@ export function mountAgentIconUpload(consoleApi, { db, needSession, limitSession
       )
     }
   }
+  const uploadLimit = limitUpload || ((_req, _res, next) => next())
   consoleApi.put(
     '/workspaces/:ws/projects/:pid/agents/:aid/icon',
     needSession,
     limitSession,
+    uploadLimit,
     inWorkspace('member'),
     inProject,
     express.json({ limit: '700kb' }),

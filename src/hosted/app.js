@@ -399,7 +399,8 @@ export function createHostedApp({
     next()
   })
   authRouter.use(guardWrites)
-  mountAvatarRoutes(authRouter, { db, needSession, handle, now })
+  const limitUpload = limit('upload', (req) => req.user.id)
+  mountAvatarRoutes(authRouter, { db, needSession, limitUpload, handle, now })
   authRouter.use(express.json({ limit: '64kb' }))
 
   const { startSession, ceremonyCookie } = mountAuthRoutes(authRouter, {
@@ -501,7 +502,7 @@ export function createHostedApp({
   })
   consoleApi.use(guardWrites)
   const limitSession = limit('session', (req) => req.user.id)
-  mountAgentIconUpload(consoleApi, { db, needSession, limitSession, handle, inWorkspace, inProject, auditOf, agentsFor })
+  mountAgentIconUpload(consoleApi, { db, needSession, limitSession, limitUpload, handle, inWorkspace, inProject, auditOf, agentsFor })
   consoleApi.use(express.json({ limit: '64kb' }))
 
   const createApiToken = createApiTokens({ iso, auditOf, agentsFor })
