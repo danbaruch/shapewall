@@ -37,7 +37,7 @@ export const LIMITS = {
   shareFailIp: { limit: 30, windowMs: 60 * 60_000 },
   // Wrong passcodes for one link from anywhere: a spread-out guesser stops
   // too (the cost: the link's own guests wait out the hour).
-  shareFailLink: { limit: 50, windowMs: 60 * 60_000 },
+  shareFailLink: { limit: 15, windowMs: 60 * 60_000 },
   guestApi: { limit: 600, windowMs: 60_000 },
   guestComment: { limit: 30, windowMs: 60 * 60_000 },
   // New comments per API token (the add_comment MCP tool): a looping agent

@@ -277,8 +277,9 @@ test('a session made by a recovery code keeps its restrictions, whatever the wor
   }
   const tokens = await call(user, 'POST', `${base}/projects/${project.id}/tokens`, { name: 'ci', scopes: ['read'] })
   assert.equal(tokens.json.error.stepUp, 'restricted')
-  // What never asked still works, and it may add a passkey (for 30 minutes).
-  assert.equal((await rescued.post(`${base}/invites`, { role: 'member' })).status, 201)
+  // Restricted sessions cannot mutate workspace state or invite members, but can read and add a passkey (for 30 minutes).
+  assert.equal((await rescued.post(`${base}/invites`, { role: 'member' })).status, 403)
+  assert.equal((await rescued.get(base)).status, 200)
   assert.equal((await rescued.post('/auth/passkeys/options', {})).status, 200)
 })
 

@@ -116,8 +116,8 @@ const localSessions = {
     if (!['passkey', 'recovery'].includes(fields.via)) throw new Error(`unknown sign-in method: ${fields.via}`)
     q.run(
       `INSERT INTO sessions (token_hash, id, user_id, created_at, last_seen_at, expires_at, verified_at, via, user_agent, ip)
-       VALUES (:hash, :id, :user, :at, :at, :expires, :verified, :via, :device, :ip)`,
-      { ...fields, hash: sha256(token) },
+       VALUES (:hash, :id, :user, :createdAt, :at, :expires, :verified, :via, :device, :ip)`,
+      { ...fields, createdAt: fields.createdAt || fields.at, hash: sha256(token) },
     )
   },
   find(q, token) {
@@ -527,6 +527,38 @@ export function createAuth({
     return { user, session: { ...session, via: sessions.via(session), hash }, renewedUntil }
   }
 
+  // Rotate the session token when a weaker session (recovery, local) upgrades
+  // to a verified passkey session, keeping the original created_at cap and
+  // deleting the old token atomically so a copied weak cookie never gains privilege.
+  function upgradeSession(oldSession, { device = null, ip = null } = {}) {
+    return transaction(db, () => {
+      const token = randomToken(32)
+      const at = iso()
+      const createdAt = oldSession.created_at || at
+      const life = lifetimeOf({ via: 'passkey' })
+      const cap = Date.parse(createdAt) + life.maxMs
+      const expires = new Date(Math.min(now().getTime() + life.idleMs, cap)).toISOString()
+      sessions.insert(
+        q,
+        token,
+        {
+          id: newId('se'),
+          user: oldSession.user_id,
+          createdAt,
+          at,
+          expires,
+          verified: at,
+          via: 'passkey',
+          device: device ? String(device).slice(0, 80) : oldSession.user_agent || null,
+          ip: ip ? String(ip).slice(0, 64) : oldSession.ip || null,
+        },
+        null,
+      )
+      q.run('DELETE FROM sessions WHERE token_hash = :hash', { hash: oldSession.hash })
+      return token
+    })
+  }
+
   const markVerified = (sessionHash) =>
     q.run('UPDATE sessions SET verified_at = :at, admin_seen_at = :at WHERE token_hash = :hash', { at: iso(), hash: sessionHash })
   // A passkey check in the last `windowMs` (10 minutes for the fixed core; a
@@ -553,6 +585,7 @@ export function createAuth({
     recoveryRemaining,
     useRecoveryCode,
     createSession,
+    upgradeSession,
     listSessions,
     deleteSessionById,
     readSession,

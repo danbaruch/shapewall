@@ -370,7 +370,7 @@ export function CreateShare({ open, onClose, project, onCreated }) {
                 </Select>
               )}
             </Field>
-            <Field label="Passcode (optional)" hint="4 to 64 characters.">
+            <Field label="Passcode (optional)" hint="8 to 64 characters.">
               {(props) => (
                 <Input
                   {...props}

@@ -106,6 +106,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
   const [tokenOpen, setTokenOpen] = useState(false)
   const [tokenDefaultScopes, setTokenDefaultScopes] = useState(undefined)
   const [deleting, setDeleting] = useState(false)
+  const [makingPublic, setMakingPublic] = useState(false)
   const [makingPrivate, setMakingPrivate] = useState(false)
   const reloadAgentsAndTokens = () => {
     agents.reload()
@@ -138,6 +139,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
     publicAction.run(async () => {
       await api.put(wsUrl(workspaceId, `/projects/${projectId}/public`), { public: next })
       await reload()
+      setMakingPublic(false)
       setMakingPrivate(false)
       toast(next ? 'This project is public' : 'This project is private again. The public URL stopped working.')
     })
@@ -318,7 +320,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                         disabled={publicAction.busy || (!project.public && !isOwner)}
                         onChange={(next) => {
                           publicAction.setError(null)
-                          if (next) setPublic(true)
+                          if (next) setMakingPublic(true)
                           else setMakingPrivate(true)
                         }}
                       />
@@ -347,7 +349,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                   ) : (
                     <p>Private. Only an owner can make a project public.</p>
                   )}
-                  {makingPrivate ? null : <FormError error={publicAction.error} />}
+                  {makingPublic || makingPrivate ? null : <FormError error={publicAction.error} />}
                 </div>
               </Card>
             ) : null}
@@ -503,6 +505,23 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
               this server. It cannot be undone. Pushing a board with the same id later brings its captures back, but not the comments.
             </p>
             <p className="mt-2">The project, its other boards, its tokens and its share links stay.</p>
+          </ConfirmDialog>
+          <ConfirmDialog
+            open={makingPublic}
+            onClose={() => setMakingPublic(false)}
+            title={`Make ${project.name} public?`}
+            confirmLabel="Make public"
+            busy={publicAction.busy}
+            error={publicAction.error}
+            onConfirm={() => setPublic(true)}
+          >
+            <p data-sw-make-public-note>
+              Anyone with the public URL will be able to view every board, every comment, and commenters’ display names in{' '}
+              <strong className="font-medium text-fg">{project.name}</strong> without signing in.
+            </p>
+            <p className="mt-2">
+              Visitors are read-only and cannot post or edit anything. You can turn this off at any time to invalidate the URL immediately.
+            </p>
           </ConfirmDialog>
           <ConfirmDialog
             open={makingPrivate}
