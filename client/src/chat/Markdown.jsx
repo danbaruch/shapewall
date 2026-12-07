@@ -119,11 +119,14 @@ const cells = (line) =>
     .split('|')
     .map((cell) => cell.trim())
 
-// Splits Markdown into blocks: { type, ... }.
-export function parseBlocks(source) {
-  const lines = String(source || '')
-    .replace(/\r\n/g, '\n')
-    .split('\n')
+const MAX_BLOCK_DEPTH = 12
+
+// Splits Markdown into blocks: { type, ... }. Bounded recursion depth keeps
+// deeply nested blockquotes or lists from overflowing the call stack.
+export function parseBlocks(source, depth = 0) {
+  const raw = String(source || '').replace(/\r\n/g, '\n')
+  if (depth >= MAX_BLOCK_DEPTH) return raw.trim() ? [{ type: 'paragraph', text: raw.trim() }] : []
+  const lines = raw.split('\n')
   const blocks = []
   let i = 0
   while (i < lines.length) {
@@ -163,7 +166,7 @@ export function parseBlocks(source) {
     if (/^\s*>/.test(line)) {
       const body = []
       while (i < lines.length && /^\s*>/.test(lines[i])) body.push(lines[i++].replace(/^\s*>\s?/, ''))
-      blocks.push({ type: 'quote', blocks: parseBlocks(body.join('\n')) })
+      blocks.push({ type: 'quote', blocks: parseBlocks(body.join('\n'), depth + 1) })
       continue
     }
     const item = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/.exec(line)
@@ -186,7 +189,7 @@ export function parseBlocks(source) {
         type: 'list',
         ordered,
         start: ordered ? parseInt(item[2], 10) : 1,
-        items: items.map((body) => parseBlocks(body.join('\n'))),
+        items: items.map((body) => parseBlocks(body.join('\n'), depth + 1)),
       })
       continue
     }

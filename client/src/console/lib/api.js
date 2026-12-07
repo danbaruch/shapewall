@@ -7,6 +7,12 @@ import { ApiError, settingsTokenHeaders } from '../../lib/api.js'
 
 export { ApiError }
 
+const signedOutListeners = new Set()
+export function onSignedOut(listener) {
+  signedOutListeners.add(listener)
+  return () => signedOutListeners.delete(listener)
+}
+
 // The typed reply to a server challenge belongs to the request being retried.
 // Other requests, including background polls during the retry, carry no reply.
 const confirmedRequests = new Map()
@@ -66,6 +72,9 @@ async function request(method, url, body, accept, typed) {
       },
     )
     if (error.code === 'confirm_required') error.requestKey = requestKey
+    if (response.status === 401 && error.code === 'signed_out' && !String(url).startsWith('/auth/me')) {
+      for (const listener of [...signedOutListeners]) listener()
+    }
     throw error
   }
   return response

@@ -21,6 +21,26 @@ import { passkeylessVia, viaCookieSameSite } from './session-via.js'
 
 const ACTIVE_EVERY_MS = 5 * 60_000
 
+// Collapse IPv6 client addresses to their /64 prefix for rate-limit bucketing
+// so rotating host bits inside one /64 allocation cannot bypass per-IP caps.
+export function rateLimitKeyForIp(raw) {
+  const ip = String(raw || 'unknown').trim()
+  if (ip.startsWith('::ffff:')) return ip.slice(7)
+  if (!ip.includes(':')) return ip
+  const clean = ip.split('%')[0]
+  const parts = clean.split('::')
+  if (parts.length > 2) return clean
+  const left = parts[0] ? parts[0].split(':') : []
+  const right = parts.length === 2 && parts[1] ? parts[1].split(':') : []
+  const missing = parts.length === 2 ? Math.max(0, 8 - left.length - right.length) : 0
+  const groups = [...left, ...Array(missing).fill('0'), ...right]
+  if (groups.length !== 8) return clean
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.padStart(4, '0').toLowerCase())
+    .join(':')}::/64`
+}
+
 export function createGuards({
   db,
   dataDir,
@@ -42,13 +62,14 @@ export function createGuards({
   local = null,
 }) {
   const clientIp = (req) => (trustProxy ? req.ip : req.socket.remoteAddress) || 'unknown'
+  const rateLimitIp = (req) => rateLimitKeyForIp(clientIp(req))
   // sameSite: 'Lax' (default) or 'Strict' (the solo engine's local session: never sent on a navigation from another site).
   const setCookie = (res, name, value, maxAgeSeconds, { sameSite = 'Lax' } = {}) => {
     const site = sameSite === 'Strict' ? 'Strict' : 'Lax'
     res.append('Set-Cookie', `${name}=${value}; Path=/; HttpOnly; SameSite=${site}; Max-Age=${maxAgeSeconds}${secure ? '; Secure' : ''}`)
   }
   const limit =
-    (bucket, keyOf = clientIp) =>
+    (bucket, keyOf = rateLimitIp) =>
     (req, res, next) => {
       const result = rateLimiter.hit(bucket, keyOf(req), LIMITS[bucket])
       if (result.ok) return next()

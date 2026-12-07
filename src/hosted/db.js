@@ -1054,6 +1054,12 @@ export function migrate(db, migrations = MIGRATIONS) {
       for (let version = 1; version <= current; version += 1) db.prepare('INSERT INTO schema_migrations(version) VALUES (?)').run(version)
     }
     if (migrations === MIGRATIONS) repairEarlySignIn(db)
+    const maxApplied = db.prepare('SELECT COALESCE(MAX(version), 0) AS n FROM schema_migrations').get().n
+    if (maxApplied > migrations.length) {
+      throw new Error(
+        `Database schema version ${maxApplied} is newer than this Shapewall build (supports up to ${migrations.length}). Upgrade Shapewall or restore a compatible backup before opening this database.`,
+      )
+    }
     for (let index = 0; index < migrations.length; index += 1) {
       if (!migrations[index] || db.prepare('SELECT 1 FROM schema_migrations WHERE version = ?').get(index + 1)) continue
       db.exec(migrations[index])
