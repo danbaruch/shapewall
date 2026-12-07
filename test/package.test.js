@@ -17,6 +17,16 @@ test('runtime dependencies are exact versions that match the lockfile', () => {
   }
 })
 
+// Optional peers must use semver ranges (not exact pins) so `npm install shapewall`
+// does not fail with ERESOLVE in projects already using another minor/patch version.
+test('optional peer dependencies use semver ranges rather than exact pins', () => {
+  const pkg = read('package.json')
+  for (const [name, range] of Object.entries(pkg.peerDependencies || {})) {
+    if (!pkg.peerDependenciesMeta?.[name]?.optional) continue
+    assert.match(range, /^(\^|>=)/, `optional peer ${name} must use a semver range, got "${range}"`)
+  }
+})
+
 // The tarball check CI runs (scripts/check-pack.js): the rules, on made-up lists.
 test('package contents check: required runtime files in, development files out', async () => {
   const { REQUIRED, checkPackFiles } = await import('../scripts/check-pack.js')

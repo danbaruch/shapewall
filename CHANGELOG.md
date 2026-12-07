@@ -5,20 +5,37 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Changed
+
+- **Clearer Board Chat options & direct Agent settings link:** Replaced the Board Chat header's sliders icon with a compact menu trigger (`...`), organized the popover into labeled **Agent**, **Project setting**, **Read aloud**, and **This chat** sections, opened top mobile InfoTips downward so they never cover the Agent header, and linked **Agent settings** directly from both the Agent dropdown and Chat options in hosted and demo modes.
+- **Wider optional peer dependency ranges:** Relaxed optional `@sentry/node` and `lighthouse` peer dependency ranges (`^11.0.0`, `^13.0.0`) so `npm install shapewall` installs cleanly alongside other minor versions.
+
+### Fixed
+
+- **Public changelog formatting & release checks:** Prevented migration-number rewrites from producing garbled text on `/changelog`, preserved real Vite build errors during source-map cleanup, and required green `main` CI before npm publish.
+
 ## 1.3.2 - 2026-12-07
 
 ### Added
 
-- **Custom uploaded icons for hosted agents:** Hosted team workspaces can now upload a custom picture for each agent in **Edit agent** (reusing the same canonical 256x256 RGBA8 PNG validation used for user avatars, stored tenant-scoped in SQLite via Migration 29, served to signed-in workspace members on both Console and Board with strict sandboxed headers, and cleaned up when switching back to a built-in icon). Picture upload stays disabled in the static public demo.
+- **Custom uploaded icons for hosted agents:** Hosted team workspaces can upload a custom picture for each agent in **Edit agent** (validated and normalized to a 256x256 PNG, served to signed-in workspace members on Console and Board, and cleaned up when switching back to a built-in icon). Picture upload stays disabled in the static public demo.
 
 ### Changed
 
-- **Single-model Console IA for per-project Agents and API tokens:** Removed duplicate `Agents` and `API tokens` entries from the **Workspace-wide** sidebar so per-project resources live inside each project; added a **My agents** entry inside projects for non-admin members; unified **Who can send work** wording; and kept legacy `/agents` and `/tokens` deep links valid as read-only overview pages.
-- **Per-agent safety, behavior, and limit setup:** Moved per-agent safety switches (draft PRs, `@agent` mention trigger, shell commands, browser actions, maximum trust tier) and collapsible daily/concurrency limits directly into **Manage <agent>** (Migration 28), while collapsing **Project guardrails & defaults** into a quiet disclosure row on **Project -> Agents**.
+- **Single-model Console IA for per-project Agents and API tokens:** Removed duplicate `Agents` and `API tokens` entries from the **Workspace-wide** sidebar so per-project resources live inside each project; added **My agents** inside projects for non-admin members; unified **Who can send work** wording; and kept legacy `/agents` and `/tokens` deep links valid as read-only overviews.
+- **Per-agent safety, behavior, and limit setup:** Moved per-agent safety switches (draft PRs, `@agent` mention trigger, shell commands, browser actions, maximum trust tier) and collapsible daily/concurrency limits directly into **Manage <agent>**, while collapsing **Project guardrails & defaults** into a disclosure row on **Project -> Agents**.
+
+### Security
+
+- **Dependency security updates:** Updated `zod` and `minimatch` to resolve Dependabot alerts.
 
 ### Fixed
 
-- **Security & Docker polish:** Resolved `zod` and `minimatch` Dependabot alerts and fixed Docker capture readiness waits.
+- **Docker capture readiness:** Fixed readiness waits during Docker-based captures.
+
+### Upgrading
+
+- Self-hosted servers (`shapewall hosted`) automatically apply additive schema updates on startup to store per-agent settings and custom agent icons. Back up first with `shapewall hosted backup --to DIR`; downgrading to `1.3.1` after upgrading is not supported.
 
 ## 1.3.1 - 2026-12-05
 

@@ -161,7 +161,7 @@ test('validateNotificationUrl blocks SSRF metadata, IPv4-mapped IPv6, private IP
   assert.equal(validateNotificationUrl('https://hooks.slack.com/services/T00/B00/XXX', { kind: 'slack' }).ok, true)
   assert.equal(validateNotificationUrl('https://evil.example.com/api/webhooks/1/2', { kind: 'discord' }).ok, false)
   assert.equal(validateNotificationUrl('https://discord.com/api/webhooks/123/abc', { kind: 'discord' }).ok, true)
-  assert.equal(validateNotificationUrl('https://fedora.tailba1666.ts.net/api/buzz/notify', { kind: 'buzz' }).ok, true)
+  assert.equal(validateNotificationUrl('https://board.example.ts.net/api/buzz/notify', { kind: 'buzz' }).ok, true)
   assert.equal(validateNotificationUrl('http://127.0.0.1:9999/hook', { allowLoopback: false }).ok, false)
   assert.equal(validateNotificationUrl('http://127.0.0.1:9999/hook', { allowLoopback: true }).ok, true)
 })

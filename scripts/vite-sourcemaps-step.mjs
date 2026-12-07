@@ -20,7 +20,8 @@ export default function sourcemapsStep({ release }) {
     configResolved(config) {
       dist = path.resolve(config.root, config.build.outDir)
     },
-    closeBundle() {
+    closeBundle(error) {
+      if (error) return
       const upload = process.env.SHAPEWALL_SOURCEMAPS === '1' && release ? release : ''
       execFileSync(process.execPath, [SCRIPT, '--dist', dist, '--project', 'shapewall', '--release', upload], {
         stdio: 'inherit',

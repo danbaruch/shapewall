@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: publish
@@ -49,10 +50,15 @@ jobs:
           node-version: 22
           cache: npm
       - name: Verify tagged source and package identity
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git merge-base --is-ancestor HEAD origin/main
           test "v$(node -p "require('./package.json').version")" = "$TAG"
           test "$(node -p "require('./package.json').name")" = shapewall
+          SHA=$(git rev-parse HEAD)
+          PASSED=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${SHA}&status=completed" --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
+          test "${PASSED:-0}" -ge 1 || { echo "No green CI run found for commit $SHA; refusing to publish." >&2; exit 1; }
       - run: node scripts/release-notes.js "${TAG#v}" > "$RUNNER_TEMP/release-notes.md"
       - run: npm ci --ignore-scripts
       - run: npm run lint

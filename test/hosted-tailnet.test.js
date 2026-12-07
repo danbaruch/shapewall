@@ -700,9 +700,9 @@ test('a tailscaled whose connections cannot be believed: userspace networking, a
     addresses: [],
   })
   assert.equal(
-    whoisAnswer(JSON.stringify({ Node: { ID: 1, Name: 'ibuypower.tail1234.ts.net.' }, UserProfile: { LoginName: 'ada@example.com' } }))
+    whoisAnswer(JSON.stringify({ Node: { ID: 1, Name: 'workstation.tail1234.ts.net.' }, UserProfile: { LoginName: 'ada@example.com' } }))
       .nodeName,
-    'ibuypower',
+    'workstation',
   )
   assert.equal(
     whoisAnswer(JSON.stringify({ Node: { ID: 1, Tags: ['tag:ci'] }, UserProfile: { LoginName: 'ada@example.com' } })).tagged,
