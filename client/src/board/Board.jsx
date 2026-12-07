@@ -1584,8 +1584,9 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     if (!manageAgentsUrl) return false
     if (canManageAllAgents) return true
     if (!canManageOwnAgents) return false
-    if (!agentId) return (agentList || []).some((item) => item.mine)
-    return (agentList || []).some((item) => item.id === agentId && item.mine)
+    const agents = agentList?.agents || []
+    if (!agentId) return agents.some((item) => item.mine)
+    return agents.some((item) => item.id === agentId && item.mine)
   }
   const chatProps = {
     boardId,
