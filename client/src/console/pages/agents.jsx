@@ -51,6 +51,7 @@ import {
   Tooltip,
 } from '../../components/ui'
 import { cn } from '../../lib/utils'
+import { DEMO } from '../../lib/demo.js'
 import { AgentFace } from '../../chat/agentIcons'
 import { IconPicker, NameField, nameProblem } from '../../settings/AgentIdentity'
 import {
@@ -281,7 +282,7 @@ function LastSeen({ agent }) {
 }
 
 function Face({ agent, size = 'lg' }) {
-  return <AgentFace label={agent.name} icon={agent.icon} tint={agent.tint} logo={agent.logo} size={size} />
+  return <AgentFace label={agent.name} icon={agent.icon} tint={agent.tint} logo={agent.logo} src={agent.iconUrl || null} size={size} />
 }
 
 // Interactive agents (`agent connect`) hold a live link and chat/fix; watchers (`shapewall watch`) only pick up queued comments.
@@ -1182,8 +1183,9 @@ function ConnectAgentDialog({ open, onClose, project, isAdmin = true, onNewToken
 
 // ---- Dialogs ----
 
-// Name, icon, tint and what runs behind it. The fields are the local Agents
-// page's (settings/AgentIdentity.jsx); pictures are not uploaded here.
+// Name, icon, tint and what runs behind it. Uses the local Agents page's
+// IconPicker (settings/AgentIdentity.jsx); custom picture upload is enabled
+// on real hosted servers and disabled on the static public demo.
 function EditAgentDialog({ agent, kinds, url, onClose, onSaved }) {
   const id = useId()
   const [value, setValue] = useState({ name: '', icon: null, tint: null, png: null })
@@ -1199,18 +1201,20 @@ function EditAgentDialog({ agent, kinds, url, onClose, onSaved }) {
   const problem = nameProblem(value.name) || (agent && !name ? 'Give it a name.' : null)
   // The product mark the chosen kind shows by default.
   const logo = { claude: 'claude', codex: 'openai', goose: 'goose', gemini: 'gemini' }[kind] || null
+  const hasUpload = Boolean(value.png)
   const change = agent
     ? {
         ...(name !== agent.name ? { name } : {}),
-        ...(value.icon !== (agent.icon || null) ? { icon: value.icon } : {}),
-        ...(value.tint !== (agent.tint || null) ? { tint: value.tint } : {}),
+        ...(!hasUpload && value.icon !== (agent.icon || null) ? { icon: value.icon } : {}),
+        ...(!hasUpload && value.tint !== (agent.tint || null) ? { tint: value.tint } : {}),
         ...(kind !== agent.kind ? { kind } : {}),
       }
     : {}
-  const changed = Object.keys(change).length > 0
+  const changed = hasUpload || Object.keys(change).length > 0
   const submit = () =>
     save.run(async () => {
-      await api.patch(url, change)
+      if (Object.keys(change).length > 0) await api.patch(url, change)
+      if (value.png) await api.put(`${url}/icon`, { png: value.png })
       await onSaved()
       onClose()
     })
@@ -1278,7 +1282,8 @@ function EditAgentDialog({ agent, kinds, url, onClose, onSaved }) {
           onChange={setValue}
           label={name || agent?.name || 'Agent'}
           logo={logo}
-          upload={false}
+          upload={!DEMO}
+          existingSrc={agent?.iconUrl || null}
           disabled={save.busy}
         />
         <FormError error={save.error} />

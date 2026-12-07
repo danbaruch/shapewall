@@ -156,6 +156,19 @@ export function mountBoardRoutes(
   // mounted for a share link's guests or a public project's visitors. No
   // token ids, prefixes or scopes, and no account ids.
   boardApi.get(
+    '/agent/icons/:hash',
+    handle((req, res) => {
+      const icon = agentsFor(req.t).getIconByHash(req.project.id, req.params.hash)
+      if (!icon) throw new HttpError(404, 'icon_missing', 'No such agent icon.')
+      res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox")
+      res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      res.type('png').send(icon.png)
+    }),
+  )
+
+  boardApi.get(
     '/boards/:bid/agents',
     handle((req, res) => {
       const ctx = boardContext(req.t, req.project, req.params.bid)

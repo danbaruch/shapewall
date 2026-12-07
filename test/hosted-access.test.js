@@ -752,7 +752,7 @@ test('migration 5 adds its tables and columns on top of a version 4 database', a
     ALTER TABLE comments DROP COLUMN import_author_kind; ALTER TABLE comments DROP COLUMN imported_by; ALTER TABLE comments DROP COLUMN imported_at;
     ALTER TABLE comments DROP COLUMN import_orphan; ALTER TABLE comments DROP COLUMN imported_reactions;
     DROP TABLE chat_permissions; DROP TABLE chat_turns; DROP TABLE chat_messages; DROP TABLE chat_threads;
-    DROP TABLE agent_runs; DROP TABLE agents;
+    DROP TABLE agent_icons; DROP TABLE agent_runs; DROP TABLE agents;
     ALTER TABLE projects DROP COLUMN default_agent_id; ALTER TABLE comments DROP COLUMN agent_id;
     DROP TABLE saved_views; ALTER TABLE workspaces DROP COLUMN retention_usage_days;
     DROP INDEX audit_workspace_at; DROP INDEX audit_workspace_user; DROP INDEX audit_account_user;
@@ -766,13 +766,13 @@ test('migration 5 adds its tables and columns on top of a version 4 database', a
   `)
   old.close()
   const db = await openDatabase(path.join(dataDir, 'shapewall.db'))
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 28)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 29)
   assert.deepEqual(
     db
       .prepare('SELECT version FROM schema_migrations ORDER BY version')
       .all()
       .map((row) => row.version),
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28],
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29],
   )
   assert.equal(db.prepare('SELECT handle FROM users WHERE id = ?').get(owner.user.id).handle, 'mira')
   assert.equal(db.prepare('SELECT name FROM projects WHERE id = ?').get(project.id).name, 'Existing site')

@@ -35,8 +35,10 @@
 //
 // Every query goes through the tenant handle `t` (src/hosted/tenancy.js).
 
+import { createHash } from 'node:crypto'
+import { cleanAvatar } from '../accounts/avatar.js'
 import { logoForAgent } from '../agent/agent-logos.js'
-import { cleanAgentName, isAgentTint, isBuiltInIcon } from '../agent/identity.js'
+import { cleanAgentName, isAgentTint, isBuiltInIcon, isUploadIcon } from '../agent/identity.js'
 import { extractMentions, handleFor as mentionHandle } from '../mentions.js'
 import { agentHandles } from '../agent/triggers.js'
 import { cleanCapabilitySummary, LINE_IDS, SUMMARY_PATHS } from '../agent/capability-render.js'
@@ -1136,10 +1138,14 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
   // ---- Views ----
 
   const face = (row) => ({
-    icon: isBuiltInIcon(row.icon) ? row.icon : null,
+    icon: isBuiltInIcon(row.icon) || isUploadIcon(row.icon) ? row.icon : null,
     tint: isAgentTint(row.tint) ? row.tint : null,
     logo: logoForAgent(row.kind),
   })
+  const iconUrlOf = (row) =>
+    isUploadIcon(row.icon)
+      ? `/api/workspaces/${t.workspaceId}/projects/${row.project_id}/agents/${row.id}/icon?v=${row.icon.slice('upload:'.length)}`
+      : null
   // An agent as a board member sees it. No token id, prefix or scope, and
   // no account id: names, a face, a state, and what this viewer may do.
   function boardView(row, viewer, { boardId = null } = {}) {
@@ -1152,6 +1158,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       name: row.name,
       kind: row.kind,
       ...face(row),
+      iconUrl: iconUrlOf(row),
       machine: row.machine || null,
       ...stateOf(row),
       isDefault: defaultId(row.project_id) === row.id,
@@ -1225,6 +1232,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       name: row.name,
       kind: row.kind,
       ...face(row),
+      iconUrl: iconUrlOf(row),
       machine: row.machine || null,
       ...stateOf(row),
       projectId: row.project_id,
@@ -1338,9 +1346,61 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
         ...look(next),
         id: row.id,
       })
+      if (isUploadIcon(before.icon) && !isUploadIcon(next.icon)) {
+        t.run('DELETE FROM agent_icons WHERE workspace_id = :ws AND agent_id = :id', { id: row.id })
+      }
       actor.audit('agent_identity_changed', row.id, { project: projectId, name: next.name, before: look(before), after: look(next) })
     }
     return after(projectId, agentId)
+  }
+
+  // Custom uploaded icon (canonical 256x256 RGBA8 PNG validated by cleanAvatar).
+  function setIcon(actor, projectId, agentId, pngBase64) {
+    const row = need(projectId, agentId)
+    mayManageRow(actor, row)
+    if (!live(row)) throw new HttpError(409, 'agent_revoked', 'This agent was revoked.')
+    let png
+    try {
+      png = cleanAvatar(pngBase64)
+    } catch (err) {
+      throw new HttpError(err?.statusCode || 400, err?.code || 'invalid_icon', err?.message || 'Choose a 256 by 256 PNG image.')
+    }
+    const digest = createHash('sha256').update(png).digest('hex')
+    const icon = `upload:${digest.slice(0, 32)}`
+    const before = { icon: row.icon || null, tint: row.tint || null, kind: row.kind }
+    const next = { icon, tint: null, kind: row.kind }
+    t.run(
+      `INSERT INTO agent_icons (workspace_id, agent_id, digest, png, updated_at)
+       VALUES (:ws, :id, :digest, :png, :at)
+       ON CONFLICT(workspace_id, agent_id) DO UPDATE SET digest = excluded.digest, png = excluded.png, updated_at = excluded.updated_at`,
+      { id: row.id, digest, png, at: iso() },
+    )
+    t.run('UPDATE agents SET icon = :icon, tint = NULL WHERE workspace_id = :ws AND id = :id', { icon, id: row.id })
+    actor.audit('agent_identity_changed', row.id, { project: projectId, name: row.name, before, after: next })
+    return after(projectId, agentId)
+  }
+
+  function getIcon(projectId, agentId) {
+    if (!AGENT_ID_RE.test(String(agentId || ''))) return null
+    const row = t.get(
+      `SELECT i.digest, i.png FROM agent_icons i
+       JOIN agents a ON a.workspace_id = i.workspace_id AND a.id = i.agent_id
+       WHERE i.workspace_id = :ws AND a.project_id = :project AND i.agent_id = :id`,
+      { project: projectId, id: agentId },
+    )
+    return row ? { digest: row.digest, png: Buffer.from(row.png) } : null
+  }
+
+  function getIconByHash(projectId, hash) {
+    if (!/^[a-f0-9]{32}$/.test(String(hash || ''))) return null
+    const row = t.get(
+      `SELECT i.digest, i.png FROM agent_icons i
+       JOIN agents a ON a.workspace_id = i.workspace_id AND a.id = i.agent_id
+       WHERE i.workspace_id = :ws AND a.project_id = :project AND substr(i.digest, 1, 32) = :hash
+       LIMIT 1`,
+      { project: projectId, hash: String(hash) },
+    )
+    return row ? { digest: row.digest, png: Buffer.from(row.png) } : null
   }
 
   // The project's default agent: the one "Send to agent" names, and where a
@@ -1559,6 +1619,9 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
     makeAgent,
     removeClaim,
     setIdentity,
+    setIcon,
+    getIcon,
+    getIconByHash,
     nameProblem,
     triggerHandles,
     mentionedAgent,

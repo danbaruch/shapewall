@@ -76,13 +76,13 @@ function TileRadio({ name, checked, onChange, label, children, className, ...pro
 // The icon and colour pickers. `value`/`onChange`: see identityValue.
 // `label`: the name the initials come from. `logo`: the agent's product
 // mark, its default icon. `upload`: offer a picture (not in the demo).
-export function IconPicker({ value, onChange, label, logo = null, upload = true, disabled = false }) {
+export function IconPicker({ value, onChange, label, logo = null, upload = true, existingSrc = null, disabled = false }) {
   const group = useId()
   const file = useRef(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const mark = agentLogo(logo)
-  const preview = value.png ? `data:image/png;base64,${value.png}` : null
+  const preview = value.png ? `data:image/png;base64,${value.png}` : existingSrc || null
   const uploaded = value.icon === PENDING || isUploadIcon(value.icon)
   // A colour shows on a built-in avatar and on initials: not on a picture or a product mark.
   const tinted = !uploaded && (value.icon || !mark)
