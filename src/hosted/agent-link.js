@@ -1360,7 +1360,14 @@ export function mountAgentLink(
         const threadId = `comment-${number}`
         if (store.openTurn(req.project.id, ctx.board.id, threadId))
           throw new HttpError(409, 'agent_running', 'This thread already has an answer on the way.')
-        if (hub.ofAgent(req.t.workspaceId, req.agent.id).length >= LINK_TURNS_MAX + LINK_LIMITS.queued)
+        let caps = null
+        try {
+          caps = JSON.parse(req.agent?.capabilities || '{}')
+        } catch {
+          caps = null
+        }
+        const agentMaxTurns = Math.max(1, Math.min(LINK_TURNS_MAX, Number(caps?.maxTurns) || LINK_TURNS_MAX))
+        if (hub.ofAgent(req.t.workspaceId, req.agent.id).length >= agentMaxTurns + LINK_LIMITS.queued)
           throw new HttpError(429, 'agent_busy', 'This agent has too many turns open.')
         // A review counts as a turn of the day, as a person's chat does (chat-routes.js).
         if (store.turnsToday(req.project.id) >= agentPolicy(req.t, req.project.id, ctx.board.id).dailyTurns)

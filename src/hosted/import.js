@@ -105,7 +105,8 @@ export function cleanImportedComment(raw) {
     updatedAt: date(raw.updatedAt),
     resolvedAt: date(raw.resolvedAt, true),
     resolution: text(raw.resolution, COMMENT_BODY_MAX, null),
-    agentStatus: raw.agentStatus || null,
+    // Imported local queued/working statuses have no hosted agent claim behind them; clear so they are never stranded.
+    agentStatus: ['queued', 'working'].includes(raw.agentStatus) ? null : raw.agentStatus || null,
     agentStatusAt: date(raw.agentStatusAt, true),
     reopenCount: raw.reopenCount || 0,
     reopenedAt: date(raw.reopenedAt, true),

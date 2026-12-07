@@ -3,7 +3,8 @@
 import { extractMentions } from '../mentions.js'
 import { randomBytes } from 'node:crypto'
 import { sha256 } from './crypto.js'
-import { roleAtLeast } from './permissions.js'
+import { roleAtLeast, tokenCreatorOk } from './permissions.js'
+import { createCommentStore } from './comments.js'
 import { TIERS, combineNarrowing } from '../agent/capabilities.js'
 
 export class AgentPolicyError extends Error {
@@ -278,38 +279,64 @@ export function createAgentPolicy(t, { handleFor = () => null, now = () => new D
       throw new AgentPolicyError(403, 'not_dispatchable', 'A trusted member must send the current comment to an agent first.')
     const policy = agentPolicy(t, project, board)
     const at = now().toISOString()
-    // Stale claims are closed before evaluating the open budget.
+    // Reconcile open claims whose comment is already gone, resolved, or no longer queued/working.
+    // Never end an active claim just because dispatch_hash or policy changed mid-work: workCheck
+    // lets the holder finish, and ending a claim without updating the comment would strand it.
     t.run(
-      `UPDATE agent_claims SET ended_at = :at WHERE workspace_id = :ws AND project_id = :project AND ended_at IS NULL AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.workspace_id = :ws AND c.project_id = :project AND c.board_id = agent_claims.board_id AND c.number = agent_claims.comment_number AND c.agent_status IN ('queued','working') AND c.status = 'open' AND c.dispatch_hash = agent_claims.hash)`,
+      `UPDATE agent_claims SET ended_at = :at, ended_by = 'reconcile'
+       WHERE workspace_id = :ws AND project_id = :project AND ended_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM comments c
+           WHERE c.workspace_id = :ws AND c.project_id = :project
+             AND c.board_id = agent_claims.board_id AND c.number = agent_claims.comment_number
+             AND c.agent_status IN ('queued','working') AND c.status = 'open'
+         )`,
       { project, at },
     )
+    const memberAgents = Boolean(t.get('SELECT member_agents FROM workspaces WHERE workspace_id = :ws')?.member_agents)
     for (const active of t.all('SELECT * FROM agent_claims WHERE workspace_id = :ws AND project_id = :project AND ended_at IS NULL', {
       project,
     })) {
-      const comment = t.get(
-        'SELECT * FROM comments WHERE workspace_id = :ws AND project_id = :project AND board_id = :board AND number = :number',
-        { project, board: active.board_id, number: active.comment_number },
-      )
-      const token = t.get('SELECT * FROM api_tokens WHERE workspace_id = :ws AND project_id = :project AND id = :id', {
+      const tokenRow = t.get('SELECT * FROM api_tokens WHERE workspace_id = :ws AND project_id = :project AND id = :id', {
         project,
         id: active.token_id,
       })
-      const creator = token?.created_by
-        ? t.get('SELECT role FROM memberships WHERE workspace_id = :ws AND user_id = :user', { user: token.created_by })
+      const creator = tokenRow?.created_by
+        ? t.get('SELECT role FROM memberships WHERE workspace_id = :ws AND user_id = :user', { user: tokenRow.created_by })
         : null
-      if (
-        !comment ||
-        !state(project, active.board_id, comment).dispatchable ||
-        !token ||
-        token.revoked_at ||
-        (token.expires_at && token.expires_at <= at) ||
-        !roleAtLeast(creator?.role, 'admin')
-      )
-        t.run('UPDATE agent_claims SET ended_at = :at WHERE workspace_id = :ws AND project_id = :project AND id = :id', {
-          project,
-          id: active.id,
-          at,
-        })
+      const tokenAlive =
+        Boolean(tokenRow) &&
+        !tokenRow.revoked_at &&
+        (!tokenRow.expires_at || tokenRow.expires_at > at) &&
+        Boolean(tokenRow.created_by) &&
+        tokenCreatorOk(creator?.role, { scopes: tokenRow.scopes, memberAgents })
+      if (!tokenAlive) {
+        t.run(
+          "UPDATE agent_claims SET ended_at = :at, ended_by = 'sweep' WHERE workspace_id = :ws AND project_id = :project AND id = :id AND ended_at IS NULL",
+          {
+            project,
+            id: active.id,
+            at,
+          },
+        )
+        const newer = t.get(
+          `SELECT 1 AS x FROM agent_claims WHERE workspace_id = :ws AND project_id = :project AND board_id = :board
+             AND comment_number = :number AND ended_at IS NULL`,
+          { project, board: active.board_id, number: active.comment_number },
+        )
+        if (!newer) {
+          try {
+            createCommentStore(t, project, active.board_id).setAgentStatus(
+              active.comment_number,
+              'needs-human',
+              { onlyFrom: ['queued', 'working'] },
+              now(),
+            )
+          } catch {
+            /* comment was deleted concurrently */
+          }
+        }
+      }
     }
     const daily = t.get(
       'SELECT COUNT(*) AS n FROM agent_claims WHERE workspace_id = :ws AND project_id = :project AND created_at >= :start',

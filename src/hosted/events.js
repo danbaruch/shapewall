@@ -34,21 +34,32 @@ export function createEventBus() {
 // never leaves a board or watcher behind.
 export function changeEventType(pathname, method = 'POST') {
   if (/\/projects\/[^/]+\/boards\/[^/]+$/.test(pathname)) return method === 'DELETE' ? 'board.removed' : null
+  if (/\/projects\/[^/]+\/tokens\/[^/]+$/.test(pathname)) return method === 'DELETE' ? 'comment.updated' : null
   if (/\/pushes\/[^/]+\/commit$/.test(pathname)) return 'push.committed'
   if (/\/comments\/[1-9][0-9]*\/send-to-agent$/.test(pathname)) return 'comment.vouched'
+  if (/\/boards\/[^/]+\/waiting-ok\/send$/.test(pathname)) return 'comment.vouched'
   if (/\/comments\/[1-9][0-9]*\/resolve$/.test(pathname)) return 'comment.resolved'
   if (/\/comments\/[1-9][0-9]*\/reopen$/.test(pathname)) return 'comment.reopened'
   if (/\/comments\/[1-9][0-9]*\/replies$/.test(pathname)) return 'comment.replied'
   if (/\/comments\/[1-9][0-9]*\/agent-status$/.test(pathname)) return 'comment.agent_status_changed'
   if (/\/boards\/[^/]+\/comments$/.test(pathname)) return 'comment.created'
   if (
-    /\/boards\/[^/]+\/(?:comments\/[1-9][0-9]*(?:\/(?:replies|reactions|reopen|agent-status|approvals|release-agent))?|approvals\/[^/]+|import)$/.test(
+    /\/boards\/[^/]+\/(?:comments\/[1-9][0-9]*(?:\/(?:replies|reactions|reopen|agent-status|approvals|release-agent|github\/(?:issue|pulls)))?|approvals\/[^/]+|import)$/.test(
       pathname,
     ) ||
-    /\/projects\/[^/]+\/(?:agent|default-agent|agents\/[^/]+(?:\/(?:audience|approval))?)$/.test(pathname)
+    /\/projects\/[^/]+\/(?:agent|default-agent|agents\/[^/]+(?:\/(?:audience|approval|settings|icon))?|claim-tokens\/[^/]+\/(?:agent|claim))$/.test(
+      pathname,
+    )
   )
     return 'comment.updated'
   return null
+}
+
+function isAgentChangeRoute(pathname, method) {
+  if (/\/projects\/[^/]+\/tokens\/[^/]+$/.test(pathname)) return method === 'DELETE'
+  return /\/projects\/[^/]+\/(?:default-agent|agents\/[^/]+(?:\/(?:audience|approval|settings|icon))?|claim-tokens\/[^/]+\/(?:agent|claim))$/.test(
+    pathname,
+  )
 }
 
 // Mounted first (src/hosted/app.js): when a write finishes, every event
@@ -70,6 +81,13 @@ export const publishMutations =
             board: req.ctx?.board?.id || /\/boards\/([^/]+)/.exec(pathname)?.[1] || null,
             ...(comment ? { comment: Number(comment) } : {}),
           })
+          if (isAgentChangeRoute(pathname, req.method)) {
+            events.publish({
+              type: 'agent.changed',
+              workspace: req.t.workspaceId,
+              project: req.project.id,
+            })
+          }
         }
       })
     next()
