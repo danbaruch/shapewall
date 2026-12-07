@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import http from 'node:http'
 import path from 'node:path'
 import { test } from 'node:test'
 import { normalizeConfig } from '../src/config.js'
@@ -14,27 +13,52 @@ import { sweepStagedImages } from '../src/hosted/comment-files.js'
 import { tenant } from '../src/hosted/tenancy.js'
 import { tempDir } from './helpers.js'
 
+// Minimal 1x1 PNG encoded in base64 so capture unit tests run without Playwright Chromium.
+const TINY_PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+
+function stubChromium(statusForUrl) {
+  return {
+    launch: async () => ({
+      newContext: async () => ({
+        route: async () => {},
+        addInitScript: async () => {},
+        newPage: async () => {
+          let currentUrl = 'http://127.0.0.1:4100/'
+          return {
+            on: () => {},
+            off: () => {},
+            goto: async (url) => {
+              currentUrl = url
+              const code = statusForUrl(url)
+              return { status: () => code }
+            },
+            url: () => currentUrl,
+            waitForLoadState: async () => {},
+            evaluate: async () => ({ x: 0, y: 0 }),
+          }
+        },
+        newCDPSession: async () => ({
+          send: async () => ({ data: TINY_PNG_B64 }),
+        }),
+        close: async () => {},
+      }),
+      close: async () => {},
+    }),
+  }
+}
+
 test('live-local-1: partial recapture failure preserves the failing page last good capture and archives a version', async () => {
   let failAbout = false
-  const server = http.createServer((req, res) => {
-    if (req.url === '/about' && failAbout) {
-      res.writeHead(404, { 'content-type': 'text/plain' })
-      res.end('Not found')
-      return
-    }
-    res.writeHead(200, { 'content-type': 'text/html' })
-    res.end(`<!doctype html><html><body><h1>${req.url === '/about' ? 'About' : 'Home'}</h1></body></html>`)
-  })
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const { port } = server.address()
+  const chromium = stubChromium((url) => (url.endsWith('/about') && failAbout ? 404 : 200))
   const dir = tempDir('wp4-partial-recapture')
   const config = normalizeConfig(
     {
+      liveHtml: false,
       boards: [
         {
           id: 'site',
           name: 'Site',
-          baseUrl: `http://127.0.0.1:${port}`,
+          baseUrl: 'http://127.0.0.1:4100',
           viewports: { desktop: { width: 800, height: 600 } },
           pages: [
             { id: 'home', name: 'Home', path: '/', viewports: ['desktop'] },
@@ -45,31 +69,27 @@ test('live-local-1: partial recapture failure preserves the failing page last go
     },
     dir,
   )
-  try {
-    const first = await runCapture({ config, boardId: 'site', log: () => {} })
-    assert.equal(first.ok, true)
-    const capturesDir = path.join(boardDir(config, 'site'), 'captures')
-    const aboutPngBefore = fs.readFileSync(path.join(capturesDir, 'about.desktop.png'))
-    assert.ok(aboutPngBefore.length > 0)
+  const first = await runCapture({ config, boardId: 'site', chromium, checkLinks: false, log: () => {} })
+  assert.equal(first.ok, true)
+  const capturesDir = path.join(boardDir(config, 'site'), 'captures')
+  const aboutPngBefore = fs.readFileSync(path.join(capturesDir, 'about.desktop.png'))
+  assert.ok(aboutPngBefore.length > 0)
 
-    failAbout = true
-    const second = await runCapture({ config, boardId: 'site', log: () => {} })
-    assert.equal(second.ok, false)
-    const aboutShot = second.shots.find((s) => s.page === 'about')
-    assert.equal(aboutShot.status, 'failed')
-    assert.match(String(aboutShot.error), /404/)
+  failAbout = true
+  const second = await runCapture({ config, boardId: 'site', chromium, checkLinks: false, log: () => {} })
+  assert.equal(second.ok, false)
+  const aboutShot = second.shots.find((s) => s.page === 'about')
+  assert.equal(aboutShot.status, 'failed')
+  assert.match(String(aboutShot.error), /404/)
 
-    // Previous good PNG, archived version, and manifest entry must all survive.
-    assert.equal(fs.existsSync(path.join(capturesDir, 'about.desktop.png')), true, 'about PNG must survive failed recapture')
-    assert.deepEqual(fs.readFileSync(path.join(capturesDir, 'about.desktop.png')), aboutPngBefore)
-    const manifest = readManifest(config, 'site')
-    assert.equal(manifest.pages.about.desktop.status, 'ok')
-    assert.match(String(manifest.pages.about.desktop.lastError), /404/)
-    const versions = listVersions(config, 'site')
-    assert.ok((versions.about?.desktop || []).length >= 1, 'about version archived')
-  } finally {
-    await new Promise((resolve) => server.close(resolve))
-  }
+  // Previous good PNG, archived version, and manifest entry must all survive.
+  assert.equal(fs.existsSync(path.join(capturesDir, 'about.desktop.png')), true, 'about PNG must survive failed recapture')
+  assert.deepEqual(fs.readFileSync(path.join(capturesDir, 'about.desktop.png')), aboutPngBefore)
+  const manifest = readManifest(config, 'site')
+  assert.equal(manifest.pages.about.desktop.status, 'ok')
+  assert.match(String(manifest.pages.about.desktop.lastError), /404/)
+  const versions = listVersions(config, 'site')
+  assert.ok((versions.about?.desktop || []).length >= 1, 'about version archived')
 })
 
 test('CLI-1 / CLI-4: foreign PID namespace and foreign host locks are not falsely declared stale', () => {
