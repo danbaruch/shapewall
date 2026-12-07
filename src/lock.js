@@ -20,9 +20,21 @@
 // files (comments), shared by the server and the CLI.
 
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { writeAll } from './write-all.js'
+
+const FOREIGN_LOCK_TTL_MS = 6 * 60 * 60 * 1000
+
+// Linux PID namespace inode (e.g. "pid:[4026531836]"); null outside Linux /proc.
+export function currentPidNamespace() {
+  try {
+    return fs.readlinkSync('/proc/self/ns/pid')
+  } catch {
+    return null
+  }
+}
 
 // Field 22 of /proc/<pid>/stat (clock ticks since boot); null when unknown.
 export function processStartTime(pid) {
@@ -57,18 +69,38 @@ export function readLock(file) {
   }
 }
 
-export function isLockLive(lock) {
+export function isLockLive(lock, { now = Date.now(), pidNs = currentPidNamespace(), host = os.hostname() } = {}) {
   if (!lock) return false
+  const startedMs = lock.startedAt ? Date.parse(lock.startedAt) : Number.NaN
+  // A lock created in another PID namespace (e.g. a container sharing the folder)
+  // or another host cannot be judged dead from local PIDs: treat it as live until its safety TTL expires.
+  if (lock.pidNs && pidNs && lock.pidNs !== pidNs) {
+    return !Number.isFinite(startedMs) || now - startedMs < FOREIGN_LOCK_TTL_MS
+  }
+  if (!lock.pidNs && lock.host && host && lock.host !== host) {
+    return !Number.isFinite(startedMs) || now - startedMs < FOREIGN_LOCK_TTL_MS
+  }
   const pid = Number(lock.pid)
   if (!pidExists(pid)) return false
   const start = processStartTime(pid)
-  // Without /proc (macOS, Windows) the pid check is all there is.
-  if (start === null) return !hasProc()
+  // Without /proc (macOS, Windows) fall back to PID existence plus safety TTL to avoid permanent blocks on PID reuse.
+  if (start === null) {
+    if (hasProc()) return false
+    return !Number.isFinite(startedMs) || now - startedMs < FOREIGN_LOCK_TTL_MS
+  }
   return String(lock.start) === start
 }
 
 function lockBody(pid = process.pid, extra = {}) {
-  return JSON.stringify({ pid, start: processStartTime(pid), startedAt: new Date().toISOString(), ...extra })
+  const pidNs = currentPidNamespace()
+  return JSON.stringify({
+    pid,
+    start: processStartTime(pid),
+    ...(pidNs ? { pidNs } : {}),
+    host: os.hostname(),
+    startedAt: new Date().toISOString(),
+    ...extra,
+  })
 }
 
 function createExclusive(file, body, mode) {

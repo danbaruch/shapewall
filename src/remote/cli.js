@@ -78,6 +78,7 @@ export async function pushBoard({ config, board, remote, project = null, include
   out(`Pushing board "${board.id}" (${files.length} files)${where}`)
   let bytes = 0
   let done = 0
+  const oversized = []
   for (const [area, name, file] of files) {
     // A server from before element maps does not take them (its boards keep x/y pins).
     if (name.endsWith('.elements.json') && !started.limits.elements) continue
@@ -93,13 +94,20 @@ export async function pushBoard({ config, board, remote, project = null, include
       data = readCaptureFile(config, file, Math.min(cap, 11 * 1024 * 1024))
     } catch (error) {
       if (error.code !== 'file_too_large') throw error
-      out(`  skipped ${area}/${name}: ${(error.size / 1048576).toFixed(1)} MB is over the upload limit`)
+      const detail = `${area}/${name} (${(error.size / 1048576).toFixed(1)} MB)`
+      oversized.push(detail)
+      out(`  too large ${detail}: over the server upload limit`)
       continue
     }
     await remote.pushFile(started.id, area, name, data)
     bytes += data.length
     done += 1
     if (done % 25 === 0) out(`  ${done}/${files.length} files`)
+  }
+  if (oversized.length) {
+    throw new Error(
+      `Push aborted without replacing the hosted board: ${oversized.length} file(s) exceed the server upload limit (${oversized.slice(0, 3).join(', ')}).`,
+    )
   }
   const result = await remote.commitPush(started.id, {
     manifest: portableManifest(config, board, manifest),
