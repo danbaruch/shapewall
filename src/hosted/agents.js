@@ -872,7 +872,17 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
     let agent = null
     if (wanted === undefined) {
       const candidate = defaultAgent(projectId)
-      agent = candidate && inAudience(candidate, userId) ? candidate : null
+      if (candidate && inAudience(candidate, userId)) {
+        const mentionOnly = effectiveAgentSettings(t, candidate, boardId).onlyMentions
+        const body = typeof row?.body === 'string' ? row.body : null
+        if (!mentionOnly || body === null) {
+          agent = candidate
+        } else {
+          const mentioned = extractMentions(body)
+          const handles = triggerHandles(candidate)
+          agent = mentioned.includes('agent') || handles.some((h) => mentioned.includes(h)) ? candidate : null
+        }
+      }
     } else if (wanted !== null) {
       agent = get(projectId, wanted)
       if (!live(agent)) throw new HttpError(404, 'unknown_agent', 'No such agent in this project. It may have been revoked.')

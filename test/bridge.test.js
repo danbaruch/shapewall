@@ -98,7 +98,8 @@ test('share moves 25 comments and replies inertly, strips config, saves private 
     assert.equal(JSON.parse(row.replies)[0].handle, undefined)
   }
   assert.equal(rows.filter((row) => row.status === 'resolved').length, 12)
-  assert.ok(rows.some((row) => row.agent_status === 'working'))
+  // Imported local working/queued comments clear agent_status so they are never stranded without a hosted claim.
+  assert.ok(!rows.some((row) => row.agent_status === 'working' || row.agent_status === 'queued'))
   assert.equal((await remote.project()).token.scopes.includes('import'), false)
   const definition = hosted.db.prepare('SELECT definition FROM boards WHERE project_id=?').get(project.id).definition
   assert.doesNotMatch(definition, /credential-never-transfer|storageState|FIXTURE_|access_token|preview_key|#frag/)

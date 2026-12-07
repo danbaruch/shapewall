@@ -242,6 +242,7 @@ export function createHostedApp({
         dispatch_by: row.dispatch_by || null,
         board_id: row.board_id,
         number: row.number,
+        body: row.body,
       },
     }
   }
