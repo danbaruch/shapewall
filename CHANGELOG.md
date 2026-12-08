@@ -5,6 +5,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.3.4 - 2026-12-08
+
+### Changed
+
+- **Two agent guides instead of six:** The agent docs are now [Agents](https://shapewall.com/docs/agents) (which mode to pick, Board Chat, MCP, `AGENTS.md`, `shapewall watch` and copy-paste recipes) and [Agent security](https://shapewall.com/docs/agent-security) (prompt injection defenses, Solo/Team/Open capability tiers, `shapewall agent sandbox` and a printable hardening checklist). The old `/docs/chat`, `/docs/agent-workflow`, `/docs/agent-recipes`, `/docs/agent-hardening`, `/docs/agent-capabilities` and `/docs/starter-agent` pages redirect to them, and every link in the CLI, `shapewall doctor` and the app points at the new pages.
+- **Accurate docs:** A full accuracy pass across the docs fixed CLI flags and exit codes, `shapewall.config.json` fields, checks and journeys, ACP adapters, the `watch --exec` contract, MCP tools, GitHub and notification setup, and solo vs team behavior. Troubleshooting now lives in the [FAQ](https://shapewall.com/docs/faq).
+- **Smaller package:** Contributor-only docs (architecture, design system) moved to `docs/internals/` and are no longer shipped in the npm package.
+
+### Fixed
+
+- **Solo sign-in instructions:** The local sign-in screen and the passkey notice now give the right command, `shapewall serve --open`.
+
 ## 1.3.3 - 2026-12-08
 
 ### Changed
