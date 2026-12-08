@@ -89,7 +89,7 @@ Comments are untrusted input to an agent: read [keeping an agent safe](docs/agen
 - **Journeys.** Name the flows people take through your screens, with forks, and step through them on desktop and phone. Agents read
   them too ([journeys](docs/journeys.md)).
 - **Whiteboard export.** Take any journey or the whole wall into Excalidraw (`.excalidraw`), tldraw (`.tldr`), Mermaid (`.mmd`), or
-  grouped PNGs (`.zip`) from **Views -> Export for whiteboard** or `shapewall export --format excalidraw|tldraw|mermaid|images`. Coding
+  grouped PNGs (`.zip` in the board, or a folder + `manifest.json` from the CLI) from **Views -> Export for whiteboard...** or `shapewall export --format excalidraw|tldraw|mermaid|images`. Coding
   agents can call the read-only `whiteboard_manifest` MCP tool to upload screens and flow coordinates into FigJam or Miro.
 - **Notifications & `@me` triage.** Route comments, replies, `@mentions`, and agent updates to Slack, Discord, Buzz, Telegram, Email
   (BYO SMTP or Resend), or signed webhooks across workspace-wide channels, per-project channels, and personal destinations, with an

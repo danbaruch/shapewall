@@ -10,15 +10,15 @@ Start alone locally with `shapewall serve --open`, switch on tailnet sharing any
 shapewall hosted --data ./shapewall-data --origin https://wall.example.com --port 4700
 ```
 
-| Flag                      | Default                   | What it does                                                                                     |
-| ------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------ |
-| `--data DIR`              | `./shapewall-hosted-data` | Where the SQLite database and uploaded captures live (`SHAPEWALL_HOSTED_DATA`).                  |
-| `--origin URL`            | `http://127.0.0.1:4700`   | Public URL people open (`SHAPEWALL_HOSTED_ORIGIN`).                                              |
-| `--port N`, `--host ADDR` | `4700`, `127.0.0.1`       | Listen address and port.                                                                         |
-| `--signup invite\|open`   | `invite`                  | Whether new people need an invite link (`SHAPEWALL_HOSTED_SIGNUP`).                              |
-| `--trust-proxy`           | off                       | Read client IPs from `X-Forwarded-For` behind Caddy or nginx (`SHAPEWALL_HOSTED_TRUST_PROXY=1`). |
-| `--tailscale`             | off                       | Expose over Tailscale Serve with automatic HTTPS.                                                |
-| `--tailnet-sign-in`       | off                       | Let invited Tailscale users sign in with their tailnet identity (no passkey needed).             |
+| Flag                      | Default                   | What it does                                                                                                                                                                                          |
+| ------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--data DIR`              | `./shapewall-hosted-data` | Where the SQLite database and uploaded captures live (`SHAPEWALL_HOSTED_DATA`).                                                                                                                       |
+| `--origin URL`            | `http://127.0.0.1:4700`   | Public URL people open (`SHAPEWALL_HOSTED_ORIGIN`).                                                                                                                                                   |
+| `--port N`, `--host ADDR` | `4700`, `127.0.0.1`       | Listen address and port.                                                                                                                                                                              |
+| `--signup invite\|open`   | `invite`                  | Whether new people need an invite link (`SHAPEWALL_HOSTED_SIGNUP`).                                                                                                                                   |
+| `--trust-proxy`           | off                       | Read client IPs from `X-Forwarded-For` behind Caddy or nginx (`SHAPEWALL_HOSTED_TRUST_PROXY=1`).                                                                                                      |
+| `--tailscale`             | off                       | Expose over Tailscale Serve with automatic HTTPS.                                                                                                                                                     |
+| `--tailnet-sign-in`       | off                       | With `--tailscale`, let invited Tailscale users sign in with their tailnet identity (`SHAPEWALL_HOSTED_TAILNET_SIGN_IN=1`; no passkey needed; never signs in requests from the server's own machine). |
 
 On first start, Shapewall writes a one-time setup link for the first owner account to `<data>/setup-link` (mode `0600`). Print it anytime with:
 
@@ -48,25 +48,25 @@ shapewall admin projects --remote https://wall.tailnet.ts.net
 `shapewall serve` runs the exact same engine locally for one project and one owner, keeping its data in `.shapewall/.engine/` (gitignored):
 
 ```sh
-shapewall serve --open    # local solo board on 127.0.0.1:4600
+shapewall serve --open    # local solo board (listens on 127.0.0.1:4600 at http://<project>-<id>.shapewall.localhost:4600)
 shapewall serve --team    # expose the same board over Tailscale to invited teammates
 ```
 
 <a id="inviting-people-team-mode"></a>
-**Team mode (`serve --team`):** Turns on Tailscale Serve for your current project without copying anything or setting up a separate server. Open **Console > Members** to create invite links and pick roles. Run `shapewall serve --team off` to go back to localhost-only.
+**Team mode (`serve --team`):** Turns on Tailscale Serve for your current project without copying anything or setting up a separate server. Open **Console > People > Invites** to create invite links and pick roles (`admin`, `member`, `viewer`; the solo engine keeps you as the sole owner). Run `shapewall serve --team off` to go back to localhost-only.
 
 ## Accounts, workspaces and roles
 
-| Role       | What they can do                                                                         |
-| ---------- | ---------------------------------------------------------------------------------------- |
-| **Owner**  | Everything, including billing/quotas, deleting the workspace, and managing other owners. |
-| **Admin**  | Invite members, manage roles, projects, API tokens, share links, and agent policies.     |
-| **Member** | Comment, reply, upload captures, and trigger agents (if project policy allows).          |
-| **Viewer** | Read boards and comments only.                                                           |
+| Role       | What they can do                                                                                                                          |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **Owner**  | Everything, including deleting the workspace, managing admins and other owners, enabling public projects, and security rules.             |
+| **Admin**  | Invite members, manage roles, projects, API tokens, share links, and agent policies.                                                      |
+| **Member** | Comment, reply, resolve/reopen, trigger agents (if project policy allows), and connect personal interactive agents (if workspace allows). |
+| **Viewer** | Read boards and comments only.                                                                                                            |
 
-**Invites:** Create single-use invite links in **Console > Members**. If you set `RESEND_API_KEY` and `SHAPEWALL_EMAIL_FROM`, Shapewall can email invites directly; otherwise copy and send the link yourself.
+**Invites:** Create single-use invite links in **Console > People** (**Members** / **Invites**). If you set `RESEND_API_KEY` and `SHAPEWALL_EMAIL_FROM`, Shapewall can email invites directly; otherwise copy and send the link yourself.
 
-**Share links:** Admins can turn on share links per project (off by default) to share a board with guests who do not have an account -- either view-only or with guest comments (clearly labeled as untrusted).
+**Share links:** Admins can turn on share links per workspace in **Settings** (off by default), then create links per project under **Boards & sharing** -- either view-only or with guest comments (clearly labeled as untrusted), with an expiry and optional passcode (8 to 64 characters).
 
 ## Projects, tokens and push <a id="projects-tokens-and-push"></a>
 
@@ -96,19 +96,19 @@ shapewall mcp --remote https://wall.example.com
 On a hosted server, agents run on **your machine** (never inside the hosted server) and connect outbound over HTTPS/WebSocket:
 
 ```sh
-shapewall agent connect --remote https://wall.example.com --as "Claude (workstation)"
+shapewall agent connect --remote https://wall.example.com --name "Claude (workstation)"
 ```
 
 - **Two clear roles:** Interactive agents (`Chat & fix`) answer board chat and run **Fix with agent** on a branch. Background watchers (`Watcher`, via `shapewall watch --remote`) pick up queued comments automatically.
-- **Who can trigger an agent:** <a id="edits-from-the-board-the-trust-decision"></a> Project owners/admins set the **Agent policy** (`#agent-policy` on the Project page): only the person who connected it, trusted workspace members, or anyone with write access. Narrowing policy or removing a user immediately cancels any active turn.
-- **What a connected agent can reach:** <a id="what-a-connected-agent-can-reach"></a> Only the project folder where `agent connect` was started. Every edit runs on a separate git branch and asks the owner for approval before touching files (unless you explicitly allow autonomous edits).
+- **Who can trigger an agent:** <a id="edits-from-the-board-the-trust-decision"></a> Per-agent audience under **Project > Agents > Manage** picks `owner` (only the person who connected it), named `members`, or `trusted` (everyone trusted by the project's policy). Project-wide **Project guardrails & defaults** (`#agent-policy` under **Project > Agents**) selects trusted roles (`owner`, `admin`, `member`), extra trusted people, and safety/volume caps. Narrowing audience or removing a user immediately cancels any active turn for askers who lost access.
+- **What a connected agent can reach:** <a id="what-a-connected-agent-can-reach"></a> Only the project folder where `agent connect` was started. Connected agents start read-and-answer only (`--approvals none`); when file edits are enabled on the agent's machine (`--approvals owner` or `--approvals admins`), edits run on a separate git branch in a clean copy and ask the configured approver before touching files (unless auto-approval is explicitly enabled on both machine and console).
 - **Scoped tokens:** <a id="scoped-hosted-agents"></a> For background watchers and CI bots, create a dedicated project token with minimal scopes (`read`, `reply`, `status`, `claim`, `push`) instead of a personal session.
 - **Safety for executable files:** <a id="files-that-run-something"></a> Connected agents never run arbitrary scripts from comment text and require approval before editing build scripts, hooks, or workflow files. See [Agent hardening](agent-hardening.md).
 - **Live presence:** Shows who is viewing a board and which agent is currently working on a screen, with one-click **Follow** chips.
 
 ## Usage and activity <a id="usage-and-activity"></a>
 
-Open **Console > Usage** to view token counts, estimated cost, turn counts, and pass/failure rates across projects and agents. **Console > Audit log** records sign-ins, invites, role changes, token creation, share link changes, and agent runs.
+Open **Console > Usage & activity** to view turn counts, token counts, reported cost (from what each agent reports, never estimated), duration, and outcomes across projects and agents. **Console > Audit log** records workspace events (invites, role changes, projects, pushes, tokens, share links, and agent connections/settings); account sign-ins live under **Account and security > Activity** (and in workspace **Activity** for owners when the server is started with `--owners-see-sign-ins`).
 
 ## Tailnet deployment (mode 1) <a id="tailnet-deployment-mode-1"></a>
 
@@ -131,7 +131,7 @@ Generate a ready-to-run Docker Compose + Caddy setup:
 shapewall hosted setup --domain wall.example.com --dir ./shapewall-deploy
 ```
 
-This writes a locked-down `docker-compose.yml`, `Caddyfile`, and `.env` template. Point DNS for `wall.example.com` (and optionally a separate sandbox origin with `--usercontent-domain usercontent.wall.example.com`, which sets `SHAPEWALL_HOSTED_USERCONTENT_ORIGIN`) at your server and start Caddy + Shapewall.
+This writes a locked-down `compose.yml`, `Caddyfile`, and `.env` template. Point DNS for `wall.example.com` (and optionally a separate registrable sandbox domain with `--usercontent-domain wall-usercontent.example`, which sets `SHAPEWALL_HOSTED_USERCONTENT_ORIGIN`) at your server and start Caddy + Shapewall.
 
 Optional environment variables:
 
@@ -151,7 +151,7 @@ Passkeys are bound to the domain they were created on. If you move your server t
 shapewall hosted move-origin --data ./shapewall-data --to https://new-wall.example.com
 ```
 
-Keep the old host running temporarily with `SHAPEWALL_HOSTED_PREVIOUS_ORIGIN` set so returning users are guided cleanly to the new origin.
+Point DNS and your reverse proxy for both the new and old hostnames at the same server, then restart it with `--origin https://new-wall.example.com --previous-origin https://old-wall.example.com` (or `SHAPEWALL_HOSTED_PREVIOUS_ORIGIN=https://old-wall.example.com`) during the move window so returning users are guided cleanly to the new origin.
 
 ## Data, quotas and backups <a id="data-and-backups"></a> <a id="operator-commands-and-quotas"></a> <a id="retention-backup-and-restore"></a>
 
@@ -165,14 +165,14 @@ shapewall hosted restore --from ./backups --data ./shapewall-data-restored
 `hosted backup --to DIR` writes a timestamped snapshot folder `DIR/shapewall-backup-<timestamp>/`. `hosted restore --from DIR` accepts either the parent directory (restoring the latest valid snapshot) or a specific snapshot directory. Use `--check` for a read-only restore drill.
 
 - **Retention:** Automatic cleanup keeps recent capture history plus any version pinned by an open or resolved comment.
-- **Quotas & admin CLI:** Inspect workspaces, adjust storage/project quotas, suspend abusive workspaces, or export data with `shapewall hosted admin --help`.
+- **Quotas & admin CLI:** Adjust per-workspace storage, project, member, share-link, or push quotas via `<data>/quotas.json` (or `--quotas FILE` / `SHAPEWALL_HOSTED_QUOTAS`, hot-reloaded without restart). Inspect workspaces, manage members/invites/passkeys, suspend abusive workspaces, or export data with `shapewall hosted admin help`.
 
 ## Before you invite the team <a id="before-you-invite-the-team"></a> <a id="secrets-logs-and-legal-text"></a>
 
 1. **HTTPS everywhere:** Use `--tailscale` or Caddy/nginx with TLS in front of `--trust-proxy`.
-2. **Backups tested:** Run one `shapewall hosted backup` and verify a `restore --check` before onboarding teammates.
+2. **Backups tested:** Run one `shapewall hosted backup --to DIR` and verify a `restore --check` before onboarding teammates.
 3. **Health & errors:** Point your uptime probe at `/api/health` and optionally set `SHAPEWALL_ERROR_DSN` ([Monitoring](monitoring.md)).
-4. **Signup & share links:** Keep `--signup invite` unless you intentionally want open registration. Turn on share links only for projects that need guest access.
+4. **Signup & share links:** Keep `--signup invite` unless you intentionally want open registration. Turn on share links in Workspace Settings only for workspaces that need guest access.
 5. **Secrets & legal:** Keep API keys in environment variables or `0600` files (never logged). If hosting publicly, review the legal templates in the repository under `examples/hosted/legal/` and publish them via `SHAPEWALL_HOSTED_TERMS_URL` and `SHAPEWALL_HOSTED_PRIVACY_URL`.
 
 <a id="what-was-and-was-not-checked-against-real-tailscale"></a>

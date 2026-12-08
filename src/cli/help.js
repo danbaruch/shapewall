@@ -342,7 +342,7 @@ export const SECTIONS = {
       --no-arrows           omit flow and link arrows (whiteboard formats)
       --include-checks      explicitly include private diagnostic reports (static)
       --include-guests      also include share link guests' comments and images (untrusted; off by default)
-      --out PATH            output folder (static, images) or file path (excalidraw, tldraw)
+      --out PATH            output folder (static, images) or file path (excalidraw, tldraw, mermaid)
       --no-comments         leave comments (their text, authors and replies) out (static)
       --browser-comments    visitors may comment; their comments stay in their own browser (static)
       --no-index            ask search engines not to index the export (static)`,

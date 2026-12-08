@@ -9,11 +9,9 @@ With your app running (install the optional `lighthouse` peer if prompted):
 ```sh
 shapewall checks lighthouse                          # configured pages (up to --max-pages)
 shapewall checks lighthouse --only home,pricing      # selected page ids only
-shapewall checks lighthouse --samples 3              # median of 3 repeated samples per view
+shapewall checks lighthouse --samples 3              # 3 repeated samples per view (each saved as its own report)
 shapewall checks lighthouse --viewports phone        # run only on configured phone viewport
 ```
-
-(`shapewall audit` is a short alias for `shapewall checks lighthouse`.)
 
 ## Viewports and bounds
 

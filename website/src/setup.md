@@ -62,7 +62,7 @@ Then improve `shapewall.config.json` using what you learned in Step 1 (which is 
 - Add the real screens you found in the codebase with clear `id` (lowercase, dashes), `path`, `title`, and `group`.
 - Define top-level `groups` in a sensible reading order (for example `["Marketing", "App", "Settings"]`).
 - Add `waitFor` selectors for screens that load async data, and `note` labels where helpful (for example `"Signed-out state"` or `"Sample data"`).
-- If the user wants authenticated screens captured, have them sign in interactively with `npx shapewall auth record --url <LOGIN_URL>` (never type passwords for the user); capture picks up the saved `.shapewall-auth/*.auth.json` file automatically.
+- If the user wants authenticated screens captured, have them sign in interactively with `npx shapewall auth record --url <LOGIN_URL>` (never type passwords for the user), then add the printed `"auth": { "storageState": "./.shapewall-auth/<board>[.<env>].auth.json" }` snippet to `shapewall.config.json` (`auth record` never edits the config itself).
 - Full config schema (viewports, `actions`, `auth`, `journeys`, multiple boards, CI): `https://shapewall.com/docs/config.md`.
 
 ## 5. Capture and open the wall

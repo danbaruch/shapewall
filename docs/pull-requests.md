@@ -14,18 +14,18 @@ This creates `.github/workflows/shapewall.yml`, which starts your app (or points
 
 In `.github/workflows/shapewall.yml` (or `ci` in `shapewall.config.json`):
 
-- **Already have preview deploys (Vercel, Netlify, Cloudflare)?** Set `SHAPEWALL_PREVIEW_URL` (or `SHAPEWALL_BASE_URL`) and let `shapewall ci wait` wait until the preview responds `200`.
+- **Already have preview deploys (Vercel, Netlify, Cloudflare)?** Set `SHAPEWALL_PREVIEW_URL` (or `SHAPEWALL_BASE_URL`) and let `shapewall ci wait --url <url>` wait until the preview responds (HTTP `< 500`).
 - **No preview host?** Start your dev/preview server inside the workflow job before running `shapewall ci capture-compare`.
 
 ## 3. CLI commands used in CI
 
-| Command                        | What it does                                                        |
-| ------------------------------ | ------------------------------------------------------------------- |
-| `shapewall ci enabled`         | Exit `0` when CI capture is enabled for this repo/branch.           |
-| `shapewall ci wait <url>`      | Poll a preview URL until it responds `200`.                         |
-| `shapewall ci capture`         | Capture the current branch's screens inside CI.                     |
-| `shapewall ci capture-compare` | Capture and compute pixel diffs against the baseline captures.      |
-| `shapewall ci comment`         | Post or update the single PR summary comment (uses `GITHUB_TOKEN`). |
+| Command                                                           | What it does                                                                                               |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `shapewall ci enabled`                                            | Write `enabled=true` or `enabled=false` to `$GITHUB_OUTPUT` (and stdout / `--json`); exits `0` either way. |
+| `shapewall ci wait --url <url>`                                   | Poll a preview URL until it responds with HTTP status `< 500`.                                             |
+| `shapewall ci capture --out <dir> (--url <url> \| --allow-start)` | Capture the preview into `<dir>`.                                                                          |
+| `shapewall ci capture-compare`                                    | Capture and compute pixel diffs against the baseline captures.                                             |
+| `shapewall ci comment`                                            | Post or update the single PR summary comment (uses `GITHUB_TOKEN`).                                        |
 
 ## Tips
 

@@ -22,7 +22,7 @@ npx shapewall serve --open
 
 - Runs on `127.0.0.1:4600` in your project folder, with data stored in `.shapewall/.engine/` (gitignored).
 - No account or password to create; `serve --open` signs you in automatically from your terminal.
-- CLI commands (`capture`, `comments`, `watch`, `mcp`, `checks`, `export`, `github`) talk straight to the local engine, starting it temporarily if `serve` is not running.
+- CLI commands (`comments`, `watch`, `mcp`, `github`, `open`, and `export` with comments) talk straight to the local engine, starting it temporarily if `serve` is not running; `capture`, `checks`, and whiteboard/no-comments exports read and write the engine's capture files directly.
 
 ## 2. Team mode (`serve --team`)
 
@@ -33,7 +33,7 @@ npx shapewall serve --team
 ```
 
 - Exposes the exact same local board over Tailscale Serve with HTTPS -- nothing copied, no separate server to set up.
-- Open **Console > Members** to create invite links and assign roles (`owner`, `admin`, `member`, `viewer`).
+- Open **Console > People > Invites** to create invite links and assign roles (`admin`, `member`, `viewer`; the solo engine keeps you as the sole owner).
 - Run `npx shapewall serve --team off` to return to localhost-only.
 
 ## 3. Always-on hosted server

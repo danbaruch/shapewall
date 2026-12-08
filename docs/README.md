@@ -73,7 +73,7 @@ A few pages are written for the site and live only there; they are linked below 
 | Guide                                | What it covers                                                                                          |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
 | [github.md](github.md)               | A comment as a GitHub issue, the pull requests that fix it, resolving on merge.                         |
-| [notifications.md](notifications.md) | Comment events to a signed webhook, Slack, Discord, Telegram or email, with mentions routed.            |
+| [notifications.md](notifications.md) | Comment events to Slack, Discord, Buzz, Telegram, email, or a signed webhook, with mentions routed.     |
 | [buzz.md](buzz.md)                   | Optional bridge to coding agents in a self-hosted Buzz channel, and the board's tools for those agents. |
 
 ## Contributor docs (this repository only)

@@ -149,8 +149,8 @@ export default function Terms() {
           <h2 id="self-hosting">If you host Shapewall for other people</h2>
           <p>
             Then you are the operator, and you need your own terms, privacy notice, acceptable use policy and subprocessor list. Starting
-            points are in <a href={`${GITHUB_URL}/tree/main/examples/hosted/legal`}>examples/hosted/legal</a> in the repository, with the
-            same text at <Link to="/legal/terms">/legal/terms</Link>, <Link to="/legal/privacy">/legal/privacy</Link>,{' '}
+            points are in <a href={`${GITHUB_URL}/tree/main/examples/hosted/legal`}>examples/hosted/legal</a> in the repository, also
+            published at <Link to="/legal/terms">/legal/terms</Link>, <Link to="/legal/privacy">/legal/privacy</Link>,{' '}
             <Link to="/legal/acceptable-use">/legal/acceptable-use</Link> and <Link to="/legal/subprocessors">/legal/subprocessors</Link>.
             They are templates, not finished documents, and they are not an agreement with us. Complete them and have them reviewed before
             you invite anyone. The <Link to="/docs/hosted">hosted operator guide</Link> explains where the server shows those links.

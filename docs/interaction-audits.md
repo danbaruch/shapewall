@@ -7,18 +7,18 @@ Beyond static page captures, Shapewall can step through real user interactions (
 Write a small JSON flow file describing clicks, fills, and assertions (with optional step timing budgets), then run it against your live app:
 
 ```sh
-shapewall checks flow flows/checkout.json
+shapewall checks flow --flow-file flows/checkout.json
 ```
 
-Each step runs in real Chromium (using your configured `auth` session if needed), verifies the expected element or URL, and records pass/fail status and step duration into **Checks**.
+Each step runs in real Chromium (using your configured `auth` session if needed), verifies the optional `ready` selector while staying on the same origin, and records pass/fail status and step duration into **Checks**.
 
 ## Accessibility snapshots (`shapewall checks accessibility`)
 
-Run a local axe-core audit across your configured screens at desktop and phone width:
+Run a local axe-core audit on one configured page and viewport (defaults to `desktop`, or override with `--viewport`):
 
 ```sh
-shapewall checks accessibility
-shapewall checks accessibility --page home,pricing
+shapewall checks accessibility --only home
+shapewall checks accessibility --only pricing --viewport phone
 ```
 
 Findings (contrast ratios, missing labels, heading order, keyboard/ARIA issues) appear in **Checks > Issues**, where you can click **Create comment** to hand any issue straight to your coding agent.

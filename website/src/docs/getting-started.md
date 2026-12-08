@@ -82,7 +82,7 @@ shapewall capture                        # all pages, desktop + phone
 shapewall capture --only home,pricing    # only selected pages
 ```
 
-Screens behind sign-in? Record a browser login once with `shapewall auth record --url http://localhost:3000/login` (saves `.shapewall-auth/<board>.auth.json`, picked up automatically; see [Config reference](/docs/config#capturing-an-app-not-just-its-landing-page)).
+Screens behind sign-in? Record a browser login once with `shapewall auth record --url http://localhost:3000/login` (saves `.shapewall-auth/<board>[.<env>].auth.json` -- add the printed `"auth": { "storageState": "..." }` snippet to `shapewall.config.json`; see [Config reference](/docs/config#capturing-an-app-not-just-its-landing-page)).
 
 ## Open the board
 

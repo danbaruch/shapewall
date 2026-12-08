@@ -33,7 +33,7 @@ An attacker who gets an agent to run shell commands or read local files could st
 
 If anyone besides you can leave comments on a board:
 
-1. **Tighten the Agent policy:** In **Project > Settings > Agent policy**, restrict who can trigger connected agents to trusted project members (never guests).
+1. **Tighten the Agent policy:** In **Project > Agents** (under **Project guardrails & defaults**), restrict who can trigger connected agents to trusted project members (never guests).
 2. **Use scoped project tokens for watchers:** Mint a dedicated `swp_...` token with only the scopes the watcher needs (`read`, `reply`, `status`, `claim`, `push`) rather than an admin session.
 3. **Keep Draft PRs on:** Let agents push to feature branches and open **Draft PRs** (using a dedicated [GitHub App](github.md) if on a team) so a human always reviews and merges to `main`.
 4. **Never auto-approve edits to sensitive files:** Require manual review for changes to `.github/workflows/`, `package.json` scripts, Dockerfiles, or auth/security code.
@@ -45,13 +45,13 @@ For unattended watchers (`shapewall watch`) or shared team boards, run the agent
 - **One repo checkout only:** Mount only the target repository -- never your home directory, SSH keys, or cloud credentials.
 - **Restricted network egress:** Allow only your model provider API (and git remote if pushing branches). Block internal LAN, tailnet hosts, and cloud metadata IPs.
 - **No root:** Run as a non-root user with read-only root filesystem where possible and CPU/memory/time limits.
-- **Try the built-in starter sandbox:** `shapewall agent sandbox` ([Sandboxed starter agent](starter-agent.md)) sets up container isolation, egress rules, budgets, and per-comment branches out of the box.
+- **Try the built-in starter sandbox:** `shapewall agent sandbox watch` (or `shapewall agent sandbox run --comment <id>`, see [Sandboxed starter agent](starter-agent.md)) sets up container isolation, egress rules, budgets, and per-comment branches out of the box.
 
 ## Keys, tokens, and review
 
 - **Keep secrets out of the repo:** `.shapewall/`, `shapewall-export/`, and `*.auth.json` are gitignored automatically by `shapewall init`. Never paste keys into comments or `shapewall.config.json`.
 - **Review before resolving:** Always inspect the **Before / After** view and the git diff before merging an agent's branch or resolving a comment.
-- **If something looks wrong:** Click **Stop** on the active turn, revoke the agent's token in **Console > Tokens**, discard its branch (`git branch -D ...`), and check **Console > Audit log** to see what ran.
+- **If something looks wrong:** Click **Stop** on the active turn, revoke the agent's token in **Project > API tokens** (or **Project > Agents > Manage > Revoke**), discard its branch (`git branch -D ...`), and check **Console > Audit log** to see what ran.
 
 ## Printable hardening checklist
 

@@ -4,22 +4,22 @@ Every agent turn in Shapewall runs under a fixed capability tier based on who tr
 
 ## Three tiers
 
-| Tier     | When it applies                                                                               | Typical setup                                                                  |
-| -------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| **Solo** | Your own local board (`shapewall serve`) or a connected agent restricted to only you.         | Fast local iteration with branch edits and approval prompts.                   |
-| **Team** | A shared board (`serve --team` or `shapewall hosted`) triggered by trusted workspace members. | Scoped project access, allowlisted commands, branch + Draft PR workflow.       |
-| **Open** | Any board where less-trusted users or untrusted thread context is present.                    | Strictly read-only / question-answering; no file writes, shell, or extensions. |
+| Tier     | When it applies                                                                               | Typical setup                                                                                    |
+| -------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **Solo** | Your own local board (`shapewall serve`) or a connected agent restricted to only you.         | Fast local iteration with branch edits and approval prompts.                                     |
+| **Team** | A shared board (`serve --team` or `shapewall hosted`) triggered by trusted workspace members. | Scoped project access, allowlisted commands, branch + Draft PR workflow.                         |
+| **Open** | Any board where less-trusted users or untrusted thread context is present.                    | Tightest sandbox: every file edit and allowlisted command asks approval; no shell or extensions. |
 
 ## What each tier gets
 
-| Capability                                | Solo                     | Team                     | Open |
-| ----------------------------------------- | ------------------------ | ------------------------ | ---- |
-| Read board, comments & screenshots        | Yes                      | Yes                      | Yes  |
-| Edit files on a branch                    | Yes (with approval)      | Yes (with approval)      | No   |
-| Run allowlisted named commands            | Yes                      | Yes                      | No   |
-| Sandboxed shell commands                  | Optional (with approval) | No (named commands only) | No   |
-| Throwaway browser check (app origin only) | Yes                      | Yes                      | No   |
-| Custom skills / MCP extensions            | Yes                      | Trusted threads only     | No   |
+| Capability                                | Solo                                      | Team                                           | Open                                                              |
+| ----------------------------------------- | ----------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------- |
+| Read board, comments & screenshots        | Yes                                       | Yes                                            | Yes                                                               |
+| Edit files on a branch (fix/local paths)  | Yes (with approval; off on hosted chat)   | Yes (with approval; off on hosted chat)        | Yes on fix/local paths with approval (off on hosted chat)         |
+| Run allowlisted named commands            | Yes                                       | Yes (no per-command approval by default)       | Yes on fix/local paths (every command asks approval; network off) |
+| Sandboxed shell commands                  | On by default (when OS sandbox available) | Off by default (opt-in: `trust-team-shell on`) | No                                                                |
+| Throwaway browser check (app origin only) | Yes                                       | Yes (no saved profiles unless opted in)        | Fix/local paths only (Chromium sandbox on; no logins/private LAN) |
+| Custom skills / MCP extensions            | Opt-in (`agent-config`, Claude Code)      | Opt-in (`extensionsFor` trusted turns only)    | No                                                                |
 
 ## Named commands
 
@@ -28,9 +28,9 @@ On shared boards, define safe, named commands in `shapewall.config.json` instead
 ```json
 {
   "commands": {
-    "test": ["npm", "test"],
-    "lint": ["npm", "run", "lint"],
-    "build": ["npm", "run", "build"]
+    "test": "npm test",
+    "lint": "npm run lint",
+    "build": "npm run build"
   }
 }
 ```
@@ -47,5 +47,5 @@ You can optionally point a connected agent at a dedicated config folder (`shapew
 
 ## Inspecting or changing rules <a id="see-what-it-can-do"></a> <a id="change-a-line"></a>
 
-- **See what an agent can do:** Open **Console > Agents** (or **Project > Agent policy**) to see each agent's role (`Chat & fix` vs `Watcher`), allowed audience, and active permissions.
-- **Change who can trigger an agent:** Click **Manage** on an agent card or jump straight to **Project > Agent policy** (`#agent-policy`). Tightening the policy cancels any active turn immediately.
+- **See what an agent can do:** Open **Project > Agents** on hosted boards (or **Console > Agents** locally) to see each agent's role (`Chat & fix` vs `Watcher`), allowed audience, and active permissions.
+- **Change who can trigger or limit an agent:** Click **Manage** on an agent card for per-agent audience, approvals, and sparse **Safety & behavior** overrides (only the person who connected the agent may loosen safety/limits; admins/owners may only tighten), or open **Project guardrails & defaults** (`#agent-policy`) under **Project > Agents**. Narrowing audience/trust cancels active turns for askers who lost access immediately; capability and limit updates apply to subsequent turns.

@@ -52,7 +52,7 @@ Run `shapewall comments --open --json` (or call `list_comments` via MCP). Each c
 | `files.screenshot`, `files.liveHtml` | Paths to the captured PNG and sanitized HTML snapshot.                             |
 | `agentStatus`                        | `null` (unclaimed), `queued`, `working`, `done`, `needs-human`, or `branch-ready`. |
 
-Comments can also be created, replied to, or resolved from the CLI (`shapewall comments add`, `reply`, `status`, `resolve`). See [CLI reference](/docs/cli).
+Comments can also be created, replied to, or resolved from the CLI (`shapewall comments add`, `reply`, `status`, `resolve`). See [CLI reference](https://shapewall.com/docs/cli).
 
 ## Images and drawings on comments <a id="images-and-drawings-on-comments"></a>
 
@@ -63,15 +63,15 @@ If you paste a mockup image or draw arrows/boxes on a screen, Shapewall exposes 
 
 ## `shapewall watch`: automatic background fixes <a id="shapewall-watch-the-loop-closes-by-itself"></a>
 
-`shapewall watch` listens for new open comments and hands each one to a command you choose:
+`shapewall watch` listens for new open comments and hands each one to a command you choose. Comment JSON is passed on **stdin** and at `$SHAPEWALL_COMMENT_FILE` (along with metadata env vars `SHAPEWALL_COMMENT_ID`, `SHAPEWALL_PAGE_ID`, and `SHAPEWALL_PAGE_URL`) so untrusted comment text never enters a command line:
 
 ```sh
-shapewall watch --exec 'claude -p "Fix Shapewall comment #{{id}} on {{page}} ({{url}}): {{body}}"'
+shapewall watch --exec 'claude -p "Read the Shapewall comment JSON on stdin (comment #$SHAPEWALL_COMMENT_ID on $SHAPEWALL_PAGE_ID), fix the UI, recapture with npx shapewall capture --only $SHAPEWALL_PAGE_ID, and reply."'
 ```
 
 - Claims each comment (`queued` -> `working`) before running your command, marks it `done` if the command exits `0` after replying, or `needs-human` if it fails or times out.
-- Works on both local boards and hosted servers (`--remote URL` with `$SHAPEWALL_TOKEN`).
-- Pass `--once` to process existing open comments and exit, or `--no-claim` to print events without taking ownership.
+- Works on both local boards and hosted servers (`--remote URL` with `$SHAPEWALL_TOKEN`; pass `--pass-token` if your `--exec` command invokes remote `shapewall` CLI calls).
+- Pass `--once` to process existing open comments and exit, or (on local boards only) `--no-claim` to print events without taking ownership.
 
 ### A chat bot (Telegram, Slack, Discord) <a id="a-chat-bot-telegram-slack-discord"></a>
 
@@ -81,13 +81,13 @@ You can also stream events (`shapewall events`) or pipe `shapewall watch --no-cl
 
 `shapewall mcp` runs a local stdio Model Context Protocol server (registered automatically by `shapewall agent setup`). Available tools:
 
-| Tool                                | What it does                                                                             |
-| ----------------------------------- | ---------------------------------------------------------------------------------------- |
-| `list_comments`, `get_comment`      | List open/resolved comments or read one thread with element + file paths.                |
-| `set_comment_status`, `add_comment` | Mark `working` / `done` / `needs-human`, reply, or post a note.                          |
-| `recapture_pages`                   | Re-run capture on specific pages after making edits (also pushes when using `--remote`). |
-| `board_link`, `open_board`          | Print or open a direct link to the board, a page, a comment, or a before/after diff.     |
-| `list_pages`, `list_journeys`       | Inspect configured screens and flows.                                                    |
+| Tool                                                    | What it does                                                                             |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `list_comments`, `get_comment`                          | List open/resolved comments or read one thread with element + file paths.                |
+| `set_comment_status`, `reply_to_comment`, `add_comment` | Mark `working` / `done` / `needs-human`, reply to a thread, or pin a new comment.        |
+| `recapture_pages`                                       | Re-run capture on specific pages after making edits (also pushes when using `--remote`). |
+| `board_link`                                            | Build a direct link to the board, a page, a comment, or a before/after diff.             |
+| `list_pages`, `list_journeys`                           | Inspect configured screens and flows.                                                    |
 
 ## Links to the board & Follow <a id="links-to-the-board"></a> <a id="follow-an-agent"></a>
 
