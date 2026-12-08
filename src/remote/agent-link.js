@@ -1142,23 +1142,48 @@ export async function runAgentLink({
       for (const note of fixed?.notes || []) lines.push(note)
     } else if (!ok)
       lines.push('I could not answer this comment from here. It needs a person, or an agent that can edit (shapewall watch --exec).')
+    let replied = false
     try {
       // A reply is a comment body: the server takes COMMENT_BODY_MAX characters, no more.
       const body = lines.join('\n\n')
       await remote.reply(board, comment, { body: body.length > COMMENT_BODY_MAX ? body.slice(0, COMMENT_BODY_MAX - 3) + '...' : body })
-      // Where a fixed comment stands is the server's to write, with the turn (a late
-      // write from here could land on the next fix). A comment this agent answered:
-      // only while it still holds it.
-      if (!fixing) await remote.setAgentStatus(board, comment, ok ? 'done' : 'needs-human', { onlyFrom: ['queued', 'working'] })
+      replied = true
     } catch (error) {
-      log(`comment #${comment}: ${error.message}`)
+      log(`comment #${comment} reply: ${error.message}`)
+    }
+    // Always write the final agent status in its own try so a failed reply (e.g. 409/413/429)
+    // never strands the comment in "working" and leaks an open-claim slot.
+    if (!fixing) {
+      const nextStatus = ok && replied ? 'done' : 'needs-human'
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          await remote.setAgentStatus(board, comment, nextStatus, { onlyFrom: ['queued', 'working'] })
+          break
+        } catch (error) {
+          if (attempt === 1) log(`comment #${comment} status: ${error.message}`)
+        }
+      }
     }
   }
 
   function start(id) {
     if (!TURN_ID_RE.test(String(id || '')) || running.has(id) || waiting.includes(id)) return
     if (running.size >= maxTurns) {
-      if (waiting.length < limit.queued) waiting.push(id)
+      if (waiting.length < limit.queued) {
+        waiting.push(id)
+      } else {
+        api
+          .finish(id, {
+            seq: 1,
+            message: {
+              text: '',
+              cards: [],
+              status: 'error',
+              error: { code: 'agent_busy', message: 'This agent is busy with too many turns right now. Try again shortly.' },
+            },
+          })
+          .catch(() => {})
+      }
       return
     }
     const entry = runOne(id).catch((error) => {

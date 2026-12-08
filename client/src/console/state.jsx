@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AnimatePresence, LayoutMotion, m, rise, usePresenceProps } from '../lib/animate'
 import { KeyRound, ShieldCheck } from 'lucide-react'
 import { Button, Dialog, Input, Spinner } from '../components/ui'
-import { api, ApiError, retryConfirmed } from './lib/api'
+import { api, ApiError, onSignedOut, retryConfirmed } from './lib/api'
 import { errorMessage, getPasskey } from './lib/webauthn'
 import { leaveTo, navigateSoon } from './lib/router'
 import { ADD_PASSKEY_EVENT } from './lib/events'
@@ -42,7 +42,11 @@ export function SessionProvider({ children }) {
   }, [])
   useEffect(() => {
     refresh()
+    const offSignedOut = onSignedOut(() => {
+      refresh()
+    })
     return () => {
+      offSignedOut()
       ticket.current += 1
     }
   }, [refresh])

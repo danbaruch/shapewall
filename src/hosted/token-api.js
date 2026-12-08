@@ -194,8 +194,10 @@ export function mountTokenApi({
     handle(async (req, res) => {
       req.ctx = boardContext(req.t, req.project, req.params.bid)
       const row = req.ctx.comments.get(req.params.cid)
+      const held = req.token.scopes.includes('claim') && agentsFor(req.t).holds(req.agent, req.project.id, row)
       if (
         req.token.scopes.includes('claim') &&
+        !held &&
         (!policyFor(req.t).state(req.project.id, req.ctx.board.id, { ...row, status: 'open' }).dispatchable || !mine(req, row))
       )
         throw new HttpError(404, 'unknown_comment', 'No dispatched comment at that id.')

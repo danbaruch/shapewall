@@ -42,6 +42,10 @@ test('deploy and telemetry sentences, project stages and migration numbers are r
     publicChangelogEntry('- Managed updates and website deployment preserve the rollback release.'),
     '- Managed updates preserve the rollback release.',
   )
+  assert.equal(
+    publicChangelogEntry('- Stored in SQLite via Migration 29 and shown inside Manage (Migration 28).'),
+    '- Stored in SQLite and shown inside Manage.',
+  )
 })
 
 test('the real CHANGELOG.md has none of it left once filtered', () => {
@@ -55,6 +59,8 @@ test('the real CHANGELOG.md has none of it left once filtered', () => {
       /telemetry endpoint/i,
       /stage [A-Z]\b/,
       /[Mm]igration \d/,
+      /via The upgrade/,
+      /\(The upgrade\)/,
       /code review/,
     ]) {
       assert.doesNotMatch(out, re, `${entry.split('\n')[0]}: ${re}`)

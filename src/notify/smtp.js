@@ -34,10 +34,13 @@ function encodeMimeMessage({ from, to, subject, text, html }) {
   const cleanSubject = String(subject || '')
     .replace(/[\r\n]+/g, ' ')
     .trim()
+  const encodedSubject = /[^\x20-\x7e]/.test(cleanSubject)
+    ? `=?UTF-8?B?${Buffer.from(cleanSubject, 'utf8').toString('base64')}?=`
+    : cleanSubject
   const headers = [
     `From: ${from}`,
     `To: ${to.join(', ')}`,
-    `Subject: ${cleanSubject}`,
+    `Subject: ${encodedSubject}`,
     `Date: ${new Date().toUTCString()}`,
     `Message-ID: <${randomBytes(12).toString('hex')}@shapewall.local>`,
     'MIME-Version: 1.0',

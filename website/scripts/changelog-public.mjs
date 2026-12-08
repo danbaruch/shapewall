@@ -25,7 +25,9 @@ const REWRITE = [
   [/\bConnected agents, stage [A-Z]: (\w)/g, (all, first) => first.toUpperCase()],
   [/\s+and website deployment\b/g, ''],
   [/\[Migration \d+ and rollback\]/g, '[upgrade and rollback notes]'],
-  [/\(migration \d+, /g, '('],
+  [/\s+via [Mm]igration \d+\b/g, ''],
+  [/\s*\([Mm]igration \d+\)/g, ''],
+  [/\([Mm]igration \d+,\s*/g, '('],
   [/\bMigration \d+\b/g, 'The upgrade'],
   [/\bmigration \d+\b/g, 'the upgrade'],
 ]

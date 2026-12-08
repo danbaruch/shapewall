@@ -57,7 +57,7 @@ import { validateFiles } from '../agent/composer.js'
 import { validateUserMessage } from '../agent/threads.js'
 import { cleanChoices } from '../agent/backends/acp.js'
 import { QUERY_MAX, THREAD_RE, CHAT_RE, threadKind } from '../agent/thread-history.js'
-import { agentPolicy, dispatchHash, effectiveAgentSettings } from './agent-policy.js'
+import { agentPolicy, dispatchHash, effectiveAgentSettings, narrowingForAgent } from './agent-policy.js'
 import { LINK_LIMITS } from './agent-link.js'
 import { LINK_TURNS_MAX } from './agents.js'
 import { CARD_HASH_RE, CARD_ID_RE, cardSubjectHash } from '../agent/card-hash.js'
@@ -1268,7 +1268,16 @@ export function mountChatRoutes(
           throw new HttpError(409, 'no_permission', 'This request is no longer waiting for an answer.')
         if (typeof hash !== 'string' || !CARD_HASH_RE.test(hash) || hash !== card.card_hash)
           throw new HttpError(409, 'permission_changed', 'This is not the request you were shown. Reload and read it again.')
-        if (allow) stepUpOrThrow(req, 'cards')
+        if (allow) {
+          stepUpOrThrow(req, 'cards')
+          if ((card.kind === 'command' || card.kind === 'execute') && narrowingForAgent(req.t, agent, card.board_id).shell === false) {
+            throw new HttpError(
+              403,
+              'shell_disabled',
+              'Commands and the shell were switched off for this agent or project. Deny this request or re-enable shell in Agent policy.',
+            )
+          }
+        }
         if (!perms.answer(live.id, id, { state: allow ? 'approved' : 'denied', userId: req.user.id }))
           throw new HttpError(409, 'no_permission', 'This request is no longer waiting for an answer.')
         const shown = perms.cardOf(card)

@@ -319,7 +319,7 @@ test('a passkey sign-in and a recovery-code sign-in are recorded as such', async
 })
 
 test('a tailnet sign-in is recorded as one: its row, its audit entry and the account’s sessions say tailnet, never passkey', async () => {
-  // As Dan's kind of server runs: --tailscale --tailnet-sign-in, passkeys off.
+  // Tailnet-only server mode: --tailscale --tailnet-sign-in, passkeys off.
   const server = await startTailnet('session-via-tailnet', { passkeys: false })
   servers.push(server)
   const device = await server.device({ login: 'ada@example.com', name: 'Ada' })

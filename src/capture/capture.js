@@ -799,6 +799,11 @@ export async function runCapture({
     manifest.capturedAt = new Date().toISOString()
     manifest.durationMs = Date.now() - started
     writeJsonAtomic(manifestFile, manifest)
+    const runEntries = new Map()
+    for (const { page, viewportName } of tasks) {
+      runEntries.set(`${page.id}:${viewportName}`, manifest.pages[page.id][viewportName])
+    }
+    let keptPrevious = 0
     if (!partial) {
       if (status.failed === status.total) {
         const hint = failedHint()
@@ -816,15 +821,34 @@ export async function runCapture({
         if (fs.existsSync(old) && !fs.existsSync(finalDir)) fs.renameSync(old, finalDir)
         throw error
       }
-      // Shots that were replaced become versions.
-      if (keepVersions && previous?.pages) {
+      // Shots that were replaced become versions; shots that failed keep their previous good capture so nothing is lost.
+      if (previous?.pages) {
+        let carried = false
         for (const page of pages) {
           for (const viewportName of page.viewports) {
-            if (manifest.pages[page.id]?.[viewportName]?.status !== 'ok') continue
-            const version = entryVersion(previous.pages[page.id]?.[viewportName], previous)
-            archiveVersion(config, board.id, { fromDir: old, pageId: page.id, viewport: viewportName, version })
+            const current = manifest.pages[page.id]?.[viewportName]
+            const prevEntry = previous.pages[page.id]?.[viewportName]
+            if (!prevEntry || prevEntry.status !== 'ok') continue
+            if (keepVersions) {
+              const version = entryVersion(prevEntry, previous)
+              archiveVersion(config, board.id, { fromDir: old, pageId: page.id, viewport: viewportName, version })
+            }
+            if (current && current.status !== 'ok') {
+              for (const suffix of ['png', 'thumb.png', 'html', 'elements.json']) {
+                const src = path.join(old, `${page.id}.${viewportName}.${suffix}`)
+                if (fs.existsSync(src)) fs.copyFileSync(src, path.join(finalDir, `${page.id}.${viewportName}.${suffix}`))
+              }
+              manifest.pages[page.id][viewportName] = {
+                ...prevEntry,
+                lastError: current.error || 'capture failed',
+                lastFailedAt: manifest.capturedAt,
+              }
+              carried = true
+              keptPrevious += 1
+            }
           }
         }
+        if (carried) writeJsonAtomic(path.join(finalDir, 'manifest.json'), manifest)
       }
       fs.rmSync(old, { recursive: true, force: true })
     }
@@ -840,7 +864,7 @@ export async function runCapture({
     status.finishedAt = new Date().toISOString()
     writeStatus()
     const shots = tasks.map(({ page, viewportName }) => {
-      const entry = manifest.pages[page.id][viewportName]
+      const entry = runEntries.get(`${page.id}:${viewportName}`) || manifest.pages[page.id][viewportName]
       return {
         page: page.id,
         viewport: viewportName,
@@ -859,7 +883,7 @@ export async function runCapture({
     const expected = shots.filter((shot) => shot.status === 'ok' && shot.expectedStatus).length
     const brokenLinks = manifest.brokenLinks || []
     log(
-      `Done: ${status.done - status.failed} ok${expected ? ` (${expected} expected error page${expected === 1 ? '' : 's'})` : ''}, ${status.failed} failed, ${Math.round(manifest.durationMs / 100) / 10}s. Files in ${finalDir}`,
+      `Done: ${status.done - status.failed} ok${expected ? ` (${expected} expected error page${expected === 1 ? '' : 's'})` : ''}, ${status.failed} failed${keptPrevious ? ` (kept previous capture for ${keptPrevious})` : ''}, ${Math.round(manifest.durationMs / 100) / 10}s. Files in ${finalDir}`,
     )
     if (brokenLinks.length) {
       log(`Broken links: ${brokenLinks.length} ("${cliCommand('links --broken')}" lists them)`)

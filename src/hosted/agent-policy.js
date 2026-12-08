@@ -3,7 +3,8 @@
 import { extractMentions } from '../mentions.js'
 import { randomBytes } from 'node:crypto'
 import { sha256 } from './crypto.js'
-import { roleAtLeast } from './permissions.js'
+import { roleAtLeast, tokenCreatorOk } from './permissions.js'
+import { createCommentStore } from './comments.js'
 import { TIERS, combineNarrowing } from '../agent/capabilities.js'
 
 export class AgentPolicyError extends Error {
@@ -121,40 +122,101 @@ export const DEFAULT_AGENT_SETTINGS = {
 }
 export const AGENT_SETTINGS_KEYS = Object.keys(DEFAULT_AGENT_SETTINGS)
 
+const TIER_RANK = { open: 0, team: 1, solo: 2 }
+
 // Validate a partial or complete per-agent settings payload, returning only
-// the recognized keys that were explicitly supplied.
-export function cleanAgentSettings(input) {
+// the recognized keys that were explicitly supplied. When `allowNull` is true,
+// `null` clears that key's override so it inherits the project default again.
+export function cleanAgentSettings(input, { allowNull = false } = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     throw new AgentPolicyError(400, 'invalid_settings', 'Expected an agent settings object.')
   const out = {}
   if (input.maxTier !== undefined) {
-    if (!TIERS.includes(input.maxTier)) throw new AgentPolicyError(400, 'invalid_settings', 'maxTier: solo, team or open.')
-    out.maxTier = input.maxTier
+    if (allowNull && input.maxTier === null) out.maxTier = null
+    else if (!TIERS.includes(input.maxTier)) throw new AgentPolicyError(400, 'invalid_settings', 'maxTier: solo, team or open.')
+    else out.maxTier = input.maxTier
   }
   for (const key of ['onlyMentions', 'draftPr', 'shell', 'browser']) {
-    if (input[key] !== undefined && typeof input[key] !== 'boolean') throw new AgentPolicyError(400, 'invalid_settings', `Invalid ${key}.`)
-    if (input[key] !== undefined) out[key] = input[key]
+    if (input[key] === undefined) continue
+    if (allowNull && input[key] === null) out[key] = null
+    else if (typeof input[key] !== 'boolean') throw new AgentPolicyError(400, 'invalid_settings', `Invalid ${key}.`)
+    else out[key] = input[key]
   }
   for (const [key, max] of [
     ['dailyClaims', 10000],
     ['maxOpenClaims', 100],
     ['dailyTurns', 100000],
   ]) {
-    if (input[key] !== undefined && (!Number.isInteger(input[key]) || input[key] < 0 || input[key] > max))
+    if (input[key] === undefined) continue
+    if (allowNull && input[key] === null) out[key] = null
+    else if (!Number.isInteger(input[key]) || input[key] < 0 || input[key] > max)
       throw new AgentPolicyError(400, 'invalid_settings', `Invalid ${key}.`)
-    if (input[key] !== undefined) out[key] = input[key]
+    else out[key] = input[key]
   }
   return out
 }
 
+// Parse stored per-agent overrides key-by-key so a single corrupt or future
+// key never wipes the remaining safety settings; malformed safety keys fail closed.
 export function parseAgentSettings(raw) {
   if (!raw) return {}
+  let parsed
   try {
-    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
-    return cleanAgentSettings(parsed)
+    parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
   } catch {
     return {}
   }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+  const out = {}
+  if (parsed.maxTier !== undefined && parsed.maxTier !== null) {
+    out.maxTier = TIERS.includes(parsed.maxTier) ? parsed.maxTier : 'open'
+  }
+  for (const key of ['shell', 'browser']) {
+    if (parsed[key] !== undefined && parsed[key] !== null) {
+      out[key] = typeof parsed[key] === 'boolean' ? parsed[key] : false
+    }
+  }
+  for (const key of ['draftPr', 'onlyMentions']) {
+    if (parsed[key] !== undefined && parsed[key] !== null && typeof parsed[key] === 'boolean') {
+      out[key] = parsed[key]
+    }
+  }
+  for (const [key, max] of [
+    ['dailyClaims', 10000],
+    ['maxOpenClaims', 100],
+    ['dailyTurns', 100000],
+  ]) {
+    if (Number.isInteger(parsed[key]) && parsed[key] >= 0 && parsed[key] <= max) {
+      out[key] = parsed[key]
+    }
+  }
+  return out
+}
+
+export function projectAgentDefaults(t, projectId) {
+  const policy = agentPolicy(t, projectId)
+  return {
+    maxTier: policy.maxTier,
+    shell: policy.shell,
+    browser: policy.browser,
+    draftPr: policy.draftPr,
+    onlyMentions: policy.onlyMentions,
+    dailyClaims: policy.dailyClaims,
+    maxOpenClaims: policy.maxOpenClaims,
+    dailyTurns: policy.dailyTurns,
+  }
+}
+
+export function isAgentSettingsLoosening(before, after) {
+  if ((TIER_RANK[after.maxTier] ?? 2) > (TIER_RANK[before.maxTier] ?? 2)) return true
+  if (!before.shell && after.shell) return true
+  if (!before.browser && after.browser) return true
+  if (before.draftPr && !after.draftPr) return true
+  if (before.onlyMentions && !after.onlyMentions) return true
+  if (after.dailyClaims > before.dailyClaims) return true
+  if (after.maxOpenClaims > before.maxOpenClaims) return true
+  if (after.dailyTurns > before.dailyTurns) return true
+  return false
 }
 
 export function narrowingOf(t, project, board = null) {
@@ -184,13 +246,16 @@ export function narrowingForAgent(t, agentRow, board = null) {
 export function effectiveAgentSettings(t, agentRow, board = null) {
   const projectId = agentRow?.project_id || agentRow?.projectId
   const policy = agentPolicy(t, projectId, board)
+  const boardOverride = board ? policy.boards?.[board] : null
   const own = parseAgentSettings(agentRow?.settings)
   const narrowing = narrowingForAgent(t, agentRow, board)
+  const ownDraftPr = Object.hasOwn(own, 'draftPr') ? own.draftPr : policy.draftPr
   return {
     maxTier: narrowing.maxTier,
     shell: narrowing.shell,
     browser: narrowing.browser,
-    draftPr: Object.hasOwn(own, 'draftPr') ? own.draftPr : policy.draftPr,
+    // A board override requiring draft PRs acts as a stricter guardrail over the agent's own setting.
+    draftPr: boardOverride?.draftPr === true ? true : ownDraftPr,
     onlyMentions: Object.hasOwn(own, 'onlyMentions') ? own.onlyMentions : policy.onlyMentions,
     dailyClaims: Object.hasOwn(own, 'dailyClaims') ? own.dailyClaims : policy.dailyClaims,
     maxOpenClaims: Object.hasOwn(own, 'maxOpenClaims') ? own.maxOpenClaims : policy.maxOpenClaims,
@@ -278,38 +343,64 @@ export function createAgentPolicy(t, { handleFor = () => null, now = () => new D
       throw new AgentPolicyError(403, 'not_dispatchable', 'A trusted member must send the current comment to an agent first.')
     const policy = agentPolicy(t, project, board)
     const at = now().toISOString()
-    // Stale claims are closed before evaluating the open budget.
+    // Reconcile open claims whose comment is already gone, resolved, or no longer queued/working.
+    // Never end an active claim just because dispatch_hash or policy changed mid-work: workCheck
+    // lets the holder finish, and ending a claim without updating the comment would strand it.
     t.run(
-      `UPDATE agent_claims SET ended_at = :at WHERE workspace_id = :ws AND project_id = :project AND ended_at IS NULL AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.workspace_id = :ws AND c.project_id = :project AND c.board_id = agent_claims.board_id AND c.number = agent_claims.comment_number AND c.agent_status IN ('queued','working') AND c.status = 'open' AND c.dispatch_hash = agent_claims.hash)`,
+      `UPDATE agent_claims SET ended_at = :at, ended_by = 'reconcile'
+       WHERE workspace_id = :ws AND project_id = :project AND ended_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM comments c
+           WHERE c.workspace_id = :ws AND c.project_id = :project
+             AND c.board_id = agent_claims.board_id AND c.number = agent_claims.comment_number
+             AND c.agent_status IN ('queued','working') AND c.status = 'open'
+         )`,
       { project, at },
     )
+    const memberAgents = Boolean(t.get('SELECT member_agents FROM workspaces WHERE workspace_id = :ws')?.member_agents)
     for (const active of t.all('SELECT * FROM agent_claims WHERE workspace_id = :ws AND project_id = :project AND ended_at IS NULL', {
       project,
     })) {
-      const comment = t.get(
-        'SELECT * FROM comments WHERE workspace_id = :ws AND project_id = :project AND board_id = :board AND number = :number',
-        { project, board: active.board_id, number: active.comment_number },
-      )
-      const token = t.get('SELECT * FROM api_tokens WHERE workspace_id = :ws AND project_id = :project AND id = :id', {
+      const tokenRow = t.get('SELECT * FROM api_tokens WHERE workspace_id = :ws AND project_id = :project AND id = :id', {
         project,
         id: active.token_id,
       })
-      const creator = token?.created_by
-        ? t.get('SELECT role FROM memberships WHERE workspace_id = :ws AND user_id = :user', { user: token.created_by })
+      const creator = tokenRow?.created_by
+        ? t.get('SELECT role FROM memberships WHERE workspace_id = :ws AND user_id = :user', { user: tokenRow.created_by })
         : null
-      if (
-        !comment ||
-        !state(project, active.board_id, comment).dispatchable ||
-        !token ||
-        token.revoked_at ||
-        (token.expires_at && token.expires_at <= at) ||
-        !roleAtLeast(creator?.role, 'admin')
-      )
-        t.run('UPDATE agent_claims SET ended_at = :at WHERE workspace_id = :ws AND project_id = :project AND id = :id', {
-          project,
-          id: active.id,
-          at,
-        })
+      const tokenAlive =
+        Boolean(tokenRow) &&
+        !tokenRow.revoked_at &&
+        (!tokenRow.expires_at || tokenRow.expires_at > at) &&
+        Boolean(tokenRow.created_by) &&
+        tokenCreatorOk(creator?.role, { scopes: tokenRow.scopes, memberAgents })
+      if (!tokenAlive) {
+        t.run(
+          "UPDATE agent_claims SET ended_at = :at, ended_by = 'sweep' WHERE workspace_id = :ws AND project_id = :project AND id = :id AND ended_at IS NULL",
+          {
+            project,
+            id: active.id,
+            at,
+          },
+        )
+        const newer = t.get(
+          `SELECT 1 AS x FROM agent_claims WHERE workspace_id = :ws AND project_id = :project AND board_id = :board
+             AND comment_number = :number AND ended_at IS NULL`,
+          { project, board: active.board_id, number: active.comment_number },
+        )
+        if (!newer) {
+          try {
+            createCommentStore(t, project, active.board_id).setAgentStatus(
+              active.comment_number,
+              'needs-human',
+              { onlyFrom: ['queued', 'working'] },
+              now(),
+            )
+          } catch {
+            /* comment was deleted concurrently */
+          }
+        }
+      }
     }
     const daily = t.get(
       'SELECT COUNT(*) AS n FROM agent_claims WHERE workspace_id = :ws AND project_id = :project AND created_at >= :start',

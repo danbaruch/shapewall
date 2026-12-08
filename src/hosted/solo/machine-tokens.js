@@ -136,7 +136,11 @@ export function mintMachineToken(db, { dataDir, owner, which, now = () => new Da
       audit(t, { userId: owner.userId, action: 'token_rotated', target: row.id, ip: null, at, detail: { solo: which } })
       const agentId = spec.scopes.includes('claim') ? agents.forToken(owner.projectId, row.id)?.id || null : null
       if (agentId && look && look !== ids[`${which}Look`]) {
-        const changes = { kind: agent.kind || spec.kind, icon: agent.icon || null, tint: agent.tint || null }
+        const changes = {
+          kind: agent.kind || spec.kind,
+          ...(agent.icon ? { icon: agent.icon } : {}),
+          tint: agent.tint || null,
+        }
         try {
           agents.setIdentity(actor, owner.projectId, agentId, agent.name ? { ...changes, name: agent.name } : changes)
         } catch {

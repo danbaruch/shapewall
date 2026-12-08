@@ -48,8 +48,9 @@ export function sweepWorkspaceClaims({ db, t, agentsFor, hub = null, now = () =>
   const handed = []
   const projects = new Set()
   for (const claim of stale) {
-    // The server's own fix turn on this comment ends it, and says how.
-    if (hub?.ofThread(t.workspaceId, claim.project_id, claim.board_id, `comment-${claim.comment_number}`)) continue
+    // The server's own fix turn on this comment ends it, and says how (regular chat turns do not hold a watcher's claim).
+    const activeTurn = hub?.ofThread(t.workspaceId, claim.project_id, claim.board_id, `comment-${claim.comment_number}`)
+    if (activeTurn && activeTurn.kind === 'fix') continue
     const moved = transaction(db, () => {
       const ended = t.run(
         "UPDATE agent_claims SET ended_at = :at, ended_by = 'sweep' WHERE workspace_id = :ws AND id = :id AND ended_at IS NULL",

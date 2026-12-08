@@ -804,6 +804,8 @@ test('public projects: owner switches, an anonymous phone board and the kill swi
   await page.goto(`${hosted.origin}/w/${workspaceId}`)
   await page.click('[data-sw-manage-project="Demo site"]')
   await page.click('[data-sw-project-public] [data-sw-switch="off"]')
+  await page.waitForSelector('[data-sw-make-public-note]')
+  await page.click('[data-sw-confirm]')
   await page.waitForSelector('[data-sw-copy-value="public"]')
   const url = (await page.textContent('[data-sw-copy-value="public"]')).trim()
   const visitor = await open({ width: 390, height: 844, phone: true, dark: true })

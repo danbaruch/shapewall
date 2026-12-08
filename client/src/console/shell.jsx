@@ -62,10 +62,8 @@ function SecurityNotice({ notice, onSeen }) {
   )
 }
 
-// On every page while it lasts: a passkey that a tailnet session added (with
-// no passkey check: it was the account's first) is still on hold. Whoever
-// runs as you on one of your tailnet devices could have added it, so any of
-// your tailnet sessions may take it away again.
+// On every page while it lasts: a passkey added by a tailnet session (the
+// account's first) or by a recovery-code session is on a 24-hour hold.
 function HeldPasskeyNotice({ passkey, onRemoved }) {
   const { run, busy, error } = useAction()
   const toast = useToast()
@@ -78,25 +76,39 @@ function HeldPasskeyNotice({ passkey, onRemoved }) {
       await onRemoved()
       toast('Passkey removed. Other devices were signed out.')
     })
+  const byRecovery = passkey.source === 'recovery'
   return (
     <div className="mx-auto max-w-6xl px-3 pt-4 sm:px-6" data-sw-held-passkey={passkey.id}>
       <Notice
         tone="warn"
-        title={`A passkey was added from ${passkey.device || 'a tailnet device'}`}
+        title={byRecovery ? 'A passkey was added with a recovery code' : `A passkey was added from ${passkey.device || 'a tailnet device'}`}
         action={
           passkey.canRemove ? (
             <Button size="touch" variant="secondary" onClick={remove} disabled={busy} className="lg:h-8" data-sw-held-passkey-remove>
               Not you? Remove it
             </Button>
+          ) : byRecovery ? (
+            <Button
+              size="touch"
+              variant="secondary"
+              onClick={() => navigate('/account#passkeys')}
+              className="lg:h-8"
+              data-sw-held-passkey-review
+            >
+              Review passkeys
+            </Button>
           ) : null
         }
       >
         {formatDateTime(passkey.addedAt)}
-        {passkey.nickname ? `, named “${passkey.nickname}”` : ''}. It is your account’s first passkey, added while your tailnet signed you
-        in, so it confirms nothing sensitive until {formatDateTime(passkey.onHoldUntil)}.{' '}
-        {passkey.canRemove
-          ? 'If you did not add it, remove it now: something on one of your tailnet devices did.'
-          : 'If you did not add it, open this server from one of your tailnet devices and remove it there.'}
+        {passkey.nickname ? `, named “${passkey.nickname}”` : ''}.{' '}
+        {byRecovery
+          ? `It is on hold and confirms nothing sensitive until ${formatDateTime(passkey.onHoldUntil)}. If that was not you, remove it in Account and security and make new recovery codes.`
+          : `It is your account’s first passkey, added while your tailnet signed you in, so it confirms nothing sensitive until ${formatDateTime(passkey.onHoldUntil)}. ${
+              passkey.canRemove
+                ? 'If you did not add it, remove it now: something on one of your tailnet devices did.'
+                : 'If you did not add it, open this server from one of your tailnet devices and remove it there.'
+            }`}
       </Notice>
     </div>
   )
@@ -190,6 +202,11 @@ export function AppShell({ children }) {
           {/* The first stop for the keyboard: past the sidebar and the header to the page. */}
           <a
             href="#main"
+            onClick={(event) => {
+              event.preventDefault()
+              const target = document.getElementById('main')
+              target?.focus()
+            }}
             className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-surface focus:p-3 focus:text-fg focus:shadow-card focus:outline-2 focus:outline-accent"
             data-sw-skip-link
           >
@@ -264,27 +281,40 @@ export function AppShell({ children }) {
                 {wide ? null : profile(false, true)}
               </div>
             </header>
-            {me.viaRecovery ? (
-              <div className="mx-auto max-w-6xl px-3 pt-4 sm:px-6">
-                <Notice
-                  tone="warn"
-                  title="You signed in with a recovery code"
-                  action={
-                    path === '/account' ? null : (
-                      <Button size="touch" variant="secondary" onClick={() => navigate('/account#add-passkey')} className="lg:h-8">
-                        Add a passkey
-                      </Button>
-                    )
-                  }
-                >
-                  Add a new passkey now. For the next 30 minutes this session can add one, and nothing else that is sensitive.
-                </Notice>
-              </div>
-            ) : null}
+            {me.viaRecovery
+              ? (() => {
+                  const recoveryPasskey = (me.heldPasskeys || []).find((key) => key.source === 'recovery')
+                  return (
+                    <div className="mx-auto max-w-6xl px-3 pt-4 sm:px-6" data-sw-recovery-banner>
+                      <Notice
+                        tone="warn"
+                        title={
+                          recoveryPasskey
+                            ? 'You signed in with a recovery code. Your new passkey is added.'
+                            : 'You signed in with a recovery code'
+                        }
+                        action={
+                          recoveryPasskey || path === '/account' ? null : (
+                            <Button size="touch" variant="secondary" onClick={() => navigate('/account#add-passkey')} className="lg:h-8">
+                              Add a passkey
+                            </Button>
+                          )
+                        }
+                      >
+                        {recoveryPasskey
+                          ? `The new passkey is on hold until ${formatDateTime(recoveryPasskey.onHoldUntil)}. Until then, this session can read boards and settings, and cannot make workspace or security changes.`
+                          : 'Add a new passkey now. For the next 30 minutes this session can add one, and cannot make workspace or security changes.'}
+                      </Notice>
+                    </div>
+                  )
+                })()
+              : null}
             {me.securityNotice ? <SecurityNotice notice={me.securityNotice} onSeen={refresh} /> : null}
-            {(me.heldPasskeys || []).map((passkey) => (
-              <HeldPasskeyNotice key={passkey.id} passkey={passkey} onRemoved={refresh} />
-            ))}
+            {(me.heldPasskeys || [])
+              .filter((passkey) => !(me.viaRecovery && passkey.source === 'recovery'))
+              .map((passkey) => (
+                <HeldPasskeyNotice key={passkey.id} passkey={passkey} onRemoved={refresh} />
+              ))}
             {demo?.storageFull ? (
               <div className="mx-auto max-w-6xl px-3 pt-4 sm:px-6" data-sw-demo-storage-full>
                 <Notice

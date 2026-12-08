@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pre-release real-world day-to-day QA harness (intended for local workstation runs on ibuypower, not CI):
+# Pre-release real-world day-to-day QA harness (intended for local workstation runs, not CI):
 # 1. Real installed ACP agent CLI checks (claude-agent-acp, codex-acp, gemini) when present on PATH.
 # 2. Docker image build + real capture smoke when docker daemon is reachable.
 # 3. 50-page capture scale & process-leak soak (100 shots desktop + phone), checking duration,

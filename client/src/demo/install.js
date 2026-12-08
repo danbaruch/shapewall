@@ -114,6 +114,16 @@ export function clearDemoVisit({ all = true } = {}) {
 
 const base = () => window.location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '')
 
+function validDemoState(saved, world) {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return false
+  if (saved.version !== STATE_VERSION) return false
+  if ((saved.world || 'lumen') !== world) return false
+  if (!Array.isArray(saved.workspaces) || !Array.isArray(saved.projects)) return false
+  if (!saved.projects.every((project) => project && typeof project === 'object' && Array.isArray(project.boards))) return false
+  if (!saved.comments || typeof saved.comments !== 'object' || Array.isArray(saved.comments)) return false
+  return true
+}
+
 export async function installDemo(app) {
   const realFetch = window.fetch.bind(window)
   const loadJson = async (url) => {
@@ -126,11 +136,18 @@ export async function installDemo(app) {
   const info = await loadJson('data/info.json').catch(() => ({}))
 
   // Which fictional product the export is about; a state saved in this
-  // browser for another one (an older demo) is seeded again.
+  // browser for another one (or a corrupt/older demo) is seeded again.
   const world = setDemoWorld(info.demoApp).id
   const justReset = takeResetMark()
   const saved = justReset ? null : readJson(STATE_KEY)
-  const reuse = saved?.version === STATE_VERSION && (saved.world || 'lumen') === world
+  const reuse = validDemoState(saved, world)
+  if (!reuse) {
+    try {
+      window.localStorage.removeItem(FILES_KEY)
+    } catch {
+      /* storage blocked */
+    }
+  }
   const state = reuse ? saved : seedState(Date.now(), { fixturesAt: info.fixturesAt || null })
   const params = new URLSearchParams(window.location.search)
 
