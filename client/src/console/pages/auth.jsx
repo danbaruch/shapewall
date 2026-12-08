@@ -156,8 +156,8 @@ export function SignIn() {
         <Card className="p-6 sm:p-8" data-sw-signin-solo>
           <h1 className="text-xl font-semibold text-fg">Sign in</h1>
           <p className="mt-1 text-sm text-muted">
-            This board runs on your machine. Sign in from the terminal that runs it: <code>shapewall serve --engine hosted --open</code>{' '}
-            opens it signed in. The link works once, for a minute, in a browser on this machine. There is no password and no passkey.
+            This board runs on your machine. Sign in from the terminal that runs it: <code>shapewall serve --open</code> opens it signed in.
+            The link works once, for a minute, in a browser on this machine. There is no password and no passkey.
           </p>
           {me ? (
             <Notice tone="info" className="mt-4">
