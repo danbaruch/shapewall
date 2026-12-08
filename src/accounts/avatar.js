@@ -84,8 +84,9 @@ export function avatarUrl(db, userId) {
 
 // Mount before the account router's smaller JSON parser. guardWrites and
 // needSession come from the installation's actual account authentication.
-export function mountAvatarRoutes(router, { db, needSession, handle, now = () => new Date() }) {
+export function mountAvatarRoutes(router, { db, needSession, limitUpload = null, handle, now = () => new Date() }) {
   const q = accountQueries(db)
+  const uploadLimit = limitUpload || ((_req, _res, next) => next())
   router.get('/me/avatar', needSession, (req, res) => {
     const row = q.get('SELECT png FROM user_avatars WHERE user_id = :user', { user: req.user.id })
     if (!row) return res.status(404).json({ error: { code: 'avatar_missing', message: 'No profile image.' } })
@@ -98,6 +99,7 @@ export function mountAvatarRoutes(router, { db, needSession, handle, now = () =>
   router.put(
     '/me/avatar',
     needSession,
+    uploadLimit,
     express.json({ limit: '700kb' }),
     handle(async (req, res) => {
       if (!req.body || Object.keys(req.body).length !== 1) throw invalid()

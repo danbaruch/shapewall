@@ -149,6 +149,8 @@ export function teamGuard({ db, dataDir }) {
     ws + `/projects/:pid/agents/:aid`,
     ws + `/projects/:pid/agents/:aid/audience`,
     ws + `/projects/:pid/agents/:aid/approval`,
+    ws + `/projects/:pid/agents/:aid/settings`,
+    ws + `/projects/:pid/agents/:aid/icon`,
   ]
   const refuseMachineAgent = (req, res, next) => (machineAgent(req) ? refuse(res, 403, 'owner_agents', ONLY_OWNER_AGENTS) : next())
   guard.patch(agentPaths, refuseMachineAgent)

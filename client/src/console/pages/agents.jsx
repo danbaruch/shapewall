@@ -1688,52 +1688,148 @@ function normalizeAgentSettings(settings) {
   }
 }
 
+const SETTING_KEYS = ['maxTier', 'shell', 'browser', 'draftPr', 'onlyMentions', 'dailyClaims', 'maxOpenClaims', 'dailyTurns']
+
 // Per-agent safety, triggers, PR mode, and daily limits right inside Manage.
+// Stores sparse overrides so unmodified fields continue inheriting project defaults.
 function AgentSettingsPanel({ agent, canEdit, url, onSaved }) {
-  const saved = normalizeAgentSettings(agent.settings)
+  const defaults = normalizeAgentSettings(agent.projectDefaults || agent.settings)
+  const savedOverrides = agent.overrides && typeof agent.overrides === 'object' ? agent.overrides : {}
+  const savedKey = JSON.stringify(savedOverrides)
   const caps = agent.projectCaps || { maxTier: 'solo', shell: true, browser: true }
-  const [draftPr, setDraftPr] = useState(saved.draftPr)
-  const [onlyMentions, setOnlyMentions] = useState(saved.onlyMentions)
-  const [shell, setShell] = useState(saved.shell)
-  const [browser, setBrowser] = useState(saved.browser)
-  const [maxTier, setMaxTier] = useState(saved.maxTier)
-  const [numbers, setNumbers] = useState({
-    dailyClaims: String(saved.dailyClaims),
-    maxOpenClaims: String(saved.maxOpenClaims),
-    dailyTurns: String(saved.dailyTurns),
-  })
-  const [limitsOpen, setLimitsOpen] = useState(() => saved.dailyClaims !== 50 || saved.maxOpenClaims !== 3 || saved.dailyTurns !== 200)
+  const [draftOverrides, setDraftOverrides] = useState(() => ({ ...savedOverrides }))
+  const [numberText, setNumberText] = useState(() => ({
+    dailyClaims: String(Object.hasOwn(savedOverrides, 'dailyClaims') ? savedOverrides.dailyClaims : defaults.dailyClaims),
+    maxOpenClaims: String(Object.hasOwn(savedOverrides, 'maxOpenClaims') ? savedOverrides.maxOpenClaims : defaults.maxOpenClaims),
+    dailyTurns: String(Object.hasOwn(savedOverrides, 'dailyTurns') ? savedOverrides.dailyTurns : defaults.dailyTurns),
+  }))
+  const [limitsOpen, setLimitsOpen] = useState(
+    () =>
+      Object.hasOwn(savedOverrides, 'dailyClaims') ||
+      Object.hasOwn(savedOverrides, 'maxOpenClaims') ||
+      Object.hasOwn(savedOverrides, 'dailyTurns') ||
+      defaults.dailyClaims !== 50 ||
+      defaults.maxOpenClaims !== 3 ||
+      defaults.dailyTurns !== 200,
+  )
   const save = useAction()
+
+  useEffect(() => {
+    const next = agent.overrides && typeof agent.overrides === 'object' ? { ...agent.overrides } : {}
+    setDraftOverrides(next)
+    setNumberText({
+      dailyClaims: String(Object.hasOwn(next, 'dailyClaims') ? next.dailyClaims : defaults.dailyClaims),
+      maxOpenClaims: String(Object.hasOwn(next, 'maxOpenClaims') ? next.maxOpenClaims : defaults.maxOpenClaims),
+      dailyTurns: String(Object.hasOwn(next, 'dailyTurns') ? next.dailyTurns : defaults.dailyTurns),
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agent.id, savedKey])
 
   const shellCapped = caps.shell === false
   const browserCapped = caps.browser === false
   const capTierRank = TIER_RANK[caps.maxTier] ?? 2
 
+  const isOverridden = (key) => Object.hasOwn(draftOverrides, key)
+  const effectiveOf = (key) => (isOverridden(key) ? draftOverrides[key] : defaults[key])
+  const setOverride = (key, value) => {
+    setDraftOverrides((prev) => ({ ...prev, [key]: value }))
+  }
+  const clearOverride = (key) => {
+    setDraftOverrides((prev) => {
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+    if (key === 'dailyClaims' || key === 'maxOpenClaims' || key === 'dailyTurns') {
+      setNumberText((prev) => ({ ...prev, [key]: String(defaults[key]) }))
+    }
+  }
+  const resetAll = () => {
+    setDraftOverrides({})
+    setNumberText({
+      dailyClaims: String(defaults.dailyClaims),
+      maxOpenClaims: String(defaults.maxOpenClaims),
+      dailyTurns: String(defaults.dailyTurns),
+    })
+  }
+
+  const maxTier = effectiveOf('maxTier')
+  const shell = shellCapped ? false : effectiveOf('shell')
+  const browser = browserCapped ? false : effectiveOf('browser')
+  const draftPr = effectiveOf('draftPr')
+  const onlyMentions = effectiveOf('onlyMentions')
   const current = {
     maxTier,
-    shell: shellCapped ? false : shell,
-    browser: browserCapped ? false : browser,
+    shell,
+    browser,
     draftPr,
     onlyMentions,
-    dailyClaims: Number(numbers.dailyClaims),
-    maxOpenClaims: Number(numbers.maxOpenClaims),
-    dailyTurns: Number(numbers.dailyTurns),
+    dailyClaims: Number(numberText.dailyClaims),
+    maxOpenClaims: Number(numberText.maxOpenClaims),
+    dailyTurns: Number(numberText.dailyTurns),
   }
   const numbersInvalid = AGENT_LIMIT_FIELDS.some(([key, , max]) => {
-    const raw = numbers[key].trim()
+    const raw = numberText[key].trim()
     const parsed = Number(raw)
     return !raw || !Number.isInteger(parsed) || parsed < 0 || parsed > max
   })
-  const dirty = JSON.stringify(current) !== JSON.stringify(saved)
+
+  // Compute sparse delta: only keys added, modified, or cleared (sent as null).
+  const payload = {}
+  for (const key of SETTING_KEYS) {
+    const had = Object.hasOwn(savedOverrides, key)
+    const has = Object.hasOwn(draftOverrides, key)
+    if (has && (!had || draftOverrides[key] !== savedOverrides[key])) {
+      payload[key] = draftOverrides[key]
+    } else if (!has && had) {
+      payload[key] = null
+    }
+  }
+  const dirty = Object.keys(payload).length > 0
+  const hasAnyOverride = Object.keys(draftOverrides).length > 0
+
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (event) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
 
   const submit = (event) => {
     event.preventDefault()
     if (!canEdit || save.busy || numbersInvalid || !dirty) return
     save.run(async () => {
-      await api.put(url, current)
+      await api.put(url, payload)
       await onSaved()
     })
   }
+
+  const fieldBadge = (key) =>
+    isOverridden(key) ? (
+      <span className="inline-flex items-center gap-1 text-[11px] text-accent">
+        <span>Custom</span>
+        {canEdit ? (
+          <button
+            type="button"
+            disabled={save.busy}
+            onClick={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              clearOverride(key)
+            }}
+            className="underline underline-offset-2 hover:text-fg"
+            data-sw-agent-setting-reset={key}
+          >
+            Reset
+          </button>
+        ) : null}
+      </span>
+    ) : (
+      <span className="text-[11px] text-muted">Project default</span>
+    )
 
   return (
     <form
@@ -1741,61 +1837,89 @@ function AgentSettingsPanel({ agent, canEdit, url, onSaved }) {
       className="space-y-4 rounded-lg border border-line bg-surface-2/40 p-3.5 sm:p-4"
       data-sw-agent-settings-panel={agent.name}
     >
-      <div>
-        <h3 className="flex items-center gap-1.5 text-xs font-semibold text-fg">
-          <ShieldCheck size={13} aria-hidden="true" className="text-accent" />
-          Safety &amp; behavior
-        </h3>
-        <p className="mt-0.5 text-xs text-muted">
-          Applies to {agent.name} only. Nothing here can widen what its machine or project guardrails allow.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="flex items-center gap-1.5 text-xs font-semibold text-fg">
+            <ShieldCheck size={13} aria-hidden="true" className="text-accent" />
+            Safety &amp; behavior
+          </h3>
+          <p className="mt-0.5 text-xs text-muted">
+            Applies to {agent.name} only. Unchanged fields inherit project defaults; nothing here can widen what its machine or project
+            guardrails allow.
+          </p>
+        </div>
+        {canEdit && hasAnyOverride ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={save.busy}
+            onClick={resetAll}
+            className="h-8 text-xs text-muted hover:text-fg"
+            data-sw-agent-settings-reset-all
+          >
+            Reset all to project defaults
+          </Button>
+        ) : null}
       </div>
 
       <div className="grid gap-2.5 sm:grid-cols-2">
-        <CheckToggle checked={draftPr} disabled={!canEdit || save.busy} onChange={setDraftPr} data-sw-agent-setting="draftPr">
-          Open agent pull requests as drafts
+        <CheckToggle
+          checked={draftPr}
+          disabled={!canEdit || save.busy}
+          onChange={(next) => setOverride('draftPr', next)}
+          data-sw-agent-setting="draftPr"
+        >
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span>Open agent pull requests as drafts</span>
+            {fieldBadge('draftPr')}
+          </span>
         </CheckToggle>
         <CheckToggle
           checked={onlyMentions}
           disabled={!canEdit || save.busy}
-          onChange={setOnlyMentions}
+          onChange={(next) => setOverride('onlyMentions', next)}
           data-sw-agent-setting="onlyMentions"
         >
-          Only comments that mention @agent
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span>Only comments that mention @agent or this agent’s name</span>
+            {fieldBadge('onlyMentions')}
+          </span>
         </CheckToggle>
         <CheckToggle
-          checked={shellCapped ? false : shell}
+          checked={shell}
           disabled={!canEdit || save.busy || shellCapped}
-          onChange={setShell}
+          onChange={(next) => setOverride('shell', next)}
           data-sw-agent-setting="shell"
         >
           <span className="flex flex-wrap items-center gap-1.5">
             <Terminal size={13} aria-hidden="true" className="text-muted" />
             <span>Allow shell commands</span>
-            {shellCapped ? <span className="text-[11px] text-muted">(off in project guardrails)</span> : null}
+            {shellCapped ? <span className="text-[11px] text-muted">(off in project guardrails)</span> : fieldBadge('shell')}
           </span>
         </CheckToggle>
         <CheckToggle
-          checked={browserCapped ? false : browser}
+          checked={browser}
           disabled={!canEdit || save.busy || browserCapped}
-          onChange={setBrowser}
+          onChange={(next) => setOverride('browser', next)}
           data-sw-agent-setting="browser"
         >
           <span className="flex flex-wrap items-center gap-1.5">
             <Globe size={13} aria-hidden="true" className="text-muted" />
             <span>Allow browser actions</span>
-            {browserCapped ? <span className="text-[11px] text-muted">(off in project guardrails)</span> : null}
+            {browserCapped ? <span className="text-[11px] text-muted">(off in project guardrails)</span> : fieldBadge('browser')}
           </span>
         </CheckToggle>
       </div>
 
       <div>
-        <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-fg">
-          Maximum trust tier
+        <p className="mb-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-fg">
+          <span>Maximum trust tier</span>
           <InfoTip
             label="About maximum trust tier"
             content="Caps the highest trust tier this agent may reach on any turn; cannot widen its machine or project guardrails."
           />
+          {fieldBadge('maxTier')}
         </p>
         <div role="radiogroup" aria-label="Maximum trust tier" className="grid gap-2 sm:grid-cols-3">
           {AGENT_TIER_CHOICES.map(([value, label, hint]) => {
@@ -1808,7 +1932,7 @@ function AgentSettingsPanel({ agent, canEdit, url, onSaved }) {
                 role="radio"
                 aria-checked={active}
                 disabled={!canEdit || save.busy || blocked}
-                onClick={() => (blocked ? null : setMaxTier(value))}
+                onClick={() => (blocked ? null : setOverride('maxTier', value))}
                 data-sw-agent-setting-tier={value}
                 className={cn(
                   'flex min-h-11 flex-col items-start rounded-lg border px-3 py-2 text-left text-xs transition-colors outline-none focus-visible:outline-2 focus-visible:outline-accent',
@@ -1846,7 +1970,16 @@ function AgentSettingsPanel({ agent, canEdit, url, onSaved }) {
         <CollapsibleContent className="pt-2">
           <div className="grid gap-3 sm:grid-cols-3">
             {AGENT_LIMIT_FIELDS.map(([key, label, max, , hint]) => (
-              <Field key={key} label={label} hint={hint}>
+              <Field
+                key={key}
+                label={
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span>{label}</span>
+                    {fieldBadge(key)}
+                  </span>
+                }
+                hint={hint}
+              >
                 {(props) => (
                   <Input
                     {...props}
@@ -1857,8 +1990,15 @@ function AgentSettingsPanel({ agent, canEdit, url, onSaved }) {
                     size="touch"
                     className="lg:h-9"
                     disabled={!canEdit || save.busy}
-                    value={numbers[key]}
-                    onChange={(event) => setNumbers((prev) => ({ ...prev, [key]: event.target.value }))}
+                    value={numberText[key]}
+                    onChange={(event) => {
+                      const nextRaw = event.target.value
+                      setNumberText((prev) => ({ ...prev, [key]: nextRaw }))
+                      const parsed = Number(nextRaw.trim())
+                      if (nextRaw.trim() !== '' && Number.isInteger(parsed) && parsed >= 0 && parsed <= max) {
+                        setOverride(key, parsed)
+                      }
+                    }}
                     data-sw-agent-limit={key}
                   />
                 )}

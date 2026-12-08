@@ -1574,13 +1574,20 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
           : null,
       }
     : null
+  const canManageAllAgents = ['admin', 'owner'].includes(info?.role)
+  const canManageOwnAgents = info?.role === 'member' && info?.workspace?.memberAgents !== false
   const manageAgentsUrl =
-    !info?.guest &&
-    info?.workspace?.id &&
-    info?.project?.id &&
-    (['admin', 'owner'].includes(info?.role) || (info?.role === 'member' && info?.workspace?.memberAgents !== false))
+    !info?.guest && info?.workspace?.id && info?.project?.id && (canManageAllAgents || canManageOwnAgents)
       ? projectAgentsUrlFor(info?.consoleUrl, info.workspace.id, info.project.id)
       : null
+  const canManageAgent = (agentId) => {
+    if (!manageAgentsUrl) return false
+    if (canManageAllAgents) return true
+    if (!canManageOwnAgents) return false
+    const agents = agentList?.agents || []
+    if (!agentId) return agents.some((item) => item.mine)
+    return agents.some((item) => item.id === agentId && item.mine)
+  }
   const chatProps = {
     boardId,
     batch: batchProps,
@@ -1593,6 +1600,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     },
     agent: info?.agent,
     manageAgentsUrl,
+    canManageAgent,
     threadId: chatThread || 'board',
     onThread: openChat,
     comments,

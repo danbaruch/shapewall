@@ -116,6 +116,7 @@ export default function ChatPanel({
   heading = true,
   onOpenSettings = null,
   manageAgentsUrl = null,
+  canManageAgent = null,
   settingsHint = null,
   onAgentChanged = null,
   fixRequest = null,
@@ -678,9 +679,16 @@ export default function ChatPanel({
   // session and keeps the transcript, said once after it.
   const profileChoice = pickerProfiles(selectedThread)
   const agentSettingsHref = agent?.settingsUrl || (onOpenSettings ? '/console?section=agents' : null)
+  const selectedAgentId = /^ag_/.test(String(profileChoice.value || '')) ? String(profileChoice.value) : null
   const hostedAgentSettingsHref =
-    manageAgentsUrl && hosted && /^ag_/.test(String(profileChoice.value || ''))
-      ? `${manageAgentsUrl}&agent=${encodeURIComponent(profileChoice.value)}`
+    manageAgentsUrl && hosted
+      ? selectedAgentId
+        ? !canManageAgent || canManageAgent(selectedAgentId)
+          ? `${manageAgentsUrl}&agent=${encodeURIComponent(selectedAgentId)}`
+          : null
+        : !canManageAgent || canManageAgent(null)
+          ? manageAgentsUrl
+          : null
       : manageAgentsUrl
   const effectiveAgentSettingsHref = hosted ? hostedAgentSettingsHref : manageAgentsUrl || agentSettingsHref
   const picker =
