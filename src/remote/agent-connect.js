@@ -95,7 +95,7 @@ export function connectSettings(config, flags, env = process.env) {
       )
     if (here.state !== 'ready')
       throw new Error(
-        `${agent.label} is here, but its ACP adapter is not.${here.install ? ` Install it: ${here.install}` : ''} (https://shapewall.com/docs/chat)`,
+        `${agent.label} is here, but its ACP adapter is not.${here.install ? ` Install it: ${here.install}` : ''} (https://shapewall.com/docs/agents)`,
       )
     return agentSettings(config, env, { acp: agent.command })
   }
@@ -109,7 +109,7 @@ export function connectSettings(config, flags, env = process.env) {
       const first = found.find((item) => item.state === 'ready' && CONNECT_PROVEN.includes(item.id))
       if (!first)
         throw new Error(
-          'No agent that can be connected was found on this machine. Install Claude Code with its ACP adapter (npm install -g @agentclientprotocol/claude-agent-acp, https://shapewall.com/docs/chat). Codex, goose, Antigravity and Gemini CLI are not offered by agent connect in this release.',
+          'No agent that can be connected was found on this machine. Install Claude Code with its ACP adapter (npm install -g @agentclientprotocol/claude-agent-acp, https://shapewall.com/docs/agents). Codex, goose, Antigravity and Gemini CLI are not offered by agent connect in this release.',
         )
       settings = fromKnown(KNOWN_AGENTS.find((agent) => agent.id === first.id))
     }
@@ -576,7 +576,7 @@ export async function agentConnect(
     const profile = profileProblems(kind, config.dir, env)
     if (profile.refuse.length)
       throw new Error(
-        `${label} is not started read-only on this machine. ${profile.refuse.join(' ')} See https://shapewall.com/docs/agent-hardening.`,
+        `${label} is not started read-only on this machine. ${profile.refuse.join(' ')} See https://shapewall.com/docs/agent-security.`,
       )
     for (const line of profile.notes) log(line)
 

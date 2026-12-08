@@ -54,9 +54,9 @@ test('CONSOLE-1 / CONSOLE-3 / CONSOLE-4: documented config examples load cleanly
   )
   assert.equal(withJourneys.boards[0].journeys.length, 1)
 
-  // Validate docs/agent-capabilities.md named commands example through normalizeConfig
-  const capBlocks = jsonBlocks(readDoc('docs/agent-capabilities.md'))
-  assert.ok(capBlocks.length >= 1, 'docs/agent-capabilities.md commands example present')
+  // Validate docs/agent-security.md named commands example through normalizeConfig
+  const capBlocks = jsonBlocks(readDoc('docs/agent-security.md'))
+  assert.ok(capBlocks.length >= 1, 'docs/agent-security.md commands example present')
   const withCommands = normalizeConfig({ baseUrl: 'http://localhost:3000', pages: [{ id: 'home', path: '/' }], ...capBlocks[0] }, dir)
   assert.equal(typeof withCommands.commands.test.run, 'string')
 })

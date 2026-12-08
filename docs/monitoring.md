@@ -34,4 +34,4 @@ Payloads are scrubbed before sending so board comments, tokens, cookies, and loc
 1. **Server down or 502:** Check `systemctl status` / container status and `/api/health`.
 2. **Capture failures:** Run `npx shapewall doctor` to confirm Chromium starts and system libraries are installed.
 3. **Database or disk full:** Check storage in `--data`, run `shapewall hosted admin list --data DIR` to inspect workspaces, and take/verify backups with `shapewall hosted backup --to DIR --data DIR` and `shapewall hosted restore --from BACKUP --check`.
-4. **Unexpected agent behavior:** Check **Console > Audit log** and **Console > Usage & activity**, or revoke the agent's token immediately.
+4. **Unexpected agent behavior:** Check the Console **Audit log** and **Usage & activity**, or revoke the agent's token immediately.

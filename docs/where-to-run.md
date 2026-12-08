@@ -33,7 +33,7 @@ npx shapewall serve --team
 ```
 
 - Exposes the exact same local board over Tailscale Serve with HTTPS -- nothing copied, no separate server to set up.
-- Open **Console > People > Invites** to create invite links and assign roles (`admin`, `member`, `viewer`; the solo engine keeps you as the sole owner).
+- Open the workspace **People** page in Console to create invite links and assign roles (`admin`, `member`, `viewer`; the solo engine keeps you as the sole owner).
 - Run `npx shapewall serve --team off` to return to localhost-only.
 
 ## 3. Always-on hosted server

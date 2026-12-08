@@ -167,22 +167,15 @@ export const DOC_GROUPS = [
     title: 'Workflows',
     docs: [
       {
-        path: '/docs/agent-workflow',
-        file: 'agent-workflow',
-        repo: 'agent-workflow',
-        nav: 'The agent workflow',
-        title: 'The agent workflow: comments, watch, MCP | Shapewall',
+        path: '/docs/agents',
+        file: 'agents',
+        repo: 'agents',
+        nav: 'Steering coding agents',
+        video: 'docs-agent-loop',
+        title: 'Steering coding agents: chat, MCP and watch | Shapewall',
         description:
-          'Steer Claude Code, Codex or any coding agent from the wall: comments as JSON instructions, a prompt that works, watch mode, the MCP server and safety rules.',
-      },
-      {
-        path: '/docs/agent-recipes',
-        file: 'agent-recipes',
-        repo: 'agent-recipes',
-        nav: 'Agent recipes',
-        title: 'Agent recipes: Claude Code, Codex, goose | Shapewall',
-        description:
-          'Exact commands to connect Claude Code, Codex, goose, Ollama and chat bots to a Shapewall board: MCP, watch, the board chat and the event stream.',
+          'Connect Claude Code, Codex, Antigravity, Gemini CLI, goose or an API endpoint: board chat, MCP, watch mode, comment JSON, branches and recipes.',
+        og: 'docs-chat',
       },
       {
         path: '/docs/plugins',
@@ -193,25 +186,6 @@ export const DOC_GROUPS = [
         description:
           'Experimental: the plugin for Claude Code and Codex adds the Shapewall MCP server and skills that take the next comment, open the board and show status.',
         og: 'docs-agent-recipes',
-      },
-      {
-        path: '/docs/chat',
-        file: 'chat',
-        repo: 'agents',
-        nav: 'Chat with an agent',
-        video: 'docs-agent-loop',
-        title: 'Chat with an agent: connect a model | Shapewall',
-        description:
-          'Connect the board chat to a model or an agent CLI, let it fix comments on a branch or several at once, with images, voice and board text kept as data.',
-      },
-      {
-        path: '/docs/starter-agent',
-        file: 'starter-agent',
-        repo: 'starter-agent',
-        nav: 'Sandboxed starter agent',
-        title: 'Sandboxed starter agent for shared boards | Shapewall',
-        description:
-          'Let an agent work on board comments inside a container: one checkout, an egress allow list, fixed tools, a trigger gate, budgets and a branch.',
       },
       {
         path: '/docs/journeys',
@@ -353,23 +327,14 @@ export const DOC_GROUPS = [
           'Why captured HTML can never run code: an allowlist sanitizer, a strict content security policy and a sandboxed frame. Plus the local server rules.',
       },
       {
-        path: '/docs/agent-capabilities',
-        file: 'agent-capabilities',
-        repo: 'agent-capabilities',
-        nav: 'What an agent can do',
-        title: 'What an agent can do: tiers, commands, browser | Shapewall',
+        path: '/docs/agent-security',
+        file: 'agent-security',
+        repo: 'agent-security',
+        nav: 'Agent security and sandbox',
+        title: 'Agent security: tiers, hardening, sandbox | Shapewall',
         description:
-          'One set of rules decides what a coding agent may do on each turn: solo, team and open tiers, named commands, the sandboxed shell, the throwaway browser.',
+          'Keep shared-board agents safe: prompt injection defenses, Solo/Team/Open capability tiers, named commands, container sandbox and hardening checklist.',
         og: 'docs-agent-hardening',
-      },
-      {
-        path: '/docs/agent-hardening',
-        file: 'agent-hardening',
-        repo: 'agent-hardening',
-        nav: 'Agent hardening',
-        title: 'Agent hardening: prompt injection, sandboxes | Shapewall',
-        description:
-          'Connect a coding agent to a shared board safely: how prompt injection arrives, built-in defenses, least privilege and a printable sandbox checklist.',
       },
       {
         path: '/docs/faq',

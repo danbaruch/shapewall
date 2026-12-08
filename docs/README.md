@@ -34,18 +34,11 @@ A few pages are written for the site and live only there; they are linked below 
 
 ## 4. Steering agents
 
-| Guide                                                             | What it covers                                                                                               |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| [agent-workflow.md](agent-workflow.md)                            | Comments as instructions: the loop, the JSON an agent reads, `shapewall watch` and the MCP server.           |
-| [agent-workflow.md](agent-workflow.md#your-agent-finds-the-board) | How an agent finds the board: the `AGENTS.md` section from `init`, and `shapewall agent setup`.              |
-| [agent-workflow.md](agent-workflow.md#links-to-the-board)         | Links to a page, a comment or a before and after (`shapewall open`), and following an agent.                 |
-| [plugins.md](plugins.md)                                          | The Claude Code and Codex plugin: the MCP server plus skills in one install (experimental).                  |
-| [agent-recipes.md](agent-recipes.md)                              | Copy-paste commands for Claude Code, Codex, goose, Ollama and chat bots.                                     |
-| [agents.md](agents.md)                                            | The board's chat panel: connect a model or an agent CLI, work on a branch, images and voice.                 |
-| [agents.md](agents.md#when-an-agent-answers)                      | When an agent answers in a shared thread: @mentions, Send to agent, and agent text that never starts a turn. |
-| [starter-agent.md](starter-agent.md)                              | `shapewall agent sandbox` (experimental): one comment at a time in a container, budgets, a branch.           |
-| [agent-capabilities.md](agent-capabilities.md)                    | What an agent may do on each turn: solo, team and open, named commands, the sandboxed shell, the browser.    |
-| [agent-hardening.md](agent-hardening.md)                          | Prompt injection through comments, the built-in defenses, least privilege, a sandbox checklist.              |
+| Guide                                  | What it covers                                                                                                                  |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| [agents.md](agents.md)                 | Mode picker, board chat (`Fix with agent`), MCP, `shapewall watch`, comment JSON, deep links, Follow, and copy-paste recipes.   |
+| [agent-security.md](agent-security.md) | Prompt injection defenses, Solo/Team/Open capability tiers, named commands, `shapewall agent sandbox`, and hardening checklist. |
+| [plugins.md](plugins.md)               | The Claude Code and Codex plugin: the MCP server plus skills in one install (experimental).                                     |
 
 ## 5. Teams and self-hosting
 
@@ -80,7 +73,7 @@ A few pages are written for the site and live only there; they are linked below 
 
 These two are not user guides and are not on the site. They describe how the code is put together, for anyone changing it.
 
-| Guide                                | What it covers                                                                                         |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| [architecture.md](architecture.md)   | The three parts and the files they share: capture, live HTML and its limits, anchors, the board.       |
-| [design-system.md](design-system.md) | The board's UI kit in `client/src/components/ui/`: components, tokens and the rules for a new control. |
+| Guide                                                    | What it covers                                                                                         |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| [internals/architecture.md](internals/architecture.md)   | The three parts and the files they share: capture, live HTML and its limits, anchors, the board.       |
+| [internals/design-system.md](internals/design-system.md) | The board's UI kit in `client/src/components/ui/`: components, tokens and the rules for a new control. |

@@ -115,7 +115,7 @@ export default function Terms() {
             To the extent the law allows, we are not liable for loss or damage arising from your use of this site, the documentation or the
             demo, including anything you do, or an agent does, by following something written here. Shapewall drives a real browser against
             real pages and connects to tools that can change your code: read the <Link to="/docs/security">security model</Link> and the{' '}
-            <Link to="/docs/agent-hardening">agent hardening guide</Link>, capture with test data, and keep a coding agent on a branch you
+            <Link to="/docs/agent-security">agent security guide</Link>, capture with test data, and keep a coding agent on a branch you
             review. Some jurisdictions do not allow these exclusions, in which case they apply only as far as they lawfully can.
           </p>
 

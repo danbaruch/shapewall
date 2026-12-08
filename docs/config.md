@@ -124,5 +124,5 @@ Preview what a sitemap will import anytime with `shapewall sitemap http://localh
 - **`github`:** `{ "repo": "owner/name", "draftPr": true }` for issues, PR links, and Draft PR defaults ([GitHub connect](github.md)).
 - **`ci`:** Settings for `shapewall ci` PR diff comments ([Capture on pull requests](pull-requests.md)).
 - **`agent`:** `branchMode` (`true` / `false`, default `false`), `branchPrefix` (default `"shapewall/"`), and custom model endpoint `baseUrl` / `model` (never put API keys in config; use `apiKeyEnv`).
-- **`commands`:** Named allowlisted commands as strings or `{ "run": "..." }` objects (for example `"test": "npm test"`, `"lint": { "run": "npm run lint", "mutating": false }`) that shared-board agents are permitted to run safely ([Agent capabilities](agent-capabilities.md)).
+- **`commands`:** Named allowlisted commands as strings or `{ "run": "..." }` objects (for example `"test": "npm test"`, `"lint": { "run": "npm run lint", "mutating": false }`) that shared-board agents are permitted to run safely ([Agent security and sandbox](agent-security.md#capability-tiers)).
 - **`checks`:** Optional Lighthouse budgets and SEO defaults ([Page checks](page-checks.md), [Lighthouse audits](performance.md)).

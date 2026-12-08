@@ -42,7 +42,7 @@ shapewall.config.json ──► capture (Playwright) ──► .shapewall/<board
 | `src/doctor.js`             | `shapewall doctor`: environment checks and the matching browser download.                                                       |
 | `src/export.js`             | Static, read-only export.                                                                                                       |
 | `client/src/board/`         | Canvas, layout, nodes, arrows, journeys, compare, before/after, the comments panel.                                             |
-| `client/src/components/ui/` | The UI kit (Radix + Tailwind): buttons, selects, menus, dialogs, ... (`docs/design-system.md`).                                 |
+| `client/src/components/ui/` | The UI kit (Radix + Tailwind): buttons, selects, menus, dialogs, ... (`docs/internals/design-system.md`).                       |
 | `client/sw.js`              | The board's service worker (app shell only), built into `dist/client/sw.js`.                                                    |
 
 ## Capture

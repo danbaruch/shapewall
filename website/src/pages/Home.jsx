@@ -337,8 +337,8 @@ function AgentLoop() {
             ))}
           </ol>
           <div className="mt-10 flex flex-wrap gap-3">
-            <Button to="/docs/agent-workflow" variant="light">
-              Read the agent workflow <ArrowRight className="size-4" aria-hidden="true" />
+            <Button to="/docs/agents" variant="light">
+              Read the agents guide <ArrowRight className="size-4" aria-hidden="true" />
             </Button>
           </div>
         </div>

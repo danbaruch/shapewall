@@ -13,15 +13,15 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 
 ## Agent & automation commands
 
-| Command                                                           | What it does                                                                                                                   |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `shapewall agent setup [--remove]`                                | Register (or remove) the `shapewall` MCP server with Claude Code and Codex.                                                    |
-| `shapewall agent connect --remote URL`                            | Connect a local Claude Code agent (or an experimental `--endpoint` model) to a hosted server.                                  |
-| `shapewall agent sandbox [run \| watch \| doctor \| build-image]` | Run an isolated container agent for queued comments (e.g. `agent sandbox watch --once`; [starter agent](/docs/starter-agent)). |
-| `shapewall mcp [--remote URL]`                                    | Start the stdio MCP server for coding agents.                                                                                  |
-| `shapewall watch --exec "CMD"`                                    | Claim new open comments and run your agent command automatically.                                                              |
-| `shapewall comments [--open] [--json]`                            | List, add, reply, update status, or resolve comments from the terminal.                                                        |
-| `shapewall events`                                                | Stream board events as newline-delimited JSON.                                                                                 |
+| Command                                                           | What it does                                                                                                                                                      |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shapewall agent setup [--remove]`                                | Register (or remove) the `shapewall` MCP server with Claude Code and Codex.                                                                                       |
+| `shapewall agent connect --remote URL`                            | Connect a local Claude Code agent (or an experimental `--endpoint` model) to a hosted server.                                                                     |
+| `shapewall agent sandbox [run \| watch \| doctor \| build-image]` | Run an isolated container agent for queued comments (e.g. `agent sandbox watch --once`; [sandboxed starter agent](/docs/agent-security#sandboxed-starter-agent)). |
+| `shapewall mcp [--remote URL]`                                    | Start the stdio MCP server for coding agents.                                                                                                                     |
+| `shapewall watch --exec "CMD"`                                    | Claim new open comments and run your agent command automatically.                                                                                                 |
+| `shapewall comments [--open] [--json]`                            | List, add, reply, update status, or resolve comments from the terminal.                                                                                           |
+| `shapewall events`                                                | Stream board events as newline-delimited JSON.                                                                                                                    |
 
 ## Checks, compare, GitHub & export
 
@@ -168,7 +168,7 @@ Commands
       --allowed-host NAME   extra Host header to accept (repeatable; also $SHAPEWALL_ALLOWED_HOSTS, "*" = any)
       --chat | --no-chat    the board chat with your agent (default on, off when shared beyond this machine)
       --agent-acp "CMD"     chat with an agent CLI over ACP, e.g. "claude-agent-acp" (installed globally)
-                            (also $SHAPEWALL_AGENT_ACP; never read from the config; https://shapewall.com/docs/chat)
+                            (also $SHAPEWALL_AGENT_ACP; never read from the config; https://shapewall.com/docs/agents)
       --allow-remote-agent  with --chat on a shared board, let an ACP agent run anyway (anyone reaching it acts as you)
       --engine hosted       the default: the hosted engine for this project, on this machine only: one
                             owner, signed in by a one-time page (--open), data in .shapewall/.engine/; the first
@@ -234,7 +234,7 @@ Commands
                             text an agent wrote never counts)
       --no-claim            hand out every open comment once without claiming it (no agent status, beside other watchers)
                             a command that exits 0 must reply or set a status itself, else the
-                            comment becomes needs-human (https://shapewall.com/docs/agent-workflow)
+                            comment becomes needs-human (https://shapewall.com/docs/agents)
   agent setup               register the shapewall MCP server with Claude Code and Codex (each one on PATH),
                             so an agent opened in this project has the board's tools. Shows what changes and
                             asks first; backs up each file it changes; touches only the shapewall entry
@@ -344,7 +344,7 @@ Commands
   agent sandbox doctor      check the runtime, image, model, trust lists and the sandbox itself   [--no-egress]
   agent sandbox build-image build the agent's image from this package's Dockerfile.agent
       --runtime podman|docker   --image NAME (default localhost/shapewall-agent:latest)
-                            (https://shapewall.com/docs/starter-agent; --remote URL works for run and watch)
+                            (https://shapewall.com/docs/agent-security#sandboxed-starter-agent; --remote URL works for run and watch)
   github issue ID           open a GitHub issue from a comment (or show the one it has)
   github link ID PR         link a pull request (12, #12 or its URL) to a comment
   github sync               link pull requests that name a comment; resolve comments whose PR merged

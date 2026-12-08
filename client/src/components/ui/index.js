@@ -1,5 +1,5 @@
 // The Shapewall UI kit: Radix primitives styled with the board's tokens
-// (styles.css). See docs/design-system.md.
+// (styles.css). See docs/internals/design-system.md.
 export { AGENT_COLOR, Avatar, PERSON_COLORS, initials, personColor } from './avatar'
 export { Badge, CommentDot, badgeVariants } from './badge'
 export { Button, IconButton, buttonVariants } from './button'

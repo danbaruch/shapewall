@@ -87,7 +87,7 @@ If your environment cannot keep a long-running foreground server open, tell the 
 Once the wall is up, summarize what you created (`shapewall.config.json`, number of screens captured, any skipped routes) and offer these optional follow-ups:
 
 - **Wire this agent directly to the board:** `npx shapewall agent setup` (registers the `shapewall` MCP server with Claude Code and Codex), or the experimental plugin (`https://shapewall.com/docs/plugins.md`).
-- **Interactive board chat and watchers:** `https://shapewall.com/docs/chat.md` and `https://shapewall.com/docs/agent-workflow.md`.
+- **Interactive board chat, watchers, and recipes:** `https://shapewall.com/docs/agents.md` (and security/sandbox rules: `https://shapewall.com/docs/agent-security.md`).
 - **GitHub issues and Draft PRs:** `https://shapewall.com/docs/github.md` and `https://shapewall.com/docs/pull-requests.md`.
 - **Share with teammates:** `npx shapewall serve --team` on Tailscale or self-hosted server (`https://shapewall.com/docs/where-to-run.md`, `https://shapewall.com/docs/hosted.md`).
 

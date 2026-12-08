@@ -64,8 +64,20 @@ shapewall.com {
         path_regexp html ^/(.+)\.html$
         not path /404.html /google*.html /demo/*
     }
-    # The agent hardening PDF was retired: its old link opens the guide, which ends with a printable checklist.
-    redir /downloads/shapewall-agent-hardening.pdf /docs/agent-hardening permanent
+    # Retired doc URLs and the agent hardening PDF: permanent redirects to the consolidated guides.
+    redir /downloads/shapewall-agent-hardening.pdf /docs/agent-security permanent
+    redir /docs/chat /docs/agents permanent
+    redir /docs/chat.md /docs/agents.md permanent
+    redir /docs/agent-workflow /docs/agents permanent
+    redir /docs/agent-workflow.md /docs/agents.md permanent
+    redir /docs/agent-recipes /docs/agents#agent-recipes permanent
+    redir /docs/agent-recipes.md /docs/agents.md permanent
+    redir /docs/agent-hardening /docs/agent-security permanent
+    redir /docs/agent-hardening.md /docs/agent-security.md permanent
+    redir /docs/agent-capabilities /docs/agent-security#capability-tiers permanent
+    redir /docs/agent-capabilities.md /docs/agent-security.md permanent
+    redir /docs/starter-agent /docs/agent-security#sandboxed-starter-agent permanent
+    redir /docs/starter-agent.md /docs/agent-security.md permanent
     redir /demo /demo/{?query} permanent
     redir @slash /{re.slash.1}{?query} permanent
     redir @index /{?query} permanent

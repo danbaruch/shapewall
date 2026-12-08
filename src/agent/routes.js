@@ -1022,7 +1022,7 @@ export function agentRouter({
         res,
         409,
         'agent_not_configured',
-        'No agent is connected. See https://shapewall.com/docs/chat to connect an OpenAI-compatible endpoint or an ACP agent (--agent-acp).',
+        'No agent is connected. See https://shapewall.com/docs/agents to connect an OpenAI-compatible endpoint or an ACP agent (--agent-acp).',
       )
     }
     const key = `${board.id}/${threadId}`

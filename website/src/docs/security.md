@@ -22,13 +22,13 @@ When Shapewall captures a screen, it saves a sanitized HTML snapshot alongside t
 
 ## Agent safety
 
-Comments, replies, and captured page text are untrusted input. Shapewall wraps all board content as data, requires explicit human triggers (`Fix with agent` or `@mention`), isolates code changes on git branches with approval prompts, and blocks private/metadata IPs in agent browser checks. See [Agent hardening](/docs/agent-hardening) and [Agent capabilities](/docs/agent-capabilities).
+Comments, replies, and captured page text are untrusted input. Shapewall wraps all board content as data, requires explicit human triggers (`Fix with agent` or `@mention`), isolates code changes on git branches with approval prompts, and blocks private/metadata IPs in agent browser checks. See [Agent security and sandbox](/docs/agent-security).
 
 ## Known limits <a id="known-limits"></a>
 
 - **Canvas & WebGL:** Interactive DOM pinning works on HTML/SVG elements; canvas-only screens still capture as crisp PNGs and accept coordinate pins.
 - **Third-party fonts/images blocked during capture:** If a captured page fails to load an image, the snapshot shows the same broken state (helpful for spotting missing assets).
-- **Prompt injection:** No framing eliminates prompt injection 100% if an agent is given unrestricted shell access on untrusted input. Keep shared-board agents scoped, on branches, and sandboxed ([Agent hardening](/docs/agent-hardening)).
+- **Prompt injection:** No framing eliminates prompt injection 100% if an agent is given unrestricted shell access on untrusted input. Keep shared-board agents scoped, on branches, and sandboxed ([Agent security and sandbox](/docs/agent-security)).
 - **Browser speech dictation:** Clicking the microphone icon uses your browser's built-in speech recognition service (in Chrome, audio is processed by Google).
 
 To report a security issue, see `SECURITY.md` in the repository or use the [contact page](/contact).

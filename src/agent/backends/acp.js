@@ -1113,7 +1113,7 @@ class AcpProcess {
     const status = adapterStatus(acpAgentKind(this.argv), this.agentInfo)
     if (status && status.state !== 'tested' && this.agentInfo)
       return `This adapter version is not one Shapewall ${VERSION} was tested with (${status.versions.join(', ')}); a tested one: ${status.install}`
-    return 'To see more, run "shapewall doctor" in the project folder on the machine the agent runs on (https://shapewall.com/docs/chat).'
+    return 'To see more, run "shapewall doctor" in the project folder on the machine the agent runs on (https://shapewall.com/docs/agents).'
   }
 
   // A start that failed, with everything known about why: what happened, the

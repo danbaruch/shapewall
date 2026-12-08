@@ -5,7 +5,7 @@ Shapewall never auto-updates in the background. You decide when to upgrade.
 ## Check your running version
 
 - **CLI:** `npx shapewall --version`
-- **Board / Console:** Open **Profile > About Shapewall and updates** (or the **About Shapewall** link in the Console footer) to see the running version -- and, when an operator has configured `SHAPEWALL_UPDATE_HELPER`, check for or apply an update.
+- **Board / Console:** Open **About Shapewall** from your profile menu (or the Console footer) to see the running version -- and, when an operator has configured `SHAPEWALL_UPDATE_HELPER`, check for or apply an update.
 
 ## Update a project install
 

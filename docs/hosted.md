@@ -34,7 +34,7 @@ Hosted servers support two ways to sign in:
 - **Tailnet sign-in (optional, `--tailnet-sign-in`):** <a id="tailnet-sign-in"></a> People on your Tailscale network sign in automatically through Tailscale Serve headers. Admins still invite each user and assign their role.
 
 <a id="how-the-server-knows-a-request-came-through-tailscale-serve"></a>
-Tailscale Serve adds verified identity headers (`Tailscale-User-Login`, `Tailscale-User-Name`) only on loopback connections from your local `tailscaled` daemon. Shapewall accepts those headers only on loopback with `--tailnet-sign-in` enabled, and displays each Tailscale device name (for example `Chrome on Linux · laptop`) under **Account > Signed-in devices** (capped at 3 concurrent sessions per device/IP, 20 total).
+Tailscale Serve adds verified identity headers (`Tailscale-User-Login`, `Tailscale-User-Name`) only on loopback connections from your local `tailscaled` daemon. Shapewall accepts those headers only on loopback with `--tailnet-sign-in` enabled, and displays each Tailscale device name (for example `Chrome on Linux · laptop`) in your account's signed-in devices view (capped at 3 concurrent sessions per device/IP, 20 total).
 
 With `--tailnet-sign-in`, you can also invite and join from the terminal:
 
@@ -53,7 +53,7 @@ shapewall serve --team    # expose the same board over Tailscale to invited team
 ```
 
 <a id="inviting-people-team-mode"></a>
-**Team mode (`serve --team`):** Turns on Tailscale Serve for your current project without copying anything or setting up a separate server. Open **Console > People > Invites** to create invite links and pick roles (`admin`, `member`, `viewer`; the solo engine keeps you as the sole owner). Run `shapewall serve --team off` to go back to localhost-only.
+**Team mode (`serve --team`):** Turns on Tailscale Serve for your current project without copying anything or setting up a separate server. Open your workspace's **People** page in Console to create invite links and pick roles (`admin`, `member`, `viewer`; the solo engine keeps you as the sole owner). Run `shapewall serve --team off` to go back to localhost-only.
 
 ## Accounts, workspaces and roles
 
@@ -64,7 +64,7 @@ shapewall serve --team    # expose the same board over Tailscale to invited team
 | **Member** | Comment, reply, resolve/reopen, trigger agents (if project policy allows), and connect personal interactive agents (if workspace allows). |
 | **Viewer** | Read boards and comments only.                                                                                                            |
 
-**Invites:** Create single-use invite links in **Console > People** (**Members** / **Invites**). If you set `RESEND_API_KEY` and `SHAPEWALL_EMAIL_FROM`, Shapewall can email invites directly; otherwise copy and send the link yourself.
+**Invites:** Create single-use invite links from your workspace's **People** page in Console. If you set `RESEND_API_KEY` and `SHAPEWALL_EMAIL_FROM`, Shapewall can email invites directly; otherwise copy and send the link yourself.
 
 **Share links:** Admins can turn on share links per workspace in **Settings** (off by default), then create links per project under **Boards & sharing** -- either view-only or with guest comments (clearly labeled as untrusted), with an expiry and optional passcode (8 to 64 characters).
 
@@ -100,15 +100,15 @@ shapewall agent connect --remote https://wall.example.com --name "Claude (workst
 ```
 
 - **Two clear roles:** Interactive agents (`Chat & fix`) answer board chat and run **Fix with agent** on a branch. Background watchers (`Watcher`, via `shapewall watch --remote`) pick up queued comments automatically.
-- **Who can trigger an agent:** <a id="edits-from-the-board-the-trust-decision"></a> Per-agent audience under **Project > Agents > Manage** picks `owner` (only the person who connected it), named `members`, or `trusted` (everyone trusted by the project's policy). Project-wide **Project guardrails & defaults** (`#agent-policy` under **Project > Agents**) selects trusted roles (`owner`, `admin`, `member`), extra trusted people, and safety/volume caps. Narrowing audience or removing a user immediately cancels any active turn for askers who lost access.
+- **Who can trigger an agent:** <a id="edits-from-the-board-the-trust-decision"></a> Each agent's **Manage** view sets its audience (`owner`, named `members`, or `trusted`). Project-wide **Project guardrails & defaults** (`#agent-policy` on the project's **Agents** page) selects trusted roles (`owner`, `admin`, `member`), extra trusted people, and safety/volume caps. Narrowing audience or removing a user immediately cancels any active turn for askers who lost access.
 - **What a connected agent can reach:** <a id="what-a-connected-agent-can-reach"></a> Only the project folder where `agent connect` was started. Connected agents start read-and-answer only (`--approvals none`); when file edits are enabled on the agent's machine (`--approvals owner` or `--approvals admins`), edits run on a separate git branch in a clean copy and ask the configured approver before touching files (unless auto-approval is explicitly enabled on both machine and console).
 - **Scoped tokens:** <a id="scoped-hosted-agents"></a> For background watchers and CI bots, create a dedicated project token with minimal scopes (`read`, `reply`, `status`, `claim`, `push`) instead of a personal session.
-- **Safety for executable files:** <a id="files-that-run-something"></a> Connected agents never run arbitrary scripts from comment text and require approval before editing build scripts, hooks, or workflow files. See [Agent hardening](agent-hardening.md).
+- **Safety for executable files:** <a id="files-that-run-something"></a> Connected agents never run arbitrary scripts from comment text and require approval before editing build scripts, hooks, or workflow files. See [Agent security and sandbox](agent-security.md).
 - **Live presence:** Shows who is viewing a board and which agent is currently working on a screen, with one-click **Follow** chips.
 
 ## Usage and activity <a id="usage-and-activity"></a>
 
-Open **Console > Usage & activity** to view turn counts, token counts, reported cost (from what each agent reports, never estimated), duration, and outcomes across projects and agents. **Console > Audit log** records workspace events (invites, role changes, projects, pushes, tokens, share links, and agent connections/settings); account sign-ins live under **Account and security > Activity** (and in workspace **Activity** for owners when the server is started with `--owners-see-sign-ins`).
+Open **Usage & activity** in Console to view turn counts, token counts, reported cost (from what each agent reports, never estimated), duration, and outcomes across projects and agents. The workspace **Audit log** records workspace events (invites, role changes, projects, pushes, tokens, share links, and agent connections/settings); account sign-ins appear in your account activity view (and in workspace activity for owners when the server is started with `--owners-see-sign-ins`).
 
 ## Tailnet deployment (mode 1) <a id="tailnet-deployment-mode-1"></a>
 

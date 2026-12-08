@@ -54,7 +54,7 @@ export const KNOWN_KEY_HOSTS = new Set([
   'api.fireworks.ai',
 ])
 export const KEY_HOSTS_VAR = 'SHAPEWALL_AGENT_KEY_HOSTS'
-export const DOCS_URL = 'https://shapewall.com/docs/chat'
+export const DOCS_URL = 'https://shapewall.com/docs/agents'
 const LABEL_MAX = 60
 const MODEL_MAX = 200
 const MAX_TOKENS_MAX = 200000
