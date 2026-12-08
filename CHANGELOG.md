@@ -5,14 +5,24 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.3.3 - 2026-12-08
+
 ### Changed
 
 - **Clearer Board Chat options & direct Agent settings link:** Replaced the Board Chat header's sliders icon with a compact menu trigger (`...`), organized the popover into labeled **Agent**, **Project setting**, **Read aloud**, and **This chat** sections, opened top mobile InfoTips downward so they never cover the Agent header, and linked **Agent settings** directly from both the Agent dropdown and Chat options in hosted and demo modes.
+- **Sparse per-agent settings overrides:** Per-agent settings in **Manage <agent>** now store only explicit overrides on top of project defaults (showing **Project default** vs **Custom** with per-field **Reset** and **Reset all** actions), enforce stricter board-level draft-PR guardrails, prevent non-connectors from loosening an agent's safety policy, and warn before leaving with unsaved edits.
 - **Wider optional peer dependency ranges:** Relaxed optional `@sentry/node` and `lighthouse` peer dependency ranges (`^11.0.0`, `^13.0.0`) so `npm install shapewall` installs cleanly alongside other minor versions.
+- **Public project confirmation & stronger share passcodes:** Making a hosted project public now opens a confirmation dialog naming what becomes visible, and passcode-protected share links require at least 8 characters with tighter rate limiting.
+
+### Security
+
+- **Recovery session & auth hardening:** Restricted recovery-code sessions from dismissing owner security notices or calling write endpoints until passkey setup completes, surfaced non-dismissable held-passkey banners across active sessions, rotated session cookies on reauthentication upgrades, enforced `adminIdle` by caller role on writes, bounded in-memory rate-limit maps with IPv6 `/64` bucketing, added dedicated upload rate limits, and rechecked shell permission before approving command cards.
 
 ### Fixed
 
-- **Public changelog formatting & release checks:** Prevented migration-number rewrites from producing garbled text on `/changelog`, preserved real Vite build errors during source-map cleanup, and required green `main` CI before npm publish.
+- **Agent claim lifecycle & routing:** Fixed stale claim cleanup so active claim holders can finish work and dead tokens move comments to `needs-human`, fixed mention-only default-agent routing on plain comments, isolated reply errors from status updates in remote agent links, rejected turns with `agent_busy` when queues are full, expanded live change events (including live agent icon updates), and cleared imported local `queued`/`working` statuses.
+- **Capture preservation, pin re-anchoring & import integrity:** Preserved each failing page's last good capture on partial recapture failures, re-anchored pins on screenshot view using element maps, added PID-namespace/hostname lock safety, checked push upload sizes before committing, stabilized import fingerprinting, preserved staged images for active import sessions, and refused starting against a newer database schema.
+- **Agent browser teardown, docs parity & UI resilience:** Serialized agent-browser teardown so profile directories are cleanly removed on close/dispose, aligned CLI/config/hosted docs with the actual implementation, fixed same-host port-change rebind warnings, refreshed console session state on `401 signed_out`, fixed skip-to-content focus, validated demo `localStorage` state on load, capped Markdown block recursion depth, honored `prefers-reduced-motion`, RFC 2047-encoded non-ASCII SMTP subjects, and fixed public changelog formatting.
 
 ## 1.3.2 - 2026-12-07
 
