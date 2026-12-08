@@ -64,7 +64,7 @@ when someone @mentions it or presses **Send to agent** ([when an agent answers](
 
 **Works with** Claude Code, Codex, Gemini CLI, Antigravity, goose and any agent that can run a shell command and read JSON, or speak MCP.
 `shapewall init` adds a short Shapewall section to the project's `AGENTS.md`, so an agent opened there finds the board on its own
-([how](docs/agent-workflow.md#your-agent-finds-the-board)). To give Claude Code and Codex the board's tools:
+([how](docs/agents.md#your-agent-finds-the-board)). To give Claude Code and Codex the board's tools:
 
 ```sh
 npx shapewall agent setup    # registers the MCP server with Claude Code and Codex; shows the change and asks first
@@ -75,21 +75,21 @@ repository marketplace).
 
 **See what it did.** `npx shapewall open --comment 12` opens the board on a comment, a page or a before and after, and your agent
 hands you the same links. **Follow agent** on the board flies to each comment the agent takes and opens the screen it changed,
-before and after ([links and follow](docs/agent-workflow.md#links-to-the-board)).
+before and after ([links and follow](docs/agents.md#links-to-the-board)).
 
 **What the agent may do** follows who wrote the turn. On a local board, on your own turns, it runs the project's named commands (`test`, `build`,
 `dev`, `lint`) and a shell inside an OS sandbox, and checks its work in a throwaway headless browser limited to your app; when
 someone else wrote the turn, each command waits for a card on the board. The console, `npx shapewall agent status` and the agent
-itself list the same lines ([what an agent can do](docs/agent-capabilities.md)).
+itself list the same lines ([capability tiers](docs/agent-security.md#capability-tiers)).
 
-Comments are untrusted input to an agent: read [keeping an agent safe](docs/agent-hardening.md) before you let others comment.
+Comments are untrusted input to an agent: read [Agent security and sandbox](docs/agent-security.md) before you let others comment.
 
 ## What else is on the wall
 
 - **Journeys.** Name the flows people take through your screens, with forks, and step through them on desktop and phone. Agents read
   them too ([journeys](docs/journeys.md)).
 - **Whiteboard export.** Take any journey or the whole wall into Excalidraw (`.excalidraw`), tldraw (`.tldr`), Mermaid (`.mmd`), or
-  grouped PNGs (`.zip`) from **Views -> Export for whiteboard** or `shapewall export --format excalidraw|tldraw|mermaid|images`. Coding
+  grouped PNGs (`.zip` in the board, or a folder + `manifest.json` from the CLI) from **Views -> Export for whiteboard...** or `shapewall export --format excalidraw|tldraw|mermaid|images`. Coding
   agents can call the read-only `whiteboard_manifest` MCP tool to upload screens and flow coordinates into FigJam or Miro.
 - **Notifications & `@me` triage.** Route comments, replies, `@mentions`, and agent updates to Slack, Discord, Buzz, Telegram, Email
   (BYO SMTP or Resend), or signed webhooks across workspace-wide channels, per-project channels, and personal destinations, with an
@@ -126,7 +126,7 @@ Then open http://127.0.0.1:4600/. `npm run demo -- --full` captures all 26 pages
 
 - [Getting started](https://shapewall.com/docs/getting-started) and the [FAQ](https://shapewall.com/docs/faq)
 - [Config reference](docs/config.md): every key in `shapewall.config.json`
-- [Agent workflow](docs/agent-workflow.md) and [agent recipes](docs/agent-recipes.md)
+- [Steering coding agents](docs/agents.md) and [agent security & sandbox](docs/agent-security.md)
 - [CLI reference](https://shapewall.com/docs/cli): every command and option (`shapewall --help all` prints the same)
 - [Running and sharing a board](docs/deployment.md): your other devices, Docker, static export, CI
 - [All guides](docs/README.md)

@@ -31,12 +31,12 @@ For team agents opening PRs without borrowing a personal token, run the guided s
 npx shapewall github app-setup
 ```
 
-This creates a private GitHub App owned by your account or org, stores the private key outside git (`0600`), and prints the four environment variables to export on the machine running your agent:
+This creates a private GitHub App owned by your account or org, stores the private key outside git (`0600`), and prints the two environment variables to export on the machine running your agent:
 
 - `SHAPEWALL_GITHUB_APP_ID`
 - `SHAPEWALL_GITHUB_APP_PRIVATE_KEY_FILE`
-- `SHAPEWALL_GITHUB_APP_SLUG`
-- `SHAPEWALL_GITHUB_APP_INSTALLATION_ID`
+
+(`SHAPEWALL_GITHUB_APP_INSTALLATION_ID` is optional -- Shapewall auto-discovers the installation ID per repository by default.)
 
 The agent mints short-lived 1-hour repo-scoped installation tokens in memory, commits as `<slug>[bot]`, and pushes over HTTPS without modifying `.git/config` -- leaving human engineers unblocked to review and approve PRs.
 
@@ -44,6 +44,6 @@ The agent mints short-lived 1-hour repo-scoped installation tokens in memory, co
 
 Agent-opened pull requests default to **Draft PRs** (`draftPr: true` in config, `SHAPEWALL_GITHUB_DRAFT_PR=0` to open ready for review, or toggle **Open agent pull requests as drafts** in Project Console). Every agent PR includes a provenance summary naming the agent, requester, approver, screen/viewport, and board comment link.
 
-## Syncing closed issues and PRs <a id="webhook"></a>
+## Syncing merged PRs <a id="webhook"></a>
 
-Run `shapewall github sync` (manually or on a schedule in CI) to pull closed issues and merged PRs from GitHub back into your board comments. Mentioning `shapewall#12` or `Fixes shapewall:12` in a PR description links it automatically.
+Run `shapewall github sync` (manually or on a schedule in CI) to scan pull requests on GitHub, link PRs that reference board comments (`shapewall#12` or `Fixes shapewall:12`) or close a linked issue, and resolve comments whose linked PR has merged.

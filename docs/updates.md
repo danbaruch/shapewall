@@ -5,7 +5,7 @@ Shapewall never auto-updates in the background. You decide when to upgrade.
 ## Check your running version
 
 - **CLI:** `npx shapewall --version`
-- **Board:** Click the version number in the bottom-left corner (or **Profile > About & Updates**) to see the running version and check if a newer release is available on GitHub.
+- **Board / Console:** Open **About Shapewall** from your profile menu (or the Console footer) to see the running version -- and, when an operator has configured `SHAPEWALL_UPDATE_HELPER`, check for or apply an update.
 
 ## Update a project install
 
@@ -19,13 +19,13 @@ If you run Shapewall ad-hoc with `npx`, clear the cached version with `npx shape
 
 ```sh
 git fetch origin --tags
-git checkout v1.2.6          # pick the release tag you want
+git checkout v1.3.3          # pick the release tag you want
 npm ci
 npm run build
 ```
 
-Then restart your `shapewall serve` or `shapewall hosted` process (for hosted servers, always take a backup first with `shapewall hosted backup`).
+Then restart your `shapewall serve` or `shapewall hosted` process (for hosted servers, always take a backup first with `shapewall hosted backup --to DIR`).
 
 ## Optional update helper
 
-Operators of self-hosted servers can wire an explicit update script via `SHAPEWALL_UPDATE_HELPER` (and optional `SHAPEWALL_UPDATE_RESTART` / `SHAPEWALL_UPDATE_TOKEN`) so **About & Updates** can trigger your controlled deployment script on demand. Without `SHAPEWALL_UPDATE_HELPER` set, the board stays strictly read-only about updates.
+Operators of managed `shapewall serve` installations can wire an explicit update script via `SHAPEWALL_UPDATE_HELPER` (and optional `SHAPEWALL_UPDATE_RESTART` / `SHAPEWALL_UPDATE_TOKEN`) so **About Shapewall and updates** can trigger your controlled deployment script on demand (not used by `shapewall hosted`, which is updated by installing the new version or rebuilding its container and restarting). Without `SHAPEWALL_UPDATE_HELPER` set, the board stays strictly read-only about updates.

@@ -97,12 +97,26 @@ test('every internal link and heading anchor across all published docs resolves 
   assert.deepEqual(broken, [], `Broken doc links/anchors:\n${broken.join('\n')}`)
 })
 
-test('every relative file link inside repo docs/*.md points to a real file in the repository', () => {
+test('every relative file link inside repo docs/ (including internals/) points to a real file in the repository', () => {
   const docsDir = path.join(REPO_ROOT, 'docs')
-  const files = fs.readdirSync(docsDir).filter((name) => name.endsWith('.md'))
+  const entries = [
+    ...fs
+      .readdirSync(docsDir)
+      .filter((name) => name.endsWith('.md'))
+      .map((name) => ({ dir: docsDir, label: `docs/${name}`, filePath: path.join(docsDir, name) })),
+    ...(fs.existsSync(path.join(docsDir, 'internals'))
+      ? fs
+          .readdirSync(path.join(docsDir, 'internals'))
+          .filter((name) => name.endsWith('.md'))
+          .map((name) => ({
+            dir: path.join(docsDir, 'internals'),
+            label: `docs/internals/${name}`,
+            filePath: path.join(docsDir, 'internals', name),
+          }))
+      : []),
+  ]
   const broken = []
-  for (const name of files) {
-    const filePath = path.join(docsDir, name)
+  for (const { dir, label, filePath } of entries) {
     const md = fs.readFileSync(filePath, 'utf8')
     const stripped = md.replace(/```[\s\S]*?```/g, '')
     for (const match of stripped.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
@@ -110,8 +124,8 @@ test('every relative file link inside repo docs/*.md points to a real file in th
       if (/^(https?:|mailto:|#|\/)/i.test(href)) continue
       const targetRel = href.split('#')[0].split('?')[0]
       if (!targetRel) continue
-      const resolved = path.resolve(docsDir, targetRel)
-      if (!fs.existsSync(resolved)) broken.push(`docs/${name}: missing target ${href}`)
+      const resolved = path.resolve(dir, targetRel)
+      if (!fs.existsSync(resolved)) broken.push(`${label}: missing target ${href}`)
     }
   }
   assert.deepEqual(broken, [], `Broken repo doc links:\n${broken.join('\n')}`)

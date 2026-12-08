@@ -128,7 +128,7 @@ const SECTIONS = [
       'Optional: the agent works on a branch, or fixes several comments in one batch',
       'A hardening guide for connecting an agent to a shared board',
     ],
-    links: [{ to: '/docs/agent-hardening', label: 'Read the hardening guide' }],
+    links: [{ to: '/docs/agent-security', label: 'Read the security guide' }],
     art: <AgentTerminal />,
     dark: true,
   },
@@ -147,7 +147,7 @@ const SECTIONS = [
       'A connected agent on a team server starts read and answer only; each line is switched on on its own machine',
       'The console, shapewall agent status and the agent itself list the same lines',
     ],
-    links: [{ to: '/docs/agent-capabilities', label: 'What an agent can do' }],
+    links: [{ to: '/docs/agent-security#capability-tiers', label: 'What an agent can do' }],
     art: <CapabilitiesIllustration />,
   },
   {
@@ -163,7 +163,7 @@ const SECTIONS = [
       'Connected agents follow your project\u2019s instruction files, and Claude Code\u2019s auto memory stays off for them',
     ],
     links: [
-      { to: '/docs/agent-workflow#your-agent-finds-the-board', label: 'How your agent finds the board' },
+      { to: '/docs/agents#your-agent-finds-the-board', label: 'How your agent finds the board' },
       { to: '/docs/plugins', label: 'The plugin' },
     ],
     art: <SetupIllustration />,
@@ -181,8 +181,8 @@ const SECTIONS = [
       'Moving the canvas or opening another comment stops following; other changed screens wait in a quiet menu',
     ],
     links: [
-      { to: '/docs/agent-workflow#links-to-the-board', label: 'Links to the board' },
-      { to: '/docs/agent-workflow#follow-an-agent', label: 'Follow an agent' },
+      { to: '/docs/agents#links-to-the-board', label: 'Links to the board' },
+      { to: '/docs/agents#follow-an-agent', label: 'Follow an agent' },
     ],
     art: <FollowIllustration />,
   },
@@ -198,7 +198,7 @@ const SECTIONS = [
       'Text an agent wrote never starts an agent turn, so agents cannot set each other off',
       'A private chat, and a local board only you use, still answer every message',
     ],
-    links: [{ to: '/docs/chat#when-an-agent-answers', label: 'When an agent answers' }],
+    links: [{ to: '/docs/agents#when-an-agent-answers', label: 'When an agent answers' }],
     art: <TriggersIllustration />,
   },
   {

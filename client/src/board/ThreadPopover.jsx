@@ -250,7 +250,7 @@ function CanvasPopover({
         // A thread or a new comment belongs to the canvas: it sits above the
         // cards and their bars (z-30), under every dialog, sheet and menu
         // (z-50 and up), so a confirm opened from a side panel is never
-        // covered by it. See "Layers" in docs/design-system.md.
+        // covered by it. See "Layers" in docs/internals/design-system.md.
         // `stowed`: out of the way while drawing on the page (desktop), still
         // mounted, so the text, images and drawing in it stay.
         className={cn('z-30', className, stowed && 'invisible', drag.dragging && 'cursor-grabbing select-none [&_*]:cursor-grabbing')}

@@ -175,6 +175,8 @@ export function formatStarterDoctor(report) {
     lines.push(`  ${item.ok ? 'ok  ' : 'FAIL'} ${item.name}: ${item.detail}`)
     if (item.hint) lines.push(`       ${item.hint}`)
   }
-  lines.push(report.ok ? 'Ready.' : 'Not ready: fix the FAIL lines above (https://shapewall.com/docs/starter-agent).')
+  lines.push(
+    report.ok ? 'Ready.' : 'Not ready: fix the FAIL lines above (https://shapewall.com/docs/agent-security#sandboxed-starter-agent).',
+  )
   return lines.join('\n')
 }

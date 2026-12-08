@@ -108,14 +108,14 @@ export function validateStarterAgent(raw, problems, { boardIds = [] } = {}) {
   ]) {
     if (raw[key] !== undefined) {
       problems.push(
-        `starterAgent.${key}: not taken from the config (a repo must not decide where the agent's branch is pushed); pass ${flag} NAME to shapewall agent sandbox run instead (https://shapewall.com/docs/starter-agent)`,
+        `starterAgent.${key}: not taken from the config (a repo must not decide where the agent's branch is pushed); pass ${flag} NAME to shapewall agent sandbox run instead (https://shapewall.com/docs/agent-security#sandboxed-starter-agent)`,
       )
     }
   }
   for (const key of REFUSED_KEYS) {
     if (raw[key] !== undefined) {
       problems.push(
-        `starterAgent.${key}: not taken from the config (a repo must not decide what leaves the sandbox); use the shapewall agent flags or environment (https://shapewall.com/docs/starter-agent)`,
+        `starterAgent.${key}: not taken from the config (a repo must not decide what leaves the sandbox); use the shapewall agent flags or environment (https://shapewall.com/docs/agent-security#sandboxed-starter-agent)`,
       )
     }
   }
@@ -254,7 +254,7 @@ export function starterSettings(config, { env = process.env, flags = {} } = {}) 
     modelProblem =
       'the starter agent needs an OpenAI-compatible endpoint (agent.baseUrl and agent.model, or SHAPEWALL_AGENT_BASE_URL and SHAPEWALL_AGENT_MODEL); an ACP agent cannot run in the sandbox'
   } else if (!model.configured) {
-    modelProblem = model.problem || 'no model endpoint: set agent.baseUrl and agent.model (https://shapewall.com/docs/chat)'
+    modelProblem = model.problem || 'no model endpoint: set agent.baseUrl and agent.model (https://shapewall.com/docs/agents)'
   }
   const registryRaw = flags.registry ?? env[REGISTRY_VAR] ?? null
   const registry =

@@ -397,7 +397,7 @@ test('not connected: 409 with a pointer to the docs; read-only boards have no ch
     const offPort = offServer.address().port
     const info = await request(offPort, 'GET', '/api/info')
     assert.equal(info.json.agent.configured, false)
-    assert.equal(info.json.agent.docsUrl, 'https://shapewall.com/docs/chat')
+    assert.equal(info.json.agent.docsUrl, 'https://shapewall.com/docs/agents')
     const result = await send('board', { text: 'Hi' }, { portNumber: offPort })
     assert.equal(result.status, 409)
     assert.equal(result.json.error.code, 'agent_not_configured')

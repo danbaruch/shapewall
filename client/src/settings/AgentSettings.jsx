@@ -520,7 +520,7 @@ export function AgentSettings({ onSaved, touch, buzz = false, onDirtyChange, age
             <code className="font-mono">npm install -g @agentclientprotocol/claude-agent-acp</code>). See{' '}
             <a
               className="text-accent underline-offset-2 hover:underline"
-              href="https://shapewall.com/docs/chat"
+              href="https://shapewall.com/docs/agents"
               target="_blank"
               rel="noreferrer"
             >

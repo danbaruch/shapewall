@@ -11,7 +11,7 @@ curl -fsS https://wall.example.com/api/health
 # -> {"ok":true}
 ```
 
-Returns `200 OK` when the HTTP server and SQLite database are healthy, and `503` if the database is unreachable. No authentication required.
+Returns `200 OK` with `{"ok":true}` when the HTTP server is up and ready to serve requests (`503` only before startup completes). It does not run a database query. No authentication required.
 
 ## Logs
 
@@ -19,9 +19,10 @@ Shapewall logs startup info, request errors, agent connections, and retention/sw
 
 ## Opt-in error reporting
 
-Error reporting is **off by default**. To send scrubbed runtime errors to your own Sentry or GlitchTip server:
+Error reporting is **off by default** and requires installing the optional `@sentry/node` peer dependency first. To send scrubbed runtime errors to your own Sentry or GlitchTip server:
 
 ```sh
+npm install @sentry/node@11.12.0   # add -g for a global install
 export SHAPEWALL_ERROR_DSN="https://<key>@errors.example.com/1"
 export SHAPEWALL_ERROR_ENVIRONMENT="production"
 ```
@@ -32,5 +33,5 @@ Payloads are scrubbed before sending so board comments, tokens, cookies, and loc
 
 1. **Server down or 502:** Check `systemctl status` / container status and `/api/health`.
 2. **Capture failures:** Run `npx shapewall doctor` to confirm Chromium starts and system libraries are installed.
-3. **Database or disk full:** Check storage in `--data`, run `shapewall hosted admin` to inspect workspace quotas, and verify recent backups with `shapewall hosted backup` / `restore`.
-4. **Unexpected agent behavior:** Check **Console > Audit log** and **Console > Usage**, or revoke the agent's token immediately.
+3. **Database or disk full:** Check storage in `--data`, run `shapewall hosted admin list --data DIR` to inspect workspaces, and take/verify backups with `shapewall hosted backup --to DIR --data DIR` and `shapewall hosted restore --from BACKUP --check`.
+4. **Unexpected agent behavior:** Check the Console **Audit log** and **Usage & activity**, or revoke the agent's token immediately.

@@ -62,7 +62,7 @@ Radius: `rounded-md` for controls, `rounded-lg` for popovers and cards, `rounded
 
 ## Themes
 
-The profile menu (top right on the board and in the console) picks a mode and a theme. Both apply to the board and the console and are
+The profile menu (bottom of the app rail on desktop, top right on phones, on both the board and the console) picks a mode and a theme. Both apply to the board and the console and are
 saved in this browser (`localStorage` key `shapewall.appearance`, `{ "mode": "system", "theme": "default" }`).
 
 - **Mode:** Light, Dark or System (follows the device and changes with it).
@@ -115,7 +115,7 @@ The local Console uses the hosted Console's header, sidebar and card layout with
 holds everything about agents (the Agents card, the connection details and the endpoint form); its **Settings** section covers this
 browser's appearance, installation details and updates. Agent configuration keeps its existing owner permissions; opening Console,
 Agents or General settings does not unlock it. Hosted boards also label their workspace-management link **Workspace Console**. Local Console does
-not create hosted accounts, workspaces or memberships. Inside Console, Projects, Agents and Settings stay in the sidebar; the profile menu
+not create hosted accounts, workspaces or memberships. Inside Local Console, Boards, Agents, Usage (owner), and Settings stay in the sidebar; inside Hosted Console, Projects and Workspace-wide sections (People, Notifications, Usage & activity, Audit log, Settings) stay in the sidebar while Agents and API tokens live inside each Project. The profile menu
 contains identity and appearance rather than duplicate workspace navigation. The earlier `?settings=general` board link remains supported.
 
 The app sidebar (`AppRail`, `components/app-rail.jsx`) is a labelled menu when expanded and a rail of icons when collapsed. Collapsed,

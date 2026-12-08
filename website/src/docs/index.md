@@ -34,24 +34,18 @@ docs cover installing it, configuring your screens, steering your agents and run
 
 ### Steer your agents
 
-- [The agent workflow](/docs/agent-workflow): hand comments to Claude Code, Codex or any MCP agent, with
-  [images and drawings on a comment](/docs/agent-workflow#images-and-drawings-on-comments) (how to add them:
-  [Getting started](/docs/getting-started#images-and-drawings)).
-- [Your agent finds the board](/docs/agent-workflow#your-agent-finds-the-board): the `AGENTS.md` section `shapewall init` writes,
-  `shapewall agent setup`, and the [Claude Code and Codex plugin](/docs/plugins) (experimental).
-- [Links to the board](/docs/agent-workflow#links-to-the-board): `shapewall open`, MCP `board_link`, and
-  [follow an agent](/docs/agent-workflow#follow-an-agent) while it works.
-- [Chat with an agent](/docs/chat): connect an agent CLI or model, let it [work on a branch](/docs/chat#work-on-a-branch),
-  [fix several comments at once](/docs/chat#fix-several-comments-at-once), and answer
-  [when someone asks it](/docs/chat#when-an-agent-answers) in shared threads.
-- [What an agent can do](/docs/agent-capabilities): named commands, sandboxed shell and throwaway browser, and how to change each line.
-- [Agent recipes](/docs/agent-recipes) and [sandboxed starter agent](/docs/starter-agent) (experimental).
+- [Steering coding agents](/docs/agents): choose between board chat (`Fix with agent`), MCP (`shapewall agent setup`), `shapewall watch`, and hosted remote agents, with
+  [images and drawings](/docs/agents#images-and-drawings-on-comments), [branches and batch fixes](/docs/agents#work-on-a-branch),
+  [links and Follow](/docs/agents#links-to-the-board), and [copy-paste recipes](/docs/agents#agent-recipes).
+- [Agent security and sandbox](/docs/agent-security): prompt injection defenses, [capability tiers](/docs/agent-security#capability-tiers), named commands,
+  [sandboxed starter agent](/docs/agent-security#sandboxed-starter-agent) (experimental), and hardening checklist.
+- [Claude Code and Codex plugin](/docs/plugins) (experimental): MCP server plus skills in one install.
 
 ### Team & self-hosting
 
 - [Where to run Shapewall](/docs/where-to-run): local solo board, `serve --team` on your tailnet, or an always-on team server.
 - [Hosted operator guide](/docs/hosted) (beta): team mode and the self-hosted team server with passkey/tailnet accounts, roles and share links.
-- [Agent hardening](/docs/agent-hardening) and [security model](/docs/security): safe shared-board agents and inert live HTML.
+- [Security model](/docs/security): how captured HTML stays inert, plus local server and storage boundaries.
 - [GitHub connect](/docs/github), [capture on pull requests](/docs/pull-requests) and [notifications](/docs/notifications).
 - [Deployment and self-hosting](/docs/self-hosting) and [monitoring your server](/docs/monitoring).
 

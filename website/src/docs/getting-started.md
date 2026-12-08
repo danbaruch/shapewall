@@ -82,7 +82,7 @@ shapewall capture                        # all pages, desktop + phone
 shapewall capture --only home,pricing    # only selected pages
 ```
 
-Screens behind sign-in? Record a browser login once with `shapewall auth record --url http://localhost:3000/login` (saves `.shapewall-auth/<board>.auth.json`, picked up automatically; see [Config reference](/docs/config#capturing-an-app-not-just-its-landing-page)).
+Screens behind sign-in? Record a browser login once with `shapewall auth record --url http://localhost:3000/login` (saves `.shapewall-auth/<board>[.<env>].auth.json` -- add the printed `"auth": { "storageState": "..." }` snippet to `shapewall.config.json`; see [Config reference](/docs/config#capturing-an-app-not-just-its-landing-page)).
 
 ## Open the board
 
@@ -105,7 +105,7 @@ npx shapewall agent setup
 
 ## Fix a comment with your agent
 
-1. Open the **Agent** panel and click **Connect** next to Claude Code, Codex, Gemini CLI, Antigravity, or goose ([Chat with an agent](/docs/chat)).
+1. Open the **Agent** panel and click **Connect** next to Claude Code, Codex, Gemini CLI, Antigravity, or goose ([Steering coding agents](/docs/agents)).
 2. Click **Fix with <agent>** on any pinned comment.
 3. Approve the edits on the agent's branch.
 4. Review **Before** and **After** right where you pinned the comment, then click **Resolve**.
@@ -125,6 +125,6 @@ npx shapewall agent setup
 
 - [Try the live demo](/demo/) -- explore a 146-screen sample wall in your browser without installing anything.
 - [Config reference](/docs/config) -- signed-in pages, click actions, viewports, and CI.
-- [Chat with an agent](/docs/chat) -- interactive fixes, branches, and Draft PRs.
-- [The agent workflow](/docs/agent-workflow) -- MCP, `shapewall watch`, and comment JSON.
+- [Steering coding agents](/docs/agents) -- board chat, MCP, `shapewall watch`, branches, Draft PRs, and recipes.
+- [Agent security and sandbox](/docs/agent-security) -- capability tiers, named commands, and container sandboxing.
 - [Where to run Shapewall](/docs/where-to-run) -- local solo, `--team`, or hosted server.

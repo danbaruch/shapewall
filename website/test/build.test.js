@@ -375,7 +375,16 @@ test('the docs are discoverable and come from one source', () => {
     )
     assert.match(read(fileFor(`/docs/${name}`)), /<nav aria-label="Docs"/)
   }
-  for (const retired of ['/docs/upgrading', '/docs/local-accounts']) {
+  for (const retired of [
+    '/docs/upgrading',
+    '/docs/local-accounts',
+    '/docs/chat',
+    '/docs/agent-workflow',
+    '/docs/agent-recipes',
+    '/docs/agent-capabilities',
+    '/docs/agent-hardening',
+    '/docs/starter-agent',
+  ]) {
     assert.ok(!ROUTES.some((route) => route.path === retired), `${retired} is retired from site docs`)
     assert.ok(!fs.existsSync(fileFor(retired)), `${retired} is not emitted`)
   }

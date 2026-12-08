@@ -18,7 +18,7 @@ npm run lint        # ESLint + Prettier check
 npm run demo        # the demo board at http://127.0.0.1:4600/
 ```
 
-For client work, run `npm run demo -- --no-capture` (or `shapewall serve`) in one terminal and `npm run dev` in another: Vite serves the
+For client work, run `npm run demo -- --no-capture` (or `shapewall serve --engine legacy`) in one terminal and `npm run dev` in another: Vite serves the
 client on port 5173 with hot reload and proxies `/api` to port 4600.
 
 The unit suite runs four files at a time and the end-to-end suite one file at a time, so a laptop stays usable.
@@ -38,7 +38,7 @@ The unit suite runs four files at a time and the end-to-end suite one file at a 
 
 ## Checks before you open a pull request
 
-CI runs lint, the unit tests, the build, the package check and the website tests on every pull request (Node 22, Linux). Run them on
+CI runs lint, the unit tests, the build, the package check, the release text check (`npm run check:text`), cross-OS core checks (macOS/Windows), sandbox tests (Linux/macOS), and the website tests on every pull request (Node 22 and 24). Run the core checks on
 your machine first:
 
 ```sh
@@ -48,15 +48,15 @@ npm run build
 npm run check:pack    # the npm tarball has the runtime and nothing from development
 ```
 
-Then the parts that match your change (CI runs the full browser suite on pull requests into `main`, but it takes a while, so say
+Then the parts that match your change (CI runs the full browser suite on pull requests into `main` or `staging`, but it takes a while, so say
 in the pull request which of these you ran):
 
 - **Board, capture or sign-in changes:** `npm run build:demo` and `npm run test:e2e` (or the e2e files that cover what you touched,
   for example `node --test test/e2e/board.e2e.test.js`). Look at the changed screens at desktop and phone width, down to 320 px, and
   check the browser console.
-- **`website/`:** `npm ci`, `npm run build` and `npm test` in that folder.
+- **`website/`:** `npm ci`, `SHAPEWALL_MEDIA_CHECK=0 npm run build` (without local media files) and `npm test` in that folder.
 - **Docker files** (`Dockerfile*`, `.dockerignore`, the lockfile): build the image and run the smoke steps in
-  [the deployment guide](docs/deployment.md#in-docker).
+  `.github/workflows/docker.yml` (and `Dockerfile`).
 
 ## Ground rules for the live HTML path
 
@@ -67,7 +67,7 @@ rely on one to make another safe, and never add `allow-scripts` to the frame or 
 
 Prettier (no semicolons, single quotes, 140 columns) and ESLint. Plain JavaScript (ESM), Node 22+. Comments explain why, not what.
 
-Board UI: use the kit in `client/src/components/ui/` and follow [the design system](docs/design-system.md), which covers the
+Board UI: use the kit in `client/src/components/ui/` and follow [the design system](docs/internals/design-system.md), which covers the
 components, the tokens and the rules a new control has to keep.
 
 ## Releasing

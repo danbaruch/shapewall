@@ -25,11 +25,11 @@ may index them. `/demo`, the fictional demo site, the 404 page and the `/legal/*
 
 With `SHAPEWALL_UMAMI_ID` set, each page carries a tiny loader that, only on the `shapewall.com` hostname, adds the cookieless Umami
 tracker from the same-origin path `/umami/script.js` (with `data-domains="shapewall.com"` and `data-do-not-track="true"`). The host must
-reverse-proxy `/umami/` to the Umami instance. Custom events: `get-started`, `live-demo`, `copy-install-command`, `docs-search` (no query text).
+reverse-proxy `/umami/` to the Umami instance. Custom events: `get-started`, `live-demo`, `copy-install-command`, `copy-agent-setup-prompt`, `docs-search` (no query text).
 
 ## Launch runbook
 
-Everything launch-dependent on the site reads one module, `src/launch.js`. Before launch (`SHAPEWALL_LAUNCHED=0`, the default) the
+Everything launch-dependent on the site reads one module, `src/launch.js`. Before launch (`SHAPEWALL_LAUNCHED=0`) the
 hero badge and the install box say "Private early access", GitHub links read "GitHub (invite only)", there is no install command, no
 Offer in the structured data, and no links to files in the repository. Launched, the pages show
 `npm install --save-dev shapewall`, plain GitHub links, Changelog and Security policy links, "Edit on GitHub" on the docs, and a
@@ -126,16 +126,16 @@ SHAPEWALL_DEPLOY_TARGET=staging ... website/deploy/deploy.sh rollback      # swa
 ## Videos
 
 The product tour (home page, narrated, English subtitles), the launch film (encoded and in `src/media.json`, but no page shows it
-right now), the feature clips (features page sections) and the quickstart (Getting started) are self-hosted: no third-party
+right now), the feature clips (features page sections), and the four narrated docs walkthroughs (`docs-quickstart`, `docs-agent-loop`, `docs-auth-states`, `docs-team-mode`) are self-hosted: no third-party
 player, embed or CDN. They are not in git and not in the release folders.
 
 - `src/media.json` (committed) pins exactly which files the pages show: per video its sources, posters, captions, size and
   duration. Every file name carries its content hash (`launch-film-1080.2413b6572d.mp4`), so a URL never changes meaning.
 - `website/media/` (git-ignored) holds the files. Make them from the film masters (the films' own repository, `out/` folder):
-  `node scripts/media-encode.mjs <masters folder>`. It encodes the launch film, the tour and the quickstart as H.264 at 1080p and
+  `node scripts/media-encode.mjs <masters folder>`. It encodes the launch film, the tour, and the four docs walkthroughs as H.264 at 1080p and
   720p (CRF 27, AAC 128k, faststart) plus a 720p VP9 WebM (CRF 40, Opus 128k) as the fallback for a browser without H.264 (at
   1080p the VP9 was the bigger file), copies the clips as they are, makes WebP and JPEG posters,
-  copies the tour's captions, writes `src/media.json` and prints the sizes. Encodes are cached in `.media-work/`, so after one
+  copies the tour and docs walkthrough captions, writes `src/media.json` and prints the sizes. Encodes are cached in `.media-work/`, so after one
   film changes only that film is redone. Commit the new `src/media.json`.
 - The build fails, naming each file, when one that `src/media.json` references is missing from `website/media/` or has the wrong
   size. `SHAPEWALL_MEDIA_CHECK=0` skips the check (the tests and CI, which have no media; pages then point at files that are not

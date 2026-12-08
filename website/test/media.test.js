@@ -172,7 +172,7 @@ test('prerendered pages: posters only, with sizes; real, labelled play buttons; 
     home: read('index.html'),
     features: read('features.html'),
     start: read('docs/getting-started.html'),
-    chat: read('docs/chat.html'),
+    agents: read('docs/agents.html'),
     config: read('docs/config.html'),
     whereToRun: read('docs/where-to-run.html'),
   }
@@ -245,7 +245,7 @@ test('prerendered pages: posters only, with sizes; real, labelled play buttons; 
   // Docs walkthroughs: narrated, with English subtitles, above the steps.
   for (const [pageKey, id] of [
     ['start', 'docs-quickstart'],
-    ['chat', 'docs-agent-loop'],
+    ['agents', 'docs-agent-loop'],
     ['config', 'docs-auth-states'],
     ['whereToRun', 'docs-team-mode'],
   ]) {
