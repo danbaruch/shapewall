@@ -51,7 +51,7 @@ export const tailnetPasskeysOffAt = (db) => serverSetting(db, OFF_AT)
 // owner on this machine, signed in by a one-time link from the terminal.
 // Passkeys are off there, always (nothing to switch).
 export const SOLO_PASSKEYS_OFF_MESSAGE =
-  'Passkeys are off on this board: it runs on your machine and you sign in from its terminal (shapewall serve --engine hosted --open).'
+  'Passkeys are off on this board: it runs on your machine and you sign in from its terminal (shapewall serve --open).'
 
 // tailnet: the tailnet gate of this server, or null (no tailnet sign-in).
 // soloLocal: true on a solo engine with local sign-in (passkeys off).
