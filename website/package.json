@@ -17,7 +17,7 @@
     "test:e2e": "node --test --test-concurrency=1 test/e2e/*.test.js"
   },
   "dependencies": {
-    "lucide-react": "^1.68.0",
+    "lucide-react": "^1.88.0",
     "motion": "14.10.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
