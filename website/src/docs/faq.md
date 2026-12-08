@@ -4,7 +4,7 @@ Yes. Shapewall captures your running app in real Chromium -- it works with any w
 
 ## Can I capture pages behind sign-in or modals?
 
-Yes. Run `npx shapewall auth record http://localhost:3000/login` to sign in once in a real browser (saving a gitignored `.auth.json` session file), and use `actions` (`click`, `fill`, `waitFor`) to open modals or switch tabs before the shot. See [Config reference](/docs/config#capturing-an-app-not-just-its-landing-page).
+Yes. Run `npx shapewall auth record --url http://localhost:3000/login` to sign in once in a real browser (saving a private `.shapewall-auth/*.auth.json` session file picked up automatically), and use `actions` (`click`, `fill`, `waitFor`) to open modals or switch tabs before the shot. See [Config reference](/docs/config#capturing-an-app-not-just-its-landing-page).
 
 ## Can I use Firefox or WebKit?
 

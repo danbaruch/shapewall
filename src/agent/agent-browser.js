@@ -882,9 +882,14 @@ export function createAgentBrowser({
           .catch(() => {})
       })
       context.on('close', () => {
-        // A crash, or close() below.
+        // A crash, or close() below. When teardown() is driving close(), let it
+        // remove the folder after context.close() resolves so an exiting Chromium
+        // process cannot recreate files mid-removal.
         if (state === current) state = null
-        finish(current)
+        if (!teardownPromises.has(current)) {
+          closeResources(current)
+          void removeDir(current.dir)
+        }
       })
       for (const page of context.pages()) {
         watch(page)
@@ -896,34 +901,41 @@ export function createAgentBrowser({
       await context?.close().catch(() => {})
       await proxy?.close().catch(() => {})
       box?.close()
-      try {
-        fs.rmSync(dir, { recursive: true, force: true, maxRetries: 2 })
-      } catch {
-        // the next start's sweep tries again
-      }
-      liveDirs.delete(dir)
+      await removeDir(dir)
       throw error
     }
   }
 
-  const finished = new WeakSet()
-  function finish(current) {
-    if (finished.has(current)) return
-    finished.add(current)
+  const closedResources = new WeakSet()
+  function closeResources(current) {
+    if (closedResources.has(current)) return
+    closedResources.add(current)
     current.proxy.close().catch(() => {})
     current.box?.close()
+  }
+
+  async function removeDir(dir) {
     try {
-      fs.rmSync(current.dir, { recursive: true, force: true, maxRetries: 2 })
-      liveDirs.delete(current.dir)
-    } catch {
-      // Chromium's last processes can still be writing (ENOTEMPTY): try
-      // again for a few seconds. The folder stays on the exit list until it
-      // is gone, and the next start's sweep is the last resort.
-      fs.promises.rm(current.dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }).then(
-        () => liveDirs.delete(current.dir),
-        (error) => warn(`could not remove the agent browser folder ${current.dir} (${error.code || error.message})`),
+      await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
+      liveDirs.delete(dir)
+    } catch (error) {
+      warn(`could not remove the agent browser folder ${dir} (${error.code || error.message})`)
+    }
+  }
+
+  const teardownPromises = new WeakMap()
+  function teardown(current) {
+    if (!teardownPromises.has(current)) {
+      teardownPromises.set(
+        current,
+        (async () => {
+          await current.context.close().catch(() => {})
+          closeResources(current)
+          await removeDir(current.dir)
+        })(),
       )
     }
+    return teardownPromises.get(current)
   }
 
   const ended = () => new Error('This agent browser has ended with its task.')
@@ -935,11 +947,10 @@ export function createAgentBrowser({
       opening = null
     })
     const current = await opening
-    if (disposed) {
-      // dispose() came while the browser started: it never serves a call.
-      await current.context.close().catch(() => {})
-      finish(current)
-      throw ended()
+    if (disposed || teardownPromises.has(current)) {
+      // dispose() or close() came while the browser started: it never serves a call.
+      await teardown(current)
+      throw disposed ? ended() : new Error('The agent browser was closed while starting.')
     }
     state = current
     return state
@@ -958,12 +969,12 @@ export function createAgentBrowser({
   })
 
   async function close() {
-    if (opening) await opening.catch(() => {})
-    const current = state
+    const pending = opening
+    const opened = pending ? await pending.catch(() => null) : null
+    const current = state || opened
     state = null
     if (!current) return
-    await current.context.close().catch(() => {})
-    finish(current)
+    await teardown(current)
   }
 
   return {

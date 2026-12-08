@@ -79,10 +79,10 @@ With your app running:
 
 ```sh
 shapewall capture                        # all pages, desktop + phone
-shapewall capture --page home,pricing    # only selected pages
+shapewall capture --only home,pricing    # only selected pages
 ```
 
-Screens behind sign-in? Record a browser login once with `shapewall auth record http://localhost:3000/login` and point `auth` at the saved file ([Config reference](/docs/config#capturing-an-app-not-just-its-landing-page)).
+Screens behind sign-in? Record a browser login once with `shapewall auth record --url http://localhost:3000/login` (saves `.shapewall-auth/<board>.auth.json`, picked up automatically; see [Config reference](/docs/config#capturing-an-app-not-just-its-landing-page)).
 
 ## Open the board
 
