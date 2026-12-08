@@ -304,10 +304,10 @@ export function checkAgent(config, env = process.env) {
       name: 'agent',
       status: 'warn',
       message: 'Chat agent: not connected',
-      fix: `Fix the agent config: ${settings.problem}. See https://shapewall.com/docs/chat.`,
+      fix: `Fix the agent config: ${settings.problem}. See https://shapewall.com/docs/agents.`,
     }
   }
-  return { name: 'agent', status: 'skip', message: 'Chat agent: none connected (https://shapewall.com/docs/chat)' }
+  return { name: 'agent', status: 'skip', message: 'Chat agent: none connected (https://shapewall.com/docs/agents)' }
 }
 
 // An ACP agent: the command (it is the person's own, so printing it on this
@@ -320,7 +320,7 @@ export async function checkAcpAgent(config, env = process.env, { acp = null, lau
       name: 'agent',
       status: 'warn',
       message: 'Chat agent (ACP): not connected',
-      fix: `${settings.problem}. See https://shapewall.com/docs/chat.`,
+      fix: `${settings.problem}. See https://shapewall.com/docs/agents.`,
     }
   }
   const command = formatCommand(settings.acp.argv)
@@ -344,7 +344,7 @@ export async function checkAcpAgent(config, env = process.env, { acp = null, lau
     name: 'agent',
     status: 'warn',
     message: `Chat agent: ${settings.label} over ACP did not start: ${command}`,
-    fix: `${result.message} See https://shapewall.com/docs/chat.`,
+    fix: `${result.message} See https://shapewall.com/docs/agents.`,
   }
 }
 

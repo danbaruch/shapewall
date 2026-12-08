@@ -11,11 +11,11 @@ npx shapewall serve --team    # share the same board over Tailscale with invited
 
 - **Solo (`serve --open`):** Runs on `127.0.0.1:4600` for you alone, storing data in `.shapewall/.engine/`.
 - **Team mode (`serve --team`):** Exposes your project's board over Tailscale Serve with automatic HTTPS and invite-only roles. Run `shapewall serve --team off` to go back to localhost.
-- **Several local projects:** <a id="several-local-projects"></a> Run each project on its own port (`--port 4601`, `--port 4602`), or open **Workspace Console** at `/console` to switch boards.
+- **Several local projects:** <a id="several-local-projects"></a> Run each project on its own port (`--port 4601`, `--port 4602`), or open the **Workspace** console from the left rail (at `/` on the solo engine, or `/console` with `--engine legacy`) to switch boards within a project.
 
 ## Reaching the board from your other devices <a id="your-own-other-devices-local-mode"></a>
 
-The cleanest way to open your local board from your phone or laptop is `shapewall serve --team` over Tailscale (which gives you HTTPS and passkey/tailnet sign-in without exposing any public ports). For a quick temporary session without Tailscale, forward port 4600 over SSH:
+The cleanest way to open your local board from your phone or laptop is `shapewall serve --team` over Tailscale (which gives you HTTPS and tailnet sign-in without exposing any public ports). For a quick temporary session without Tailscale on the deprecated legacy server (`shapewall serve --engine legacy`), forward port 4600 over SSH (the default solo engine uses a local one-time sign-in file and a per-project `.shapewall.localhost` host, so use `serve --team` or `shapewall hosted` for remote devices):
 
 ```sh
 ssh -L 4600:127.0.0.1:4600 user@workstation
@@ -26,7 +26,7 @@ ssh -L 4600:127.0.0.1:4600 user@workstation
 When teammates need the board around the clock or outside your tailnet, run `shapewall hosted` on a small VPS or internal server:
 
 - **Tailnet server:** `shapewall hosted --tailscale --tailnet-sign-in --data /var/lib/shapewall`
-- **Own domain (Docker + Caddy):** `shapewall hosted setup --origin https://wall.example.com --dir ./shapewall-deploy`
+- **Own domain (Docker + Caddy):** `shapewall hosted setup --domain wall.example.com --dir ./shapewall-deploy`
 
 See the [Hosted operator guide](hosted.md) for accounts, roles, backups, and security checks.
 

@@ -21,7 +21,7 @@ import { SettingsHint, TOKEN_HINT } from '../settings/SettingsHint'
 import { ConnectIdentity, identityValue, nameProblem, saveIdentity } from '../settings/AgentIdentity'
 import { logoForAgent } from '../../../src/agent/agent-logos.js'
 
-export const DOCS_URL = 'https://shapewall.com/docs/chat'
+export const DOCS_URL = 'https://shapewall.com/docs/agents'
 export const HARDENING_URL = `${DOCS_URL}#restrict-the-agents-own-tools`
 
 function OtherOptions({ onOpenSettings, docsUrl, touch, open = false }) {

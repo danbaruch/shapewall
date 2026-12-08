@@ -46,6 +46,6 @@ export const FAQ = [
   },
   {
     q: 'Can my team use it together?',
-    a: 'Yes. Start alone and run shapewall serve --team to invite teammates over your tailnet to the same board, with tailnet sign-in and nothing copied. For an always-on server, shapewall hosted (beta) adds passkey or tailnet accounts, workspaces with owner, admin, member and viewer roles, live presence, and read-only share links.',
+    a: 'Yes. Start alone and run shapewall serve --team to invite teammates over your tailnet to the same board, with tailnet sign-in and nothing copied. For an always-on server, shapewall hosted (beta) adds passkey or tailnet accounts, workspaces with owner, admin, member and viewer roles, live presence, and expiring share links (view-only or with guest comments).',
   },
 ]

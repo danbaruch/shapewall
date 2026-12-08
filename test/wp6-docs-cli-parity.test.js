@@ -40,27 +40,55 @@ test('CONSOLE-1 / CONSOLE-3 / CONSOLE-4: documented config examples load cleanly
     dir,
   )
   assert.equal(withEnvs.boards[0].environments.length, 2)
+
+  // Validate docs/journeys.md JSON example through normalizeConfig
+  const journeyBlocks = jsonBlocks(readDoc('docs/journeys.md'))
+  assert.ok(journeyBlocks.length >= 1, 'docs/journeys.md example present')
+  const withJourneys = normalizeConfig(
+    {
+      baseUrl: 'http://localhost:3000',
+      pages: ['home', 'signup', 'welcome', 'dashboard'].map((id) => ({ id, path: id === 'home' ? '/' : `/${id}` })),
+      ...journeyBlocks[0],
+    },
+    dir,
+  )
+  assert.equal(withJourneys.boards[0].journeys.length, 1)
+
+  // Validate docs/agent-security.md named commands example through normalizeConfig
+  const capBlocks = jsonBlocks(readDoc('docs/agent-security.md'))
+  assert.ok(capBlocks.length >= 1, 'docs/agent-security.md commands example present')
+  const withCommands = normalizeConfig({ baseUrl: 'http://localhost:3000', pages: [{ id: 'home', path: '/' }], ...capBlocks[0] }, dir)
+  assert.equal(typeof withCommands.commands.test.run, 'string')
 })
 
 test('CONSOLE-1 / CONSOLE-2 / CONSOLE-3 / live-hosted-3: published docs contain no removed or non-existent CLI flags', () => {
   const files = [
-    'docs/config.md',
-    'docs/performance.md',
-    'docs/hosted.md',
-    'docs/agent-workflow.md',
-    'docs/agent-recipes.md',
-    'website/src/docs/getting-started.md',
-    'website/src/docs/cli.md',
-    'website/src/docs/faq.md',
+    ...fs
+      .readdirSync(path.join(ROOT, 'docs'))
+      .filter((f) => f.endsWith('.md'))
+      .map((f) => `docs/${f}`),
+    ...fs
+      .readdirSync(path.join(ROOT, 'website/src/docs'))
+      .filter((f) => f.endsWith('.md'))
+      .map((f) => `website/src/docs/${f}`),
     'website/src/setup.md',
   ]
   const banned = [
     [/shapewall capture [^\n]*--page\b/, 'capture takes --only, not --page'],
     [/shapewall checks lighthouse [^\n]*--(?:page|runs|profile)\b/, 'lighthouse takes --only/--samples/--viewports'],
+    [/shapewall checks accessibility [^\n]*--page\b/, 'checks accessibility takes --only, not --page'],
+    [/shapewall checks flow\s+flows\//, 'checks flow requires --flow-file FILE'],
     [/shapewall auth record\s+(?:https?:\/\/|<|\[URL\])/, 'auth record takes --url URL, not a positional URL'],
     [/shapewall auth record[^\n]*--out\b/, 'auth record has no --out flag'],
     [/shapewall hosted setup[^\n]*--origin\b/, 'hosted setup takes --domain, not --origin'],
     [/shapewall hosted backup[^\n]*--out\b/, 'hosted backup takes --to, not --out'],
+    [/shapewall ci wait\s+<url>/, 'ci wait requires --url <url>'],
+    [/shapewall watch[^\n]*--exec[^\n]*\{\{(?:id|page|url|body)\}\}/, 'watch --exec does not substitute {{...}} placeholders'],
+    [/\bSHAPEWALL_GITHUB_APP_SLUG\b/, 'SHAPEWALL_GITHUB_APP_SLUG does not exist'],
+    [/\bopen_board\b/, 'open_board MCP tool does not exist'],
+    [/\bcapture\.completed\b/, 'capture.completed notification event does not exist'],
+    [/`shapewall audit`/, 'shapewall audit was removed in 1.2'],
+    [/gemini --experimental-acp/, 'Gemini CLI ACP flag is --acp'],
   ]
   for (const file of files) {
     const text = readDoc(file)

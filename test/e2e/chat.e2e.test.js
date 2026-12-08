@@ -438,7 +438,7 @@ test('desktop 1440: no agent connected shows how to connect one, not an error', 
     await page.click('[data-sw-chat-toggle]')
     await page.waitForSelector('[data-sw-chat-empty="unconfigured"]')
     const link = page.locator('[data-sw-chat-docs]')
-    assert.equal(await link.getAttribute('href'), 'https://shapewall.com/docs/chat')
+    assert.equal(await link.getAttribute('href'), 'https://shapewall.com/docs/agents')
     assert.equal(await page.locator('[data-sw-chat-input]').count(), 0)
     assert.equal(await page.locator('[role="alert"]').count(), 0)
     await shot(page, 'chat-desktop-unconfigured')

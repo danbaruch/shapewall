@@ -13,22 +13,22 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 
 ## Agent & automation commands
 
-| Command                                | What it does                                                                                          |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `shapewall agent setup [--remove]`     | Register (or remove) the `shapewall` MCP server with Claude Code and Codex.                           |
-| `shapewall agent connect --remote URL` | Connect a local coding agent (Claude Code, Codex, Antigravity, Gemini CLI, goose) to a hosted server. |
-| `shapewall agent sandbox [--once]`     | Run an isolated container agent for queued comments ([starter agent](/docs/starter-agent)).           |
-| `shapewall mcp [--remote URL]`         | Start the stdio MCP server for coding agents.                                                         |
-| `shapewall watch --exec "CMD"`         | Claim new open comments and run your agent command automatically.                                     |
-| `shapewall comments [--open] [--json]` | List, add, reply, update status, or resolve comments from the terminal.                               |
-| `shapewall events`                     | Stream board events as newline-delimited JSON.                                                        |
+| Command                                                           | What it does                                                                                                                                                      |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shapewall agent setup [--remove]`                                | Register (or remove) the `shapewall` MCP server with Claude Code and Codex.                                                                                       |
+| `shapewall agent connect --remote URL`                            | Connect a local Claude Code agent (or an experimental `--endpoint` model) to a hosted server.                                                                     |
+| `shapewall agent sandbox [run \| watch \| doctor \| build-image]` | Run an isolated container agent for queued comments (e.g. `agent sandbox watch --once`; [sandboxed starter agent](/docs/agent-security#sandboxed-starter-agent)). |
+| `shapewall mcp [--remote URL]`                                    | Start the stdio MCP server for coding agents.                                                                                                                     |
+| `shapewall watch --exec "CMD"`                                    | Claim new open comments and run your agent command automatically.                                                                                                 |
+| `shapewall comments [--open] [--json]`                            | List, add, reply, update status, or resolve comments from the terminal.                                                                                           |
+| `shapewall events`                                                | Stream board events as newline-delimited JSON.                                                                                                                    |
 
 ## Checks, compare, GitHub & export
 
 | Command                                                                           | What it does                                                                                                 |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `shapewall checks [run \| lighthouse \| accessibility \| flow]`                   | Run reliability, SEO, Lighthouse, accessibility, or scripted flow audits ([page checks](/docs/page-checks)). |
-| `shapewall journeys` / `shapewall links`                                          | Inspect or rebuild navigation link arrows and named journeys.                                                |
+| `shapewall journeys` / `shapewall links`                                          | List named journeys or inspect page links (and `--broken` links) from the last capture.                      |
 | `shapewall variant`                                                               | Capture and manage side-by-side design variants on the wall.                                                 |
 | `shapewall github [issue \| link \| sync \| app-setup]`                           | Link comments to GitHub issues/PRs or set up a self-hosted GitHub App ([GitHub connect](/docs/github)).      |
 | `shapewall notify [list \| add \| remove \| test]`                                | Test and manage Slack, Discord, Telegram, webhook, or email notifications.                                   |
@@ -37,49 +37,51 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 
 ## Hosted team server commands
 
-| Command                                              | What it does                                                                            |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `shapewall hosted [--tailscale] [--tailnet-sign-in]` | Run the self-hosted team server (beta) on port 4700 ([hosted guide](/docs/hosted)).     |
-| `shapewall hosted setup --domain HOST --dir DIR`     | Generate a locked-down Docker Compose + Caddy setup for your own domain.                |
-| `shapewall hosted setup-link --data DIR`             | Print the one-time owner setup link for a new hosted server.                            |
-| `shapewall hosted backup` / `restore`                | Take or restore a consistent SQLite + capture files backup.                             |
-| `shapewall hosted move-origin`                       | Generate passkey rebind links when moving a hosted server to a new domain.              |
-| `shapewall push --remote URL [--include-checks]`     | Upload local captures (and optionally checks) to a hosted project.                      |
-| `shapewall login --remote URL` / `join --remote URL` | Sign in to or join a hosted workspace from the CLI.                                     |
-| `shapewall admin`                                    | Manage projects, members, agents, and invites on a tailnet-authenticated hosted server. |
+| Command                                              | What it does                                                                                                                    |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `shapewall hosted [--tailscale] [--tailnet-sign-in]` | Run the self-hosted team server (beta) on port 4700 ([hosted guide](/docs/hosted)).                                             |
+| `shapewall hosted setup --domain HOST --dir DIR`     | Generate a locked-down Docker Compose + Caddy setup for your own domain.                                                        |
+| `shapewall hosted setup-link --data DIR`             | Print the one-time owner setup link for a new hosted server.                                                                    |
+| `shapewall hosted backup` / `restore`                | Take or restore a consistent SQLite + capture files backup.                                                                     |
+| `shapewall hosted move-origin`                       | Record an origin move window (1--30 days) so users can move passkeys when migrating to a new domain (or check with `--status`). |
+| `shapewall push --remote URL [--include-checks]`     | Upload local captures (and optionally checks) to a hosted project.                                                              |
+| `shapewall login --remote URL` / `join --remote URL` | Sign in to or join a hosted workspace from the CLI.                                                                             |
+| `shapewall admin`                                    | Manage projects, members, agents, and invites on a tailnet-authenticated hosted server.                                         |
 
 ## Environment variables
 
-| Variable                                                                                                                                | Purpose                                                                                       |
-| --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `SHAPEWALL_CONFIG`                                                                                                                      | Config file path when `--config` is omitted.                                                  |
-| `SHAPEWALL_BOARD_URL`                                                                                                                   | Public URL for links in notifications and GitHub issues.                                      |
-| `SHAPEWALL_USER_NAME`                                                                                                                   | Author name for local board comments (defaults to `git config user.name`).                    |
-| `SHAPEWALL_BROWSER_CHANNEL`, `SHAPEWALL_BROWSER_PATH`                                                                                   | Reuse an existing Chrome/Chromium binary.                                                     |
-| `SHAPEWALL_REMOTE`, `SHAPEWALL_TOKEN`                                                                                                   | Hosted server URL and project token (`swp_...`) for `push`, `comments`, `watch`, and `mcp`.   |
-| `SHAPEWALL_AGENT_ACP`, `SHAPEWALL_AGENT_ACP_ENV`                                                                                        | Override ACP agent command and extra forwarded env var names.                                 |
-| `SHAPEWALL_AGENT_BASE_URL`, `SHAPEWALL_AGENT_MODEL`, `SHAPEWALL_AGENT_API_KEY`                                                          | Custom OpenAI-compatible chat endpoint, model, and API key.                                   |
-| `SHAPEWALL_GITHUB_TOKEN`                                                                                                                | Personal access token for GitHub CLI commands.                                                |
-| `SHAPEWALL_GITHUB_APP_ID`, `SHAPEWALL_GITHUB_APP_PRIVATE_KEY_FILE`, `SHAPEWALL_GITHUB_APP_SLUG`, `SHAPEWALL_GITHUB_APP_INSTALLATION_ID` | Self-hosted GitHub App credentials for team agent Draft PRs ([GitHub connect](/docs/github)). |
-| `SHAPEWALL_GITHUB_DRAFT_PR`                                                                                                             | Set `0` to open agent PRs ready for review instead of Draft PRs (default `1`).                |
-| `SHAPEWALL_HOSTED_DATA`, `SHAPEWALL_HOSTED_ORIGIN`, `SHAPEWALL_HOSTED_SIGNUP`, `SHAPEWALL_HOSTED_TRUST_PROXY`                           | Hosted server storage, public URL, signup mode, and proxy trust.                              |
-| `SHAPEWALL_HOSTED_USERCONTENT_ORIGIN`                                                                                                   | Separate sandbox origin for hosted live HTML snapshots.                                       |
-| `RESEND_API_KEY`, `SHAPEWALL_EMAIL_FROM`                                                                                                | Email invite delivery on a hosted server.                                                     |
-| `SHAPEWALL_ERROR_DSN`, `SHAPEWALL_ERROR_ENVIRONMENT`                                                                                    | Opt-in error reporting to your own Sentry/GlitchTip server ([monitoring](/docs/monitoring)).  |
-| `SHAPEWALL_SLACK_WEBHOOK_URL`, `SHAPEWALL_DISCORD_WEBHOOK_URL`                                                                          | Quick Slack or Discord webhook without editing config.                                        |
+| Variable                                                                                                                                       | Purpose                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `SHAPEWALL_CONFIG`                                                                                                                             | Config file path when `--config` is omitted.                                                  |
+| `SHAPEWALL_BOARD_URL`                                                                                                                          | Public URL for links in notifications and GitHub issues.                                      |
+| `SHAPEWALL_USER_NAME`                                                                                                                          | Author name for local board comments (defaults to `git config user.name`).                    |
+| `SHAPEWALL_BROWSER_CHANNEL`, `SHAPEWALL_BROWSER_PATH`                                                                                          | Reuse an existing Chrome/Chromium binary.                                                     |
+| `SHAPEWALL_REMOTE`, `SHAPEWALL_TOKEN`                                                                                                          | Hosted server URL and project token (`swp_...`) for `push`, `comments`, `watch`, and `mcp`.   |
+| `SHAPEWALL_AGENT_ACP`, `SHAPEWALL_AGENT_ACP_ENV`                                                                                               | Override ACP agent command and extra forwarded env var names.                                 |
+| `SHAPEWALL_AGENT_BASE_URL`, `SHAPEWALL_AGENT_MODEL`, `SHAPEWALL_AGENT_API_KEY`                                                                 | Custom OpenAI-compatible chat endpoint, model, and API key.                                   |
+| `SHAPEWALL_GITHUB_TOKEN`                                                                                                                       | Personal access token for GitHub CLI commands.                                                |
+| `SHAPEWALL_GITHUB_APP_ID`, `SHAPEWALL_GITHUB_APP_PRIVATE_KEY_FILE`, `SHAPEWALL_GITHUB_APP_PRIVATE_KEY`, `SHAPEWALL_GITHUB_APP_INSTALLATION_ID` | Self-hosted GitHub App credentials for team agent Draft PRs ([GitHub connect](/docs/github)). |
+| `SHAPEWALL_GITHUB_DRAFT_PR`                                                                                                                    | Set `0` to open agent PRs ready for review instead of Draft PRs (default `1`).                |
+| `SHAPEWALL_HOSTED_DATA`, `SHAPEWALL_HOSTED_ORIGIN`, `SHAPEWALL_HOSTED_SIGNUP`, `SHAPEWALL_HOSTED_TRUST_PROXY`                                  | Hosted server storage, public URL, signup mode, and proxy trust.                              |
+| `SHAPEWALL_HOSTED_USERCONTENT_ORIGIN`                                                                                                          | Separate sandbox origin for hosted live HTML snapshots.                                       |
+| `RESEND_API_KEY`, `SHAPEWALL_EMAIL_FROM`                                                                                                       | Email invite delivery on a hosted server.                                                     |
+| `SHAPEWALL_ERROR_DSN`, `SHAPEWALL_ERROR_ENVIRONMENT`                                                                                           | Opt-in error reporting to your own Sentry/GlitchTip server ([monitoring](/docs/monitoring)).  |
+| `SHAPEWALL_SLACK_WEBHOOK_URL`, `SHAPEWALL_DISCORD_WEBHOOK_URL`                                                                                 | Quick Slack or Discord webhook without editing config.                                        |
 
 ## Exit codes
 
 - `0` -- Success.
-- `1` -- Error (invalid config, capture failure, refused action).
-- `2` -- Invalid CLI flags or usage.
+- `1` -- Error (invalid CLI flags/usage, invalid config, refused action, or fatal capture error).
+- `2` -- Partial failure or findings (some `capture` shots or `checks` / `checks lighthouse` views failed, `links --broken` found broken links, or `init` reached an address that answered without a page).
+- `3` / `4` -- `ci capture-compare --fail-on-change`: `3` when visual changes were found, `4` when not everything could be compared.
+- `130` / `143` -- Stopped by signal (`SIGINT` / Ctrl+C or `SIGTERM`).
 
 ## Every command and option
 
 What `shapewall --help all` prints:
 
 ```text
-shapewall 1.3.0 -- every screen of your app on one wall; steer your coding agents from it
+shapewall 1.3.3 -- every screen of your app on one wall; steer your coding agents from it
 
 Usage: shapewall <command> [options]
 
@@ -166,7 +168,7 @@ Commands
       --allowed-host NAME   extra Host header to accept (repeatable; also $SHAPEWALL_ALLOWED_HOSTS, "*" = any)
       --chat | --no-chat    the board chat with your agent (default on, off when shared beyond this machine)
       --agent-acp "CMD"     chat with an agent CLI over ACP, e.g. "claude-agent-acp" (installed globally)
-                            (also $SHAPEWALL_AGENT_ACP; never read from the config; https://shapewall.com/docs/chat)
+                            (also $SHAPEWALL_AGENT_ACP; never read from the config; https://shapewall.com/docs/agents)
       --allow-remote-agent  with --chat on a shared board, let an ACP agent run anyway (anyone reaching it acts as you)
       --engine hosted       the default: the hosted engine for this project, on this machine only: one
                             owner, signed in by a one-time page (--open), data in .shapewall/.engine/; the first
@@ -232,7 +234,7 @@ Commands
                             text an agent wrote never counts)
       --no-claim            hand out every open comment once without claiming it (no agent status, beside other watchers)
                             a command that exits 0 must reply or set a status itself, else the
-                            comment becomes needs-human (https://shapewall.com/docs/agent-workflow)
+                            comment becomes needs-human (https://shapewall.com/docs/agents)
   agent setup               register the shapewall MCP server with Claude Code and Codex (each one on PATH),
                             so an agent opened in this project has the board's tools. Shows what changes and
                             asks first; backs up each file it changes; touches only the shapewall entry
@@ -342,7 +344,7 @@ Commands
   agent sandbox doctor      check the runtime, image, model, trust lists and the sandbox itself   [--no-egress]
   agent sandbox build-image build the agent's image from this package's Dockerfile.agent
       --runtime podman|docker   --image NAME (default localhost/shapewall-agent:latest)
-                            (https://shapewall.com/docs/starter-agent; --remote URL works for run and watch)
+                            (https://shapewall.com/docs/agent-security#sandboxed-starter-agent; --remote URL works for run and watch)
   github issue ID           open a GitHub issue from a comment (or show the one it has)
   github link ID PR         link a pull request (12, #12 or its URL) to a comment
   github sync               link pull requests that name a comment; resolve comments whose PR merged
@@ -415,7 +417,7 @@ Commands
       --no-arrows           omit flow and link arrows (whiteboard formats)
       --include-checks      explicitly include private diagnostic reports (static)
       --include-guests      also include share link guests' comments and images (untrusted; off by default)
-      --out PATH            output folder (static, images) or file path (excalidraw, tldraw)
+      --out PATH            output folder (static, images) or file path (excalidraw, tldraw, mermaid)
       --no-comments         leave comments (their text, authors and replies) out (static)
       --browser-comments    visitors may comment; their comments stay in their own browser (static)
       --no-index            ask search engines not to index the export (static)

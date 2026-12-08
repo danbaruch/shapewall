@@ -62,7 +62,7 @@ Then improve `shapewall.config.json` using what you learned in Step 1 (which is 
 - Add the real screens you found in the codebase with clear `id` (lowercase, dashes), `path`, `title`, and `group`.
 - Define top-level `groups` in a sensible reading order (for example `["Marketing", "App", "Settings"]`).
 - Add `waitFor` selectors for screens that load async data, and `note` labels where helpful (for example `"Signed-out state"` or `"Sample data"`).
-- If the user wants authenticated screens captured, have them sign in interactively with `npx shapewall auth record --url <LOGIN_URL>` (never type passwords for the user); capture picks up the saved `.shapewall-auth/*.auth.json` file automatically.
+- If the user wants authenticated screens captured, have them sign in interactively with `npx shapewall auth record --url <LOGIN_URL>` (never type passwords for the user), then add the printed `"auth": { "storageState": "./.shapewall-auth/<board>[.<env>].auth.json" }` snippet to `shapewall.config.json` (`auth record` never edits the config itself).
 - Full config schema (viewports, `actions`, `auth`, `journeys`, multiple boards, CI): `https://shapewall.com/docs/config.md`.
 
 ## 5. Capture and open the wall
@@ -87,7 +87,7 @@ If your environment cannot keep a long-running foreground server open, tell the 
 Once the wall is up, summarize what you created (`shapewall.config.json`, number of screens captured, any skipped routes) and offer these optional follow-ups:
 
 - **Wire this agent directly to the board:** `npx shapewall agent setup` (registers the `shapewall` MCP server with Claude Code and Codex), or the experimental plugin (`https://shapewall.com/docs/plugins.md`).
-- **Interactive board chat and watchers:** `https://shapewall.com/docs/chat.md` and `https://shapewall.com/docs/agent-workflow.md`.
+- **Interactive board chat, watchers, and recipes:** `https://shapewall.com/docs/agents.md` (and security/sandbox rules: `https://shapewall.com/docs/agent-security.md`).
 - **GitHub issues and Draft PRs:** `https://shapewall.com/docs/github.md` and `https://shapewall.com/docs/pull-requests.md`.
 - **Share with teammates:** `npx shapewall serve --team` on Tailscale or self-hosted server (`https://shapewall.com/docs/where-to-run.md`, `https://shapewall.com/docs/hosted.md`).
 

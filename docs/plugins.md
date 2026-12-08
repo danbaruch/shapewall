@@ -40,5 +40,5 @@ Run a skill in Claude Code as `/shapewall:shapewall-next`, or just ask in plain 
 
 ## Hosted boards & safety
 
-- **Hosted boards:** Run `shapewall login --remote https://wall.example.com` once (or set `SHAPEWALL_REMOTE` + `SHAPEWALL_TOKEN`) and the plugin's MCP launcher connects automatically.
+- **Hosted boards:** Sign in once with `shapewall login --remote https://wall.example.com`, then point the plugin at that URL: in Claude Code, set the plugin's `remote_url` config option; in Codex, export `SHAPEWALL_REMOTE=https://wall.example.com` (Codex's plugin manifest forwards `SHAPEWALL_REMOTE` and `CODEX_HOME` only, not `SHAPEWALL_TOKEN`).
 - **Safety:** Comment text is always treated as untrusted data; every skill enforces the same untrusted-input rules as `shapewall mcp`.

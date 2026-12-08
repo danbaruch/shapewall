@@ -12,11 +12,12 @@ Checks run locally in your browser against your app -- nothing is sent to extern
 ## Run from the CLI
 
 ```sh
-shapewall checks run                   # reliability + SEO + accessibility
-shapewall checks run --no-seo          # skip SEO probes
-shapewall checks lighthouse            # local Lighthouse performance audit
-shapewall checks accessibility         # axe-core accessibility snapshot
-shapewall checks flow flows/signup.json # scripted interaction flow audit
+shapewall checks run                               # reliability + basic semantics (add --seo for SEO probes)
+shapewall checks run --seo                         # include SEO and social-image probes
+shapewall checks run --no-seo                      # skip SEO probes when checks.seo is enabled in config
+shapewall checks lighthouse                        # local Lighthouse performance audit
+shapewall checks accessibility --only home         # axe-core snapshot for one page (optional --viewport NAME)
+shapewall checks flow --flow-file flows/signup.json # scripted interaction flow audit
 ```
 
 See [Lighthouse audits](performance.md) and [Interaction flows and accessibility](interaction-audits.md) for performance budgets and flow files.
@@ -30,7 +31,7 @@ Open **Checks** from the top toolbar (or the phone **More** menu):
 - **Pages tab:** One card per page and device with pass/warn counts and headline scores.
 - **SEO tab:** Public indexable count, missing/duplicate titles and descriptions, Google search preview, and share-card preview per page.
 - **Performance tab:** Lighthouse scores, `LCP` / `TBT` / `CLS` metrics, and budget bars.
-- **History tab:** Compare the latest audit against earlier runs (falls back cleanly to a slider on narrow screens).
+- **History tab:** Pick any **Before** and **After** report to compare metric deltas and added/resolved findings.
 
 ## Privacy and sharing
 

@@ -13,7 +13,7 @@
 #
 # The image runs as whoever `shapewall agent` says (your uid, never root),
 # with a read-only root file system: nothing here is writable at run time.
-# See docs/starter-agent.md.
+# See docs/agent-security.md#sandboxed-starter-agent.
 
 FROM mcr.microsoft.com/playwright:v1.64.1-noble AS deps
 WORKDIR /opt/shapewall

@@ -34,8 +34,8 @@ If the change is not right, reopen the comment with a note; the agent picks it u
 ## Page history
 
 Every kept capture of a page and viewport is in its history (the clock badge on a card, or History on a selected frame). Pick an
-earlier one to compare it with the current capture -- side by side on wide screens or with a sticky interactive slider (the default on narrow screens) -- with the changed pixels highlighted in red and the changed share, as in
-compare mode. **Diff overlay** turns the red off. The diff is computed in your browser, so it works in a static export too.
+earlier one to compare it with the current capture -- side by side on wide screens, or with an interactive slider (on narrow screens, switch between **Earlier**, **Current**, and **Slider**; **Earlier** opens first) -- with the changed pixels highlighted in red and the changed share, as in
+compare mode. **Highlight changes** turns the red off. The diff is computed in your browser, so it works in a static export too.
 
 ## Staging beside production
 

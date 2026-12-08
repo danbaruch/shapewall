@@ -40,20 +40,20 @@ Test and inspect active destinations anytime:
 
 ```sh
 shapewall notify list
-shapewall notify test
+shapewall notify test <channel>     # e.g. shapewall notify test slack
 ```
 
 ## Configuring local channels in `shapewall.config.json`
 
 Keep webhook URLs, bot tokens, and secrets in environment variables -- reference only the variable names in `shapewall.config.json`:
 
-| Channel             | Required env vars                                                                  |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| **Slack**           | `SHAPEWALL_SLACK_WEBHOOK_URL` (or `SHAPEWALL_SLACK_WEBHOOK_<NAME>_URL`)            |
-| **Discord**         | `SHAPEWALL_DISCORD_WEBHOOK_URL` (or `SHAPEWALL_DISCORD_WEBHOOK_<NAME>_URL`)        |
-| **Telegram**        | `SHAPEWALL_TELEGRAM_BOT_TOKEN` + `SHAPEWALL_TELEGRAM_CHAT_ID`                      |
-| **Generic webhook** | `SHAPEWALL_WEBHOOK_URL` + optional `SHAPEWALL_WEBHOOK_SECRET` (HMAC-SHA256 signed) |
-| **Email (Resend)**  | `RESEND_API_KEY`, `SHAPEWALL_EMAIL_FROM`, `SHAPEWALL_EMAIL_TO`                     |
+| Channel             | Required env vars                                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Slack**           | `SHAPEWALL_SLACK_WEBHOOK_URL` (or `SHAPEWALL_SLACK_WEBHOOK_<NAME>_URL`)                                                                                 |
+| **Discord**         | `SHAPEWALL_DISCORD_WEBHOOK_URL` (or `SHAPEWALL_DISCORD_WEBHOOK_<NAME>_URL`)                                                                             |
+| **Telegram**        | `SHAPEWALL_TELEGRAM_BOT_TOKEN` + `SHAPEWALL_TELEGRAM_CHAT_ID`                                                                                           |
+| **Generic webhook** | `SHAPEWALL_WEBHOOK_URL` + `SHAPEWALL_WEBHOOK_SECRET` (required on local boards; `X-Shapewall-Signature` locally, `X-Shapewall-Signature-256` on hosted) |
+| **Email (Resend)**  | `RESEND_API_KEY`, `SHAPEWALL_EMAIL_FROM`, `SHAPEWALL_EMAIL_TO`                                                                                          |
 
 ## Events <a id="events"></a>
 
@@ -61,8 +61,8 @@ Filter which events a destination receives:
 
 - `comment.created`, `comment.replied`, `comment.mentioned`, `comment.resolved`, `comment.reopened`
 - `comment.agent_status_changed` (`working`, `done`, `needs-human`, `branch-ready`)
-- `agent.approval_needed` (hosted/team: agent waiting for command approval)
-- `push.committed` / `capture.completed`
+- `agent.approval_needed` (hosted/team only: agent waiting for command approval)
+- `push.committed` (hosted/team only)
 
 ## The event log (`shapewall events`) <a id="the-event-log"></a>
 
