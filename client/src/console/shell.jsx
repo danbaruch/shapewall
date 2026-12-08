@@ -202,6 +202,11 @@ export function AppShell({ children }) {
           {/* The first stop for the keyboard: past the sidebar and the header to the page. */}
           <a
             href="#main"
+            onClick={(event) => {
+              event.preventDefault()
+              const target = document.getElementById('main')
+              target?.focus()
+            }}
             className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-surface focus:p-3 focus:text-fg focus:shadow-card focus:outline-2 focus:outline-accent"
             data-sw-skip-link
           >
