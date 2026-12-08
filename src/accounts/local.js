@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { isIP } from 'node:net'
 import express from 'express'
-import { createAuth, AuthError, cleanDisplayName, deviceLabel } from './auth.js'
+import { createAuth, AuthError, NEVER_VERIFIED, cleanDisplayName, deviceLabel } from './auth.js'
 import { nodeSupportsSqlite, transaction } from '../shared/sqlite.js'
 import { openAccountDatabase, accountQueries } from './db.js'
 import { accountEvents, auditAccount, lastRecoverySignIn, seenDevice } from './events.js'
@@ -342,9 +342,16 @@ export function createLocalAccounts({
       const user = await auth.finishAuthentication(cookie(req, ceremonyCookie), req.body?.response, { userId: req.user.id })
       if (!user.trusted)
         throw new AuthError(403, 'passkey_on_hold', 'A passkey added after recovery must wait 24 hours to confirm security changes.')
-      q.run("UPDATE sessions SET via = 'passkey' WHERE token_hash = :hash", { hash: req.auth.session.hash })
-      auth.markVerified(req.auth.session.hash)
       setCookie(res, ceremonyCookie, '', 0)
+      if (req.auth.session.via === 'recovery') {
+        const token = auth.upgradeSession(req.auth.session, {
+          device: deviceLabel(req.headers['user-agent']),
+          ip: req.socket.remoteAddress,
+        })
+        setCookie(res, sessionCookie, token, 30 * 86400)
+        return res.json({ ok: true })
+      }
+      auth.markVerified(req.auth.session.hash)
       res.json({ ok: true })
     }),
   )
@@ -440,7 +447,10 @@ export function createLocalAccounts({
     '/security-notice/seen',
     needSession,
     handle(async (req, res) => {
+      if (req.auth.session.via === 'recovery' || req.auth.session.verified_at === NEVER_VERIFIED)
+        throw new AuthError(403, 'reauth_required', 'Confirm with a trusted passkey before dismissing this security notice.')
       q.run('UPDATE users SET security_seen_at = :at WHERE id = :id', { at: iso(), id: req.user.id })
+      audit(req, 'security_notice_dismissed')
       res.json({ ok: true })
     }),
   )

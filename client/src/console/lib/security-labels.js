@@ -65,6 +65,7 @@ const SECURITY_LABEL = {
   passkey_removed: () => 'Passkey removed',
   passkey_renamed: () => 'Passkey renamed',
   recovery_codes_created: () => 'New recovery codes made',
+  security_notice_dismissed: () => 'Dismissed recovery-code security notice',
   sessions_revoked: () => 'Signed out every other device',
   session_revoked: () => 'Signed out a device',
   workspace_deleted: () => 'Deleted a workspace',

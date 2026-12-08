@@ -27,9 +27,10 @@ const hostedSessions = {
     const tailnet = via === 'tailnet' ? login : null
     q.run(
       `INSERT INTO sessions (token_hash, id, user_id, created_at, last_seen_at, expires_at, verified_at, via, user_agent, ip, tailnet_login)
-       VALUES (:hash, :id, :user, :at, :at, :expires, :verified, :via, :device, :ip, :tailnet)`,
+       VALUES (:hash, :id, :user, :createdAt, :at, :expires, :verified, :via, :device, :ip, :tailnet)`,
       {
         ...fields,
+        createdAt: fields.createdAt || fields.at,
         // A local session never carries a passkey check (migration 24's CHECK holds it to the mark).
         ...(via === 'local' ? { verified: NEVER_VERIFIED } : {}),
         tailnet,
@@ -65,14 +66,17 @@ export function createAuth({ db, now = () => new Date(), ...options }) {
   // passkey of an account its tailnet signs in). Until the hold ends, any
   // tailnet session of the account may take it away again (removeHeldPasskey).
   const heldByTailnet = (key, at = null) => Boolean(key.tailnet_added_from) && passkeyOnHold(key, at || now())
+  // Every passkey currently on its 24-hour hold (added via tailnet or via a
+  // recovery code) is surfaced on every page until the hold expires.
   const heldPasskeys = (userId, at = null) =>
     passkeysOf(userId)
-      .filter((key) => heldByTailnet(key, at))
+      .filter((key) => passkeyOnHold(key, at || now()))
       .map((key) => ({
         id: key.id,
         nickname: key.nickname,
         addedAt: key.created_at,
-        device: key.tailnet_added_from,
+        device: key.tailnet_added_from || null,
+        source: key.tailnet_added_from ? 'tailnet' : 'recovery',
         onHoldUntil: new Date(Date.parse(key.recovery_added_at) + RECOVERY_HOLD_MS).toISOString(),
       }))
 

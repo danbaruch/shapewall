@@ -196,8 +196,8 @@ export function mountShareAdmin(router, deps) {
       if (name.length > 60) throw new HttpError(400, 'invalid_name', 'Link name: up to 60 characters.')
       let passcodeHash = null
       if (body.passcode !== undefined && body.passcode !== null && body.passcode !== '') {
-        if (typeof body.passcode !== 'string' || body.passcode.length < 4 || body.passcode.length > 64)
-          throw new HttpError(400, 'invalid_passcode', 'Passcode: 4 to 64 characters, or none.')
+        if (typeof body.passcode !== 'string' || body.passcode.length < 8 || body.passcode.length > 64)
+          throw new HttpError(400, 'invalid_passcode', 'Passcode: 8 to 64 characters, or none.')
         passcodeHash = await hashPasscode(body.passcode)
       }
       const at = iso()

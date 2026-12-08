@@ -401,10 +401,19 @@ export function createGuards({
       if (!current) return fail(res, 404, 'unknown_workspace', 'No such workspace.')
       if (!roleAtLeast(current, role)) return fail(res, 403, 'forbidden', `This needs the ${role} role or higher.`)
       req.t = tenant(db, ws)
+      // Restricted sessions (recovery code, or a passkey still on its 24-hour hold)
+      // may read and add a passkey, never mutate workspace state or access controls.
+      const isWrite = req.method !== 'GET' && req.method !== 'HEAD'
+      if (isWrite) {
+        const restricted = restrictedRefusal(req)
+        if (restricted) return refuse(res, restricted)
+      }
       // Admin pages idle-expire when the workspace's owner asked for it
       // (Settings, "Ask for a passkey again"): 12 hours without one, a
       // passkey check brings them back (the rest of the session keeps working).
-      if (roleAtLeast(role, 'admin') && stepUpSettings(req.t).get().adminIdle) {
+      // Enforce on admin-mounted routes and on write routes called by an admin/owner.
+      const needsAdminIdle = roleAtLeast(role, 'admin') || (isWrite && roleAtLeast(current, 'admin'))
+      if (needsAdminIdle && stepUpSettings(req.t).get().adminIdle) {
         if (auth.adminIdleExpired(req.auth.session)) {
           const error = notFresh(
             req,

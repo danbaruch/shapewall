@@ -58,6 +58,7 @@ export function mountAuthRoutes(authRouter, deps) {
     needFreshOrHeldRemoval,
     removesHeldPasskey,
     noPasskey,
+    needUnrestricted,
     needPasskeyBacked,
     auditOf,
     publicUser,
@@ -342,10 +343,10 @@ export function mountAuthRoutes(authRouter, deps) {
         securityNotice: securityNoticeFor(req),
         ...(passkeys.on() ? {} : { passkeysOff: true }),
         ...(passkeys.solo ? { soloSignIn: true } : {}),
-        // Passkeys a tailnet session added that are still on hold: shown on every page ("Not you? Remove it").
+        // Passkeys still on their 24-hour hold (tailnet-added or recovery-added): shown on every page.
         heldPasskeys: auth
           .heldPasskeys(req.user.id, passkeys.holdsAt?.() || null)
-          .map((key) => ({ ...key, canRemove: req.auth.session.via === 'tailnet' })),
+          .map((key) => ({ ...key, canRemove: key.source === 'tailnet' && req.auth.session.via === 'tailnet' })),
         signup,
       })
     }),
@@ -362,8 +363,17 @@ export function mountAuthRoutes(authRouter, deps) {
   authRouter.post(
     '/security-notice/seen',
     needSession,
+    needUnrestricted,
     handle(async (req, res) => {
-      q.run('UPDATE users SET security_seen_at = :at WHERE id = :id', { at: iso(), id: req.user.id })
+      const at = iso()
+      q.run('UPDATE users SET security_seen_at = :at WHERE id = :id', { at, id: req.user.id })
+      auditAccount(db, {
+        userId: req.user.id,
+        action: 'security_notice_dismissed',
+        ip: clientIp(req),
+        at,
+        detail: { via: req.auth.session.via },
+      })
       res.json({ ok: true })
     }),
   )
@@ -514,21 +524,16 @@ export function mountAuthRoutes(authRouter, deps) {
           'This passkey was added with a recovery code; it can confirm this 24 hours after it was added. Use another passkey.',
         )
       }
-      if (req.auth.session.via === 'local') {
-        // A local session (the solo owner's terminal link, migration 24) may
-        // never carry a passkey check (a CHECK keeps its verified_at at the
-        // never-verified mark), so a passkey that confirms it turns it into a
-        // passkey session in the same statement: the row is never invalid.
-        const at = iso()
-        q.run("UPDATE sessions SET via = 'passkey', verified_at = :at, admin_seen_at = :at WHERE token_hash = :hash AND via = 'local'", {
-          at,
-          hash: req.auth.session.hash,
+      if (req.auth.session.via === 'local' || req.auth.session.via === 'recovery') {
+        // Rotate the session token whenever a weaker session (local or recovery)
+        // upgrades to a passkey session so a previously copied cookie never gains privilege.
+        const token = auth.upgradeSession(req.auth.session, {
+          device: deviceLabel(req.headers['user-agent']),
+          ip: clientIp(req),
         })
+        auth.markVerified(sha256(token))
+        setCookie(res, SESSION_COOKIE, token, 30 * 86400)
         return res.json({ ok: true })
-      }
-      if (req.auth.session.via === 'recovery') {
-        // A recovery session becomes a passkey session once a trusted passkey confirms it.
-        q.run("UPDATE sessions SET via = 'passkey' WHERE token_hash = :hash", { hash: req.auth.session.hash })
       }
       auth.markVerified(req.auth.session.hash)
       res.json({ ok: true })
