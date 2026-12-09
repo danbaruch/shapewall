@@ -13,7 +13,18 @@ test('idle: nothing running, nothing waiting; done, queued and resolved comments
   const idle = summary({
     comments: [comment(1, 'home'), comment(2, 'home', 'done'), comment(3, 'home', 'queued'), comment(4, 'home', 'working', 'resolved')],
   })
-  assert.deepEqual(idle, { state: 'idle', review: false, listening: null, working: [], waiting: [], count: 0, text: '', lines: [], work: [], target: null })
+  assert.deepEqual(idle, {
+    state: 'idle',
+    review: false,
+    listening: null,
+    working: [],
+    waiting: [],
+    count: 0,
+    text: '',
+    lines: [],
+    work: [],
+    target: null,
+  })
   assert.equal(summary({}).state, 'idle')
 })
 
