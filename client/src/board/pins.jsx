@@ -11,7 +11,7 @@ import { cn, formatRelative } from '../lib/utils'
 import { pinSpot } from './layout'
 import { MentionText } from './Mentions'
 import { AuthorAvatar, AuthorLabel, commentAuthor, isAgentAuthor, repliesLabel } from './commentParts'
-import { commentText } from '../../../src/comment-fields.js'
+import { commentText, shownThreadState } from '../../../src/comment-fields.js'
 import { DURATION, EASE, SPRING, m } from '../lib/animate'
 
 // The pin's pointed corner is on its spot (pinSpot).
@@ -44,7 +44,9 @@ export function pinLookAt(zoom, frameWidth, touch, max, drafting = false) {
 }
 
 export function pinState(comment) {
-  return comment.status === 'resolved' ? 'resolved' : comment.agentStatus || (comment.reopenCount ? 'reopened' : 'open')
+  if (comment.status === 'resolved') return 'resolved'
+  const shown = shownThreadState(comment)
+  return shown.agentStatus || (shown.reopened ? 'reopened' : 'open')
 }
 
 const BORDER = {

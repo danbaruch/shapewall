@@ -43,7 +43,7 @@ import { COMMENT_STATES } from './flow'
 import { AgentStatusChip, AuthorAvatar, ReopenedChip, commentAuthor } from './commentParts'
 import { useCommentAgentFocus } from '../chat/agentFocus'
 import { BatchProgress, SelectBox, batchRunning, batchable } from './BatchFixes'
-import { commentText } from '../../../src/comment-fields.js'
+import { commentText, shownThreadState } from '../../../src/comment-fields.js'
 import { commentMentionsPerson } from '../../../src/mentions.js'
 
 // "No filter" in the state and mention selects (Radix items cannot be "").
@@ -80,7 +80,8 @@ function RowState({ comment }) {
         {focus.state === 'waiting' ? 'Needs your OK' : 'Agent working'}
       </Badge>
     )
-  if (comment.agentStatus) return <AgentStatusChip status={comment.agentStatus} at={comment.agentStatusAt} />
+  const shown = shownThreadState(comment)
+  if (shown.agentStatus) return <AgentStatusChip status={shown.agentStatus} at={comment.agentStatusAt} />
   return <ReopenedChip comment={comment} />
 }
 
@@ -212,7 +213,7 @@ function Row({ comment, title, selected, unread, mentionsMe = false, touch, onFo
                 {count > 1 ? <span className="ml-0.5 tabular">{count}</span> : null}
               </span>
             ))}
-            {comment.agentStatus && comment.reopenCount > 0 && comment.status === 'open' ? <ReopenedChip comment={comment} /> : null}
+            {shownThreadState(comment).reopened === 'past' ? <ReopenedChip comment={comment} /> : null}
           </span>
           {comment.orphanReason ? <span className="mt-1 block text-xs text-muted">{comment.orphanReason}</span> : null}
           {comment.imported && comment.agentStatus ? <span className="mt-1 block text-xs text-faint">Imported history</span> : null}

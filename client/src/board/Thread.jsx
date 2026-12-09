@@ -40,7 +40,7 @@ import { AttachButton, ComposerImages, DrawSheet, DrawTools, MessageImages, imag
 import { imagesPayload, useImageDraft } from './commentImages'
 import { drawing, drawingPayload, useDrawing } from './drawing'
 import { replyDraftKey, replyDrafts } from './replyDrafts'
-import { hasCommentMedia } from '../../../src/comment-fields.js'
+import { hasCommentMedia, shownThreadState } from '../../../src/comment-fields.js'
 import { COMMENT_MAX, sendsOnEnter } from './commentInput'
 import { Reactions } from './Reactions'
 import { DictationButton, DictationStatus, dictationPlaceholder } from './DictationButton'
@@ -506,7 +506,12 @@ export function ThreadView({
   // A resolved thread has no agent at work: only "Agent done" still shows,
   // and a fix still waiting on its branch (apply or discard it from the chat;
   // src/comment-fields.js keeps it through a resolve).
-  const agentStatus = resolved && !['done', 'branch-ready'].includes(comment.agentStatus) ? null : comment.agentStatus
+  // An open thread shows the status that is current against its reopen.
+  const agentStatus = resolved
+    ? ['done', 'branch-ready'].includes(comment.agentStatus)
+      ? comment.agentStatus
+      : null
+    : shownThreadState(comment).agentStatus
   const size = touch ? 'icon' : 'icon-sm'
   const ViewportIcon = viewportIcon(comment.viewport, null)
   const fixable = Boolean(actions.onFixAgent) && comment.status === 'open'

@@ -4,6 +4,7 @@ import { Bot, CircleDot, GitMerge, GitPullRequest, GitPullRequestClosed, RotateC
 import { Avatar, Badge } from '../components/ui'
 import { cn, formatRelative, safeHttpUrl, shownTime } from '../lib/utils'
 import { anchorName } from '../../../src/capture/element-name.js'
+import { shownThreadState } from '../../../src/comment-fields.js'
 
 export { safeHttpUrl }
 
@@ -107,12 +108,27 @@ export function AgentStatusChip({ status, at = null, branch = null }) {
   )
 }
 
-// A comment that was resolved and opened again.
+// A comment that was resolved and opened again. When an agent status was set
+// after the reopen, the reopen is history: a quiet chip, not a second state
+// (shownThreadState in src/comment-fields.js).
 export function ReopenedChip({ comment }) {
-  if (comment.status !== 'open' || !comment.reopenCount) return null
+  const { reopened } = shownThreadState(comment)
+  if (!reopened) return null
+  const times = comment.reopenCount > 1 ? ` ${comment.reopenCount}x` : ''
+  if (reopened === 'past')
+    return (
+      <Badge
+        tone="neutral"
+        data-sw-reopened={comment.reopenCount}
+        data-sw-reopened-past="true"
+        title="Reopened before the agent's latest update"
+      >
+        <RotateCcw size={10} aria-hidden="true" /> Was reopened{times}
+      </Badge>
+    )
   return (
     <Badge tone="bad" data-sw-reopened={comment.reopenCount}>
-      <RotateCcw size={10} aria-hidden="true" /> Reopened{comment.reopenCount > 1 ? ` ${comment.reopenCount}x` : ''}
+      <RotateCcw size={10} aria-hidden="true" /> Reopened{times}
     </Badge>
   )
 }
