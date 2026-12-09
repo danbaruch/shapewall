@@ -2350,6 +2350,58 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                     inline={phoneChips}
                   />
                 )}
+                {/* Before the canvas in the page, so Tab reaches who is viewing and Follow before the board's cards and zoom (B-34). */}
+                {info?.hosted && !DEMO ? (
+                  <PresenceLayer
+                    touch={!wide}
+                    belowNote={canvasNoteOpen}
+                    slot={phoneChips ? chipSlot || false : null}
+                    enabled={Boolean(data) && !STATIC}
+                    boardId={boardId}
+                    canvasRef={canvasRef}
+                    flow={flow}
+                    selection={selectedCommentId}
+                    mode={mode}
+                    modes={modeIds}
+                    // Through setMode: an open thread on the old screen size is put aside, and the default size leaves the address.
+                    onMode={setMode}
+                    onInvalidate={() => {
+                      commentsQuery.refetch()
+                      view.refetch()
+                      // An agent took or finished something.
+                      agentsQuery.refetch()
+                      setImportedRefresh((count) => count + 1)
+                    }}
+                  />
+                ) : null}
+                {followEnabled && (followRequest || followCandidates.length) ? (
+                  <Suspense fallback={null}>
+                    <FollowAgent
+                      candidates={followCandidates}
+                      touch={!wide}
+                      belowPresence={Boolean(info?.hosted) && !wide}
+                      belowNote={canvasNoteOpen}
+                      slot={phoneChips ? chipSlot || false : null}
+                      titleOf={titleOfPage}
+                      enabled={followEnabled}
+                      hosted={Boolean(info?.hosted)}
+                      boardId={boardId}
+                      request={followRequest}
+                      comments={comments}
+                      manifest={data?.manifest}
+                      agents={agentList?.agents ?? null}
+                      focus={focusEntry}
+                      selectedCommentId={selectedCommentId}
+                      historyPageId={historyPageId}
+                      canvasRef={canvasRef}
+                      focusComment={focusComment}
+                      openHistory={openHistory}
+                      closeHistory={closeHistory}
+                      updateParams={updateParams}
+                      setToast={setToast}
+                    />
+                  </Suspense>
+                ) : null}
                 {!data && view.error ? (
                   <BoardLoadError error={view.error} onRetry={view.refetch} />
                 ) : !data ? (
@@ -2478,57 +2530,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                     />
                   </ReactFlow>
                 )}
-                {info?.hosted && !DEMO ? (
-                  <PresenceLayer
-                    touch={!wide}
-                    belowNote={canvasNoteOpen}
-                    slot={phoneChips ? chipSlot || false : null}
-                    enabled={Boolean(data) && !STATIC}
-                    boardId={boardId}
-                    canvasRef={canvasRef}
-                    flow={flow}
-                    selection={selectedCommentId}
-                    mode={mode}
-                    modes={modeIds}
-                    // Through setMode: an open thread on the old screen size is put aside, and the default size leaves the address.
-                    onMode={setMode}
-                    onInvalidate={() => {
-                      commentsQuery.refetch()
-                      view.refetch()
-                      // An agent took or finished something.
-                      agentsQuery.refetch()
-                      setImportedRefresh((count) => count + 1)
-                    }}
-                  />
-                ) : null}
-                {followEnabled && (followRequest || followCandidates.length) ? (
-                  <Suspense fallback={null}>
-                    <FollowAgent
-                      candidates={followCandidates}
-                      touch={!wide}
-                      belowPresence={Boolean(info?.hosted) && !wide}
-                      belowNote={canvasNoteOpen}
-                      slot={phoneChips ? chipSlot || false : null}
-                      titleOf={titleOfPage}
-                      enabled={followEnabled}
-                      hosted={Boolean(info?.hosted)}
-                      boardId={boardId}
-                      request={followRequest}
-                      comments={comments}
-                      manifest={data?.manifest}
-                      agents={agentList?.agents ?? null}
-                      focus={focusEntry}
-                      selectedCommentId={selectedCommentId}
-                      historyPageId={historyPageId}
-                      canvasRef={canvasRef}
-                      focusComment={focusComment}
-                      openHistory={openHistory}
-                      closeHistory={closeHistory}
-                      updateParams={updateParams}
-                      setToast={setToast}
-                    />
-                  </Suspense>
-                ) : null}
                 {tryShown ? (
                   <TryThis
                     touch={!wide}
