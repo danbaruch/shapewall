@@ -45,3 +45,21 @@ test('hasNext: only a usable target counts', () => {
   assert.equal(hasNext('?next=https%3A%2F%2Fevil.example'), false)
   assert.equal(hasNext(''), false)
 })
+
+test('only console pages and boards are followed, never a server endpoint', () => {
+  for (const value of [
+    '/api/workspaces',
+    '/api/workspaces/ws_1/export?format=zip',
+    '/auth/logout',
+    '/auth/me',
+    '/_console/x.js',
+    '/health',
+    '/signin',
+    '/signup?next=/account',
+    '/accountx',
+  ])
+    assert.equal(safeNext(value), '/', value)
+  for (const value of ['/console', '/device?code=AB', '/invite?t=1', '/s/sh_1/', '/w/ws_1/settings'])
+    assert.equal(safeNext(value), value)
+  assert.equal(hasNext('?next=%2Fapi%2Fworkspaces'), false)
+})

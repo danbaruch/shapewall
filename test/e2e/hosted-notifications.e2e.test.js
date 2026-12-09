@@ -130,6 +130,38 @@ test('Account -> Notifications: #account-notifications jump, Personal destinatio
   }
 })
 
+test('Account -> Notifications: unsaved edits ask before Back leaves; cancelled, the page and the edit stay', async () => {
+  const { context, page, errors } = await openBrowser({ storageState: ownerState })
+  try {
+    await page.goto(`${hosted.origin}/w/${workspaceId}/notifications`)
+    await page.waitForSelector('[data-sw-workspace-notifications]')
+    // Into Account the way people go there, so Back is an in-app step.
+    await page.evaluate(() => {
+      window.history.pushState(null, '', '/account#account-notifications')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    await page.waitForSelector('[data-sw-acct-handle-slack]')
+    await page.fill('[data-sw-acct-handle-slack]', 'U0999999999')
+    const asked = []
+    page.once('dialog', (dialog) => {
+      asked.push(dialog.message())
+      dialog.dismiss()
+    })
+    await page.goBack({ waitUntil: 'commit' })
+    await page.waitForTimeout(300)
+    assert.equal(asked.length, 1, 'Back asked once')
+    assert.equal(new URL(page.url()).pathname, '/account', 'cancelled: still on Account')
+    assert.equal(await page.inputValue('[data-sw-acct-handle-slack]'), 'U0999999999', 'the edit is kept')
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.goBack({ waitUntil: 'commit' })
+    await page.waitForSelector('[data-sw-workspace-notifications]')
+    assert.equal(new URL(page.url()).pathname, `/w/${workspaceId}/notifications`)
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
+
 test('Workspace & Project Notifications: create, persist, remove shared channels and fit at 390px phone width', async () => {
   const { context, page, errors } = await openBrowser({ storageState: ownerState })
   try {

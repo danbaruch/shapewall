@@ -15,10 +15,46 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { DEMO } from '../../lib/demo'
 
 const listeners = new Set()
-const notify = () => listeners.forEach((listener) => listener())
+// The page on screen (path and query, no fragment) and its whole URL, as of the last notify: what Back or
+// Forward would leave, and what a cancelled Back puts back.
+let shownPage = null
+let shownUrl = null
+const remember = () => {
+  shownPage = pageOfLocation()
+  shownUrl = window.location.pathname + window.location.search + window.location.hash
+}
+const notify = () => {
+  if (typeof window !== 'undefined') remember()
+  listeners.forEach((listener) => listener())
+}
+// Back and Forward with unsaved edits (useLeaveGuard) ask too. Cancelled, the page that was on screen is put
+// back as the current entry and nothing re-renders. A popstate to the same page (a dialog's own entry, a
+// fragment) never asks.
+const onPopState = () => {
+  if (leaveGuards.size && shownUrl !== null && pageOfLocation() !== shownPage && !mayLeave()) {
+    window.history.pushState(null, '', shownUrl)
+    return
+  }
+  notify()
+}
 if (typeof window !== 'undefined') {
-  window.addEventListener('popstate', notify)
-  if (DEMO) window.addEventListener('hashchange', notify)
+  remember()
+  window.addEventListener('popstate', onPopState)
+  if (DEMO) window.addEventListener('hashchange', onPopState)
+}
+
+// Path and query of the page in the address bar, without its own fragment ("/w/x/access?y=1").
+function pageOfLocation() {
+  if (!DEMO) return window.location.pathname + window.location.search
+  const { path, search } = demoRoute()
+  return path + search
+}
+// The same for a link's target (null: not a page of this app).
+function pageOfTarget(to) {
+  if (typeof to !== 'string') return null
+  if (DEMO) return isDemoRoute(to) ? to.split('#')[0] : null
+  const url = new URL(to, window.location.origin)
+  return url.origin === window.location.origin ? url.pathname + url.search : null
 }
 
 const subscribe = (listener) => {
@@ -97,7 +133,8 @@ export function useLeaveGuard(active, message) {
 }
 
 export function navigate(to, { replace = false } = {}) {
-  if (!replace && leaveGuards.size && !mayLeave()) return
+  // Unsaved edits ask first, unless this stays on the page that is open (only its fragment changes, say).
+  if (!replace && leaveGuards.size && pageOfTarget(to) !== pageOfLocation() && !mayLeave()) return
   if (DEMO) {
     if (!isDemoRoute(to)) {
       window.location.assign(new URL(to, window.location.href).href)

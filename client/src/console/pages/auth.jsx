@@ -41,7 +41,18 @@ export const SESSION_ENDED = {
 }
 
 export function SignIn() {
-  const { me, anon: session, loading, refresh } = useSession()
+  const { me, anon: session, loading, refresh, error: sessionError } = useSession()
+  // GET /auth/me failed (offline for a moment, a restart): asked once more, since passkey autofill starts
+  // only once the server has said passkeys are on here. Still unknown after that, the passkey button stays.
+  const retriedMe = useRef(false)
+  useEffect(() => {
+    if (loading || me || session || !sessionError || retriedMe.current) return undefined
+    const timer = window.setTimeout(() => {
+      retriedMe.current = true
+      refresh()
+    }, 1500)
+    return () => window.clearTimeout(timer)
+  }, [loading, me, session, sessionError, refresh])
   const [next] = useState(() => safeNext(new URLSearchParams(window.location.search).get('next')))
   // Signed in already (the tailnet signed this browser in on the way here) and sent here with a place to
   // go: go there. The page is never a dead end when it was given a target.

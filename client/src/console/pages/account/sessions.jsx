@@ -176,9 +176,18 @@ export function Sessions() {
         error={endOne.error}
         onConfirm={() =>
           endOne.run(async () => {
-            let result = null
-            for (const item of ending.others) result = await api.delete(`/auth/sessions/${item.id}`)
-            if (result) sessions.setData(result)
+            // One by one; a session already gone (it expired, or was signed out elsewhere) counts as done, and
+            // the rest still go. Whatever really failed is said at the end.
+            let failed = null
+            for (const item of ending.others) {
+              try {
+                await api.delete(`/auth/sessions/${item.id}`)
+              } catch (error) {
+                if (error?.status !== 404) failed = failed || error
+              }
+            }
+            await sessions.reload()
+            if (failed) throw failed
             setEnding(null)
             toast(ending.others.length > 1 ? 'Signed out those sessions' : 'Signed out that device')
           })
