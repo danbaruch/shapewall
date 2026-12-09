@@ -134,9 +134,12 @@ test('desktop 1440: pins, hover preview, list sync, unread, thread popover, reac
     await page.waitForSelector(pin)
     await page.waitForSelector(`[data-sw-pin="${second.id}"]`)
     await settle(page, pin)
-    // An avatar bubble with initials, a count badge for the reply, and an unread dot.
+    // An avatar bubble with initials, the comment's #id (never the message
+    // count), the reply count in its label, and an unread dot.
     assert.match(await page.textContent(pin), /J/)
     assert.equal(await page.getAttribute(pin, 'data-sw-pin-count'), '2')
+    assert.equal((await page.textContent(`${pin} [data-sw-pin-id-badge]`)).trim(), `#${first.id}`)
+    assert.match(await page.getAttribute(pin, 'aria-label'), new RegExp(`^Comment ${first.id} by .*1 reply`))
     assert.equal(await page.getAttribute(pin, 'data-sw-pin-unread'), 'true')
     assert.equal(await page.locator(`[data-sw-comment="${first.id}"] [data-sw-unread-dot]`).count(), 1)
 
