@@ -34,7 +34,8 @@ function useSectionInView(ids) {
     let frame = 0
     const update = () => {
       frame = 0
-      const line = 140
+      // Below the sticky header and pills, and past the cards' scroll margin (scroll-mt-36), so a jumped-to card counts.
+      const line = 160
       let current = list[0] || null
       for (const id of list) {
         const node = document.getElementById(id)
@@ -65,11 +66,14 @@ export function AccountPage() {
   const hash = useHash()
   const jump = (id) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    followed.current = id
     replaceHash(id)
   }
+  // The hash this page wrote while you scrolled: following it would pull the page back to that section's top.
+  const followed = useRef('')
   useEffect(() => {
     const raw = (hash || currentHash()).replace(/^#/, '')
-    if (!raw || raw === 'add-passkey') return
+    if (!raw || raw === 'add-passkey' || raw === followed.current) return
     const timer = window.setTimeout(() => {
       document.getElementById(raw)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }, 60)
@@ -82,6 +86,14 @@ export function AccountPage() {
     return true
   })
   const inView = useSectionInView(visibleSections.map(([id]) => id))
+  // The address follows the section you are reading (A-06), so a copied link or a reload lands there.
+  // replaceState fires no hashchange, so this never scrolls the page itself; the top of the page keeps a clean address.
+  useEffect(() => {
+    if (!inView || window.scrollY < 8) return
+    if (currentHash().replace(/^#/, '') === inView) return
+    followed.current = inView
+    replaceHash(inView)
+  }, [inView])
   // On a phone the pill of the section in view scrolls into the strip.
   const pills = useRef(null)
   useEffect(() => {
