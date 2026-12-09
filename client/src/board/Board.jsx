@@ -1311,8 +1311,11 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // This person's own chat with one connected agent: their most recent one
   // with it, else a new one (chat/threads.js latestOwnChat).
   const openHostedChat = async (agent) => {
+    // Moved on while the list loads (another chat, panel or board): leave it.
+    const at = window.location.pathname + window.location.search
     try {
       const data = await api.get(`/api/agent/boards/${encodeURIComponent(boardId)}/threads`)
+      if (at !== window.location.pathname + window.location.search) return undefined
       const existing = latestOwnChat(data?.threads, { agentId: agent.id })
       if (existing) return openChat(existing)
     } catch {
