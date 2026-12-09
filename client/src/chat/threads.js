@@ -97,6 +97,13 @@ export function groupThreads(threads, { now = Date.now(), timeOf = (value) => ne
   return groups.filter((group) => group.items.length)
 }
 
+// A stored title as shown: one trailing period dropped (titles saved before
+// the agent stopped adding them read "Fix the header."). An ellipsis stays.
+export function shownTitle(title) {
+  const text = String(title || '')
+  return /[^.]\.$/.test(text) ? text.slice(0, -1) : text
+}
+
 // The name a thread goes by when it has no title yet.
 export function fallbackTitle(threadId, comment = null) {
   const kind = threadKind(threadId)
