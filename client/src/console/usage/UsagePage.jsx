@@ -129,8 +129,8 @@ export function UsagePage() {
         }
       />
       <DemoNote testId="usage">
-        This is a demo with made-up numbers: about sixty days of a pretend team&apos;s agent turns. Ask the agent on the board, or run a
-        fix, and your turn is added here. Exports are made in this browser; Reset puts everything back.
+        This is a demo with made-up numbers: about sixty days of a pretend team&apos;s agent turns. Chat with the agent on the board, or run
+        a fix, and your turn is added here. Exports are made in this browser; Reset puts everything back.
       </DemoNote>
       {DEMO && tab === 'overview' && !arranging && !board.preview ? (
         <p

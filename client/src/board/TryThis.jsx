@@ -72,7 +72,13 @@ export function TryThis({ touch, chip = false, inRow = false, done, onOverview, 
       run: onComment,
     },
     onAgent
-      ? { id: 'agent', icon: Bot, label: 'Ask the agent', hint: touch ? 'In the ... menu' : 'It reads the open comments', run: onAgent }
+      ? {
+          id: 'agent',
+          icon: Bot,
+          label: 'Chat with the agent',
+          hint: touch ? 'In the ... menu' : 'It reads the open comments',
+          run: onAgent,
+        }
       : null,
   ].filter(Boolean)
   // Not a step to tick off: it leaves the board for the console.
