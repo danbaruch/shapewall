@@ -127,8 +127,8 @@ export function profileToSet({ threadProfile = 'default', wanted, defaultId }) {
   return wanted
 }
 
-// "Fix with Codex", "Fix again", "Fix with agent".
-export function fixLabel({ again, name }) {
-  if (again) return 'Fix again'
+// "Fix with Codex", "Fix with agent": the same words for a first fix and
+// another one (the comment's status says a fix was made before).
+export function fixLabel({ name }) {
   return name ? `Fix with ${name}` : 'Fix with agent'
 }

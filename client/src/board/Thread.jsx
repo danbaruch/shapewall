@@ -507,7 +507,7 @@ export function ThreadView({
       : null,
     can.edit ? { id: 'edit', label: 'Edit', icon: Pencil, run: () => setEditing(true), hook: 'data-sw-edit' } : null,
     actions.onAskAgent
-      ? { id: 'agent', label: 'Ask agent', icon: Bot, run: () => actions.onAskAgent(comment), hook: 'data-sw-ask-agent' }
+      ? { id: 'agent', label: 'Send to agent', icon: Bot, run: () => actions.onAskAgent(comment), hook: 'data-sw-ask-agent' }
       : null,
     issueUrl
       ? {

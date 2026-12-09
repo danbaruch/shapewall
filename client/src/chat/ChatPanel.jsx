@@ -661,7 +661,7 @@ export default function ChatPanel({
     [canPush],
   )
   // The turn in flight, until the refetched thread has it (by id, no doubles).
-  // Only in its own thread: a comment's Ask agent can switch threads mid-turn.
+  // Only in its own thread: a comment's Send to agent can switch threads mid-turn.
   const liveRun = run?.threadId === threadId ? run : null
   // An edit in flight: the edited message and what came after it are replaced.
   // A regenerated answer gives its place to the one being written.

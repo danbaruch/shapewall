@@ -598,7 +598,7 @@ test("triggers: a shared thread keeps a plain message and answers an @mention or
   const users = () => page.locator('[data-sw-chat-message="user"]').count()
   const start = [await users(), await answers()]
   assert.match(await page.textContent('[data-sw-chat-respond-line]'), /answers when you @mention it or press Send to agent/)
-  assert.equal(await page.getAttribute('[data-sw-chat-send]', 'aria-label'), 'Send to the thread')
+  assert.equal(await page.getAttribute('[data-sw-chat-send]', 'aria-label'), 'Post without asking the agent')
   // A plain message is posted for the people here: no turn, no answer.
   await page.fill('[data-sw-chat-input]', 'hello team, nothing for the agent yet')
   await page.click('[data-sw-chat-send]')

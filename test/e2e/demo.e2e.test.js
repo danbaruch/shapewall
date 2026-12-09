@@ -460,7 +460,7 @@ test('Fix with agent: the open thread offers it, the agent works on the comment,
     await page.waitForSelector('[data-sw-comment="17"] [data-sw-agent-status="done"]')
     await page.click('[data-sw-comment="17"]')
     await page.waitForSelector('[data-sw-thread="17"] [data-sw-reply] [data-sw-author="agent"]')
-    await page.waitForSelector('[data-sw-fix-agent="17"]:has-text("Fix again")')
+    await page.waitForSelector('[data-sw-fix-agent="17"]:has-text("Fix with")')
     await shot(page, 'fix-with-agent-done')
     assert.deepEqual(errors, [])
   } finally {

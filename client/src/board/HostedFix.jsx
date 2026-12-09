@@ -130,7 +130,7 @@ export default function HostedFix({
             data-sw-hosted-fix-agent={agent.name}
           >
             <Sparkles size={13} className="shrink-0" aria-hidden="true" />{' '}
-            <span className="truncate">{again ? 'Fix again with ' + agent.name : fixLabel({ again: false, name: agent.name })}</span>
+            <span className="truncate">{fixLabel({ name: agent.name })}</span>
           </Button>
         </Tooltip>
         {split ? (

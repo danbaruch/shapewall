@@ -177,7 +177,7 @@ export default function FixWithAgent({ comment, onFix, onOpenChat = null, busy, 
         ) : (
           <Sparkles size={13} aria-hidden="true" />
         )}{' '}
-        {fixLabel({ again, name })}
+        {fixLabel({ name })}
       </Button>
     </Tooltip>
   )

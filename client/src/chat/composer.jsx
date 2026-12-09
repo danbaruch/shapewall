@@ -395,8 +395,8 @@ export function Composer({
                     ? 'Stop dictation before sending.'
                     : askable
                       ? touch
-                        ? 'Send to the thread'
-                        : 'Send to the thread without waking the agent (Enter)'
+                        ? 'Post without asking the agent'
+                        : 'Post without asking the agent (Enter)'
                       : touch
                         ? 'Send message'
                         : 'Send message (Enter)'
@@ -407,7 +407,7 @@ export function Composer({
                   size="icon"
                   variant="default"
                   className={cn(iconSize, 'rounded-full')}
-                  aria-label={askable ? 'Send to the thread' : 'Send message'}
+                  aria-label={askable ? 'Post without asking the agent' : 'Send message'}
                   disabled={selectingProfile || dictation.listening || !hasContent}
                   data-sw-chat-send="true"
                 >

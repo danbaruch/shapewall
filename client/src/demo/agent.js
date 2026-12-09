@@ -114,7 +114,7 @@ function summaryScript(context, open) {
       say: open.length
         ? `There are **${open.length} open comments** on ${context.board.title}. The busiest pages:\n\n${lines}\n\n${
             waiting ? `${waiting} ${waiting === 1 ? 'is' : 'are'} waiting for a person to decide. ` : ''
-          }Open a comment and choose **Ask agent** to work on one, or ask me to fix one.`
+          }Open a comment and choose **Fix with** to get it fixed, or **Send to agent** to ask me about it.`
         : 'Nothing is open on this board. Everything has been resolved.',
     },
     {
