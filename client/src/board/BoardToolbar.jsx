@@ -130,8 +130,9 @@ function ActivityMark({ shown, count, touch = false, review = false }) {
     <span
       className={cn(
         'tabular pointer-events-none absolute flex items-center justify-center rounded-full font-semibold ring-2 ring-surface',
-        touch ? 'top-2 right-2' : '-top-1 -right-1',
-        many ? 'h-3.5 min-w-3.5 px-0.5 text-[9px] leading-none' : 'h-2 w-2',
+        touch ? 'top-1.5 right-1.5' : '-top-1 -right-1',
+        // On a phone the count is readable: the size of the other counts on touch buttons.
+        many ? (touch ? 'h-4 min-w-4 px-1 text-[11px] leading-none' : 'h-3.5 min-w-3.5 px-0.5 text-[9px] leading-none') : 'h-2 w-2',
         toneOf(shown, review),
         shown === 'working' && 'motion-safe:animate-breathe',
       )}

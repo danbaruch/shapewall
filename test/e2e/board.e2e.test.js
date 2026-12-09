@@ -726,7 +726,7 @@ test('desktop 1440: @me mention triage highlights self-mentions, pins Me in the 
   }
 })
 
-test('phone 390: comment filters are custom selects with 44 px options, and Back closes the list first', async () => {
+test('phone 390: comment filters fold under Filters, are custom selects with 44 px options, and Back closes the list first', async () => {
   const { context, page, errors } = await openBoard({
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -736,6 +736,12 @@ test('phone 390: comment filters are custom selects with 44 px options, and Back
   try {
     assert.equal(await page.locator('select').count(), 0, 'no native select on the board')
     await page.tap('[data-sw-panel-toggle]')
+    // On a phone the state and mention filters fold under Filters, beside the search.
+    await page.waitForSelector('[role="dialog"] [data-sw-comment-filters-toggle="closed"]')
+    assert.equal(await page.locator('[role="dialog"] [data-sw-comment-state]').isVisible(), false)
+    const toggle = await page.locator('[data-sw-comment-filters-toggle]').boundingBox()
+    assert.ok(toggle.width >= 43.99 && toggle.height >= 43.99, `filters toggle ${toggle.width}x${toggle.height}`)
+    await page.tap('[data-sw-comment-filters-toggle]')
     await page.waitForSelector('[role="dialog"] [data-sw-comment-state]')
     assert.equal(await page.locator('select').count(), 0, 'no native select in the comment sheet')
     // Measured once the sheet's open animation has finished.
