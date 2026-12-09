@@ -20,6 +20,7 @@ import CodeBlock from './CodeBlock'
 import { isOptionNote, turnOptionsLine } from './composerModel.js'
 import { isSetupError } from './profiles'
 import { AgentFace, faceOf } from './agentIcons'
+import { MentionDelivery } from './MentionDelivery'
 import { hideNextSteps } from '../../../src/agent/next-steps.js'
 import { splitAtCards } from '../../../src/agent/reply-text.js'
 
@@ -74,6 +75,8 @@ export const UserMessage = memo(function UserMessage({
   version = null,
   onVersion,
   editDisabled = false,
+  // A line under it when it mentions an agent handle that gets no answer here (delivery.js).
+  delivery = null,
 }) {
   const [editing, setEditing] = useState(null)
   if (isFixPrompt(message.text)) {
@@ -106,6 +109,7 @@ export const UserMessage = memo(function UserMessage({
       <Attachments boardId={boardId} items={message.attachments} pages={pages} />
       <MentionChips items={message.mentions} className="mt-1.5 max-w-[88%] justify-end" />
       <FileChips items={message.files} className="mt-1.5 max-w-[88%] justify-end" />
+      <MentionDelivery line={delivery} className="mt-1 max-w-[88%] justify-end text-right" />
       {editing === null && (onEdit || version) ? (
         <MessageVersions
           version={version}
@@ -580,6 +584,8 @@ export function MessageList({
   otherAgent = null,
   onTryOther = null,
   onCheckAgain = null,
+  // (message) -> the line under a person's message about where its @mentions went, or null.
+  deliveryFor = null,
 }) {
   const announcement = useReplyAnnouncement(shown, liveRun)
   // The answering agent's icon beside its answers (one object while it stays
@@ -688,6 +694,7 @@ export function MessageList({
                 version={versions?.[message.id] || null}
                 onVersion={call.onVersion}
                 editDisabled={editDisabled}
+                delivery={deliveryFor ? deliveryFor(message) : null}
               />
             ) : (
               <AssistantMessage

@@ -204,6 +204,9 @@ export function mountChatRoutes(
       answer: { ok: false, reason: null },
       fix: { ok: false, reason: null },
     },
+    // What a chat turn this person asks for may do (capability lines,
+    // src/agent/capability-views.js compactCard): the panel's blurb says it.
+    chatCan: agent?.chatCan || null,
     // Whether this person may send it a message now, and why not.
     composer: agent
       ? { ok: agent.chat.ok, code: agent.chat.code, reason: agent.chat.reason }

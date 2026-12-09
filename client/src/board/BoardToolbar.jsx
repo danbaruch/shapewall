@@ -91,13 +91,17 @@ function useShownActivity(activity) {
 }
 
 const ACTIVITY_TONE = { working: 'bg-accent text-accent-fg', waiting: 'bg-warn text-warn-fg', done: 'bg-ok text-ok-fg' }
+// Comments that wait for a person to review (no agent stopped or working):
+// an outlined count, so it does not read as unread agent messages (B-25).
+const REVIEW_TONE = 'bg-surface text-fg ring-1 ring-inset ring-line-strong'
+const toneOf = (shown, review) => (review && shown === 'waiting' ? REVIEW_TONE : ACTIVITY_TONE[shown])
 
 // With its word, the Agent button shows the activity the way Comments shows
 // its count: a pill at the right end, the same size and type. One agent is a
 // dot in that slot; more are counted. Working breathes slowly (styles.css
 // `breathe`, the same as a working pin), inside the button and still under
 // reduced motion.
-function ActivityPill({ shown, count }) {
+function ActivityPill({ shown, count, review = false }) {
   if (shown === 'idle') return null
   const many = count > 1 && shown !== 'done'
   return (
@@ -105,7 +109,7 @@ function ActivityPill({ shown, count }) {
       className={cn(
         'tabular inline-flex shrink-0 items-center justify-center rounded-full text-[11px] leading-4 font-semibold',
         many ? 'px-1.5' : 'mx-1 h-2 w-2',
-        ACTIVITY_TONE[shown],
+        toneOf(shown, review),
         shown === 'working' && 'motion-safe:animate-breathe',
       )}
       aria-hidden="true"
@@ -119,7 +123,7 @@ function ActivityPill({ shown, count }) {
 
 // Without its word (a narrow toolbar, the phone's More button) the mark sits
 // inside the icon's corner, small, with the same calm motion.
-function ActivityMark({ shown, count, touch = false }) {
+function ActivityMark({ shown, count, touch = false, review = false }) {
   if (shown === 'idle') return null
   const many = count > 1 && shown !== 'done'
   return (
@@ -128,7 +132,7 @@ function ActivityMark({ shown, count, touch = false }) {
         'tabular pointer-events-none absolute flex items-center justify-center rounded-full font-semibold ring-2 ring-surface',
         touch ? 'top-2 right-2' : '-top-1 -right-1',
         many ? 'h-3.5 min-w-3.5 px-0.5 text-[9px] leading-none' : 'h-2 w-2',
-        ACTIVITY_TONE[shown],
+        toneOf(shown, review),
         shown === 'working' && 'motion-safe:animate-breathe',
       )}
       aria-hidden="true"
@@ -225,7 +229,7 @@ function PanelSwitch({
           <span className="relative inline-flex">
             <MessageSquare size={14} aria-hidden="true" />
             {onComments ? (
-              <ActivityMark shown={shown} count={activity.count} />
+              <ActivityMark shown={shown} count={activity.count} review={activity.review} />
             ) : unreadMentions > 0 ? (
               <MentionMark count={unreadMentions} />
             ) : null}
@@ -252,10 +256,10 @@ function PanelSwitch({
           >
             <span className="relative inline-flex">
               <Bot size={14} aria-hidden="true" />
-              {labels ? null : <ActivityMark shown={shown} count={activity.count} />}
+              {labels ? null : <ActivityMark shown={shown} count={activity.count} review={activity.review} />}
             </span>
             {labels ? 'Agent' : null}
-            {labels ? <ActivityPill shown={shown} count={activity.count} /> : null}
+            {labels ? <ActivityPill shown={shown} count={activity.count} review={activity.review} /> : null}
           </Toggle>
         </Tooltip>
       ) : null}
@@ -522,7 +526,7 @@ export function BoardToolbar({
           data-sw-agent-activity={shown}
           data-sw-agent-activity-count={activity.count || undefined}
         >
-          <ActivityMark shown={shown} count={activity.count} touch />
+          <ActivityMark shown={shown} count={activity.count} review={activity.review} touch />
           <MoreHorizontal size={19} aria-hidden="true" />
         </IconButton>
         {profile}

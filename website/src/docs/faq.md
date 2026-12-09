@@ -45,7 +45,7 @@ Your saved browser session expired or `storageState` is not wired into `shapewal
 
 ### My connected agent is online, but does not reply in a comment thread
 
-Agents never jump into casual threads unprompted. Click **Fix with agent** or **Send to agent**, `@mention` the agent by name, or enable **Answer every message** on that thread. On a hosted team board, also check the agent's audience and project guardrails -- if your role is not trusted, triggers are blocked. See [Steering coding agents](/docs/agents#when-an-agent-answers).
+Agents never jump into casual threads unprompted. Click **Fix with agent** or **Send to agent**, `@mention` the agent by name, or enable **Answer every message** on that thread. Your private chat (what **Agent** opens) always answers; the shared **Board chat** answers only an `@mention`. A line under your message says when a mention reaches no agent. On a hosted team board, also check the agent's audience and project guardrails -- if your role is not trusted, triggers are blocked. See [Steering coding agents](/docs/agents#when-an-agent-answers).
 
 ### Not sure whether to use board chat, MCP, or `shapewall watch`?
 

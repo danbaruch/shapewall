@@ -104,7 +104,14 @@ test('desktop: New chat, history drawer, search, rename, archive, edit and versi
   const { context, page, errors } = await open(boardUrl)
   try {
     await page.waitForSelector('[data-sw-node="home"]')
+    // The Agent tab opens a private chat (none yet: a fresh one, saved on its
+    // first message); the shared Board chat is one row away in the history.
     await page.click('[data-sw-chat-toggle]')
+    await page.waitForSelector('[data-sw-chat^="chat-"] [data-sw-chat-empty="thread"]')
+    assert.equal(await page.locator('[data-sw-chat-title]').textContent(), 'New chat')
+    await page.click('[data-sw-chat-thread]')
+    await page.waitForSelector('[data-sw-chat-history-group="shared"] [data-sw-chat-history-item="board"]')
+    await page.click('[data-sw-chat-history-open-thread="board"]')
     await page.waitForSelector('[data-sw-chat="board"] [data-sw-chat-empty="thread"]')
     assert.equal(await page.locator('[data-sw-chat-title]').textContent(), 'Board chat')
     await ask(page, 'What is on the board thread?')
@@ -254,7 +261,7 @@ for (const dark of [false, true]) {
       await page.waitForSelector('[data-sw-node="home"]')
       await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
       await page.tap('[role="dialog"] [data-sw-chat-toggle]')
-      await page.waitForSelector('[role="dialog"] [data-sw-chat="board"]')
+      await page.waitForSelector('[role="dialog"] [data-sw-chat]')
       for (const selector of ['[data-sw-chat-thread]', '[data-sw-chat-new="header"]']) {
         const box = await page.locator(selector).boundingBox()
         assert.ok(box.height >= 43.99 && box.width >= 43.99, `${selector} is ${box.width}x${box.height}`)
@@ -277,7 +284,7 @@ for (const dark of [false, true]) {
       // Back closes the history sheet first, leaving the chat open.
       await page.goBack()
       await page.waitForSelector('[data-sw-chat-history]', { state: 'detached' })
-      assert.ok(await page.locator('[role="dialog"] [data-sw-chat="board"]').count())
+      assert.ok(await page.locator('[role="dialog"] [data-sw-chat]').count())
       await page.tap('[data-sw-chat-thread]')
       await page.tap('[data-sw-chat-new="history"]')
       await page.waitForFunction(() => /^chat-/.test(new URL(location.href).searchParams.get('chat') || ''))
@@ -310,7 +317,7 @@ test('demo: fictional past chats, grouped, with an edited one and an archived on
   try {
     await page.waitForSelector('[data-sw-node]')
     await page.click('[data-sw-chat-toggle]')
-    await page.waitForSelector('[data-sw-chat="board"]')
+    await page.waitForSelector('[data-sw-chat]')
     await page.click('[data-sw-chat-thread]')
     await page.waitForSelector('[data-sw-chat-history-group="today"] [data-sw-chat-history-item="chat-seedreleasenote1"]')
     await page.waitForSelector('[data-sw-chat-history-group="yesterday"] [data-sw-chat-history-item="chat-seedalttextaudt1"]')

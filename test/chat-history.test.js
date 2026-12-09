@@ -239,6 +239,10 @@ test('edit a sent message: rerun from there, earlier version kept and restorable
 test('threads.js: titles, version limits and a full thread keep versions consistent', async () => {
   assert.equal(autoTitle('  **Why** is the `hero`\n\n  so tall?  '), 'Why is the hero so tall?')
   assert.equal(autoTitle(''), null)
+  // A title is a name: no full stop at its end (B-24); an ellipsis, a question and an exclamation stay.
+  assert.equal(autoTitle('Make the header bolder.'), 'Make the header bolder')
+  assert.equal(autoTitle('Wait...'), 'Wait...')
+  assert.equal(autoTitle('Is it fixed?'), 'Is it fixed?')
   assert.ok(autoTitle('word '.repeat(40)).endsWith('...'))
   assert.ok(autoTitle('word '.repeat(40)).length <= 63)
 

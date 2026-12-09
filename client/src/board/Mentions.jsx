@@ -250,7 +250,9 @@ export function MentionTextarea({ value, onChange, people, className, onKeyDown,
               />
               <span className="min-w-0 truncate font-medium text-fg">{person.agent ? '@' + person.handle : person.name}</span>
               <span className="min-w-0 shrink truncate text-xs text-faint">
-                {person.agent ? (person.name !== person.handle ? person.name : 'agent') : '@' + person.handle}
+                {person.agent
+                  ? [person.name !== person.handle ? person.name : 'agent', person.role].filter(Boolean).join(' · ')
+                  : '@' + person.handle}
               </span>
             </button>
           </div>

@@ -89,7 +89,7 @@ test('desktop: copy, rate with reasons and a note, toggle, regenerate with versi
   try {
     await page.waitForSelector('[data-sw-node="home"]')
     await page.click('[data-sw-chat-toggle]')
-    await page.waitForSelector('[data-sw-chat="board"]')
+    await page.waitForSelector('[data-sw-chat]')
     const first = await ask(page, 'Hi there')
     const row = first.locator('[data-sw-chat-answer-actions]')
     // The latest answer's row always shows; Read aloud lives in it.
@@ -120,7 +120,7 @@ test('desktop: copy, rate with reasons and a note, toggle, regenerate with versi
 
     // After a reload the rating is still there (one per answer per person).
     await page.reload()
-    await page.waitForSelector('[data-sw-chat="board"] [data-sw-chat-rate="down"][aria-pressed="true"]')
+    await page.waitForSelector('[data-sw-chat] [data-sw-chat-rate="down"][aria-pressed="true"]')
     assert.equal(await page.locator('[data-sw-chat-rate="up"][aria-pressed="true"]').count(), 0)
 
     // A second answer: the first one's row now hides until hovered.
@@ -237,7 +237,7 @@ test('phone 390 (dark): the row always shows with 44 px targets, and the form fi
     await page.waitForSelector('[data-sw-node="home"]')
     await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
     await page.tap('[role="dialog"] [data-sw-chat-toggle]')
-    await page.waitForSelector('[role="dialog"] [data-sw-chat="board"]')
+    await page.waitForSelector('[role="dialog"] [data-sw-chat]')
     await ask(page, 'Hello on a phone', { tap: true })
     const rows = page.locator('[role="dialog"] [data-sw-chat-answer-actions] [role="toolbar"]')
     for (const opacity of await rows.evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).opacity))) assert.equal(opacity, '1')

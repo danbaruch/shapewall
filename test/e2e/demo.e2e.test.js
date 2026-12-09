@@ -376,8 +376,12 @@ test('the scripted agent streams with its steps, asks before it edits, and stops
   const { context, page, errors } = await open()
   try {
     await openBoard(page)
+    // The Agent tab reopens the visitor's latest private chat (the demo has
+    // fictional past ones); New chat starts a fresh one.
     await page.click('[data-sw-chat-toggle]')
-    await page.waitForSelector('[data-sw-chat="board"]')
+    await page.waitForSelector('[data-sw-chat^="chat-"]')
+    await page.click('[data-sw-chat-new="header"]')
+    await page.waitForSelector('[data-sw-chat^="chat-"] [data-sw-chat-empty="thread"]')
     await page.waitForSelector('[data-sw-chat-label="Demo agent"][data-sw-chat-agent-state="ready"]')
     // Starter prompts until something is sent in the thread.
     assert.equal(await page.locator('[data-sw-chat-suggestion]').count(), 3)
@@ -438,7 +442,7 @@ test('the scripted agent streams with its steps, asks before it edits, and stops
     // The thread is kept in this browser.
     await page.reload()
     await page.waitForSelector('[data-sw-node="home"]')
-    await page.waitForSelector('[data-sw-chat="board"] [data-sw-chat-message="assistant"][data-status="stopped"]')
+    await page.waitForSelector('[data-sw-chat^="chat-"] [data-sw-chat-message="assistant"][data-status="stopped"]')
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
@@ -460,7 +464,7 @@ test('Fix with agent: the open thread offers it, the agent works on the comment,
     await page.waitForSelector('[data-sw-comment="17"] [data-sw-agent-status="done"]')
     await page.click('[data-sw-comment="17"]')
     await page.waitForSelector('[data-sw-thread="17"] [data-sw-reply] [data-sw-author="agent"]')
-    await page.waitForSelector('[data-sw-fix-agent="17"]:has-text("Fix again")')
+    await page.waitForSelector('[data-sw-fix-agent="17"]:has-text("Fix with")')
     await shot(page, 'fix-with-agent-done')
     assert.deepEqual(errors, [])
   } finally {
@@ -1083,7 +1087,9 @@ test('phone 412: with the keyboard over the page, the thread and Agent sheets st
     await page.tap('[data-sw-menu]')
     await page.tap('[data-sw-chat-toggle]')
     await page.waitForSelector('[data-sw-chat-composer], [data-sw-chat-send]')
-    if (!(await page.locator('[data-sw-chat-feedback-add-note]').count())) await page.locator('[data-sw-chat-rate]').first().tap()
+    // It reopens the visitor's latest private chat (its answer is rated up): wait for it.
+    await page.locator('[data-sw-chat-rate]').first().waitFor()
+    if (!(await page.locator('[data-sw-chat-feedback-add-note]').count())) await page.locator('[data-sw-chat-rate="down"]').first().tap()
     if (await page.locator('[data-sw-chat-feedback-add-note]').count()) await page.locator('[data-sw-chat-feedback-add-note]').first().tap()
     const note = page.locator('[data-sw-chat-feedback-note]')
     await note.waitFor()

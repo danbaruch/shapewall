@@ -44,7 +44,8 @@ export function autoTitle(text) {
     .replace(/\s+/g, ' ')
     .trim()
   if (!line) return null
-  if (line.length <= 60) return line
+  // A title is a name, not a sentence: no full stop at its end ("?" and "!" stay).
+  if (line.length <= 60) return line.replace(/([^.])\.$/, '$1')
   const cut = line.slice(0, 60)
   const space = cut.lastIndexOf(' ')
   return `${(space > 30 ? cut.slice(0, space) : cut).replace(/[\s,.;:!?-]+$/, '')}...`

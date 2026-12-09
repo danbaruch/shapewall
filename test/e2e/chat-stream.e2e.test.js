@@ -243,7 +243,7 @@ test('phone 390 dark: the same live reply with 44 px targets and touch scrolling
   try {
     await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
     await page.tap('[role="dialog"] [data-sw-chat-toggle]')
-    await page.waitForSelector('[role="dialog"] [data-sw-chat="board"]')
+    await page.waitForSelector('[role="dialog"] [data-sw-chat]')
     await liveTurn(page, { touch: true, prefix: 'phone-dark' })
     await scrollAndFinish(page, { touch: true, prefix: 'phone-dark' })
     assert.deepEqual(errors, [])

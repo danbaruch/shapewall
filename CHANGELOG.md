@@ -16,9 +16,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **One address per agent page:** Project tabs and agent pages are now separate history entries and each has its own window title. The older `/w/<workspace>/agents/<project>/<agent>` links redirect to `?tab=agents&agent=`.
 - **Agent tokens:** API tokens shows which agent uses each token, with a **Manage agent** link. Revoking an agent's token says which agent will disconnect. Tokens that may take comments but are not listed as agents are marked and named.
 - **Remove board moved to Settings:** Removing a board is now in the project's danger area and needs the board's name typed out.
+- **Agent opens your private chat:** The **Agent** button now opens your most recent private chat with the agent (a new one if you have none, saved when you send the first message), where every message gets an answer. The shared **Board chat** is one pick away in your chats, marked as shared with everyone on the board; there the agent answers only when you `@mention` it unless **Answer every message** is on.
+- **One name per agent action:** **Fix with <agent>** starts a fix (also for another try), **Send to agent** asks about a comment without fixing it, and **View the fix** shows the result. In a shared thread the plain send button now says **Post without asking the agent**.
+- **Tidier chat menu:** The chat's **...** menu keeps this chat's actions, read aloud and the shared thread's **Answer every message**. What the agent can do comes from its real settings, and the commands for Claude Code / Codex sit folded under **Agent** with the full command visible.
+- **Model and effort menus:** Older versions of a model family fold under **More models**, so **Effort** stays in view. "Xhigh" reads **Extra high**, and a default model shows the model it runs.
 
 ### Fixed
 
+- **Agents know who they are:** An agent is told the name and `@handles` it goes by on the board, so a message that mentions its own handle reads as talking to it.
+- **Mentions that reach nobody say so:** A chat message, comment or reply that mentions an agent handle that gets no answer there shows a short line under it with the handle or button that works. The `@` list and the mention filter show each agent once (with **Chat** or **Watcher** when two share a name) and no longer offer names of plain login tokens.
+- **Usage and model chip:** The usage control is a still pie with its percent, not a spinner-like arc, the model chip no longer cuts off its name, and the token breakdown names cached tokens.
+- **Agent badge:** When comments only wait for someone to review them, the count on **Agent** (and on the phone's **...** button) is a quiet outlined count that says "wait for you to review", not an alert.
+- **Chat titles:** Automatic chat titles no longer end with a period.
 - **Phone keyboard no longer hides the composer:** On phones, the comment thread, Agent and other bottom sheets now sit on top of the on-screen keyboard, so the reply box keeps its whole button row (image, Draw on the page, microphone, send) in view. Typing a rating note or editing a message in the Agent sheet scrolls the field into view together with its Cancel / Save buttons.
 
 ## 1.3.4 - 2026-12-08

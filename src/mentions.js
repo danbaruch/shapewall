@@ -99,7 +99,15 @@ export function mentions(comment, handle) {
 // "Jo Park") is listed once, under that handle; the handle their name
 // would make ("jo-park") is kept in `aliases`, so a mention typed that way
 // still counts as them (isKnownMention, canonicalHandle).
-export function boardPeople(comments) {
+//
+// `agents`: on a hosted board, the project's real agents ([{ handle, name,
+// role, aliases }], client/src/board/hostedAgents.js mentionAgents). Then
+// each agent is listed once under the handle that wakes it, and the names on
+// comments and replies a token wrote (an agent, or a plain `shapewall login`
+// token such as "ibuypower (shapewall login)") make no handle of their own:
+// mentioning one would reach nobody. null: the board does not know its
+// agents (a local board), and authors count as before.
+export function boardPeople(comments, { agents = null } = {}) {
   const byHandle = new Map()
   const aliasOf = new Map()
   const ownHandles = new Set()
@@ -121,11 +129,29 @@ export function boardPeople(comments) {
     if (own && derived && derived !== handle && !aliasOf.has(derived)) aliasOf.set(derived, handle)
   }
   add('agent', 'Any coding agent', true)
+  const known = Array.isArray(agents)
+  for (const agent of known ? agents : []) {
+    const handle = String(agent?.handle || '').toLowerCase()
+    if (!MENTION_HANDLE_RE.test(handle) || byHandle.has(handle)) continue
+    ownHandles.add(handle)
+    byHandle.set(handle, {
+      handle,
+      name: agent.name || handle,
+      agent: true,
+      known: true,
+      aliases: (agent.aliases || []).filter((alias) => alias !== handle),
+      ...(agent.role ? { role: agent.role } : {}),
+    })
+  }
   for (const comment of Array.isArray(comments) ? comments : []) {
-    addAuthor(comment.author, comment.authorHandle)
-    for (const reply of comment.replies || []) addAuthor(reply.author, reply.handle)
+    if (!(known && byAgent(comment))) addAuthor(comment.author, comment.authorHandle)
+    for (const reply of comment.replies || []) if (!(known && byAgent(reply))) addAuthor(reply.author, reply.handle)
     for (const handle of comment.mentions || []) add(handle, null, false)
   }
+  // An agent's other handles (the one its name makes) are aliases, not people.
+  for (const person of byHandle.values())
+    for (const alias of person.agent ? person.aliases || [] : [])
+      if (alias !== person.handle && !aliasOf.has(alias)) aliasOf.set(alias, person.handle)
   // An alias is never a person of its own (unless it is someone's real handle).
   for (const [alias, handle] of aliasOf) {
     if (ownHandles.has(alias)) continue

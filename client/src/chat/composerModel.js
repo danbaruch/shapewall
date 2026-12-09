@@ -311,7 +311,18 @@ export function usageSummary(usage) {
   const lines = []
   if (percent !== null) lines.push(`Context: ${percent}% used (${compact(usage.contextUsed)} of ${compact(usage.contextSize)} tokens)`)
   if (total) {
-    const parts = [usage.input ? `${compact(usage.input)} in` : null, usage.output ? `${compact(usage.output)} out` : null].filter(Boolean)
+    // The parts add up to the total: what the agent did not split out is
+    // context it read again from its cache (or its own reasoning).
+    const input = Number(usage.input) || 0
+    const output = Number(usage.output) || 0
+    const cached = Number(usage.cached) || 0
+    const rest = Math.max(0, total - input - output - cached)
+    const parts = [
+      input ? `${compact(input)} new in` : null,
+      output ? `${compact(output)} out` : null,
+      cached ? `${compact(cached)} cached` : null,
+      rest && (input || output) ? `${compact(rest)} ${cached ? 'other' : 'cached or reasoning'}` : null,
+    ].filter(Boolean)
     lines.push(`Last answer: ${compact(total)} tokens${parts.length ? ` (${parts.join(', ')})` : ''}`)
   }
   return { percent, total, label: percent !== null ? `${percent}%` : compact(total), lines }
@@ -408,6 +419,30 @@ export function localPermissionLine(mode) {
     return `Its mode now is ${mode.name}: it asks here before an edit or a command its own settings do not already allow.`
   if (mode.permission === 'reads') return `Its mode now is ${mode.name}: it reads and answers, and does not change files.`
   return `${base} Its mode now is ${mode.name}. When it does ask, the request shows here.`
+}
+
+// What a hosted board's connected agent does, from what it really may do
+// (the chat panel's Agent section and the chip's tooltip; B-05). `agent`:
+// the chat's agent info (src/hosted/chat-routes.js agentInfo): `chatCan`, the
+// capability lines of a chat turn this person asks for (the same lines as
+// the agent panel's card), and `edits`, how Fix with makes changes.
+// { chat, fix }: one sentence each.
+const ON_STATES = ['on', 'ask']
+export function hostedAgentLines(agent) {
+  const name = agent?.label || 'The agent'
+  const lines = Array.isArray(agent?.chatCan?.lines) ? agent.chatCan.lines : []
+  const state = (id) => lines.find((line) => line.id === id)?.state || null
+  const acts = ['shell', 'commands', 'browser'].filter((id) => ON_STATES.includes(state(id)))
+  const asks = acts.length && acts.every((id) => state(id) === 'ask')
+  const chat = acts.length
+    ? `In this chat it reads the project, answers, and ${asks ? 'can ask to run' : 'can run'} commands on its computer. It does not change files from here.`
+    : 'In this chat it reads the project and answers. It does not change files or run commands from here.'
+  const mode = agent?.edits?.mode || 'none'
+  const fix =
+    mode === 'none'
+      ? `Fixes from the board are off on its computer.`
+      : `Fix with ${name} on a comment makes the change on a branch there: ${String(agent.edits.text || 'edits on a branch').replace(/^Edits/, 'edits')}.`
+  return { chat, fix }
 }
 
 // The choices people made, in this browser like the other chat preferences
@@ -518,11 +553,71 @@ export function valueLabel(option, item) {
       .replace(/\s*\([^)]*\)\s*/g, ' ')
       .replace(/\s+/g, ' ')
       .trim() || raw
+  if (/^x[- ]?high$/i.test(name)) return 'Extra high'
+  if (/^x[- ]?low$/i.test(name)) return 'Extra low'
   if (!/^default$/i.test(name)) return name
   const now = /\bcurrently\s+([^)·,;]+?)\s*(?:\)|·|,|;|$)/i.exec(`${raw} ${item?.description || ''}`)?.[1]?.trim()
-  if (option?.category === 'model') return now || 'Default model'
+  // A default model whose description is just the model it resolves to ("Fable 5.2").
+  const resolved = option?.category === 'model' ? modelName(item?.description) : null
+  if (option?.category === 'model') return now || resolved || 'Default model'
   const noun = String(option?.name || '').toLowerCase()
   return noun && noun.length <= 20 ? `Default ${noun}` : 'Default'
+}
+
+// A description that starts with a model's name and version ("Fable 5.2"), not a sentence.
+const MODEL_NAME_RE = /^[A-Z][\w-]*(?: [A-Z][\w-]*)? \d+(?:\.\d+)*$/
+const modelName = (text) => {
+  // "Opus 5.5 · Best for everyday tasks": the part before the dot.
+  const value = String(text || '')
+    .split('·')[0]
+    .trim()
+  return MODEL_NAME_RE.test(value) ? value : null
+}
+
+// A model menu with many models (B-15): the newest of each family first
+// (plus the default and the one in use), the earlier versions behind "More
+// models". Families come from names like "Opus 5.5"; a name without a
+// version stays in front. { main, more }: values, in the agent's order.
+// Earlier versions get one shared description, so siblings read the same.
+export const MODELS_SHOWN = 6
+// The agent's own default ("Default (recommended)"), whatever it resolves to.
+const isDefaultItem = (item) =>
+  /^default$/i.test(
+    String(item?.name || item?.value || '')
+      .replace(/\s*\([^)]*\)\s*/g, ' ')
+      .trim(),
+  )
+const compareVersions = (a, b) => {
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    const diff = (a[index] || 0) - (b[index] || 0)
+    if (diff) return diff
+  }
+  return 0
+}
+export function modelSections(option) {
+  const values = option?.values || []
+  if (option?.category !== 'model' || values.length <= MODELS_SHOWN) return { main: values, more: [] }
+  const parse = (item) => /^(.*\S)\s+(\d+(?:\.\d+)*)$/.exec(valueLabel(option, item))
+  const newest = new Map()
+  for (const item of values) {
+    const found = parse(item)
+    if (!found || isDefaultItem(item)) continue
+    const version = found[2].split('.').map(Number)
+    const best = newest.get(found[1])
+    if (!best || compareVersions(version, best.version) > 0) newest.set(found[1], { item, version })
+  }
+  const front = new Set([...newest.values()].map((entry) => entry.item))
+  const main = values.filter((item) => item.value === option.currentValue || isDefaultItem(item) || !parse(item) || front.has(item))
+  const more = values.filter((item) => !main.includes(item)).map((item) => ({ ...item, description: `Earlier ${parse(item)[1]} version` }))
+  return more.length ? { main, more } : { main: values, more: [] }
+}
+
+// The footer's single control when space is tight: the model it runs, and
+// the effort only when it is not the agent's default ("Fable 5.2 · High").
+export function compactOptionsLabel({ model, effort }) {
+  const effortItem = effort ? currentValue(effort) : null
+  const effortShown = effortItem && !isDefaultItem(effortItem) ? currentLabel(effort) : null
+  return [model ? currentLabel(model) : null, effortShown].filter(Boolean).join(' · ')
 }
 
 export const currentValue = (option) =>

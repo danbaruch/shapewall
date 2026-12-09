@@ -1170,6 +1170,9 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       id: row.id,
       name: row.name,
       kind: row.kind,
+      // The @handles that wake it (never "agent", which every agent answers to):
+      // the board lists each agent once under them, and says who a mention reaches.
+      handles: triggerHandles(row).filter((handle) => handle !== 'agent'),
       ...face(row),
       iconUrl: iconUrlOf(row),
       machine: row.machine || null,
@@ -1205,6 +1208,20 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
           narrowing,
         })
         return compactCard(summaryCard(summary, { narrowing }), { path: 'fix', tier })
+      })(),
+      // The same for a chat turn this person alone asks for: what the chat
+      // panel says the agent does from there (chat/header.jsx AgentDestination).
+      chatCan: (() => {
+        const summary = linked(row) ? cleanCapabilitySummary(capsOf(row).summary) : null
+        if (!summary) return null
+        const narrowing = narrowingForAgent(t, row, boardId)
+        const tier = viewerTier(summary, {
+          audience: row.audience,
+          machineAudience: machinePolicy(row).audience,
+          owner: Boolean(viewer.userId) && viewer.userId === row.created_by,
+          narrowing,
+        })
+        return compactCard(summaryCard(summary, { narrowing }), { path: 'chat', tier })
       })(),
       chat: (() => {
         const chat = chatCheck(row, { ...viewer, boardId })
