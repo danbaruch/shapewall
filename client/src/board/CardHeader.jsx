@@ -44,8 +44,9 @@ export function CardHeader({ width, title, tip, path, steps, current, only, tag,
       }}
       data-sw-card-header="true"
     >
-      {/* With badges or tags the row ends at the card's edge; without them the title may use the gap. */}
-      <div className="flex h-6 w-full min-w-0 items-center gap-1.5 [&:not(:has([data-sw-card-badges]>:not(:empty),[data-sw-only],[data-sw-card-tag]))]:w-[calc(100%+var(--sw-title-gutter))]">
+      {/* With badges or tags the row ends at the card's edge; without them the title may use the gap.
+          A narrow card (a phone capture) always may: its badges and title did not fit on the card alone (B-22). */}
+      <div className="@container/row flex h-6 w-full min-w-0 items-center gap-1.5 @max-[180px]:w-[calc(100%+var(--sw-title-gutter))] [&:not(:has([data-sw-card-badges]>:not(:empty),[data-sw-only],[data-sw-card-tag]))]:w-[calc(100%+var(--sw-title-gutter))]">
         <StepDots steps={steps} current={current} />
         <CardTip content={tip} side="top" align="start">
           <p
@@ -80,7 +81,7 @@ export function CardHeader({ width, title, tip, path, steps, current, only, tag,
             {tag}
           </span>
         ) : null}
-        <span className="ml-auto hidden shrink-0 items-center gap-0.5 @min-[130px]:flex" data-sw-card-badges="true">
+        <span className="ml-auto hidden shrink-0 items-center gap-0.5 @min-[84px]/row:flex" data-sw-card-badges="true">
           {badges}
         </span>
       </div>
