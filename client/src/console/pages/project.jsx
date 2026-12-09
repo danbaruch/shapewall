@@ -1,12 +1,13 @@
 // /w/:ws/projects/:pid (admins): a project's boards (and removing one),
 // share links and API tokens, and deleting it.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ArrowUpRight,
   Bell,
   Bot,
   Check,
+  Pencil,
   ChevronRight,
   ChevronsUpDown,
   FolderKanban,
@@ -21,13 +22,15 @@ import {
 import {
   Badge,
   Button,
+  Dialog,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
   EmptyState,
-  Tooltip,
+  Input,
+  Spinner,
 } from '../../components/ui'
 import { fade, m } from '../../lib/animate'
 import {
@@ -37,6 +40,7 @@ import {
   CopyField,
   DangerButton,
   DangerCard,
+  Field,
   FormError,
   IconTabBar,
   LoadError,
@@ -48,16 +52,25 @@ import {
 } from '../components'
 import { api, serverOrigin, wsUrl } from '../lib/api'
 import { formatDate } from '../lib/format'
-import { Link, currentHash, leaveTo, navigateSoon, setSearch, useSearch, withParam } from '../lib/router'
+import { Link, currentHash, leaveTo, navigate, navigateSoon, useSearch, withParam } from '../lib/router'
 import { ActiveBoard } from '../shell'
 import { useAction, useLoad, useToast } from '../state'
-import { CreateShare, ShareList, SharesOff } from './shares'
+import { CreateShare, ShareList } from './shares'
 import { CreateToken, TokenList } from './tokens'
 import { useWorkspace } from './workspace'
 import { AgentPolicySection } from './agent'
 import { ProjectAgentsPage } from './agents'
 import { ProjectNotificationsCard } from './notifications'
 import { GettingStarted } from './getting-started'
+
+// P-21: each tab names itself in the window title.
+const TAB_TITLE = {
+  boards: 'Boards & sharing',
+  agents: 'Agents',
+  tokens: 'API tokens',
+  notifications: 'Notifications',
+  settings: 'Settings',
+}
 
 const PROJECT_TABS = [
   { id: 'boards', label: 'Boards & sharing', icon: LayoutDashboard },
@@ -86,17 +99,18 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
   const fallbackTab =
     isAdmin && currentHash() === '#agent-policy' ? 'agents' : visibleTabs.some((t) => t.id === defaultTab) ? defaultTab : 'boards'
   const activeTab = visibleTabs.some((t) => t.id === rawTab) ? rawTab : fallbackTab
-  const selectTab = (id) => {
-    if (defaultTab !== 'boards' || initialAgentId) {
-      navigateSoon(`/w/${workspaceId}/projects/${projectId}${id === 'boards' ? '' : `?tab=${encodeURIComponent(id)}`}`)
-      return
-    }
+  // P-09: each tab (and each agent's Manage page) is its own history entry, so Back goes where you were.
+  const selectTab = (id) => navigate(`/w/${workspaceId}/projects/${projectId}${id === 'boards' ? '' : `?tab=${encodeURIComponent(id)}`}`)
+  // P-22: one address for a project's agents. The older /w/:ws/agents/:pid[/:agent] (the board's links
+  // before 1.3.5) lands here, on ?tab=agents&agent=, without a history entry of its own.
+  const legacyAgents = defaultTab === 'agents'
+  useEffect(() => {
+    if (!legacyAgents) return
     const params = new URLSearchParams(search)
-    params.delete('agent')
-    if (id === 'boards') params.delete('tab')
-    else params.set('tab', id)
-    setSearch(params.toString())
-  }
+    params.set('tab', 'agents')
+    if (initialAgentId && !params.get('agent')) params.set('agent', initialAgentId)
+    navigate(`/w/${workspaceId}/projects/${projectId}?${params.toString()}${currentHash()}`, { replace: true })
+  }, [legacyAgents, workspaceId, projectId, initialAgentId]) // eslint-disable-line react-hooks/exhaustive-deps
   const publicAction = useAction()
   const project = data.projects.find((item) => item.id === projectId)
   const shares = useLoad(isAdmin && project ? wsUrl(workspaceId, `/projects/${projectId}/shares`) : null)
@@ -108,6 +122,9 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
   const [deleting, setDeleting] = useState(false)
   const [makingPublic, setMakingPublic] = useState(false)
   const [makingPrivate, setMakingPrivate] = useState(false)
+  // P-15: the name being typed in the Rename dialog (null: closed).
+  const [renaming, setRenaming] = useState(null)
+  const renameAction = useAction()
   const reloadAgentsAndTokens = () => {
     agents.reload()
     if (isAdmin) tokens.reload()
@@ -121,6 +138,19 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
   const removeBoard = useAction()
   const remove = useAction()
   const toast = useToast()
+  // P-21: "Agents · Site · Dan's workspace · Shapewall", "Manage Harry · Site · ...".
+  const selectedAgentName =
+    activeTab === 'agents' && selectedAgentId ? agents.data?.agents?.find((item) => item.id === selectedAgentId)?.name || 'agent' : null
+  const tabTitle = selectedAgentName
+    ? `Manage ${selectedAgentName}`
+    : activeTab === 'agents' && !isAdmin
+      ? 'My agents'
+      : TAB_TITLE[activeTab] || null
+  const workspaceName = data.workspace.name
+  const projectName = project?.name || 'Project'
+  useEffect(() => {
+    document.title = [tabTitle, projectName, workspaceName, 'Shapewall'].filter(Boolean).join(' · ')
+  }, [tabTitle, projectName, workspaceName])
 
   if (!project) {
     return (
@@ -142,6 +172,15 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
       setMakingPublic(false)
       setMakingPrivate(false)
       toast(next ? 'This project is public' : 'This project is private again. The public URL stopped working.')
+    })
+  const renamedTo = (renaming || '').replace(/\s+/g, ' ').trim()
+  const renameProblem = renamedTo ? (renamedTo.length > 80 ? 'At most 80 characters.' : null) : 'Give it a name.'
+  const saveRename = () =>
+    renameAction.run(async () => {
+      await api.patch(wsUrl(workspaceId, `/projects/${projectId}`), { name: renamedTo })
+      await reload()
+      setRenaming(null)
+      toast(`Renamed the project to ${renamedTo}`)
     })
   const activeAgentCount = agents.data && !agents.error ? agents.data.agents.filter((item) => item.state !== 'revoked').length : 0
   const activeTokenCount = tokens.data && !tokens.error ? tokens.data.tokens.filter((item) => item.status === 'active').length : 0
@@ -226,6 +265,18 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                 title="Boards"
                 description="Usually one board per app: a visual wall of its screens. Add another board only if you want to split surfaces (like web app vs. marketing site)."
               />
+              {canRemoveBoards && project.boards.length ? (
+                <p className="px-4 pt-1 pb-2 text-xs text-muted sm:px-5">
+                  To remove a board, go to{' '}
+                  <Link
+                    to={`/w/${workspaceId}/projects/${projectId}?tab=settings`}
+                    className="font-medium text-accent underline-offset-2 hover:underline"
+                  >
+                    Settings
+                  </Link>
+                  .
+                </p>
+              ) : null}
               {project.boards.length ? (
                 <ul className="divide-y divide-line">
                   {project.boards.map((board) => (
@@ -245,23 +296,6 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                       >
                         Open <ArrowUpRight size={14} aria-hidden="true" />
                       </a>
-                      {canRemoveBoards ? (
-                        <Tooltip content="Deletes this board's captures, history and comments on this server.">
-                          <Button
-                            size="touch"
-                            variant="danger"
-                            className="lg:h-8"
-                            onClick={() => {
-                              removeBoard.setError(null)
-                              setRemovingBoard(board.id)
-                            }}
-                            aria-label={`Remove board ${board.id}`}
-                            data-sw-remove-board={board.id}
-                          >
-                            <Trash2 size={15} aria-hidden="true" /> Remove board
-                          </Button>
-                        </Tooltip>
-                      ) : null}
                     </li>
                   ))}
                 </ul>
@@ -290,7 +324,13 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                 />
                 {!shareOn ? (
                   <div className="p-4 sm:p-5">
-                    <SharesOff isAdmin={isAdmin} />
+                    <Notice tone="info" data-sw-project-shares-off>
+                      Share links are off in this workspace. Turn them on in{' '}
+                      <Link to={`/w/${workspaceId}/settings`} className="font-medium text-accent underline-offset-2 hover:underline">
+                        Workspace settings
+                      </Link>
+                      , then share this project with people outside the workspace.
+                    </Notice>
                   </div>
                 ) : null}
                 {shares.loading ? <Loading /> : null}
@@ -337,8 +377,8 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                       </p>
                     </>
                   ) : !data.workspace.settings.publicProjects ? (
-                    <Notice tone="info">
-                      Public projects are off in this workspace. An owner can turn them on in{' '}
+                    <Notice tone="info" data-sw-project-public-off>
+                      Public projects are off in this workspace. {isOwner ? 'Turn them on in' : 'Only an owner can turn them on, in'}{' '}
                       <Link to={`/w/${workspaceId}/settings`} className="font-medium text-accent underline-offset-2 hover:underline">
                         Workspace settings
                       </Link>
@@ -370,7 +410,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
             <CardHeader
               icon={KeyRound}
               title="API tokens"
-              description="Credentials for CI, CLI pushes (shapewall push), and custom scripts in this project. Connected coding agents live in the Agents tab."
+              description="Credentials for CI, pushes from the command line, and scripts in this project. A connected agent's token is managed with the agent, in the Agents tab."
               actions={
                 <Button size="touch" variant="default" onClick={() => openNewToken()} className="lg:h-9" data-sw-project-new-token>
                   <Plus size={16} aria-hidden="true" /> New token
@@ -408,7 +448,22 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
               <dl className="divide-y divide-line text-sm">
                 <div className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:items-center sm:px-5">
                   <dt className="text-muted">Project name</dt>
-                  <dd className="font-medium text-fg">{project.name}</dd>
+                  <dd className="flex flex-wrap items-center gap-2">
+                    <span className="min-w-0 font-medium text-fg" data-sw-project-name>
+                      {project.name}
+                    </span>
+                    <Button
+                      size="touch"
+                      className="lg:h-8"
+                      onClick={() => {
+                        renameAction.setError(null)
+                        setRenaming(project.name)
+                      }}
+                      data-sw-rename-project
+                    >
+                      <Pencil size={13} aria-hidden="true" /> Rename
+                    </Button>
+                  </dd>
                 </div>
                 {project.slug ? (
                   <div className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:items-center sm:px-5">
@@ -430,6 +485,32 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                 </div>
               </dl>
             </Card>
+            {canRemoveBoards && project.boards.length ? (
+              <DangerCard data-sw-remove-boards>
+                <CardHeader
+                  icon={Trash2}
+                  title="Remove a board"
+                  description="Deletes one board's captures, page history and comments on this server. The project and its other boards stay."
+                />
+                <ul className="divide-y divide-line border-t border-line">
+                  {project.boards.map((board) => (
+                    <li key={board.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm sm:px-5">
+                      <code className="min-w-0 flex-1 truncate font-mono text-[13px] text-fg">{board.id}</code>
+                      <DangerButton
+                        onClick={() => {
+                          removeBoard.setError(null)
+                          setRemovingBoard(board.id)
+                        }}
+                        aria-label={`Remove board ${board.id}`}
+                        data-sw-remove-board={board.id}
+                      >
+                        Remove board
+                      </DangerButton>
+                    </li>
+                  ))}
+                </ul>
+              </DangerCard>
+            ) : null}
             <DangerCard>
               <CardHeader
                 icon={Trash2}
@@ -489,6 +570,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
             title={`Remove the board ${removingBoard || ''}?`}
             confirmLabel="Remove board"
             tone="danger"
+            confirmText={removingBoard || ''}
             busy={removeBoard.busy}
             error={removeBoard.error}
             onConfirm={() =>
@@ -506,6 +588,55 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
             </p>
             <p className="mt-2">The project, its other boards, its tokens and its share links stay.</p>
           </ConfirmDialog>
+          <Dialog
+            open={renaming !== null}
+            onClose={() => (renameAction.busy ? null : setRenaming(null))}
+            title="Rename project"
+            description="Its id, its board's address and its tokens stay the same."
+            wrapDescription
+            size="md"
+            footer={
+              <>
+                <Button size="touch" className="lg:h-9" onClick={() => setRenaming(null)} disabled={renameAction.busy}>
+                  Cancel
+                </Button>
+                <Button
+                  size="touch"
+                  variant="default"
+                  className="lg:h-9"
+                  onClick={saveRename}
+                  disabled={renameAction.busy || Boolean(renameProblem) || renamedTo === project.name}
+                  data-sw-rename-project-save
+                >
+                  {renameAction.busy ? <Spinner /> : null} Save
+                </Button>
+              </>
+            }
+          >
+            <form
+              className="space-y-3 p-5"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (!renameAction.busy && !renameProblem && renamedTo !== project.name) saveRename()
+              }}
+            >
+              <Field label="Project name" error={renaming !== null && renameProblem ? renameProblem : null}>
+                {(field) => (
+                  <Input
+                    {...field}
+                    size="touch"
+                    className="lg:h-9"
+                    value={renaming || ''}
+                    maxLength={80}
+                    autoComplete="off"
+                    onChange={(event) => setRenaming(event.target.value)}
+                    data-sw-rename-project-input
+                  />
+                )}
+              </Field>
+              <FormError error={renameAction.error} />
+            </form>
+          </Dialog>
           <ConfirmDialog
             open={makingPublic}
             onClose={() => setMakingPublic(false)}

@@ -66,7 +66,7 @@ export const expiryLabel = (n) => (n === 1 ? '1 day' : n === 7 ? '1 week' : n ==
 export const AGENT_AUDIENCE_LABEL = {
   owner: 'only the person who connected it',
   members: 'named members',
-  trusted: 'everyone the agent policy trusts',
+  trusted: "everyone this project's guardrails trust",
 }
 
 // Audit actions as a sentence fragment after the actor's name.
@@ -107,6 +107,8 @@ export function describeAudit(entry) {
     }
     case 'project_created':
       return `created the project ${target}`
+    case 'project_renamed':
+      return d.from && d.to ? `renamed the project ${d.from} to ${d.to}` : `renamed the project ${target}`
     case 'project_deleted':
       return `deleted the project ${d.name || target}`
     case 'board_removed':
@@ -276,7 +278,7 @@ export function describeAudit(entry) {
       return d.respond === 'always' ? 'set a shared chat to answer every message' : 'set a shared chat to answer mentions only'
     // Settings and exports.
     case 'agent_policy_changed':
-      return `changed the agent policy of ${d.name || target}${Array.isArray(d.changed) && d.changed.length ? ` (${d.changed.join(', ')})` : ''}`
+      return `changed the guardrails of ${d.name || target}${Array.isArray(d.changed) && d.changed.length ? ` (${d.changed.join(', ')})` : ''}`
     case 'notification_channel_created':
       return `added notification channel ${d.name || target} (${d.kind || 'channel'})`
     case 'notification_channel_updated':

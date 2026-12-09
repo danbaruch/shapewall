@@ -327,7 +327,7 @@ test('the agent policy still decides who may use an agent at all; roles decide w
   assert.equal((await api(ada, 'PUT', consoleUrl('/agent'), { trustedRoles: ['admin', 'owner'], approveNonAdmin: false })).status, 200)
   const refused = await chat(cyd, chatUrl(newChat(), '/messages'), 'stream')
   assert.equal(refused.status, 403)
-  assert.match(refused.json.error.message, /agent policy/)
+  assert.match(refused.json.error.message, /guardrails/)
   assert.equal((await api(cyd, 'POST', chatUrl(newChat(), '/profile'), { profileId: builder.agentId })).status, 403)
   assert.equal((await chat(bo, chatUrl(newChat(), '/messages'), 'stream')).status, 200, 'an admin the policy trusts')
   await fresh(ada)

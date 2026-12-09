@@ -73,6 +73,12 @@ test('only an admin with a fresh passkey check removes a board; wrong ids and ot
   const member = await mel.browser.call('DELETE', consoleUrl('mistake'))
   assert.equal(member.status, 403)
   assert.equal(member.json.error.code, 'forbidden')
+  // P-14: nor may a viewer, with a fresh sign-in.
+  const vera = await signUp(hosted, { handle: 'vera', invite: await invite(alice, ws, 'viewer') })
+  await reauth(vera)
+  const viewer = await vera.browser.call('DELETE', consoleUrl('mistake'))
+  assert.equal(viewer.status, 403)
+  assert.equal(viewer.json.error.code, 'forbidden')
   // Another workspace's admin: this workspace does not exist for them, and
   // their own workspace has no such project.
   await reauth(bob)

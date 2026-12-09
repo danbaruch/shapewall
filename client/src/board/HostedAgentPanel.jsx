@@ -233,13 +233,21 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null, showRole =
       ) : null}
       <p className="text-[11px] text-muted" data-sw-hosted-agent-audience={agent.audience.kind}>
         {agent.canSend
-          ? `Takes work from: ${lowerFirst(agent.audience.text)}.`
+          ? `Who can use it: ${lowerFirst(agent.audience.text)}.`
           : chats
             ? String(agent.reason || '').replace('can send work to', 'can use')
             : agent.reason}
       </p>
     </li>
   )
+}
+// The console's address for a project's agents, or one agent's Manage page: ?tab=agents&agent=.
+// An older /w/:ws/agents/:pid still works (the console redirects), but this skips the hop.
+const agentsHref = (manageUrl, agentId = null) => {
+  const legacy = /^(.*)\/w\/([^/]+)\/agents\/([^/?#]+)\/?$/.exec(manageUrl || '')
+  if (!legacy) return agentId ? `${manageUrl}/${agentId}` : manageUrl
+  const base = `${legacy[1]}/w/${legacy[2]}/projects/${legacy[3]}?tab=agents`
+  return agentId ? `${base}&agent=${encodeURIComponent(agentId)}` : base
 }
 const lowerFirst = (text) => (/^(Only|Everyone)/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text)
 
@@ -295,7 +303,7 @@ export function HostedAgentPanel({
               </h3>
               {manageUrl ? (
                 <a
-                  href={manageUrl}
+                  href={agentsHref(manageUrl)}
                   className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-accent underline-offset-2 hover:underline lg:min-h-0"
                   data-sw-hosted-agent-manage="true"
                 >
@@ -315,7 +323,7 @@ export function HostedAgentPanel({
                   nameOf={nameOf}
                   onOpen={onOpenComment}
                   onChat={onChat}
-                  manageHref={manageUrl && (admin || agent.mine) ? `${manageUrl}/${agent.id}` : null}
+                  manageHref={manageUrl && (admin || agent.mine) ? agentsHref(manageUrl, agent.id) : null}
                   showRole={!split}
                 />
               )
@@ -417,7 +425,7 @@ export function HostedAgentPanel({
                   </a>
                   {manageUrl ? (
                     <a
-                      href={manageUrl}
+                      href={agentsHref(manageUrl)}
                       className="inline-flex min-h-11 items-center text-xs font-medium text-accent underline-offset-2 hover:underline lg:min-h-0"
                       data-sw-hosted-agent-manage="true"
                     >

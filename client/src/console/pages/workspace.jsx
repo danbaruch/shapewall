@@ -77,8 +77,9 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
   const pageName = projectId ? (section === 'agents' ? `Agents of ${projectName}` : projectName) : ALL_ROUTES[section]?.title || 'Projects'
   const workspaceName = loaded?.workspace.name
   useEffect(() => {
-    if (workspaceName) document.title = [pageName, workspaceName, 'Shapewall'].join(' · ')
-  }, [pageName, workspaceName])
+    // A project page names itself per tab and per agent (project.jsx), after this runs.
+    if (workspaceName && !projectId) document.title = [pageName, workspaceName, 'Shapewall'].join(' · ')
+  }, [pageName, workspaceName, projectId])
   if (detail.loading && !detail.data) return <Loading />
   if (!detail.data) {
     return detail.error?.status === 404 ? (

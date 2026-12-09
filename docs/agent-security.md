@@ -24,7 +24,13 @@ Prompt injection can arrive through comment text, replies, guest comments, captu
 
 ## Capability tiers <a id="capability-tiers"></a>
 
-Every agent turn runs under one of three fixed tiers based on who triggered it and how the board is shared:
+Every agent turn runs under one of three fixed tiers, set by who wrote the text it reads:
+
+- **Solo**: only the agent's owner wrote it, on an agent only they use.
+- **Team**: only people its machine trusts (its team) wrote it.
+- **Open**: anyone else wrote some of it: a guest, another member, a mixed thread.
+
+A **maximum trust tier** (in a project's guardrails, or on one agent in its Manage view) holds every turn at or below that tier: with Team, even its owner's turns get the Team column. It never adds anything the agent's machine does not allow.
 
 | Capability                                | **Solo** (local board or owner-only)      | **Team** (trusted workspace members)           | **Open** (less-trusted or mixed threads)                          |
 | ----------------------------------------- | ----------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------- |
@@ -55,7 +61,7 @@ You can point a connected agent at a dedicated folder (`shapewall agent set agen
 
 ### Inspecting & changing rules <a id="see-what-it-can-do"></a> <a id="change-a-line"></a>
 
-Open your project's **Agents** page to see each agent's role (`Chat & fix` vs `Watcher`), audience, and active limits. Use an agent's **Manage** view for per-agent audience, approvals, and sparse safety overrides (only the person who connected an agent may loosen its safety or limits; admins and owners may only tighten them), or edit **Project guardrails & defaults** for workspace-wide rules. Narrowing audience or trust cancels active turns immediately; other limit updates apply on the next turn.
+Open your project's **Agents** page to see each agent's role (`Chat & fix` vs `Watcher`), audience, and active limits. Use an agent's **Manage** view for per-agent audience, approvals, and sparse safety overrides (only the person who connected an agent may loosen its safety or limits; admins and owners may only tighten them), or edit **Project guardrails** for the rules of that project (each project has its own). The shell, browser and draft switches there are limits: they can turn off what an agent's machine allows, never turn on what it does not, and each shows what is in effect next to it. Narrowing audience or trust cancels active turns immediately; other limit updates apply on the next turn.
 
 ## Least privilege for shared boards
 

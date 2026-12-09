@@ -52,6 +52,7 @@ import {
   narrowingOf,
   parseAgentSettings,
   projectAgentDefaults,
+  realOverrides,
   trustedMember,
 } from './agent-policy.js'
 import { newId } from './crypto.js'
@@ -750,7 +751,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       inherited: Boolean(row.audience_inherited) && row.audience === 'trusted',
       text:
         row.audience === 'trusted'
-          ? "Everyone this project's agent policy trusts"
+          ? "Everyone this project's guardrails trust"
           : row.audience === 'owner'
             ? `Only ${personName(owner)}`
             : listNames(names),
@@ -765,7 +766,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
     if (!roleAtLeast(role, 'member')) return { ok: false, reason: 'Viewers cannot send work to an agent.' }
     if (!live(row)) return { ok: false, reason: `${row.name} was revoked.` }
     if (!trusted(row.project_id, boardId, userId))
-      return { ok: false, reason: "This project's agent policy does not let you send work to an agent. Ask an admin." }
+      return { ok: false, reason: "This project's guardrails do not let you send work to an agent. Ask an admin." }
     if (inAudience(row, userId)) return { ok: true, reason: null }
     const audience = audienceOf(row)
     const ownerName = personName(people().get(row.created_by))
@@ -1269,7 +1270,8 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       },
       counts: { working: working.length, queued: queued.length },
       settings: effectiveAgentSettings(t, row),
-      overrides: parseAgentSettings(row.settings),
+      // P-05: a stored value equal to the project's reads as the project default.
+      overrides: realOverrides(parseAgentSettings(row.settings), projectAgentDefaults(t, row.project_id)),
       projectDefaults: projectAgentDefaults(t, row.project_id),
       projectCaps: narrowingOf(t, row.project_id),
       link: { ...linkView(row), streams: linkOf(row)?.streams || 0 },
@@ -1547,11 +1549,14 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       throw new HttpError(err?.statusCode || 400, err?.code || 'invalid_settings', err?.message || 'Invalid agent settings.')
     }
     const before = effectiveAgentSettings(t, row)
-    const stored = { ...parseAgentSettings(row.settings) }
+    const defaults = projectAgentDefaults(t, projectId)
+    let stored = { ...parseAgentSettings(row.settings) }
     for (const [key, value] of Object.entries(cleaned)) {
       if (value === null) delete stored[key]
       else stored[key] = value
     }
+    // P-05: a value equal to the project's is no override: it inherits.
+    stored = realOverrides(stored, defaults)
     const nextEffective = effectiveAgentSettings(t, { ...row, settings: JSON.stringify(stored) })
     const isConnector = Boolean(actor.userId && row.created_by === actor.userId)
     if (!isConnector && row.created_by && isAgentSettingsLoosening(before, nextEffective)) {

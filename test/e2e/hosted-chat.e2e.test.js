@@ -246,11 +246,14 @@ test('connect: the command shows a code, an admin names the agent and approves i
   await page.waitForSelector('[data-sw-agent-row="Builder"] [data-sw-agent-link="open"]')
   const row = await page.textContent('[data-sw-agent-row="Builder"]')
   assert.match(row, /Claude Code/)
-  assert.match(row, /Chats on the board, reads and answers only/)
-  assert.match(row, /connected since/)
   assert.match(
-    await page.textContent('[data-sw-agent-row="Builder"] [data-sw-agent-instructions]'),
-    /Instructions: CLAUDE\.md \(project, \d+ bytes, [a-f0-9]{12}\), CLAUDE\.md \(agent config, \d+ bytes, [a-f0-9]{12}\)/,
+    await page.textContent('[data-sw-agent-row="Builder"] [data-sw-agent-fact="mode"]'),
+    /Chats on the board\. Reads and answers\./,
+  )
+  assert.match(await page.textContent('[data-sw-agent-row="Builder"] [data-sw-agent-fact="status"]'), /Connected/)
+  assert.match(
+    await page.textContent('[data-sw-agent-row="Builder"] [data-sw-agent-fact="instructions"]'),
+    /Instructions\s*CLAUDE\.md \(project, \d+ bytes, [a-f0-9]{12}\), CLAUDE\.md \(agent config, \d+ bytes, [a-f0-9]{12}\)/,
   )
   await shot(page, 'console-agents-connected-1440-light')
   await page.goto(`${hosted.origin}/w/${ws}/agents`)

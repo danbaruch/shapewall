@@ -1,7 +1,7 @@
 // Console building blocks on top of the board's kit (components/ui):
 // cards, headers, notices, copy fields, confirm dialogs, role badges.
 
-import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import { AlertTriangle, Check, CircleAlert, Copy, Globe, Info, KeyRound, RefreshCw } from 'lucide-react'
 import { Badge, Button, Dialog, InfoTip, Input, Skeleton, Spinner, Tooltip } from '../components/ui'
 import { LayoutMotion, SPRING, m } from '../lib/animate'
@@ -26,16 +26,43 @@ export function WorkspaceBadge() {
   )
 }
 
+// P-27: a tab with a count reads "Agents, 2", not "Agents2".
+const hasCount = (tab) => tab.count !== undefined && tab.count !== null
+const countLabel = (tab) => (hasCount(tab) ? `${tab.label}, ${tab.count}` : undefined)
+
 export function IconTabBar({ tabs, active, label = 'Section tabs', onSelect = null, testAttr = 'data-sw-section-tab', className }) {
   const indicatorId = useId()
   const listRef = useRef(null)
+  // P-25: on a narrow screen the tabs scroll sideways. The current one comes
+  // into view without pushing the first off the edge, and a fade at an edge
+  // with more to see says so.
+  const [more, setMore] = useState({ left: false, right: false })
+  const measure = useCallback(() => {
+    const node = listRef.current
+    if (!node) return
+    const left = node.scrollLeft > 4
+    const right = node.scrollLeft + node.clientWidth < node.scrollWidth - 4
+    setMore((current) => (current.left === left && current.right === right ? current : { left, right }))
+  }, [])
+  // Counts arrive after the first paint and widen the tabs: bring the current one back into view then too.
+  const shape = tabs.map((tab) => `${tab.id}:${tab.count ?? ''}`).join(',')
   useEffect(() => {
-    listRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
-  }, [active])
+    listRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [active, shape, measure])
+  const fade = `linear-gradient(to right, ${more.left ? 'transparent, black 2rem' : 'black, black'}, ${more.right ? 'black calc(100% - 2.5rem), transparent' : 'black'})`
   return (
     <LayoutMotion>
       <nav aria-label={label} className={cn('mb-5 border-b border-line', className)} data-sw-section-tabs>
-        <ul ref={listRef} className="sw-scroll-x -mb-px flex flex-nowrap gap-1 overflow-x-auto">
+        <ul
+          ref={listRef}
+          onScroll={measure}
+          className="sw-scroll-x -mb-px flex scroll-pr-10 scroll-pl-8 flex-nowrap gap-1 overflow-x-auto"
+          style={more.left || more.right ? { maskImage: fade, WebkitMaskImage: fade } : undefined}
+          data-sw-tabs-more={more.right ? 'right' : more.left ? 'left' : undefined}
+        >
           {tabs.map((tab) => {
             const on = tab.id === active
             const Icon = tab.icon
@@ -47,8 +74,10 @@ export function IconTabBar({ tabs, active, label = 'Section tabs', onSelect = nu
               <>
                 {Icon ? <Icon size={15} aria-hidden="true" className={cn('shrink-0', on ? 'text-accent' : 'text-muted')} /> : null}
                 <span>{tab.label}</span>
-                {tab.count !== undefined && tab.count !== null ? (
-                  <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted tabular">{tab.count}</span>
+                {hasCount(tab) ? (
+                  <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted tabular" aria-hidden="true">
+                    {tab.count}
+                  </span>
                 ) : null}
                 {on ? (
                   <m.span
@@ -63,13 +92,20 @@ export function IconTabBar({ tabs, active, label = 'Section tabs', onSelect = nu
             return (
               <li key={tab.id} className="shrink-0">
                 {tab.to ? (
-                  <Link to={tab.to} aria-current={on ? 'page' : undefined} className={itemClass} {...{ [testAttr]: tab.id }}>
+                  <Link
+                    to={tab.to}
+                    aria-current={on ? 'page' : undefined}
+                    aria-label={countLabel(tab)}
+                    className={itemClass}
+                    {...{ [testAttr]: tab.id }}
+                  >
                     {content}
                   </Link>
                 ) : (
                   <button
                     type="button"
                     aria-current={on ? 'page' : undefined}
+                    aria-label={countLabel(tab)}
                     onClick={() => onSelect?.(tab.id)}
                     className={itemClass}
                     {...{ [testAttr]: tab.id }}
@@ -273,7 +309,8 @@ export function Time({ value, empty = 'Never', prefix = '' }) {
 }
 
 // A secret shown once (an invite or share link, a token) with a copy button.
-export function CopyField({ value, label = 'Copy', className, testId }) {
+// `command`: a command to run, which wraps at its spaces (a secret wraps anywhere).
+export function CopyField({ value, label = 'Copy', className, testId, command = false }) {
   const [copied, setCopied] = useState(false)
   // The browser refused the clipboard: the text is selected instead.
   const [selected, setSelected] = useState(false)
@@ -305,11 +342,14 @@ export function CopyField({ value, label = 'Copy', className, testId }) {
       <div className="flex items-stretch gap-2">
         <code
           ref={text}
-          className="sw-secret min-w-0 flex-1 rounded-md border border-line bg-surface-2 px-3 py-2.5 font-mono text-[12.5px] leading-5 text-fg select-all"
+          className={cn(
+            'min-w-0 flex-1 rounded-md border border-line bg-surface-2 px-3 py-2.5 font-mono text-[12.5px] leading-5 text-fg select-all',
+            command ? 'overflow-x-auto break-normal whitespace-normal' : 'sw-secret',
+          )}
           data-sw-copy-value={testId}
           data-sw-secret
         >
-          {value}
+          {command ? <CommandWords text={value} /> : value}
         </code>
         <Button size="touch" variant={copied ? 'secondary' : 'default'} onClick={copy} className="lg:h-auto" data-sw-copy={testId}>
           {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
@@ -548,38 +588,77 @@ export function Switch({ checked, onChange, disabled, label, id }) {
   )
 }
 
-// A two-state "I did this" check, used where a checkbox would go.
-export function CheckToggle({ checked, onChange, children, id, info = null, ...props }) {
-  const toggle = (
-    <button
-      type="button"
-      id={id}
-      role="checkbox"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        'flex min-h-11 items-center gap-3 rounded-lg border border-line px-3 text-left text-sm text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent',
-        info ? 'min-w-0 flex-1' : 'w-full',
-      )}
-      {...props}
-    >
-      <span
-        className={cn(
-          'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border',
-          checked ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface',
-        )}
-        aria-hidden="true"
-      >
-        {checked ? <Check size={14} /> : null}
+// P-20: a command that wraps only between its words, never inside one (`--auto` stays whole).
+export function CommandWords({ text }) {
+  return String(text)
+    .split(' ')
+    .map((word, index) => (
+      <span key={index}>
+        {index ? ' ' : ''}
+        <span className="whitespace-nowrap">{word}</span>
       </span>
-      {children}
-    </button>
+    ))
+}
+
+// P-28: a disabled Save that looks disabled in both schemes (the accent fill at half opacity reads as live in dark).
+export const SAVE_DISABLED =
+  'disabled:bg-surface-2 disabled:text-muted disabled:opacity-100 disabled:shadow-none disabled:ring-1 disabled:ring-line disabled:ring-inset'
+
+// An info tip a pointer can hit: 24 px on a desktop (44 px on touch, the kit's own).
+export const INFO_TIP_TARGET = 'lg:-m-1 lg:h-6 lg:w-6'
+
+// A two-state "I did this" check, used where a checkbox would go.
+// `info`: a tip right after the label. `after`: controls beside the label
+// (a badge, a Reset link), never inside the checkbox. `note`: a line under
+// it. With any of these the row is a box holding the checkbox and them as
+// siblings, so each keeps its own name and its own target.
+export function CheckToggle({ checked, onChange, children, id, info = null, after = null, note = null, ...props }) {
+  const box = (
+    <span
+      className={cn(
+        'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border',
+        checked ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface',
+      )}
+      aria-hidden="true"
+    >
+      {checked ? <Check size={14} /> : null}
+    </span>
   )
-  if (!info) return toggle
+  if (!info && !after && !note) {
+    return (
+      <button
+        type="button"
+        id={id}
+        role="checkbox"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-line px-3 text-left text-sm text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+        {...props}
+      >
+        {box}
+        {children}
+      </button>
+    )
+  }
   return (
-    <div className="flex items-center gap-1.5">
-      {toggle}
-      <InfoTip content={info} />
+    <div className="rounded-lg border border-line px-3" data-sw-check-row>
+      <div className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1">
+        <button
+          type="button"
+          id={id}
+          role="checkbox"
+          aria-checked={checked}
+          onClick={() => onChange(!checked)}
+          className="-mx-1 flex min-h-11 min-w-0 items-center gap-3 rounded-md px-1 text-left text-sm text-fg outline-none focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
+          {...props}
+        >
+          {box}
+          {children}
+        </button>
+        {info ? <InfoTip content={info} className={INFO_TIP_TARGET} /> : null}
+        {after}
+      </div>
+      {note ? <div className="pb-2.5 pl-8 text-xs text-muted">{note}</div> : null}
     </div>
   )
 }

@@ -5,6 +5,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- **Rename a project:** Project settings has a Rename action next to the project name. Admins and owners can use it, and each rename is recorded in the audit log. The project's id, board address and tokens stay the same.
+
+### Changed
+
+- **Project guardrails:** The project's agent policy is now called **Project guardrails** everywhere. It is split into **Who can send work**, **Defaults** and **Hard limits**. The shell, browser and draft pull request switches read as limits and show what is in effect on the agent's machine, for example "Allowed here, but off on its machine". The trust tier picker runs Solo, Team, Open, with one line each on what it allows and a link to the tier table. Saving guardrails that let nobody send work now warns first and asks for confirmation.
+- **Manage agent:** The agent header now shows labelled facts, including **Responds to**. **Make default** has its own row and its own toast. Each per-agent setting shows its project default, or Custom with Reset beside it. Choosing the project's value again removes the override, and existing rows that equal the default now read as **Project default**. Watchers hide the switches that only connected agents use, with one line saying why. Someone who did not connect the agent sees which changes only the connector can make before saving, and an invalid limit says what is wrong.
+- **One address per agent page:** Project tabs and agent pages are now separate history entries and each has its own window title. The older `/w/<workspace>/agents/<project>/<agent>` links redirect to `?tab=agents&agent=`.
+- **Agent tokens:** API tokens shows which agent uses each token, with a **Manage agent** link. Revoking an agent's token says which agent will disconnect. Tokens that may take comments but are not listed as agents are marked and named.
+- **Remove board moved to Settings:** Removing a board is now in the project's danger area and needs the board's name typed out.
+
 ### Fixed
 
 - **Phone keyboard no longer hides the composer:** On phones, the comment thread, Agent and other bottom sheets now sit on top of the on-screen keyboard, so the reply box keeps its whole button row (image, Draw on the page, microphone, send) in view. Typing a rating note or editing a message in the Agent sheet scrolls the field into view together with its Cancel / Save buttons.

@@ -216,7 +216,10 @@ test('the console: a project with no agent says how to connect one; then each ag
 
   // Builder is for the team: everyone the agent policy trusts. Saving asks
   // for a passkey check in the last ten minutes (the session is fresh).
-  assert.match(await page.getAttribute('[data-sw-agent-policy-link]', 'href'), new RegExp(`/w/${ws}/projects/${project.id}#agent-policy$`))
+  assert.match(
+    await page.getAttribute('[data-sw-agent-policy-link]', 'href'),
+    new RegExp(`/w/${ws}/projects/${project.id}(\\?tab=agents)?#agent-policy$`),
+  )
   fresh()
   await page.click('[data-sw-agent-audience-edit="Builder"]')
   await page.waitForSelector('[data-sw-agent-audience-dialog]')
@@ -280,13 +283,14 @@ test('single-model IA: Agents and API tokens live per project (never in Workspac
   assert.match(await row.locator('[data-sw-overview-owner]').textContent(), /Ada\s*\(you\)/)
   assert.match(await row.textContent(), /Only Ada/)
   assert.match(await row.textContent(), /Offline/)
-  assert.match(await page.locator('[data-sw-overview-agent="Builder"]').textContent(), /Everyone this project's agent policy trusts/)
+  assert.match(await page.locator('[data-sw-overview-agent="Builder"]').textContent(), /Everyone this project's guardrails trust/)
   // A project nobody serves is listed too, with the way to connect one.
   assert.equal(await page.locator('[data-sw-agents-without] [data-sw-overview-connect="Docs"]').count(), 1)
   await shot(page, 'console-overview-1440-light')
   await page.click('[data-sw-overview-manage="Scout"]')
   await page.waitForSelector('[data-sw-agent-detail] [data-sw-agent-row="Scout"]')
-  assert.match(await page.locator('[data-sw-agent-detail] [data-sw-agent-owner]').textContent(), /Owner:\s*Ada\s*\(you\)/)
+  assert.match(await page.locator('[data-sw-agent-detail] [data-sw-agent-owner]').textContent(), /Ada\s*\(you\)/)
+  assert.match(await page.locator('[data-sw-agent-detail] [data-sw-agent-fact="owner"]').textContent(), /Owner\s*Ada\s*\(you\)/)
   assert.ok(page.url().endsWith(`/w/${ws}/projects/${project.id}?tab=agents&agent=${scout.agentId}`))
   // Project stays highlighted in the sidebar with its project tabs visible.
   assert.equal(await page.locator(`[data-sw-nav-project="${project.id}"][aria-current="page"]`).count(), 1)
@@ -380,12 +384,15 @@ test('the board lists the agents with their state; the toolbar says which are on
     await builderRow.locator('[data-sw-hosted-agent-mode="watcher"]').textContent(),
     /Picks up queued comments in the background/,
   )
-  assert.match(await builderRow.locator('[data-sw-hosted-agent-audience]').textContent(), /everyone this project's agent policy trusts/)
+  assert.match(await builderRow.locator('[data-sw-hosted-agent-audience]').textContent(), /everyone this project's guardrails trust/)
   const scoutRow = page.locator('[data-sw-hosted-agent-name="Scout"]')
   assert.match(await scoutRow.textContent(), /Offline, never connected/)
   assert.equal(await scoutRow.locator('[data-sw-agent-avatar]').getAttribute('data-sw-agent-avatar'), 'owl')
   assert.match(await page.getAttribute(agent, 'aria-label'), /Builder online, Scout offline/)
-  assert.match(await page.getAttribute('[data-sw-hosted-agent-manage]', 'href'), new RegExp(`/w/${ws}/agents/${project.id}$`))
+  assert.match(
+    await page.getAttribute('[data-sw-hosted-agent-manage]', 'href'),
+    new RegExp(`/w/${ws}/projects/${project.id}\\?tab=agents$`),
+  )
   // Nothing about a token reaches the board.
   assert.doesNotMatch(await page.content(), /swp_|tk_[a-f0-9]{24}/)
   await shot(page, 'board-panel-2-online-1440-light')
@@ -632,27 +639,41 @@ test('per-agent safety & behavior lives inside Manage; project guardrails stay c
   // Open Scout's Manage view and edit safety & behavior directly on the agent.
   await page.click('[data-sw-agent-manage="Scout"]')
   await page.waitForSelector('[data-sw-agent-settings-panel="Scout"]')
-  assert.equal(await page.getAttribute('[data-sw-agent-setting="shell"]', 'aria-checked'), 'true')
-  await page.click('[data-sw-agent-setting="shell"]')
-  await page.click('[data-sw-agent-setting="draftPr"]')
-  await page.click('[data-sw-agent-setting-tier="team"]')
+  // P-08: Scout is a watcher. Shell, browser, tier, drafts and chat turns apply only to a connected agent, so they
+  // are not offered; one line says why.
+  for (const key of ['shell', 'browser', 'draftPr']) assert.equal(await page.locator(`[data-sw-agent-setting="${key}"]`).count(), 0, key)
+  assert.equal(await page.locator('[data-sw-agent-setting-tier]').count(), 0)
+  assert.match(await page.textContent('[data-sw-agent-settings-watcher]'), /apply only to agents connected/)
+  assert.equal(await page.getAttribute('[data-sw-agent-setting="onlyMentions"]', 'aria-checked'), 'false')
+  assert.match(await page.textContent('[data-sw-agent-setting-inherited="onlyMentions"]'), /Project default: off/)
+  await page.click('[data-sw-agent-setting="onlyMentions"]')
+  await page.waitForSelector('[data-sw-agent-setting-custom="onlyMentions"]')
   await page.click('[data-sw-agent-limits-toggle]')
-  await page.fill('[data-sw-agent-limit="dailyTurns"]', '75')
+  assert.equal(await page.locator('[data-sw-agent-limit="dailyTurns"]').count(), 0)
+  // P-04: a bad number says what is wrong, and Save says why it waits.
+  await page.fill('[data-sw-agent-limit="dailyClaims"]', '-1')
+  await page.waitForSelector('[data-sw-agent-settings-invalid]')
+  assert.equal(await page.locator('[data-sw-agent-settings-save]').isDisabled(), true)
+  await page.fill('[data-sw-agent-limit="dailyClaims"]', '12')
+  await page.waitForSelector('[data-sw-agent-settings-invalid]', { state: 'detached' })
   await page.click('[data-sw-agent-settings-save]')
   await page.waitForFunction(() => document.querySelector('[data-sw-agent-settings-save]')?.disabled === true)
 
   // Persists across reload, and leaves Builder's settings untouched.
   await page.reload()
   await page.waitForSelector('[data-sw-agent-settings-panel="Scout"]')
-  assert.equal(await page.getAttribute('[data-sw-agent-setting="shell"]', 'aria-checked'), 'false')
-  assert.equal(await page.getAttribute('[data-sw-agent-setting="draftPr"]', 'aria-checked'), 'false')
-  assert.equal(await page.getAttribute('[data-sw-agent-setting-tier="team"]', 'aria-checked'), 'true')
-  assert.equal(await page.inputValue('[data-sw-agent-limit="dailyTurns"]'), '75')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting="onlyMentions"]', 'aria-checked'), 'true')
+  // A custom limit keeps the limits open.
+  await page.waitForSelector('[data-sw-agent-limit="dailyClaims"]')
+  assert.equal(await page.inputValue('[data-sw-agent-limit="dailyClaims"]'), '12')
+  // P-05: set back to the project's value, it is no override (it reads as the project default again).
+  await page.click('[data-sw-agent-setting="onlyMentions"]')
+  await page.waitForSelector('[data-sw-agent-setting-inherited="onlyMentions"]')
 
   await page.goto(`${hosted.origin}/w/${ws}/projects/${project.id}?tab=agents&agent=${builder.agentId}`)
   await page.waitForSelector('[data-sw-agent-settings-panel="Builder"]')
-  assert.equal(await page.getAttribute('[data-sw-agent-setting="shell"]', 'aria-checked'), 'true')
-  assert.equal(await page.getAttribute('[data-sw-agent-setting-tier="solo"]', 'aria-checked'), 'true')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting="onlyMentions"]', 'aria-checked'), 'false')
+  assert.equal(await page.locator('[data-sw-agent-setting-custom]').count(), 0)
 
   // Clicking Project guardrails expands the optional project-wide form on demand.
   await page.click('[data-sw-agents-back]')

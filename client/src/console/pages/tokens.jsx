@@ -37,6 +37,7 @@ import {
 } from '../components'
 import { api, serverOrigin, wsUrl } from '../lib/api'
 import { SCOPES } from '../lib/format'
+import { Link } from '../lib/router'
 import { useAction, useLoad, useToast } from '../state'
 import { useWorkspace } from './workspace'
 
@@ -267,6 +268,19 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
               <div className="flex flex-wrap items-center gap-2">
                 <p className="truncate text-sm font-medium text-fg">{token.name}</p>
                 <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted">{token.prefix}…</code>
+                {token.agent ? (
+                  // P-18: a connected agent uses this token; it is managed as that agent.
+                  <Badge tone="accent" className="px-2 py-0.5 text-[11px]" data-sw-token-agent={token.agent.name}>
+                    <Bot size={10} aria-hidden="true" /> Agent: {token.agent.name}
+                  </Badge>
+                ) : token.unlisted ? (
+                  // P-30: may take comments, but is not listed as an agent (see the Agents tab).
+                  <Tooltip content="This token may take comments sent to an agent, but is not listed in the Agents tab: an older Shapewall made it, or nothing was heard from it in 90 days.">
+                    <Badge tone="warn" className="px-2 py-0.5 text-[11px]" data-sw-token-unlisted>
+                      <Bot size={10} aria-hidden="true" /> Agent access, not listed
+                    </Badge>
+                  </Tooltip>
+                ) : null}
                 {token.status !== 'active' ? (
                   <Tooltip content={TOKEN_STATUS_TIP[token.status] || null}>
                     <Badge tone={STATUS_TONE[token.status]} className="px-2 py-0.5 text-[11px]">
@@ -317,7 +331,16 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
               </p>
             </div>
             <div className="flex flex-wrap gap-1.5 md:justify-end">
-              {token.status === 'active' || token.status === 'inactive' ? (
+              {token.agent && (token.status === 'active' || token.status === 'inactive') ? (
+                <Button asChild size="touch" className="lg:h-8">
+                  <Link
+                    to={`/w/${workspaceId}/projects/${token.projectId}?tab=agents&agent=${token.agent.id}`}
+                    data-sw-token-manage-agent={token.agent.name}
+                  >
+                    <Bot size={13} aria-hidden="true" /> Manage agent
+                  </Link>
+                </Button>
+              ) : token.status === 'active' || token.status === 'inactive' ? (
                 <Button
                   size="touch"
                   onClick={() => {
@@ -351,8 +374,8 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
       <ConfirmDialog
         open={Boolean(revoking)}
         onClose={() => setRevoking(null)}
-        title={`Revoke "${revoking?.name}"?`}
-        confirmLabel="Revoke token"
+        title={revoking?.agent ? `Revoke "${revoking.name}" and disconnect ${revoking.agent.name}?` : `Revoke "${revoking?.name}"?`}
+        confirmLabel={revoking?.agent ? 'Revoke and disconnect' : 'Revoke token'}
         tone="danger"
         busy={revoke.busy}
         error={revoke.error}
@@ -365,7 +388,15 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
           })
         }
       >
-        <p>Anything using it (CI, an agent, a teammate's machine) stops working at once. This cannot be undone.</p>
+        {revoking?.agent ? (
+          <p data-sw-revoke-token-agent={revoking.agent.name}>
+            This is the token of the agent <strong className="font-medium text-fg">{revoking.agent.name}</strong>. It disconnects at once,
+            and what it was working on and what waited for it go to any agent. Anything else using the token stops too. This cannot be
+            undone: connect the agent again with a new token.
+          </p>
+        ) : (
+          <p>Anything using it (CI, an agent, a teammate's machine) stops working at once. This cannot be undone.</p>
+        )}
       </ConfirmDialog>
       <Dialog
         open={Boolean(renaming)}

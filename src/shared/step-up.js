@@ -12,7 +12,7 @@ export const STEP_UP_GROUP_LABEL = {
 // What each group covers, as Settings says it.
 export const STEP_UP_GROUP_COVERS = {
   cards: "Allow on an agent's edit or command, Push this fix, approving an agent run or a shell command",
-  agents: 'approving a machine or an agent, who may use an agent, its approval rule, the project agent policy',
+  agents: 'approving a machine or an agent, who may use an agent, its approval rule, the project guardrails',
   tokens: 'new API tokens, new share links, turning share links or public projects on, making a project public',
   members: 'inviting an admin, making someone an admin, changing or removing an admin',
   data: 'exporting the workspace, deleting a project or a board',
