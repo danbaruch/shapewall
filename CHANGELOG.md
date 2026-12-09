@@ -50,6 +50,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Mention picker:** It no longer offers the system user or yourself.
 - **Composer and board details:** Drawing no longer moves the composer's buttons; narrow (phone) cards keep their comment badge; the capture dot turns grey when captures are over a week old; the Views menu shows an off state; pin dots and history badges have 24 px targets; Tab reaches viewers and Follow before the cards, and a focused card has a clear ring; the before and after ring no longer hides the change; plainer wording in several places.
 - **Phone keyboard no longer hides the composer:** On phones, the comment thread, Agent and other bottom sheets now sit on top of the on-screen keyboard, so the reply box keeps its whole button row (image, Draw on the page, microphone, send) in view. Typing a rating note or editing a message in the Agent sheet scrolls the field into view together with its Cancel / Save buttons.
+- **Live demo: the agent answers what you asked:** In the live demo, Fix with agent talks about the element and page the comment is pinned to, the chat answers questions about a page with that page's open comments, and requests the demo cannot answer get a plain note on what it can do. The agent's reply on a fixed comment now says to reply with what is still wrong and choose **Fix again**, which runs the fix on that reply, and the demo no longer claims a page was recaptured.
+- **Live demo: agent settings work as in the app:** Per-agent settings in the demo show **Custom** and **Project default** and reset as the app does, and only the person who connected an agent may loosen its settings or widen who can use it.
+- **Live demo copy:** The Notifications page has the right tab title, and the Checks sample data no longer uses builder wording.
 
 ## 1.3.4 - 2026-12-08
 
