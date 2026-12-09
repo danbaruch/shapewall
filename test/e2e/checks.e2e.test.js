@@ -153,6 +153,8 @@ for (const { width, colorScheme } of [1440, 1024, 768, 390, 320].flatMap((width)
       // Issues first: the summary tiles and the real finding lead the panel.
       await panel.locator('[data-sw-checks-summary]').waitFor()
       assert.match(await panel.locator('[data-sw-checks-tile="reliability"]').textContent(), /to fix/)
+      // No accessibility run exists: the tile says so instead of a green "No issues".
+      assert.match(await panel.locator('[data-sw-checks-tile="accessibility"]').textContent(), /Not checked/)
       assert.doesNotMatch(await panel.textContent(), /SEO was not enabled/)
       await panel.getByRole('tab', { name: 'Pages', exact: true }).click()
       assert.ok((await panel.textContent()).includes('Not checked'))

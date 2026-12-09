@@ -80,11 +80,34 @@ export function lighthouseValues(views, metric) {
     .map((run) => run.report.metrics[metric])
 }
 
+// Which runners look at a category. Performance counts a load run only when
+// it carried budgets; without them it never reports a performance finding.
+const COVERS = {
+  reliability: (report) => ['playwright', 'playwright-flow'].includes(report.profile.runner),
+  performance: (report) => report.profile.runner === 'lighthouse' || (report.profile.runner === 'playwright' && Boolean(report.budgets)),
+  accessibility: (report) => report.profile.runner === 'axe',
+  seo: (report) => Boolean(report.profile.seo),
+}
+
+// Page/device views with a current, usable run that looks at the category.
+// Zero means the tile says "Not checked", never "No issues".
+export function checkedViews(views, categoryId) {
+  const covers = COVERS[categoryId] || (() => false)
+  return views.filter((view) =>
+    viewRuns(view).some(
+      (run) => run.state !== 'stale' && run.report && ['complete', 'partial'].includes(run.report.state) && covers(run.report),
+    ),
+  ).length
+}
+
 export function categoryTotals(views, issues) {
   return CATEGORIES.map((category) => {
     const items = issues.filter((i) => i.category === category.id)
+    const checked = checkedViews(views, category.id)
     return {
       ...category,
+      checked,
+      unchecked: checked === 0,
       warnings: items.filter((i) => i.severity === 'warning').length,
       advisories: items.filter((i) => i.severity === 'advisory').length,
       score:
