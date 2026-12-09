@@ -50,7 +50,7 @@ import { viewportIcon } from './viewports'
 import { frameKey } from './commentSide'
 import { useResolvedAnchorName } from './anchorNames'
 import SendToAgent from './SendToAgent'
-import FixWithAgent from './FixWithAgent'
+import FixWithAgent, { useAgentWork } from './FixWithAgent'
 import HostedFix from './HostedFix'
 import { isInteractiveAgent } from './hostedAgents'
 import { deliveryAgents, mentionDelivery, tokenAuthorHandles } from '../chat/delivery'
@@ -190,15 +190,16 @@ function EditBox({ comment, busy, onSave, onCancel, touch, people }) {
 // board shows, whose pin then sits on a capture it was not left on.
 function SideChip({ label }) {
   if (!label) return null
+  // One of the message's chips (MetaChips), with its note beside it.
   return (
-    <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-muted" data-sw-thread-side={label.env}>
-      <span className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5">
+    <span className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5" data-sw-thread-side={label.env}>
+      <span className={META_CHIP}>
         <Layers size={11} className="shrink-0" aria-hidden="true" />
         <span className="shrink-0">Left on</span>
         <span className="truncate font-medium text-fg">{label.title}</span>
       </span>
-      {label.drawnOn ? <span className="text-faint">Pinned here on the {label.drawnOn} capture</span> : null}
-    </p>
+      {label.drawnOn ? <span className="text-[11px] text-faint">Pinned here on the {label.drawnOn} capture</span> : null}
+    </span>
   )
 }
 
@@ -281,7 +282,7 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
   const describedBy = [images.error ? errorId : null, dictation.describedBy].filter(Boolean)
   return (
     <form
-      className="flex flex-col gap-2 border-t border-line px-3 py-2"
+      className={cn('flex flex-col gap-2 border-t border-line', touch ? 'px-2 py-1.5' : 'px-3 py-2')}
       onSubmit={submit}
       {...imageDropProps(images, canAttach)}
       data-sw-reply-form={comment.id}
@@ -305,6 +306,7 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
       <ComposerBox
         touch={touch}
         listening={dictation.active}
+        inline={touch}
         className="w-full"
         toolsProps={{ 'data-sw-reply-media': comment.id }}
         tools={
@@ -321,16 +323,26 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
               <AttachButton draft={images} touch={touch} disabled={busy} />
             ) : null}
             {canDraw && touch && page ? (
-              <Button
-                size="touch"
+              // One icon on the reply's single line; the count of shapes
+              // drawn rides on it.
+              <IconButton
+                size="icon"
                 variant="ghost"
-                className="min-w-0 shrink px-2.5"
+                className="relative"
                 onClick={() => setSheet(true)}
+                label={shapes ? `Drawing (${shapes}): edit it` : 'Draw on the page'}
                 data-sw-draw-open="true"
               >
                 <Brush size={16} className="shrink-0" aria-hidden="true" />
-                <span className="truncate">{shapes ? `Drawing (${shapes})` : 'Draw on the page'}</span>
-              </Button>
+                {shapes ? (
+                  <span
+                    className="tabular absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[11px] leading-none font-semibold text-accent-fg"
+                    aria-hidden="true"
+                  >
+                    {shapes}
+                  </span>
+                ) : null}
+              </IconButton>
             ) : null}
           </>
         }
@@ -397,33 +409,46 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
   )
 }
 
-// A note under a message that has a drawing: where it shows.
+// The small grey chips under a comment (its drawing, the element it is
+// pinned to, the capture it was left on) share one wrapping line, so they
+// read as one strip of facts rather than a stack of loose lines.
+const META_CHIP = 'inline-flex max-w-full min-w-0 items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted'
+
+// A note under a message that has a drawing: where it shows. On the current
+// capture it is one of the message's chips; on an earlier one it is a line
+// of its own with the way to see it.
 function DrawingNote({ item, currentVersion, onShow }) {
   if (!item?.drawing?.shapes?.length) return null
   const previous = Boolean(item.drawing.captureVersion && currentVersion && item.drawing.captureVersion !== currentVersion)
   const count = item.drawing.shapes.length
+  if (!previous)
+    return (
+      <span className={META_CHIP} data-sw-message-drawing="current">
+        <Brush size={11} className="shrink-0" aria-hidden="true" />
+        <span className="truncate">{count === 1 ? 'Drawing on the page' : `${count} drawings on the page`}</span>
+      </span>
+    )
   return (
-    <p className="mt-1.5 text-xs text-muted" data-sw-message-drawing={previous ? 'previous' : 'current'}>
+    <p className="basis-full text-xs text-muted" data-sw-message-drawing="previous">
       <Brush size={11} className="mr-1 inline-block align-[-1px]" aria-hidden="true" />
-      {previous ? (
-        <>
-          <span>Drawn on the previous capture ({count === 1 ? 'one shape' : `${count} shapes`}).</span>{' '}
-          {onShow ? (
-            <button
-              type="button"
-              className="rounded text-accent underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent"
-              onClick={onShow}
-              data-sw-show-drawing="true"
-            >
-              View it on Before
-            </button>
-          ) : null}
-        </>
-      ) : (
-        <span>{count === 1 ? 'Has a drawing on the page.' : `Has ${count} drawings on the page.`}</span>
-      )}
+      <span>Drawn on the previous capture ({count === 1 ? 'one shape' : `${count} shapes`}).</span>{' '}
+      {onShow ? (
+        <button
+          type="button"
+          className="rounded text-accent underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent [@media(pointer:coarse)]:py-2.5"
+          onClick={onShow}
+          data-sw-show-drawing="true"
+        >
+          View it on Before
+        </button>
+      ) : null}
     </p>
   )
+}
+
+// The chips line under a message: nothing when it has none.
+function MetaChips({ children }) {
+  return <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden">{children}</div>
 }
 
 // The whole thread. `can` says what this person may do with this comment
@@ -496,11 +521,12 @@ export function ThreadView({
   }, [comment.id])
   // Escape inside the edit box cancels the edit, not the thread.
   if (editingRef) editingRef.current = editing ? () => setEditing(false) : null
-  // New replies scroll into view.
+  // New replies scroll into view. A comment with no replies yet stays at its
+  // top, so a short sheet (a phone on its side) starts on its author line.
   const replyCount = comment.replies?.length || 0
   useEffect(() => {
     const element = scroller.current
-    if (element) element.scrollTop = element.scrollHeight
+    if (element) element.scrollTop = replyCount ? element.scrollHeight : 0
   }, [comment.id, replyCount])
   const resolved = comment.status === 'resolved'
   // A resolved thread has no agent at work: only "Agent done" still shows,
@@ -516,6 +542,14 @@ export function ThreadView({
   const ViewportIcon = viewportIcon(comment.viewport, null)
   const fixable = Boolean(actions.onFixAgent) && comment.status === 'open'
   const chips = (comment.reopenCount > 0 && !resolved) || Boolean(agentStatus)
+  // The phone's thread sheet (no close of its own: the sheet has it). Its
+  // header row already holds previous / next, resolve and more, so Fix with
+  // <agent> joins that row instead of taking a band of its own, and the
+  // states (Reopened, Agent done, an agent at work) sit above the comment
+  // as small chips. The comment is what the sheet shows first.
+  const sheet = touch && !onClose
+  const agentWork = useAgentWork(comment)
+  const fixInRow = sheet && fixable && !agentWork
   const issueUrl = comment.github?.issue ? safeHttpUrl(comment.github.issue.url) : null
   const pageUrl = safeHttpUrl(page?.url)
   const currentVersion = media?.currentVersion?.(comment) || null
@@ -527,6 +561,43 @@ export function ThreadView({
     element?.scrollIntoView?.({ block: 'nearest' })
     element?.querySelector('[data-sw-compare-handle], [role="tab"]')?.focus?.()
   }
+  const hostedAgentBlocks = (
+    <>
+      {actions.onHostedFix ? (
+        <HostedFix
+          comment={comment}
+          list={agents}
+          busy={busy}
+          touch={touch}
+          onFix={actions.onHostedFix}
+          onOpenChat={actions.onAskAgent || null}
+        />
+      ) : null}
+      {actions.onSendToAgent && comment.status === 'open' ? (
+        <SendToAgent
+          comment={comment}
+          list={agents}
+          role={role}
+          busy={busy}
+          touch={touch}
+          onSend={actions.onSendToAgent}
+          onRelease={actions.onReleaseAgent || null}
+        />
+      ) : null}
+      {actions.onHostedFix || actions.onClearAgent ? (
+        <HostedFix
+          slot="status"
+          comment={comment}
+          list={agents}
+          busy={busy}
+          touch={touch}
+          onFix={actions.onHostedFix}
+          onOpenChat={actions.onAskAgent || null}
+          onClear={actions.onClearAgent || null}
+        />
+      ) : null}
+    </>
+  )
   const menu = [
     actions.onCopyLink
       ? { id: 'link', label: 'Copy link', icon: Link2, run: () => actions.onCopyLink(comment), hook: 'data-sw-copy-link' }
@@ -620,6 +691,17 @@ export function ThreadView({
             </IconButton>
           </div>
         ) : null}
+        {fixInRow ? (
+          <FixWithAgent
+            comment={comment}
+            onFix={actions.onFixAgent}
+            onOpenChat={actions.onAskAgent}
+            busy={busy}
+            touch={touch}
+            compact
+            className="mr-1"
+          />
+        ) : null}
         {can.resolve ? (
           <IconButton
             size={size}
@@ -685,7 +767,7 @@ export function ThreadView({
           controls and adds nothing to the sheet's height (BoardPanels.jsx). */}
       {notice ? <div className="shrink-0">{notice}</div> : null}
 
-      {fixable || chips ? (
+      {!sheet && (fixable || chips) ? (
         <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-3 py-1.5" data-sw-thread-agent="true">
           <ReopenedChip comment={comment} />
           {/* While the agent works, Fix with agent says so itself. */}
@@ -699,42 +781,25 @@ export function ThreadView({
         </div>
       ) : null}
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-3">
+        {/* The phone sheet: the states above the comment, in its scrolling
+            box, and an agent at work with its way into the chat. */}
+        {sheet && ((fixable && !fixInRow) || chips) ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 pt-2" data-sw-thread-agent="true">
+            <ReopenedChip comment={comment} />
+            {fixable && ['queued', 'working'].includes(agentStatus) ? null : (
+              <AgentStatusChip status={agentStatus} at={comment.agentStatusAt} branch={comment.agentBranch || null} />
+            )}
+            {fixable && !fixInRow ? (
+              <FixWithAgent comment={comment} onFix={actions.onFixAgent} onOpenChat={actions.onAskAgent} busy={busy} touch={touch} />
+            ) : null}
+          </div>
+        ) : null}
         {comment.orphanReason ? <p className="pt-2 text-xs text-muted">{comment.orphanReason}</p> : null}
         {comment.imported && comment.agentStatus ? <p className="pt-2 text-xs text-muted">Imported agent status (history)</p> : null}
-        {/* Hosted: "Fix with <agent>" (a fix on a branch, each edit allowed on a card), then "Send to agent". */}
-        {actions.onHostedFix ? (
-          <HostedFix
-            comment={comment}
-            list={agents}
-            busy={busy}
-            touch={touch}
-            onFix={actions.onHostedFix}
-            onOpenChat={actions.onAskAgent || null}
-          />
-        ) : null}
-        {actions.onSendToAgent && comment.status === 'open' ? (
-          <SendToAgent
-            comment={comment}
-            list={agents}
-            role={role}
-            busy={busy}
-            touch={touch}
-            onSend={actions.onSendToAgent}
-            onRelease={actions.onReleaseAgent || null}
-          />
-        ) : null}
-        {actions.onHostedFix || actions.onClearAgent ? (
-          <HostedFix
-            slot="status"
-            comment={comment}
-            list={agents}
-            busy={busy}
-            touch={touch}
-            onFix={actions.onHostedFix}
-            onOpenChat={actions.onAskAgent || null}
-            onClear={actions.onClearAgent || null}
-          />
-        ) : null}
+        {/* Hosted: "Fix with <agent>" (a fix on a branch, each edit allowed on a card), then "Send to agent".
+            Above the comment on a desktop; under it in the phone's sheet,
+            where the comment is what the sheet shows first. */}
+        {sheet ? null : hostedAgentBlocks}
         <ol className="divide-y divide-line/60" aria-label={`Comment ${comment.id} and replies`}>
           <Message
             author={commentAuthor(comment)}
@@ -768,30 +833,33 @@ export function ThreadView({
               <MentionDelivery line={deliveryOf(comment.body, 'comment', comment)} className="mt-1" />
             ) : null}
             <MessageImages boardId={media?.boardId} images={comment.images} touch={touch} label={`Comment ${comment.id}`} />
-            <DrawingNote item={comment} currentVersion={currentVersion} onShow={showBefore} />
-            {comment.anchor ? (
-              <Tooltip content={<span className="font-mono text-[11px] break-all">{comment.anchor.selector}</span>}>
-                <p
-                  className="mt-1.5 inline-flex max-w-full min-w-0 items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted"
-                  data-sw-thread-anchor="true"
-                  tabIndex={0}
-                >
-                  <Crosshair size={11} className="shrink-0" aria-hidden="true" />
-                  <span className="shrink-0">Pinned to</span>
-                  <span className="truncate text-fg">{pinnedPhrase(pinnedTo)}</span>
-                </p>
-              </Tooltip>
-            ) : null}
-            <SideChip label={media?.sideLabel || null} />
-            {page?.note ? (
-              <p className="mt-1 flex items-start gap-1 text-xs text-faint" data-sw-page-note="true">
-                <Info size={11} className="mt-0.5 shrink-0" aria-hidden="true" /> {page.note}
-              </p>
-            ) : null}
+            <MetaChips>
+              <DrawingNote item={comment} currentVersion={currentVersion} onShow={showBefore} />
+              {comment.anchor ? (
+                <Tooltip content={<span className="font-mono text-[11px] break-all">{comment.anchor.selector}</span>}>
+                  <span className={META_CHIP} data-sw-thread-anchor="true" tabIndex={0}>
+                    <Crosshair size={11} className="shrink-0" aria-hidden="true" />
+                    <span className="shrink-0">Pinned to</span>
+                    <span className="truncate text-fg">{pinnedPhrase(pinnedTo)}</span>
+                  </span>
+                </Tooltip>
+              ) : null}
+              <SideChip label={media?.sideLabel || null} />
+              {page?.note ? (
+                <span className="inline-flex min-w-0 items-center gap-1 text-xs text-faint" data-sw-page-note="true">
+                  <Info size={11} className="shrink-0" aria-hidden="true" /> {page.note}
+                </span>
+              ) : null}
+            </MetaChips>
             {comment.resolution ? <p className="mt-1.5 rounded bg-ok/10 px-2 py-1 text-xs text-fg">Fix: {comment.resolution}</p> : null}
             <FixRef value={comment.fixRef} touch={touch} />
             <GithubLinks github={comment.github} touch={touch} />
           </Message>
+          {sheet && (actions.onHostedFix || actions.onSendToAgent || actions.onClearAgent) ? (
+            <li className="empty:hidden" data-sw-thread-agent-actions="true">
+              {hostedAgentBlocks}
+            </li>
+          ) : null}
           {hasBeforeAfter ? (
             <li className="py-2" data-sw-before-after-item="true">
               <BeforeAfter
@@ -829,7 +897,9 @@ export function ThreadView({
                     ) : null}
                     {reply.body && !reply.guest ? <MentionDelivery line={deliveryOf(reply.body, 'reply', reply)} className="mt-1" /> : null}
                     <MessageImages boardId={media?.boardId} images={reply.images} touch={touch} label={`Reply ${reply.id}`} />
-                    <DrawingNote item={reply} currentVersion={currentVersion} onShow={showBefore} />
+                    <MetaChips>
+                      <DrawingNote item={reply} currentVersion={currentVersion} onShow={showBefore} />
+                    </MetaChips>
                   </Message>
                 ))}
               </ol>

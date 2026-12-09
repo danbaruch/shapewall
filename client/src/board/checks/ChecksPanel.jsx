@@ -191,6 +191,17 @@ export default function ChecksPanel({
                 </SelectContent>
               </Select>
             ) : null}
+            {/* Phones: beside the environment, not a row of its own. */}
+            <Button
+              data-autofocus
+              size="icon"
+              variant="ghost"
+              className="ml-auto lg:hidden"
+              aria-label="Refresh checks"
+              onClick={onRefresh}
+            >
+              <RefreshCw size={15} aria-hidden="true" />
+            </Button>
             {devices.length > 1 ? (
               <ToggleGroup
                 label="Checks screen size"
@@ -201,9 +212,6 @@ export default function ChecksPanel({
                 options={[{ id: 'all', label: 'All' }, ...devices.map((d) => ({ id: d, label: capitalize(d) }))]}
               />
             ) : null}
-            <Button data-autofocus size="icon" variant="ghost" className="lg:hidden" aria-label="Refresh checks" onClick={onRefresh}>
-              <RefreshCw size={15} />
-            </Button>
           </div>
           {loading ? (
             <p role="status" className="text-xs text-muted">

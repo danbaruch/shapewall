@@ -11,6 +11,12 @@ import { cn } from '../lib/utils'
 // covers or clips another control (comment-media.e2e checks the boxes).
 // `stacked`: the tools always have the first line to themselves and the
 // buttons the second, so a row that fills up (drawing) moves nothing (B-27).
+// `inline` (phones: the reply box at the foot of a thread sheet): one line,
+// like a messaging app -- the tools at the left, the text in the middle, the
+// microphone and send at the right, all at the bottom as the text grows. A
+// second row of 44 px buttons under a one-line reply took more of the sheet
+// than the reply itself. Text still never runs under a button: they sit
+// beside it.
 export function ComposerBox({
   touch,
   listening = false,
@@ -19,19 +25,35 @@ export function ComposerBox({
   actions,
   toolsProps = {},
   stacked = false,
+  inline = false,
   className,
   ...props
 }) {
+  const ring = cn(
+    'rounded-lg border border-line bg-surface transition-[border-color,box-shadow] duration-(--motion-base) ease-out focus-within:border-accent/60',
+    listening && 'border-accent ring-3 ring-accent/15',
+  )
+  if (inline)
+    return (
+      <div
+        className={cn(ring, 'flex items-end gap-0.5 p-0.5', className)}
+        data-sw-composer-box={listening ? 'listening' : 'idle'}
+        data-sw-composer-inline="true"
+        {...props}
+      >
+        {tools ? (
+          <div className="flex shrink-0 items-center" {...toolsProps}>
+            {tools}
+          </div>
+        ) : null}
+        <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center self-stretch">{children}</div>
+        <div className="flex shrink-0 items-center gap-0.5" data-sw-composer-actions="true">
+          {actions}
+        </div>
+      </div>
+    )
   return (
-    <div
-      className={cn(
-        'rounded-lg border border-line bg-surface transition-[border-color,box-shadow] duration-(--motion-base) ease-out focus-within:border-accent/60',
-        listening && 'border-accent ring-3 ring-accent/15',
-        className,
-      )}
-      data-sw-composer-box={listening ? 'listening' : 'idle'}
-      {...props}
-    >
+    <div className={cn(ring, className)} data-sw-composer-box={listening ? 'listening' : 'idle'} {...props}>
       {children}
       {/* Desktop: the row wraps. When the tools (a full drawing row, a
           narrow card, wide fonts) leave no room for the microphone and the
