@@ -151,6 +151,7 @@ export function buildJob({
   ctx,
   turn,
   agent,
+  handles = null,
   rows: allRows,
   inAudience,
   asker,
@@ -259,7 +260,9 @@ export function buildJob({
         messageId: turn.user_message_id || null,
       },
     },
-    agent: { id: agent.id, name: agent.name },
+    // Its board name and the @handles people address it by (agents.js
+    // triggerHandles), so its prompt can say who it is on this board.
+    agent: { id: agent.id, name: agent.name, ...(Array.isArray(handles) ? { handles: handles.slice(0, 8) } : {}) },
     // What this project lets the machine allow, at most; null: no narrowing.
     narrowing: narrowing ? { maxTier: narrowing.maxTier, shell: narrowing.shell, browser: narrowing.browser } : null,
     // Who asked. `owner`: the person who connected this agent.

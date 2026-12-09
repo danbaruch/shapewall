@@ -4,7 +4,16 @@
 
 import { commentCounts, captureFiles, getComment, listComments } from '../store.js'
 import { ownersComment } from './watch-capabilities.js'
-import { NEXT_STEPS_PROMPT, NO_IMAGES_NOTE, SYSTEM_PROMPT, attachmentNote, openCommentsContext, threadContext } from './context.js'
+import {
+  NEXT_STEPS_PROMPT,
+  NO_IMAGES_NOTE,
+  SYSTEM_PROMPT,
+  attachmentNote,
+  identityBlock,
+  openCommentsContext,
+  threadContext,
+} from './context.js'
+import { agentHandles } from './triggers.js'
 import { commentById, composerParts, mentionComments } from './composer.js'
 import { listJourneys } from '../journeys.js'
 import { splitNextSteps } from './next-steps.js'
@@ -90,7 +99,18 @@ export function quotesOutside({ config, board, threadId, messages, reachable = f
 // `quoteOthers`: false on a turn above the open tier (capabilities.js): the
 // board's comments other people wrote are counted, never quoted, as on a
 // hosted fix (their text would otherwise reach a solo or team turn).
-export function modelMessages({ config, board, threadId, messages, comments = false, ownerTurn = false, quoteOthers = true }) {
+// `agentName`: what the owner called the agent; its newest message then says
+// who the agent is on this board (context.js identityBlock).
+export function modelMessages({
+  config,
+  board,
+  threadId,
+  messages,
+  comments = false,
+  ownerTurn = false,
+  quoteOthers = true,
+  agentName = null,
+}) {
   const recent = messages.filter((message) => message.role === 'user' || message.text).slice(-HISTORY_MAX)
   const userIndexes = recent.map((message, index) => (message.role === 'user' ? index : -1)).filter((index) => index >= 0)
   const withImages = new Set(userIndexes.slice(-IMAGE_TURNS))
@@ -121,6 +141,8 @@ export function modelMessages({ config, board, threadId, messages, comments = fa
     if (message.role === 'assistant') return { role: 'assistant', content: [{ type: 'text', text: message.text }] }
     const content = []
     if (index === recent.length - 1) content.push({ type: 'text', text: contextText })
+    if (index === recent.length - 1 && agentName)
+      content.push({ type: 'text', text: identityBlock({ name: agentName, handles: agentHandles({ name: agentName }), board: board.id }) })
     for (const attachment of message.attachments || []) {
       const note = attachmentNote(attachment, board)
       if (note) content.push({ type: 'text', text: note })
@@ -349,7 +371,8 @@ export async function runTurn({
   }
   try {
     const conversation =
-      given || modelMessages({ config, board, threadId, messages, comments: backend.tools !== 'shapewall', ownerTurn, quoteOthers })
+      given ||
+      modelMessages({ config, board, threadId, messages, comments: backend.tools !== 'shapewall', ownerTurn, quoteOthers, agentName })
     // The prompt quotes someone else's text after all (a reply added since a
     // mention was posted): the thread is tainted for good and this turn's
     // session starts without extensions (acp.js sameSession).

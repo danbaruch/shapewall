@@ -943,6 +943,8 @@ export function mountAgentLink(
           ctx,
           turn: row,
           agent: req.agent,
+          // The handles that address this agent on the board, for its prompt (who it is).
+          handles: agents.triggerHandles(req.agent),
           rows,
           respond: threadRespond(thread),
           // This agent's and the project/board ceiling under the machine's (agent-policy.js narrowingForAgent).
