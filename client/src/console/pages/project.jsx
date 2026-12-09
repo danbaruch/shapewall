@@ -243,15 +243,19 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
         title={
           !wide && data.projects.length > 1
             ? switcher(
-                '-mx-1.5 inline-flex min-h-11 max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent',
+                'inline-flex min-h-11 max-w-full min-w-0 items-center gap-1.5 rounded-md text-left outline-none focus-visible:outline-2 focus-visible:outline-accent',
                 18,
               )
             : project.name
         }
+        compact={!wide}
         badge={
-          <Badge tone="accent">
-            <FolderKanban size={11} aria-hidden="true" /> Project
-          </Badge>
+          // On a phone the Projects pill above already says where you are.
+          wide ? (
+            <Badge tone="accent">
+              <FolderKanban size={11} aria-hidden="true" /> Project
+            </Badge>
+          ) : null
         }
         description={`${project.boards.length} ${project.boards.length === 1 ? 'board' : 'boards'} · Created ${formatDate(project.createdAt)}`}
         actions={
@@ -286,19 +290,17 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
               {project.boards.length ? (
                 <ul className="divide-y divide-line">
                   {project.boards.map((board) => (
-                    <li
-                      key={board.id}
-                      className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm sm:px-5"
-                      data-sw-project-board={board.id}
-                    >
-                      <code className="font-mono text-[13px] text-fg">{board.id}</code>
-                      <span className="text-xs text-muted">
-                        {board.pushes} {board.pushes === 1 ? 'push' : 'pushes'} · last push <Time value={board.pushedAt} />
+                    <li key={board.id} className="flex items-center gap-3 px-4 py-3 text-sm sm:px-5" data-sw-project-board={board.id}>
+                      {/* The id and its pushes wrap together; Open stays at the right. */}
+                      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                        <code className="font-mono text-[13px] break-all text-fg">{board.id}</code>
+                        <span className="text-xs text-muted">
+                          {board.pushes} {board.pushes === 1 ? 'push' : 'pushes'} · last push <Time value={board.pushedAt} />
+                        </span>
                       </span>
-                      <span className="flex-1" />
                       <a
                         href={withParam(project.boardUrl, 'board', board.id)}
-                        className="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
+                        className="inline-flex h-11 shrink-0 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
                       >
                         Open <ArrowUpRight size={14} aria-hidden="true" />
                       </a>
@@ -464,7 +466,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                 description="Identifiers used by the CLI, CI scripts, and remote API."
               />
               <dl className="divide-y divide-line text-sm">
-                <div className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:items-center sm:px-5">
+                <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:px-5">
                   <dt className="text-muted">Project name</dt>
                   <dd className="flex flex-wrap items-center gap-2">
                     <span className="min-w-0 font-medium text-fg" data-sw-project-name>
@@ -484,7 +486,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                   </dd>
                 </div>
                 {project.slug ? (
-                  <div className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:items-center sm:px-5">
+                  <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:px-5">
                     <dt className="text-muted">Slug</dt>
                     <dd>
                       <code className="font-mono text-[13px] text-fg">{project.slug}</code>
@@ -497,7 +499,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                     <CopyField value={project.id} testId="project-id" />
                   </dd>
                 </div>
-                <div className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:items-center sm:px-5">
+                <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:px-5">
                   <dt className="text-muted">Created</dt>
                   <dd className="text-fg">{formatDate(project.createdAt)}</dd>
                 </div>

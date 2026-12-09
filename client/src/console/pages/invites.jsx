@@ -99,7 +99,9 @@ export function InvitesSection() {
                 <ul className="divide-y divide-line" data-sw-pending-invites>
                   {pending.map((invite) => (
                     <li key={invite.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5" data-sw-invite={invite.id}>
-                      <RoleBadge role={invite.role} />
+                      <span className="flex w-[4.25rem] shrink-0">
+                        <RoleBadge role={invite.role} />
+                      </span>
                       <div className="min-w-0 flex-1 text-xs text-muted">
                         <p className="text-sm text-fg">
                           {invite.note ? (
@@ -156,7 +158,9 @@ export function InvitesSection() {
                       className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5"
                       data-sw-invite-status={invite.status}
                     >
-                      <RoleBadge role={invite.role} />
+                      <span className="flex w-[4.25rem] shrink-0">
+                        <RoleBadge role={invite.role} />
+                      </span>
                       <div className="min-w-0 flex-1 text-xs text-muted">
                         <p className="text-sm text-fg">
                           {invite.status === 'used'

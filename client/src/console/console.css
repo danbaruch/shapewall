@@ -33,11 +33,15 @@ html.sw-scrollbars {
 /* A header's or a notice's actions on a phone: below the text, full width, so the text keeps the
    card's width instead of a narrow column beside a big button. A lone switch stays beside its title. */
 @media (max-width: 639.98px) {
-  .sw-head-actions:has(> :not([role='switch'])) {
+  .sw-head-actions:not(:has([role='switch'])) {
     flex-basis: 100%;
   }
-  .sw-head-actions > :not([role='switch']) {
+  .sw-head-actions:not(:has([role='switch'])) > * {
     flex: 1 1 auto;
+  }
+  /* A borderless red button stretched across the row needs an edge, or it floats in a gap. */
+  .sw-head-actions > button[class~='text-bad']:not([class*='border']) {
+    border: 1px solid color-mix(in srgb, var(--bad) 30%, transparent);
   }
 }
 
@@ -74,5 +78,11 @@ html.sw-scrollbars {
   textarea,
   select {
     font-size: 16px;
+  }
+  /* A link inside running text: a finger-sized hit area above and below it, without moving the line
+     (vertical padding on an inline box does not change the line's height). */
+  #main a:not([class*='flex'], [class*='block'], [class*='grid'], [class*='py-']),
+  [role='dialog'] a:not([class*='flex'], [class*='block'], [class*='grid'], [class*='py-']) {
+    padding-block: 0.875rem;
   }
 }

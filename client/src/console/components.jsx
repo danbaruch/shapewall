@@ -186,21 +186,25 @@ export function CardHeader({ title, description, info, actions, icon: Icon, clas
 
 // The actions sit level with the title, so they stay put whether the
 // description takes one line or two; the description uses the free width.
-export function PageHeader({ title, description, actions, badge }) {
+// `compact`: a short title and one small action stay on one row (a phone's project page), instead of the
+// action dropping under the text.
+export function PageHeader({ title, description, actions, badge, compact = false }) {
   const hub = useContext(HubHeaderContext)
   const shownTitle = hub?.title || title
   const shownBadge = badge || hub?.badge || null
   return (
     <>
-      <div className={cn('flex flex-wrap items-start gap-3', hub?.tabs ? 'mb-3' : 'mb-5')}>
-        <div className="min-w-0 flex-[1_1_16rem]">
+      <div className={cn('flex items-start gap-3', compact ? 'flex-nowrap' : 'flex-wrap', hub?.tabs ? 'mb-3' : compact ? 'mb-3' : 'mb-5')}>
+        <div className={cn('min-w-0', compact ? 'flex-1' : 'flex-[1_1_16rem]')}>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-heading font-semibold text-fg sm:text-display">{shownTitle}</h1>
             {shownBadge}
           </div>
-          {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
+          {description ? <p className={cn('text-sm text-muted', compact ? 'mt-0.5' : 'mt-1')}>{description}</p> : null}
         </div>
-        {actions ? <div className="sw-head-actions flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? (
+          <div className={cn('flex flex-wrap items-center gap-2', compact ? 'shrink-0' : 'sw-head-actions')}>{actions}</div>
+        ) : null}
       </div>
       {hub?.tabs ? <IconTabBar tabs={hub.tabs} active={hub.active} onSelect={hub.onSelect} /> : null}
     </>
@@ -679,7 +683,7 @@ export function CheckToggle({ checked, onChange, children, id, info = null, afte
           {children}
         </button>
         {info ? <InfoTip content={info} className={INFO_TIP_TARGET} /> : null}
-        {after}
+        {after ? <span className="contents max-sm:flex max-sm:basis-full max-sm:pl-8 max-sm:-mt-2 max-sm:pb-2">{after}</span> : null}
       </div>
       {note ? <div className="pb-2.5 pl-8 text-xs text-muted">{note}</div> : null}
     </div>

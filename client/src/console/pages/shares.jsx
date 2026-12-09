@@ -228,7 +228,7 @@ export function ShareList({ shares, onChanged, projectId }) {
                       revoke.setError(null)
                       setRevoking(share)
                     }}
-                    className="border border-bad/30 lg:h-8"
+                    className="max-lg:border max-lg:border-bad/30 lg:h-8"
                     aria-label={`Revoke ${share.name}`}
                     data-sw-revoke-share={share.name}
                   >

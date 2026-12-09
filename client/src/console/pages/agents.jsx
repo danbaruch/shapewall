@@ -295,7 +295,7 @@ export function AgentsOverview() {
         }
         description={
           isAdmin
-            ? 'Agents belong to individual projects. Open a project in the sidebar or click Manage below to edit its agents and policy.'
+            ? 'Agents belong to individual projects. Open a project, or choose Manage below, to edit its agents and policy.'
             : 'Agents you connected from your own machine, grouped across your projects. Open a project to manage its agents; only you can widen who can use them.'
         }
       />
@@ -542,7 +542,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
   const policyHref = `/w/${workspaceId}/projects/${projectId}?tab=agents#agent-policy`
   const guardrailsLink = (text = "this project's guardrails") =>
     isAdmin ? (
-      <Link to={policyHref} className="py-3 font-medium text-accent underline-offset-2 hover:underline" data-sw-agent-policy-link>
+      <Link to={policyHref} className="font-medium text-accent underline-offset-2 hover:underline" data-sw-agent-policy-link>
         {text}
       </Link>
     ) : (
@@ -647,7 +647,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                   <Button
                     size="touch"
                     variant="danger"
-                    className="lg:h-8"
+                    className="max-lg:border max-lg:border-bad/30 lg:h-8"
                     onClick={() => {
                       revoke.setError(null)
                       setRevoking(agent)
@@ -900,8 +900,8 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                 title={isAdmin ? 'Connected agents' : 'Your connected agents'}
                 description={
                   isAdmin
-                    ? "The default agent is the one Send to agent names, and where a trusted member's new comment goes. Click Manage on any agent to configure it."
-                    : 'Agents you connected to this project. Click Manage on any agent to configure it.'
+                    ? "The default agent is the one Send to agent names, and where a trusted member's new comment goes. Choose Manage on an agent to configure it."
+                    : 'Agents you connected to this project. Choose Manage on an agent to configure it.'
                 }
                 actions={
                   live.length ? (

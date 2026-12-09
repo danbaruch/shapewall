@@ -351,7 +351,10 @@ export function AppShell({ children }) {
 export function AuthLayout({ children, wide = false }) {
   return (
     <div className="flex min-h-dvh flex-col items-center px-4 pt-10 sm:pt-20">
-      <Link to="/" className="mb-6 flex items-center gap-2 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-accent">
+      <Link
+        to="/"
+        className="mb-4 flex min-h-11 items-center gap-2 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-accent"
+      >
         <Logo className="h-8 w-8" />
         <span className="text-lg font-semibold text-fg">Shapewall</span>
       </Link>
