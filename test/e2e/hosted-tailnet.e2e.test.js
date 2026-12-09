@@ -123,7 +123,7 @@ test('tailnet sign-in: the owner claims with no passkey, a visitor is admitted w
     'member',
   )
   await ben.page.goto(`${hosted.origin}/account`)
-  await ben.page.waitForSelector('[data-sw-session-tailnet]')
+  await ben.page.waitForSelector('[data-sw-sessions] [data-sw-session="current"]')
   assert.match(await ben.page.textContent('[data-sw-account-tailnet]'), /Linked to ben@example\.com.*You are signed in that way now/s)
 
   // ---- Signing out stays signed out until "Continue as" ----
@@ -228,14 +228,16 @@ test('tailnet sign-in as it is by default: Tailscale is the only sign-in, no pas
   // Account activity and the device list agree: every session and every sign-in is by tailnet, none by passkey
   // (a server with passkeys off, as it starts by default; the session rows say so too).
   await ada.page.locator('[data-sw-security-event="signed_in"]').first().waitFor()
-  await ada.page.locator('[data-sw-session-tailnet]').first().waitFor()
+  await ada.page.locator('[data-sw-sessions] [data-sw-session="current"]').waitFor()
   const sessionRows = plain.db.prepare("SELECT s.via FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.handle = 'ada'").all()
   assert.ok(sessionRows.length > 0)
   assert.ok(
     sessionRows.every((row) => row.via === 'tailnet'),
     'stored as tailnet sessions',
   )
-  assert.equal(await ada.page.locator('[data-sw-session-tailnet]').count(), sessionRows.length, 'every device: "Signed in by tailnet"')
+  // Every session came in by tailnet: said once for the list, not as a chip on every row (A-01).
+  assert.equal(await ada.page.locator('[data-sw-session-tailnet]').count(), 0)
+  assert.match(await ada.page.textContent('[data-sw-sessions]'), /All signed in by tailnet/)
   const signIns = await ada.page.locator('[data-sw-security-event="signed_in"]').allTextContents()
   assert.ok(signIns.length > 0)
   for (const text of signIns) {
@@ -302,6 +304,41 @@ test('tailnet sign-in as it is by default: Tailscale is the only sign-in, no pas
       .map((row) => row.id),
     [ws],
   )
+
+  // ---- A board link opened in a fresh browser (B-01): the tailnet signs it in and it lands on the board ----
+  const made = await ada.context.request.post(plain.origin + '/api/workspaces/' + ws + '/projects', {
+    data: { name: 'Site' },
+    headers: { Origin: plain.origin },
+  })
+  assert.equal(made.status(), 201, await made.text())
+  const projectId = (await made.json()).project.id
+  const fresh = await person('ada@example.com', 'Ada Lovelace')
+  const asked = []
+  fresh.page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/auth/login/options') asked.push(request.method())
+  })
+  const boardPath = '/w/' + ws + '/p/' + projectId + '/?c=3'
+  await fresh.page.goto(plain.origin + boardPath)
+  await fresh.page.waitForURL((url) => url.pathname + url.search === boardPath)
+  assert.deepEqual(asked, [], 'no passkey request on a server where Tailscale is the only sign-in')
+  // An evil next is never followed: signed in, the page stays on this origin.
+  await fresh.page.goto(plain.origin + '/signin?next=' + encodeURIComponent('//evil.example/x'))
+  await fresh.page.waitForSelector('[data-sw-signin-tailnet-only]')
+  assert.equal(new URL(fresh.page.url()).origin, plain.origin)
+
+  // ---- A session that ended: its browser is told why and is not signed straight back in (A-03) ----
+  plain.db
+    .prepare(
+      "UPDATE sessions SET expires_at = '2000-01-01T00:00:00.000Z' WHERE token_hash = (SELECT token_hash FROM sessions ORDER BY created_at DESC LIMIT 1)",
+    )
+    .run()
+  await fresh.page.goto(plain.origin + '/w/' + ws)
+  await fresh.page.waitForSelector('[data-sw-session-ended]')
+  assert.match(await fresh.page.textContent('[data-sw-session-ended]'), /session expired/)
+  await shot(fresh.page, 'only-4-session-ended')
+  await fresh.page.click('[data-sw-tailnet-continue]')
+  await fresh.page.waitForURL((url) => url.pathname === '/w/' + ws)
+  for (const who of [fresh]) assert.deepEqual(who.errors, [])
 
   // ---- Deleting the workspace: its own dialog already takes the name, and that is the confirmation ----
   await ada.page.goto(plain.origin + '/w/' + ws + '/settings')
