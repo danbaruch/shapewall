@@ -219,7 +219,7 @@ export function UsageRing({ usage, touch, ringOnly = false }) {
             aria-label={label}
             data-sw-chat-usage={percent ?? 'tokens'}
           >
-            {percent !== null && !ringOnly ? (
+            {percent !== null ? (
               <svg
                 width={size}
                 height={size}
@@ -245,8 +245,9 @@ export function UsageRing({ usage, touch, ringOnly = false }) {
                 ) : null}
               </svg>
             ) : null}
-            {/* The percent stays readable at every width: a ring alone reads as loading. */}
-            <span className="text-caption">{summary.label}</span>
+            {/* A still pie, never a spinning arc; the percent beside it when there is room
+                (in a tight footer the pie alone, with the numbers in its tooltip and label). */}
+            {percent === null || !ringOnly ? <span className="text-caption">{summary.label}</span> : null}
           </Button>
         </PopoverTrigger>
       </Tooltip>
