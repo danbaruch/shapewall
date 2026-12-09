@@ -487,7 +487,11 @@ export function ChatHeader({
     // them, or all on one line where the sheet is wide (a phone on its side).
     return (
       <header className="@container relative z-10 shrink-0 border-b border-line bg-surface" data-sw-chat-header="true">
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 px-3 pt-1 pb-2" data-sw-chat-header-row="true">
+        <div
+          className={cn('flex flex-wrap items-center gap-x-1.5 gap-y-1.5 px-3 pt-1 pb-2', onClose && 'touch-none select-none')}
+          data-sw-chat-header-row="true"
+          data-sw-sheet-drag={onClose ? 'true' : undefined}
+        >
           {configured ? (
             <AgentSwitch agent={agent} state={agentState} picker={picker} touch={touch} className="max-w-[65%] @min-[34rem]:max-w-56" />
           ) : null}

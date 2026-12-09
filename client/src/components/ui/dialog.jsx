@@ -288,6 +288,16 @@ function DialogPanel({
           className={cn('min-h-0 flex-1 overflow-y-auto', overKeyboard && 'flex flex-col [&>*]:min-h-0')}
           data-sw-keyboard={overKeyboard ? 'true' : undefined}
           onFocus={keyboard ? () => requestAnimationFrame(() => revealFocused(body.current)) : undefined}
+          // A headerless sheet's own title row (marked data-sw-sheet-drag)
+          // pulls the sheet down too, as a header would.
+          onPointerDown={
+            draggable && headerless
+              ? (event) => {
+                  if (event.button !== 0 || event.target.closest?.(NOT_A_HANDLE) || !event.target.closest?.('[data-sw-sheet-drag]')) return
+                  drag.start(event)
+                }
+              : undefined
+          }
         >
           {children}
         </div>
