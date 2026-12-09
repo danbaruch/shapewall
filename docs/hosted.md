@@ -57,12 +57,12 @@ shapewall serve --team    # expose the same board over Tailscale to invited team
 
 ## Accounts, workspaces and roles
 
-| Role       | What they can do                                                                                                                          |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| **Owner**  | Everything, including deleting the workspace, managing admins and other owners, enabling public projects, and security rules.             |
-| **Admin**  | Invite members, manage roles, projects, API tokens, share links, and agent policies.                                                      |
-| **Member** | Comment, reply, resolve/reopen, trigger agents (if project policy allows), and connect personal interactive agents (if workspace allows). |
-| **Viewer** | Read boards and comments only.                                                                                                            |
+| Role       | What they can do                                                                                                                             |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Owner**  | Everything, including deleting the workspace, managing admins and other owners, enabling public projects, and security rules.                |
+| **Admin**  | Invite members, manage roles, projects, API tokens, share links, and project guardrails.                                                     |
+| **Member** | Comment, reply, resolve/reopen, trigger agents (if project guardrails allow), and connect personal interactive agents (if workspace allows). |
+| **Viewer** | Read boards and comments only.                                                                                                               |
 
 **Invites:** Create single-use invite links from your workspace's **People** page in Console. If you set `RESEND_API_KEY` and `SHAPEWALL_EMAIL_FROM`, Shapewall can email invites directly; otherwise copy and send the link yourself.
 

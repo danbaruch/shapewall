@@ -88,7 +88,7 @@ export function SettingsSection() {
   // What this page holds for this person on this server, and nothing it does not show.
   const settingsDescription = (() => {
     const parts = ['The workspace name']
-    if (isAdmin) parts.push('sharing and agent policies')
+    if (isAdmin) parts.push('sharing and member-connected agents')
     parts.push(me?.passkeysOff ? 'how changes are confirmed' : 'when a passkey is asked for again')
     if (isAdmin) parts.push('export')
     const last = isOwner && deletable ? 'leaving or deleting the workspace' : 'leaving the workspace'
@@ -210,7 +210,7 @@ export function SettingsSection() {
             icon={Bot}
             title="Member-connected agents"
             info="Allows regular members to connect their own machine's coding agent; turning this off immediately pauses all member-connected agents."
-            description="Let workspace members connect their own machine's coding agent. Each agent starts locked to its connector and obeys every project's agent policy."
+            description="Let workspace members connect their own machine's coding agent. Each agent starts locked to its connector and obeys every project's guardrails."
             actions={
               isOwner ? (
                 <Tooltip content={DEMO ? 'Not available in the demo; requires a real Shapewall server.' : null}>
