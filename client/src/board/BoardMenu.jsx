@@ -48,6 +48,7 @@ export function BoardMenu({
   hostedAgents = null,
 }) {
   const section = 'mb-1.5 flex items-center gap-1 text-[11px] font-medium tracking-wide text-faint uppercase'
+  const activityLines = (hostedAgents ? activity?.work : activity?.lines) || (activity?.text ? [activity.text] : [])
   const [query, setQuery] = useState('')
   const filtering = journeys.length > JOURNEY_LIST_MAX
   const needle = filtering ? query.trim().toLowerCase() : ''
@@ -108,19 +109,24 @@ export function BoardMenu({
             ) : null}
           </Button>
         ) : null}
-        {activity?.text ? (
-          // What the agents are doing, in words (the More button shows the mark).
-          <p
-            className={cn('-mt-1 flex items-start gap-2 text-xs', activity.state === 'waiting' ? 'text-fg' : 'text-muted')}
+        {activityLines.length ? (
+          // What the agents are doing, one line each (the More button shows
+          // the mark). Who is online is on the Agents button above, when there is one.
+          <ul
+            className={cn('-mt-1 space-y-1 text-xs', activity.state === 'waiting' ? 'text-fg' : 'text-muted')}
             role="status"
             data-sw-agent-activity-line={activity.state}
           >
-            <span
-              className={cn('mt-1 h-2 w-2 shrink-0 rounded-full', activity.state === 'waiting' ? 'bg-warn' : 'bg-accent')}
-              aria-hidden="true"
-            />
-            {activity.text}
-          </p>
+            {activityLines.map((line) => (
+              <li key={line} className="flex items-start gap-2">
+                <span
+                  className={cn('mt-1 h-2 w-2 shrink-0 rounded-full', activity.state === 'waiting' ? 'bg-warn' : 'bg-accent')}
+                  aria-hidden="true"
+                />
+                <span className="min-w-0">{line}.</span>
+              </li>
+            ))}
+          </ul>
         ) : null}
         <div>
           <p className={section}>

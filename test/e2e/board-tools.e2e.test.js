@@ -708,7 +708,7 @@ test('desktop: Hand pans over pages and pins and opens nothing; Space is a tempo
     // The toolbar's own button, and its tooltip with the shortcut.
     await page.hover(tool('hand'))
     await page.waitForSelector('[role="tooltip"]')
-    assert.match(await page.textContent('[role="tooltip"]'), /Hand: drag anywhere to move, opens nothing\s*H/)
+    assert.match(await page.textContent('[role="tooltip"]'), /Hand: drag to move around the board\s*H/)
     await page.click(tool('hand'))
     await page.waitForSelector(`${TOOLS}[data-sw-tools="hand"]`)
     await page.click(tool('select'))

@@ -420,7 +420,7 @@ function DrawingNote({ item, currentVersion, onShow }) {
           ) : null}
         </>
       ) : (
-        <span>Drawn on the page ({count === 1 ? 'one shape' : `${count} shapes`}), shown over the frame.</span>
+        <span>{count === 1 ? 'Has a drawing on the page.' : `Has ${count} drawings on the page.`}</span>
       )}
     </p>
   )
@@ -778,7 +778,7 @@ export function ThreadView({
                 >
                   <Crosshair size={11} className="shrink-0" aria-hidden="true" />
                   <span className="shrink-0">Pinned to</span>
-                  <span className="truncate text-fg">{pinnedTo}</span>
+                  <span className="truncate text-fg">{pinnedPhrase(pinnedTo)}</span>
                 </p>
               </Tooltip>
             ) : null}
@@ -875,4 +875,13 @@ export function ThreadView({
       )}
     </div>
   )
+}
+
+// "Pinned to a group" for an element known only by its kind ("Group"),
+// "Pinned to Button · Save" for a named one (B-24).
+export function pinnedPhrase(name) {
+  const text = String(name || '')
+  if (!text || text.includes(' · ')) return text
+  const kind = text.toLowerCase()
+  return `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`
 }

@@ -88,8 +88,8 @@ test('two changes read as one sentence with one way back', () => {
 // the page or variant, so the "why" is already on screen.
 
 test('compact says what changed and for which comment, and nothing else', () => {
-  assert.deepEqual(small(['viewport']), { text: 'Showing Phone for comment #7.', back: 'Back' })
-  assert.deepEqual(small(['changed']), { text: 'Showing all pages for comment #7.', back: 'Back' })
+  assert.deepEqual(small(['viewport']), { text: 'Showing Phone for comment #7.', back: 'Back to Desktop' })
+  assert.deepEqual(small(['changed']), { text: 'Showing all pages for comment #7.', back: 'Back to changed pages only' })
 })
 
 test('compact keeps two changes on one short line', () => {

@@ -32,7 +32,7 @@ import { useKeyboard } from '../lib/keyboard'
 
 export const TOOLS = {
   select: { label: 'Select', tip: 'Select: click a page or a pin', keys: ['V'], shortcut: 'V', icon: MousePointer2 },
-  hand: { label: 'Hand', tip: 'Hand: drag anywhere to move, opens nothing', keys: ['H'], shortcut: 'H', icon: Hand },
+  hand: { label: 'Hand', tip: 'Hand: drag to move around the board', keys: ['H'], shortcut: 'H', icon: Hand },
   comment: { label: 'Comment', tip: 'Comment: click a page to pin a note', keys: ['C'], shortcut: 'C', icon: MessageSquarePlus },
   draw: { label: 'Draw', tip: 'Draw on a page: box, arrow or pen', keys: [], icon: Brush },
 }

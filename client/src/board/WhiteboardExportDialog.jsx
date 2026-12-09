@@ -312,7 +312,7 @@ export default function WhiteboardExportDialog({
       open={open}
       onClose={handleClose}
       title="Export for whiteboard"
-      description="Export screens and flows for Excalidraw, tldraw, FigJam, Miro, Notion, or Lucidchart."
+      description="Export screens and flows for Excalidraw, tldraw, FigJam, Miro or Notion."
       wrapDescription
       className="sm:max-w-xl"
       footer={

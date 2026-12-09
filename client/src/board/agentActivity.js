@@ -82,6 +82,7 @@ export function agentActivity({ comments = [], focus = null, approvals = [], tit
     )
   else if (passive.length) parts.push(`${passive.length} comments wait for you to review: ${names(passive)}`)
   // Hosted: say which agents would act on a comment, if any.
+  const work = parts.length
   if (agents) parts.push(agentsSummary(agents))
   else if (listening) parts.push(listening.online ? `Agent online: ${listening.name || 'agent'}` : NO_LISTENER)
   return {
@@ -95,6 +96,10 @@ export function agentActivity({ comments = [], focus = null, approvals = [], tit
     waiting,
     count,
     text: parts.join('. '),
+    // The same, one line each; `work` leaves out who is online (for where an
+    // Agents button already says it).
+    lines: parts,
+    work: parts.slice(0, work),
     // The one an agent is stopped on comes first; else the only one waiting.
     target: blocked.size === 1 ? list(blocked)[0].id : !blocked.size && waiting.length === 1 ? waiting[0].id : null,
   }
