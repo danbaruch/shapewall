@@ -149,7 +149,5 @@ export function Link({ to, onClick, children, ...props }) {
 // A URL with one more query parameter.
 export const withParam = (url, key, value) => `${url}${url.includes('?') ? '&' : '?'}${key}=${encodeURIComponent(value)}`
 
-// A "next" path from a query string, only if it is a path on this site.
-export function safeNext(value) {
-  return typeof value === 'string' && /^\/(?!\/)[\w\-./?=&%+~]*$/.test(value) ? value : '/'
-}
+// A "next" path from a query string, only if it is a path on this site (lib/next.js).
+export { safeNext } from './next.js'
