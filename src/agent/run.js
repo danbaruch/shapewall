@@ -570,7 +570,7 @@ async function runExecTool(host, call, signal) {
 
 const count = (value) => (Number.isFinite(Number(value)) && Number(value) >= 0 ? Math.round(Number(value)) : null)
 
-// Usage so far plus one report: { input, output, total } tokens of this turn
+// Usage so far plus one report: { input, output, total, cached } tokens of this turn
 // and { contextUsed, contextSize } of the session, each only when reported.
 export function addUsage(current, event) {
   const next = { ...(current || {}) }
@@ -580,6 +580,8 @@ export function addUsage(current, event) {
   if (input !== null) next.input = (next.input || 0) + input
   if (output !== null) next.output = (next.output || 0) + output
   if (total !== null || input !== null || output !== null) next.total = (next.total || 0) + (total ?? (input || 0) + (output || 0))
+  const cached = count(event.cached)
+  if (cached !== null) next.cached = (next.cached || 0) + cached
   const used = count(event.contextUsed)
   const size = count(event.contextSize)
   if (used !== null && size) {

@@ -8,6 +8,7 @@ import {
   Button,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -22,7 +23,16 @@ import {
 } from '../components/ui'
 import { cn } from '../lib/utils'
 import { MENTION_ICONS } from './ComposerInput'
-import { HELP_LINES, currentLabel, formatBytes, optionGroups, usageSummary, valueLabel } from './composerModel.js'
+import {
+  HELP_LINES,
+  compactOptionsLabel,
+  currentLabel,
+  formatBytes,
+  modelSections,
+  optionGroups,
+  usageSummary,
+  valueLabel,
+} from './composerModel.js'
 
 const chipClass = 'inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-line bg-surface-2 pl-2 text-xs text-fg'
 
@@ -178,15 +188,22 @@ export function HelpCard({ onClose, touch }) {
   )
 }
 
+// A pie slice from 12 o'clock, clockwise, for `percent` of a circle.
+function pieSlice(center, radius, percent) {
+  const angle = (Math.min(99.99, percent) / 100) * 2 * Math.PI
+  const x = center + radius * Math.sin(angle)
+  const y = center - radius * Math.cos(angle)
+  return `M ${center} ${center} L ${center} ${center - radius} A ${radius} ${radius} 0 ${angle > Math.PI ? 1 : 0} 1 ${x} ${y} Z`
+}
+
 // Context used and the last answer's tokens, when the backend reports them.
-// `ringOnly`: a tight footer; the number stays in the tooltip and label.
+// `ringOnly`: a tight footer: the percent alone, without the pie.
 export function UsageRing({ usage, touch, ringOnly = false }) {
   const summary = usageSummary(usage)
   if (!summary) return null
-  const size = 18
-  const stroke = 2.5
+  const size = 16
+  const stroke = 1
   const radius = (size - stroke) / 2
-  const length = 2 * Math.PI * radius
   const percent = summary.percent
   const tone = percent === null ? 'text-muted' : percent >= 90 ? 'text-bad' : percent >= 70 ? 'text-warn' : 'text-accent'
   const label = summary.lines.join('. ')
@@ -202,22 +219,34 @@ export function UsageRing({ usage, touch, ringOnly = false }) {
             aria-label={label}
             data-sw-chat-usage={percent ?? 'tokens'}
           >
-            {percent !== null ? (
-              <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className={cn('-rotate-90', tone)} aria-hidden="true">
-                <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth={stroke} />
+            {percent !== null && !ringOnly ? (
+              <svg
+                width={size}
+                height={size}
+                viewBox={`0 0 ${size} ${size}`}
+                className={tone}
+                aria-hidden="true"
+                data-sw-chat-usage-pie="true"
+              >
                 <circle
                   cx={size / 2}
                   cy={size / 2}
                   r={radius}
-                  fill="none"
+                  fill="currentColor"
+                  fillOpacity="0.12"
                   stroke="currentColor"
+                  strokeOpacity="0.45"
                   strokeWidth={stroke}
-                  strokeLinecap="round"
-                  strokeDasharray={`${(Math.max(2, percent) / 100) * length} ${length}`}
                 />
+                {percent >= 100 ? (
+                  <circle cx={size / 2} cy={size / 2} r={radius} fill="currentColor" />
+                ) : percent > 0 ? (
+                  <path d={pieSlice(size / 2, radius, percent)} fill="currentColor" />
+                ) : null}
               </svg>
             ) : null}
-            {ringOnly && percent !== null ? null : <span className="text-caption">{summary.label}</span>}
+            {/* The percent stays readable at every width: a ring alone reads as loading. */}
+            <span className="text-caption">{summary.label}</span>
           </Button>
         </PopoverTrigger>
       </Tooltip>
@@ -251,22 +280,47 @@ const focusChecked = (event) => {
   target?.focus({ preventScroll: true })
 }
 
+function OptionItem({ option, item }) {
+  return (
+    <DropdownMenuRadioItem
+      value={item.value}
+      className={cn(item.description && 'h-auto min-h-11 py-1.5 lg:h-auto lg:min-h-8')}
+      data-sw-chat-option={optionHook(option, item)}
+    >
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate">{valueLabel(option, item)}</span>
+        {item.description ? <span className="line-clamp-2 text-caption font-normal text-faint">{item.description}</span> : null}
+      </span>
+    </DropdownMenuRadioItem>
+  )
+}
+
+// A long model list shows the newest of each family; earlier versions open
+// under "More models" (composerModel.js modelSections), so the effort below
+// stays in view.
 function OptionItems({ option, onChoose }) {
+  const [more, setMore] = useState(false)
+  const sections = modelSections(option)
   return (
     <DropdownMenuRadioGroup value={option.currentValue} onValueChange={(value) => onChoose(option, value)} aria-label={optionTitle(option)}>
-      {option.values.map((item) => (
-        <DropdownMenuRadioItem
-          key={item.value}
-          value={item.value}
-          className={cn(item.description && 'h-auto min-h-11 py-1.5 lg:h-auto lg:min-h-8')}
-          data-sw-chat-option={optionHook(option, item)}
-        >
-          <span className="flex min-w-0 flex-col">
-            <span className="truncate">{valueLabel(option, item)}</span>
-            {item.description ? <span className="truncate text-caption font-normal text-faint">{item.description}</span> : null}
-          </span>
-        </DropdownMenuRadioItem>
+      {sections.main.map((item) => (
+        <OptionItem key={item.value} option={option} item={item} />
       ))}
+      {sections.more.length ? (
+        <DropdownMenuItem
+          onSelect={(event) => {
+            event.preventDefault()
+            setMore((value) => !value)
+          }}
+          aria-expanded={more}
+          className="text-muted"
+          data-sw-chat-more-models={more ? 'open' : 'closed'}
+        >
+          <ChevronDown size={13} className={cn('shrink-0 transition-transform', more && 'rotate-180')} aria-hidden="true" />
+          {more ? 'Fewer models' : `More models (${sections.more.length})`}
+        </DropdownMenuItem>
+      ) : null}
+      {more ? sections.more.map((item) => <OptionItem key={item.value} option={option} item={item} />) : null}
     </DropdownMenuRadioGroup>
   )
 }
@@ -355,7 +409,7 @@ export function AgentOptions({ options, loading, layout, onChoose, disabled, tou
   const { model, effort, more } = optionGroups(options)
   const categories = options.map((option) => option.category).join(' ')
   if (layout === 'combined') {
-    const label = [model, effort].filter(Boolean).map(currentLabel).join(' · ') || currentLabel(options[0])
+    const label = compactOptionsLabel({ model, effort }) || currentLabel(options[0])
     return (
       <span className="flex min-w-0 items-center" data-sw-chat-options={categories}>
         <OptionMenu

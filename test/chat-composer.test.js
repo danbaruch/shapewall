@@ -174,7 +174,17 @@ test('usage: tokens add up over tool rounds; the context window is the last repo
   const summary = usageSummary({ contextUsed: 32000, contextSize: 128000, input: 1200, output: 300, total: 1500 })
   assert.equal(summary.percent, 25)
   assert.equal(summary.label, '25%')
-  assert.deepEqual(summary.lines, ['Context: 25% used (32k of 128k tokens)', 'Last answer: 1.5k tokens (1.2k in, 300 out)'])
+  assert.deepEqual(summary.lines, ['Context: 25% used (32k of 128k tokens)', 'Last answer: 1.5k tokens (1.2k new in, 300 out)'])
+  // The parts add up: cached context is named, not left out of the sum.
+  assert.equal(
+    usageSummary({ input: 8, output: 641, total: 40300, cached: 39651 }).lines[0],
+    'Last answer: 40.3k tokens (8 new in, 641 out, 39.7k cached)',
+  )
+  assert.equal(
+    usageSummary({ input: 8, output: 641, total: 40300 }).lines[0],
+    'Last answer: 40.3k tokens (8 new in, 641 out, 39.7k cached or reasoning)',
+  )
+  assert.equal(addUsage(addUsage(null, { input: 1, output: 2, cached: 30 }), { input: 1, output: 1, cached: 5 }).cached, 35)
   assert.equal(usageSummary({ total: 900 }).label, '900')
   assert.equal(usageSummary({ total: 900 }).percent, null)
 })

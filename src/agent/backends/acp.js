@@ -1270,7 +1270,17 @@ class AcpProcess {
       .then((result) => {
         // The turn's token counts, where the agent reports them (ACP unstable PromptResponse.usage).
         if (result?.usage && typeof result.usage === 'object')
-          queue.push({ type: 'usage', input: result.usage.inputTokens, output: result.usage.outputTokens, total: result.usage.totalTokens })
+          queue.push({
+            type: 'usage',
+            input: result.usage.inputTokens,
+            output: result.usage.outputTokens,
+            total: result.usage.totalTokens,
+            // Context read from (or written to) the model's cache: most of a long chat's total.
+            cached:
+              Number.isFinite(Number(result.usage.cachedReadTokens)) || Number.isFinite(Number(result.usage.cachedWriteTokens))
+                ? (Number(result.usage.cachedReadTokens) || 0) + (Number(result.usage.cachedWriteTokens) || 0)
+                : undefined,
+          })
         queue.push({ type: 'done', finishReason: result?.stopReason || 'end_turn' })
         // A turn whose whole answer is "please log in": say how, as an error.
         queue.end(
