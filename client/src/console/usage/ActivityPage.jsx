@@ -106,15 +106,25 @@ function Actor({ entry }) {
     </span>
   )
 }
-function Change({ change }) {
+// `wrap`: in a phone card the text wraps inside the card; in a table cell it is cut to the column.
+function Change({ change, wrap = false }) {
   if (!change) return dash
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5" data-sw-change>
-      <span className="truncate text-muted line-through decoration-line-strong">{change.before || 'none'}</span>
-      <span className="text-faint" aria-label="changed to">
+    <span
+      className={
+        wrap
+          ? 'flex max-w-full min-w-0 flex-wrap items-baseline gap-x-1.5 break-words'
+          : 'inline-flex max-w-full min-w-0 items-center gap-1.5'
+      }
+      data-sw-change
+    >
+      <span className={cn('min-w-0 text-muted line-through decoration-line-strong', wrap ? 'break-words' : 'truncate')}>
+        {change.before || 'none'}
+      </span>
+      <span className="shrink-0 text-faint" aria-label="changed to">
         {'→'}
       </span>
-      <span className="truncate font-medium text-fg">{change.after || 'none'}</span>
+      <span className={cn('min-w-0 font-medium text-fg', wrap ? 'break-words' : 'truncate')}>{change.after || 'none'}</span>
     </span>
   )
 }
@@ -164,13 +174,15 @@ const ACTIVITY_DEFAULTS = { shown: ['at', 'who', 'what', 'change', 'agent', 'ip'
 
 function EntryCard({ entry }) {
   return (
-    <span className="block" data-sw-activity-card>
-      <span className="block text-sm text-fg">
-        <span className="font-medium">{entry.actor.label}</span> {describeAudit(entry)}
+    <span className="block min-w-0" data-sw-activity-card>
+      <span className="block text-sm break-words text-fg">
+        <span className="font-medium">{entry.actor.label}</span>
+        {entry.actor.type === 'token' ? <span className="text-muted"> (token)</span> : null}
+        {entry.actor.type === 'guest' && entry.actor.named ? <span className="text-muted"> (guest)</span> : null} {describeAudit(entry)}
       </span>
       {entry.change ? (
-        <span className="mt-0.5 block text-xs">
-          <Change change={entry.change} />
+        <span className="mt-0.5 block min-w-0 text-xs">
+          <Change change={entry.change} wrap />
         </span>
       ) : null}
       <span className="mt-0.5 block truncate text-xs text-muted">
@@ -448,7 +460,7 @@ export function ActivityLog({ fixed = {}, embedded = false }) {
           {filters.data.accounts === 'members'
             ? 'Sign-ins, passkeys and devices of this workspace\u2019s members are shown here, to owners: this server\u2019s operator switched that on.'
             : isAdmin
-              ? 'Sign-ins and passkeys belong to each person and are not shown here. Everyone sees their own on their own page.'
+              ? 'Sign-ins and passkeys are not in this feed: they belong to each person, who sees their own in Account and security.'
               : 'This is your own activity here, with your sign-ins.'}
         </p>
       ) : null}
@@ -499,7 +511,7 @@ export function ActivityLog({ fixed = {}, embedded = false }) {
 }
 
 export function ActivityPage() {
-  const { workspaceId, role, isAdmin } = useWorkspace()
+  const { isAdmin } = useWorkspace()
   const { get, set } = useAddress()
   const tab = isAdmin && get('tab') === 'review' ? 'review' : 'log'
   return (
@@ -508,15 +520,8 @@ export function ActivityPage() {
         title="Activity"
         description={
           isAdmin
-            ? 'What people did here: sign-ins, settings with before and after, agents, approvals, tokens and exports. Read from the audit log.'
-            : 'Your own activity in this workspace: your sign-ins, what you changed and what you exported. Admins and owners see everyone’s.'
-        }
-        actions={
-          role !== 'viewer' ? (
-            <Link to={`/w/${workspaceId}/usage`} className={cn(linkClass, 'inline-flex min-h-11 items-center gap-1 text-sm lg:min-h-0')}>
-              Agent usage <ArrowUpRight size={14} aria-hidden="true" />
-            </Link>
-          ) : null
+            ? 'A readable feed of what people and agents did here: settings with before and after, agents, approvals, tokens and exports.'
+            : 'A readable feed of what you did in this workspace: your sign-ins, what you changed and what you exported. Admins and owners see everyone’s.'
         }
       />
       <DemoNote testId="activity">
@@ -531,7 +536,7 @@ export function ActivityPage() {
             onChange={(next) => set({ tab: next === 'log' ? null : next }, { push: true })}
             itemClassName="h-11 px-3 lg:h-8"
             options={[
-              { id: 'log', label: 'Activity' },
+              { id: 'log', label: 'Feed' },
               { id: 'review', label: 'Access review', tooltip: 'Snapshot of everyone, agents, tokens and share links with access.' },
             ]}
           />

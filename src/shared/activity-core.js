@@ -64,10 +64,74 @@ export function cleanActivityFilter(query = {}) {
   }
 }
 
-// Settings whose audit entry says what changed: before and after, as text.
+// The names the settings screens give the fields a before/after entry holds (agent settings, an agent's
+// look, who may use it, its approval rule). A field not named here reads as a plain phrase.
+const FIELD_LABEL = {
+  maxTier: 'Maximum trust tier',
+  shell: 'Shell commands',
+  browser: 'Browser actions',
+  draftPr: 'Pull requests as drafts',
+  onlyMentions: 'Only comments that mention it',
+  dailyClaims: 'Runs per day',
+  maxOpenClaims: 'Runs in progress at once',
+  dailyTurns: 'Chat turns per day',
+  icon: 'Icon',
+  tint: 'Color',
+  kind: 'Agent type',
+  audience: 'Who can use it',
+  users: 'People',
+  rule: 'Approval rule',
+  changeRole: 'Who changes the rule',
+  answerRole: 'Who answers approvals',
+}
+const fieldLabel = (key) =>
+  Object.hasOwn(FIELD_LABEL, key)
+    ? FIELD_LABEL[key]
+    : String(key)
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .replaceAll('_', ' ')
+        .toLowerCase()
+        .replace(/^./, (first) => first.toUpperCase())
+// One value as the settings screens say it: on/off, an uploaded image (never its id), a count of people.
+function valueText(value) {
+  if (value === null || value === undefined || value === '') return 'none'
+  if (value === true) return 'on'
+  if (value === false) return 'off'
+  if (Array.isArray(value)) return value.length === 1 ? '1 person' : `${value.length} people`
+  if (typeof value === 'object') return 'set'
+  const text = String(value)
+  if (/^upload:/.test(text)) return 'uploaded image'
+  return text
+}
+// Only the fields that differ between two objects, as "Label: value" on each side.
+function fieldChanges(before, after) {
+  const keys = [...new Set([...Object.keys(before || {}), ...Object.keys(after || {})])].filter(
+    (key) => JSON.stringify(before?.[key] ?? null) !== JSON.stringify(after?.[key] ?? null),
+  )
+  if (!keys.length) return null
+  // A setting that is the entry's only field needs no name: "ask -> auto".
+  const only = Object.keys(before || {}).length <= 1 && Object.keys(after || {}).length <= 1 && keys.length === 1
+  if (only) return { before: valueText(before?.[keys[0]]), after: valueText(after?.[keys[0]]) }
+  const side = (value) => keys.map((key) => `${fieldLabel(key)}: ${valueText(value?.[key])}`).join('; ')
+  return { before: side(before), after: side(after) }
+}
+const plainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+// Settings whose audit entry says what changed: before and after, as text. For a group of settings
+// saved together, only the ones that changed, under the names the settings screens use.
 export function changeOf(action, detail) {
   if (detail.from !== undefined && detail.to !== undefined && typeof detail.from !== 'object' && typeof detail.to !== 'object')
     return { before: String(detail.from ?? ''), after: String(detail.to ?? '') }
+  if (
+    detail.beforeName === undefined &&
+    detail.afterName === undefined &&
+    (plainObject(detail.before) || plainObject(detail.after)) &&
+    (plainObject(detail.before) || detail.before == null) &&
+    (plainObject(detail.after) || detail.after == null)
+  ) {
+    const changed = fieldChanges(detail.before || {}, detail.after || {})
+    if (changed) return changed
+  }
   if (detail.before !== undefined || detail.after !== undefined) {
     const text = (value) =>
       value === null || value === undefined
