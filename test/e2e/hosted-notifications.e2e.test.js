@@ -120,8 +120,9 @@ test('Account -> Notifications: #account-notifications jump, Personal destinatio
     assert.equal(await page.inputValue('[data-sw-acct-handle-slack]'), 'U0123456789')
     assert.match(await page.locator('[data-sw-acct-endpoint-list]').textContent(), /Personal Buzz/)
 
-    // Remove the personal destination.
+    // Remove the personal destination: it asks first.
     await page.locator('[data-sw-acct-endpoint-remove]').first().click()
+    await page.click('[data-sw-confirm]')
     await page.waitForFunction(() => !document.querySelector('[data-sw-acct-endpoint-list]'))
     assert.deepEqual(errors, [])
   } finally {

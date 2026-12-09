@@ -219,7 +219,9 @@ test('sign up with a passkey, push, comment on the hosted board, sign in again',
   await page.waitForSelector('[data-sw-sessions] [data-sw-session="current"]')
   await presence(false)
   const initialOptions = page.waitForResponse('**/auth/login/options')
+  // "Sign out of this browser" asks first (A-02).
   await page.click('[data-sw-signout]')
+  await page.click('[data-sw-confirm]')
   await page.waitForURL(/\/signin/)
   await initialOptions
   let delayedAutofill = false
@@ -246,6 +248,7 @@ test('sign up with a passkey, push, comment on the hosted board, sign in again',
   await page.goto(`${hosted.origin}/account`)
   await page.waitForSelector('[data-sw-signout]')
   await page.click('[data-sw-signout]')
+  await page.click('[data-sw-confirm]')
   await page.waitForURL(/\/signin/)
   await page.goto(boardUrl)
   await page.waitForSelector('[data-sw-node="home"]')
