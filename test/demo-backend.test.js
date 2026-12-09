@@ -1212,7 +1212,7 @@ test('the demo per-agent settings rules agree with the server', () => {
 })
 
 // P-03: a member's own agents, the way the server lists them for a member.
-test('the demo console: a member gets their own agents of a project and no default, as on the server', async () => {
+test("the demo console: a member gets their own agents, the project's agents by name and no default id, as on the server", async () => {
   const { call, state } = demo(as('member'))
   const wsId = state.workspaces[0].id
   // The person "View as: Member" is (fixtures.js PERSONA_ORDER).
@@ -1225,5 +1225,11 @@ test('the demo console: a member gets their own agents of a project and no defau
     assert.equal(answer.json.scope, 'own')
     assert.equal(answer.json.defaultAgentId, null)
     assert.ok(answer.json.agents.every((agent) => agent.createdBy?.userId === member))
+    // The project's agents by name, and which is the default (server P-03).
+    for (const item of answer.json.projectAgents) assert.deepEqual(Object.keys(item).sort(), ['isDefault', 'name'])
+    assert.ok(answer.json.projectAgents.filter((item) => item.isDefault).length <= 1)
   }
+  const first = state.projects.find((item) => item.workspaceId === wsId)
+  const named = await call('GET', `/api/workspaces/${wsId}/projects/${first.id}/agents`)
+  assert.ok(named.json.projectAgents.length > 0, 'the project has agents a member can name')
 })

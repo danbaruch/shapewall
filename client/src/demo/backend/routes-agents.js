@@ -418,6 +418,14 @@ export function agentRoutes(ctx) {
           members,
           policy: { trustedRoles: policy.trustedRoles, trustedHandles: policy.trustedHandles || [] },
           claimTokens: 0,
+          // As the server (P-03): a member sees only their own agents, plus the
+          // project's agents by name and which one is the default.
+          projectAgents: isAdmin
+            ? []
+            : listHostedAgents(ws, pid, null)
+                .filter((a) => a.state !== 'revoked')
+                .map((a) => ({ name: a.name, isDefault: a.isDefault })),
+          claimTokenList: [],
           scope,
           memberAgents: true,
           connect: { origin: typeof window !== 'undefined' ? window.location.origin : 'https://shapewall.example.com' },
