@@ -761,6 +761,7 @@ export function ThreadView({
               <MentionText
                 text={comment.body}
                 plain={Boolean(comment.authorGuest)}
+                links
                 className="block text-ui break-words whitespace-pre-wrap text-fg"
               />
             ) : null}
@@ -823,6 +824,7 @@ export function ThreadView({
                       <MentionText
                         text={reply.body}
                         plain={Boolean(reply.guest)}
+                        links
                         className="block text-ui break-words whitespace-pre-wrap text-fg"
                       />
                     ) : null}
