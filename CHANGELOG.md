@@ -20,6 +20,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **One name per agent action:** **Fix with <agent>** starts a fix (also for another try), **Send to agent** asks about a comment without fixing it, and **View the fix** shows the result. In a shared thread the plain send button now says **Post without asking the agent**.
 - **Tidier chat menu:** The chat's **...** menu keeps this chat's actions, read aloud and the shared thread's **Answer every message**. What the agent can do comes from its real settings, and the commands for Claude Code / Codex sit folded under **Agent** with the full command visible.
 - **Model and effort menus:** Older versions of a model family fold under **More models**, so **Effort** stays in view. "Xhigh" reads **Extra high**, and a default model shows the model it runs.
+- **Signed-in devices you can read:** Account and security groups sessions from the same device and address into one row with a count and the latest use, marks this browser, and says "All signed in by tailnet" once instead of on every row. "Sign out of this browser" sits on its own row and asks first; "Sign out other devices" stays in the header. Account activity folds repeated sign-ins into one line with a count and shows more on request.
+- **Account page navigation:** The section list now includes Sign-in and Delete account, highlights the section you are reading, keeps the address in step, and stays pinned at the top on phones. The page title matches its heading.
+- **Personal notifications:** The form shows when there are unsaved changes, warns before you leave with them, and "Send test" waits until your changes are saved. Removing a destination asks first. Examples in the fields are marked "e.g.".
+- **Workspace Activity and Audit log:** Each page says what it is for: Activity is the readable feed of what people and agents did, Audit log is the complete record with filters and export. Activity shows only the fields that changed, in the words the settings screens use, and wraps on phones. The circular links between Activity and Usage are gone.
+- **Workspace rail:** Agents and API tokens across all projects have their own entries, and an unknown workspace address opens Projects.
+- **Workspace copy:** Settings says that switches save at once and lists only what you can change; Access explains its icons and tells same-named tokens apart; Notifications, Add channel, Usage and Invites use plain words and say what is missing.
 
 ### Fixed
 
@@ -28,6 +34,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Usage and model chip:** The usage control is a still pie with its percent, not a spinner-like arc, the model chip no longer cuts off its name, and the token breakdown names cached tokens.
 - **Agent badge:** When comments only wait for someone to review them, the count on **Agent** (and on the phone's **...** button) is a quiet outlined count that says "wait for you to review", not an alert.
 - **Chat titles:** Automatic chat titles no longer end with a period.
+- **Tailnet sign-in keeps your link:** Opening a board or page link in a browser that is not yet signed in through the tailnet now lands on that link after sign-in instead of stopping at "You are signed in as". Only same-site paths are followed. The sign-in page no longer asks the server for passkey options when Tailscale is the only sign-in.
+- **Ended sessions say why:** A session ended by the device limit, by expiry, by the server operator or from another device is recorded in Account activity, and that browser's sign-in page says why in one line instead of signing straight back in. The device limit now ends the least recently used session.
+- **Removing claim access asks first:** "Remove claim access" on API tokens confirms and says what stops working.
 - **Phone keyboard no longer hides the composer:** On phones, the comment thread, Agent and other bottom sheets now sit on top of the on-screen keyboard, so the reply box keeps its whole button row (image, Draw on the page, microphone, send) in view. Typing a rating note or editing a message in the Agent sheet scrolls the field into view together with its Cancel / Save buttons.
 
 ## 1.3.4 - 2026-12-08
