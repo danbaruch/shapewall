@@ -44,7 +44,7 @@ export function Passkeys() {
   }, [])
 
   return (
-    <Card id="account-passkeys" className="scroll-mt-20" data-sw-passkeys>
+    <Card id="account-passkeys" className="scroll-mt-36 lg:scroll-mt-20" data-sw-passkeys>
       <CardHeader
         icon={KeyRound}
         title="Passkeys"

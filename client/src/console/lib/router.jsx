@@ -11,14 +11,50 @@
 // A fragment survives a reload on any static host. A route's own fragment
 // (/w/<ws>/access#roles) follows a second '#'.
 
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { DEMO } from '../../lib/demo'
 
 const listeners = new Set()
-const notify = () => listeners.forEach((listener) => listener())
+// The page on screen (path and query, no fragment) and its whole URL, as of the last notify: what Back or
+// Forward would leave, and what a cancelled Back puts back.
+let shownPage = null
+let shownUrl = null
+const remember = () => {
+  shownPage = pageOfLocation()
+  shownUrl = window.location.pathname + window.location.search + window.location.hash
+}
+const notify = () => {
+  if (typeof window !== 'undefined') remember()
+  listeners.forEach((listener) => listener())
+}
+// Back and Forward with unsaved edits (useLeaveGuard) ask too. Cancelled, the page that was on screen is put
+// back as the current entry and nothing re-renders. A popstate to the same page (a dialog's own entry, a
+// fragment) never asks.
+const onPopState = () => {
+  if (leaveGuards.size && shownUrl !== null && pageOfLocation() !== shownPage && !mayLeave()) {
+    window.history.pushState(null, '', shownUrl)
+    return
+  }
+  notify()
+}
 if (typeof window !== 'undefined') {
-  window.addEventListener('popstate', notify)
-  if (DEMO) window.addEventListener('hashchange', notify)
+  remember()
+  window.addEventListener('popstate', onPopState)
+  if (DEMO) window.addEventListener('hashchange', onPopState)
+}
+
+// Path and query of the page in the address bar, without its own fragment ("/w/x/access?y=1").
+function pageOfLocation() {
+  if (!DEMO) return window.location.pathname + window.location.search
+  const { path, search } = demoRoute()
+  return path + search
+}
+// The same for a link's target (null: not a page of this app).
+function pageOfTarget(to) {
+  if (typeof to !== 'string') return null
+  if (DEMO) return isDemoRoute(to) ? to.split('#')[0] : null
+  const url = new URL(to, window.location.origin)
+  return url.origin === window.location.origin ? url.pathname + url.search : null
 }
 
 const subscribe = (listener) => {
@@ -74,7 +110,31 @@ const isAppPath = (pathname) => !/^\/(w\/[^/]+\/p|s)\//.test(pathname) && !pathn
 // Demo: routes are absolute paths ("/w/..."); anything else (index.html?...) is the board.
 const isDemoRoute = (to) => typeof to === 'string' && to.startsWith('/') && !to.startsWith('//') && isAppPath(to.split(/[?#]/)[0])
 
+// Forms with unsaved edits (useLeaveGuard): navigating away inside the app asks first. A full page
+// load or closing the tab is the browser's own "Leave site?" (beforeunload).
+const leaveGuards = new Set()
+const mayLeave = () => [...leaveGuards].every((guard) => guard())
+
+export function useLeaveGuard(active, message) {
+  useEffect(() => {
+    if (!active) return undefined
+    const guard = () => window.confirm(message)
+    const warn = (event) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    leaveGuards.add(guard)
+    window.addEventListener('beforeunload', warn)
+    return () => {
+      leaveGuards.delete(guard)
+      window.removeEventListener('beforeunload', warn)
+    }
+  }, [active, message])
+}
+
 export function navigate(to, { replace = false } = {}) {
+  // Unsaved edits ask first, unless this stays on the page that is open (only its fragment changes, say).
+  if (!replace && leaveGuards.size && pageOfTarget(to) !== pageOfLocation() && !mayLeave()) return
   if (DEMO) {
     if (!isDemoRoute(to)) {
       window.location.assign(new URL(to, window.location.href).href)
@@ -149,7 +209,13 @@ export function Link({ to, onClick, children, ...props }) {
 // A URL with one more query parameter.
 export const withParam = (url, key, value) => `${url}${url.includes('?') ? '&' : '?'}${key}=${encodeURIComponent(value)}`
 
-// A "next" path from a query string, only if it is a path on this site.
-export function safeNext(value) {
-  return typeof value === 'string' && /^\/(?!\/)[\w\-./?=&%+~]*$/.test(value) ? value : '/'
+// A "next" path from a query string, only if it is a path on this site (lib/next.js).
+export { safeNext } from './next.js'
+
+// Sets the route's own fragment ("#activity") in place: no new history entry, no scroll (the page has
+// scrolled already) and no re-render, so a section a page jumped to has a link that can be shared.
+export function replaceHash(hash) {
+  const fragment = hash ? '#' + String(hash).replace(/^#/, '') : ''
+  if (DEMO) window.history.replaceState(window.history.state, '', '#' + currentPath() + currentSearch() + fragment)
+  else window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + fragment)
 }

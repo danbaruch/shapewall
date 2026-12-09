@@ -1006,6 +1006,23 @@ const MIGRATIONS = [
     PRIMARY KEY (workspace_id, agent_id)
   );
   `,
+  // 30. Why a session ended, for the browser that held it (src/hosted/session-ends.js).
+  // tag is endTag(token_hash): a hash of the session row's key, never the
+  // token. Written in the same transaction as the session's DELETE by
+  // rememberEnded only; swept after ENDED_KEEP_DAYS there; read by primary key
+  // on an anonymous GET /auth/me. Additive: an older build never reads it.
+  // Rollback to a build before 30 (it refuses a database whose ledger is
+  // newer than it knows): with the server stopped,
+  //   DROP TABLE ended_sessions; DELETE FROM schema_migrations WHERE version = 30; PRAGMA user_version = 29;
+  // Nothing else depends on it; browsers then lose only the one-line reason.
+  `
+  CREATE TABLE ended_sessions (
+    tag TEXT PRIMARY KEY CHECK (length(tag) = 32),
+    reason TEXT NOT NULL CHECK (reason IN ('replaced', 'expired', 'operator', 'elsewhere', 'passkey_removed', 'recovery', 'unlinked')),
+    at TEXT NOT NULL
+  ) WITHOUT ROWID;
+  CREATE INDEX ended_sessions_at ON ended_sessions(at);
+  `,
 ]
 
 export const openDatabase = (file) => openSqlite(file, migrate)

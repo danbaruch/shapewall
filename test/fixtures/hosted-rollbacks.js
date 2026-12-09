@@ -18,3 +18,6 @@ export const ROLLBACK_28 =
   'BEGIN IMMEDIATE;\nALTER TABLE agents DROP COLUMN settings;\nDELETE FROM schema_migrations WHERE version = 28;\nPRAGMA user_version = 27;\nCOMMIT;\n'
 export const ROLLBACK_29 =
   "BEGIN IMMEDIATE;\nUPDATE agents SET icon = NULL WHERE icon LIKE 'upload:%';\nDROP TABLE agent_icons;\nDELETE FROM schema_migrations WHERE version = 29;\nPRAGMA user_version = 28;\nCOMMIT;\n"
+// The rollback of migration 30 as src/hosted/db.js gives it.
+export const ROLLBACK_30 =
+  'BEGIN IMMEDIATE;\nDROP TABLE ended_sessions;\nDELETE FROM schema_migrations WHERE version = 30;\nPRAGMA user_version = 29;\nCOMMIT;\n'

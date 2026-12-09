@@ -25,7 +25,7 @@ export function Profile() {
     })
   }
   return (
-    <Card id="account-profile" className="scroll-mt-20">
+    <Card id="account-profile" className="scroll-mt-36 lg:scroll-mt-20">
       <CardHeader icon={UserRound} title="Profile" description="Your name signs your comments; people @mention your handle." />
       <ProfilePhoto name={me.user.displayName} avatarUrl={me.user.avatarUrl} transport={api} onSaved={refresh} />
       <form onSubmit={save} className="px-4 py-4 sm:px-5">

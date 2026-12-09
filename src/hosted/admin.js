@@ -20,6 +20,7 @@ import { projectDir } from './projects.js'
 import { SOLO_BOUND_DELETE_MESSAGE, deletesSoloBinding } from './solo/binding.js'
 import { stepUpSettings } from './step-up-settings.js'
 import { auditAccount } from './tenancy.js'
+import { publicDetail } from './activity-core.js'
 import { ZIP_MAX_BYTES, createZip } from './zip.js'
 import { createChatStore } from './chat-store.js'
 import { createUsage } from './usage.js'
@@ -68,7 +69,8 @@ export const AUDIT_HAYSTACK = [
   .join(" || ' ' || ")
 
 export function auditEntry(row) {
-  const detail = JSON.parse(row.detail || '{}')
+  // Session lookup tags stay on the server (activity-core.js publicDetail), in the Audit log, its exports and Activity.
+  const detail = publicDetail(JSON.parse(row.detail || '{}'))
   return {
     id: row.id,
     action: row.action,

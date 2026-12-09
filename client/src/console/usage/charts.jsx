@@ -763,7 +763,7 @@ export function BreakdownChart({
   return (
     <ChartCard
       title={`${METRIC_LABEL[metric]} by ${title.toLowerCase()}`}
-      subtitle="Largest first. Press a row to show only it."
+      subtitle="Press a row to show only it."
       controls={controls}
       table={table}
       state={state}

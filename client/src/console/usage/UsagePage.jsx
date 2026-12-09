@@ -178,14 +178,7 @@ export function UsagePage() {
             { id: 'turns', label: 'Turns' },
           ]}
         />
-        {options.data ? (
-          <p className="text-xs text-muted">
-            Usage records are kept for {options.data.retentionDays} days.{' '}
-            <Link to={`/w/${workspaceId}/activity`} className="font-medium text-accent underline-offset-2 hover:underline">
-              {isAdmin ? 'People’s activity' : 'Your activity'}
-            </Link>
-          </p>
-        ) : null}
+        {options.data ? <p className="text-xs text-muted">Usage records are kept for {options.data.retentionDays} days.</p> : null}
       </div>
       {tab === 'turns' ? (
         <Turns filter={filter} />

@@ -200,7 +200,7 @@ export function TailnetAccount() {
   // Tailscale is the only sign-in on this server: nothing to link or unlink, and no passkey to add.
   if (me.passkeysOff)
     return (
-      <Card id="account-tailnet" data-sw-account-tailnet="only">
+      <Card id="account-tailnet" className="scroll-mt-36 lg:scroll-mt-20" data-sw-account-tailnet="only">
         <CardHeader icon={Network} title="Sign-in" description="Your Tailscale account is the sign-in on this server." />
         <div className="space-y-2 px-4 py-4 text-sm text-muted sm:px-5">
           <p>
@@ -217,7 +217,7 @@ export function TailnetAccount() {
       </Card>
     )
   return (
-    <Card id="account-tailnet" data-sw-account-tailnet>
+    <Card id="account-tailnet" className="scroll-mt-36 lg:scroll-mt-20" data-sw-account-tailnet>
       <CardHeader
         icon={Network}
         title="Tailnet sign-in"
