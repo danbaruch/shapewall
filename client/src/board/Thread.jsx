@@ -604,11 +604,10 @@ export function ThreadView({
             >
               <ChevronLeft size={16} aria-hidden="true" />
             </IconButton>
-            {onClose ? null : (
-              <span className="tabular px-0.5 text-xs whitespace-nowrap text-muted" data-sw-thread-step-of="true">
-                {nav.index + 1} of {nav.total}
-              </span>
-            )}
+            {/* Where you are in the list, on desktop as on a phone (B-20). */}
+            <span className="tabular px-0.5 text-xs whitespace-nowrap text-muted" data-sw-thread-step-of="true">
+              {nav.index + 1} of {nav.total}
+            </span>
             <IconButton
               size={size}
               onClick={nav.onNext}
