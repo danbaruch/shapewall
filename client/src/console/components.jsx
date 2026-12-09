@@ -45,46 +45,51 @@ export function scrollCurrentIntoView(list) {
 const hasCount = (tab) => tab.count !== undefined && tab.count !== null
 const countLabel = (tab) => (hasCount(tab) ? `${tab.label}, ${tab.count}` : undefined)
 
-export function IconTabBar({ tabs, active, label = 'Section tabs', onSelect = null, testAttr = 'data-sw-section-tab', className }) {
-  const indicatorId = useId()
-  const listRef = useRef(null)
-  // P-25: on a narrow screen the tabs scroll sideways. The current one comes
-  // into view without pushing the first off the edge, and a fade at an edge
-  // with more to see says so.
+// A strip that scrolls sideways on a narrow screen: a fade at an edge with more to see says so. Measured again
+// when web fonts or late counts widen the items after the first paint. `key` changes (the current item, the
+// counts) bring the current item back into view. Returns the props for the scrolling element.
+export function useEdgeFade(key) {
+  const ref = useRef(null)
   const [more, setMore] = useState({ left: false, right: false })
   const measure = useCallback(() => {
-    const node = listRef.current
+    const node = ref.current
     if (!node) return
     const left = node.scrollLeft > 4
     const right = node.scrollLeft + node.clientWidth < node.scrollWidth - 4
     setMore((current) => (current.left === left && current.right === right ? current : { left, right }))
   }, [])
-  // Counts arrive after the first paint and widen the tabs: bring the current one back into view then too.
-  const shape = tabs.map((tab) => `${tab.id}:${tab.count ?? ''}`).join(',')
   useEffect(() => {
-    const node = listRef.current
+    const node = ref.current
     scrollCurrentIntoView(node)
     measure()
     window.addEventListener('resize', measure)
-    // Web fonts and late counts widen the tabs after the first paint: measure again then, so the fade shows.
     const observer = typeof ResizeObserver === 'function' && node ? new ResizeObserver(measure) : null
     if (observer) for (const child of [node, ...node.children]) observer.observe(child)
     return () => {
       window.removeEventListener('resize', measure)
       observer?.disconnect()
     }
-  }, [active, shape, measure])
+  }, [key, measure])
   const fade = `linear-gradient(to right, ${more.left ? 'transparent, black 2rem' : 'black, black'}, ${more.right ? 'black calc(100% - 2.5rem), transparent' : 'black'})`
+  return {
+    ref,
+    onScroll: measure,
+    style: more.left || more.right ? { maskImage: fade, WebkitMaskImage: fade } : undefined,
+    'data-sw-tabs-more': more.right ? 'right' : more.left ? 'left' : undefined,
+  }
+}
+
+export function IconTabBar({ tabs, active, label = 'Section tabs', onSelect = null, testAttr = 'data-sw-section-tab', className }) {
+  const indicatorId = useId()
+  // P-25: on a narrow screen the tabs scroll sideways. The current one comes
+  // into view without pushing the first off the edge, and a fade at an edge
+  // with more to see says so. Counts arrive after the first paint and widen the tabs.
+  const shape = tabs.map((tab) => `${tab.id}:${tab.count ?? ''}`).join(',')
+  const strip = useEdgeFade(`${active}|${shape}`)
   return (
     <LayoutMotion>
       <nav aria-label={label} className={cn('mb-5 border-b border-line', className)} data-sw-section-tabs>
-        <ul
-          ref={listRef}
-          onScroll={measure}
-          className="sw-scroll-x -mb-px flex scroll-pr-10 scroll-pl-8 flex-nowrap gap-1 overflow-x-auto"
-          style={more.left || more.right ? { maskImage: fade, WebkitMaskImage: fade } : undefined}
-          data-sw-tabs-more={more.right ? 'right' : more.left ? 'left' : undefined}
-        >
+        <ul {...strip} className="sw-scroll-x -mb-px flex scroll-pr-10 scroll-pl-8 flex-nowrap gap-1 overflow-x-auto">
           {tabs.map((tab) => {
             const on = tab.id === active
             const Icon = tab.icon

@@ -455,7 +455,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
     return (
       <Card className="p-8 text-center">
         <h1 className="text-lg font-semibold text-fg">Project not found</h1>
-        <Link to={`/w/${workspaceId}`} className="mt-3 inline-block text-sm font-medium text-accent underline-offset-2 hover:underline">
+        <Link to={`/w/${workspaceId}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline">
           Back to projects
         </Link>
       </Card>
@@ -867,7 +867,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               <Card className="p-8 text-center">
                 <h2 className="text-base font-semibold text-fg">Agent not found</h2>
                 <p className="mt-1 text-sm text-muted">It may have been revoked or belongs to another project.</p>
-                <Link to={backToList} className="mt-3 inline-block text-sm font-medium text-accent underline-offset-2 hover:underline">
+                <Link to={backToList} className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline">
                   Back to {isAdmin ? `agents of ${project.name}` : `my agents in ${project.name}`}
                 </Link>
               </Card>
@@ -1156,7 +1156,7 @@ function ConnectAgentBody({ isAdmin = true, inDialog = false }) {
           href={DOCS_URL}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 font-medium text-accent underline-offset-2 hover:underline"
+          className="inline-flex min-h-11 items-center gap-1 font-medium text-accent underline-offset-2 hover:underline"
           data-sw-connect-agent-docs
         >
           Agents on a hosted board <ArrowUpRight size={12} aria-hidden="true" />

@@ -159,7 +159,10 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
     return (
       <Card className="p-8 text-center">
         <h1 className="text-lg font-semibold text-fg">Project not found</h1>
-        <Link to={`/w/${workspaceId}`} className="mt-3 inline-block text-sm font-medium text-accent underline-offset-2 hover:underline">
+        <Link
+          to={`/w/${workspaceId}`}
+          className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline"
+        >
           Back to projects
         </Link>
       </Card>
@@ -257,7 +260,10 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
             </Badge>
           ) : null
         }
-        description={`${project.boards.length} ${project.boards.length === 1 ? 'board' : 'boards'} · Created ${formatDate(project.createdAt)}`}
+        description={`${project.boards.length} ${project.boards.length === 1 ? 'board' : 'boards'}${
+          // On a phone the date waits in Settings: the line stays one line.
+          wide ? ` · Created ${formatDate(project.createdAt)}` : ''
+        }`}
         actions={
           <Button asChild size="touch" variant="default" className="lg:h-9">
             <a href={project.boardUrl}>

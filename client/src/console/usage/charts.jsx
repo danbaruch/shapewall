@@ -406,12 +406,17 @@ function TooltipBox({ title, rows, footer }) {
 }
 
 // A legend that is also a filter: a press narrows the page to that entry.
-// `fill`: at most two lines of entries, the rest a scroll away (the plot keeps its room).
+// `fill`: at most two lines of entries, the rest a scroll away (the plot keeps its room); on a phone two lines of
+// finger-sized entries.
 export function Legend({ items, onPick, pressed = [], className, fill = false }) {
   if (!items.length) return null
   return (
     <ul
-      className={cn('flex flex-wrap gap-x-1 gap-y-0.5 px-2 pt-1', fill && 'max-h-[62px] min-w-0 flex-[1_1_0%] overflow-y-auto', className)}
+      className={cn(
+        'flex flex-wrap gap-x-1 gap-y-0.5 px-2 pt-1',
+        fill && 'max-h-[62px] min-w-0 flex-[1_1_0%] overflow-y-auto max-lg:max-h-[92px]',
+        className,
+      )}
       data-sw-chart-legend
     >
       {items.map((item) => {
