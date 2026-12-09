@@ -13,6 +13,7 @@ import { compareReports } from '../src/checks/comparison.js'
 import {
   INVITE_DAYS,
   NOTES_PROJECT,
+  PERSONA_ORDER,
   REVIEW_SHARE,
   SHARE_DAYS,
   TOKEN_SCOPES,
@@ -23,6 +24,18 @@ import {
 } from '../client/src/demo/fixtures.js'
 import { INVITE_DAYS as SERVER_INVITE_DAYS, TOKEN_SCOPES as SERVER_SCOPES } from '../src/hosted/app.js'
 import { SHARE_DAYS as SERVER_SHARE_DAYS } from '../src/hosted/shares.js'
+import {
+  DEFAULT_POLICY as SERVER_DEFAULT_POLICY,
+  effectiveAgentSettings as serverEffective,
+  isAgentSettingsLoosening as serverLoosening,
+} from '../src/hosted/agent-policy.js'
+import {
+  effectiveDemoAgentSettings,
+  isDemoSettingsLoosening,
+  nextDemoOverrides,
+  projectAgentDefaults,
+} from '../client/src/demo/backend/routes-agents.js'
+import { followProjectDefaults } from '../client/src/demo/backend/routes-projects.js'
 import { createProject, invite, reauth, signUp, startHostedServer } from './hosted-helpers.js'
 
 const userId = (handle) => USERS.find((item) => item.handle === handle).id
@@ -146,10 +159,12 @@ test('fictional diagnostic fixtures are valid reports and demo guest access is e
   const reports = checks.views.flatMap((v) => v.runs.flatMap((r) => r.history))
   for (const report of reports) {
     validateReport(report)
-    assert.ok(report.completeness.limitations.some((s) => s.includes('Fictional demo fixture')))
+    assert.ok(report.completeness.limitations.some((s) => s.includes('Sample data')))
     if (report.profile.runner === 'axe') assert.equal(report.state, 'partial')
   }
   assert.deepEqual([...new Set(reports.map((r) => r.profile.runner))].sort(), ['axe', 'lighthouse', 'playwright', 'playwright-flow'])
+  // B-24: plain sample-data wording, never builder words like "fixture".
+  assert.doesNotMatch(JSON.stringify(checks), /fixture|fictional/i)
   const run = checks.views.find((v) => v.pageId === 'pricing').runs.find((r) => r.runner === 'lighthouse')
   assert.equal(compareReports(run.history[1], run.history[0]).comparable, false)
   assert.equal(compareReports(run.history[1], run.history[0], { allowBuildChange: true }).comparable, true)
@@ -1120,4 +1135,95 @@ test('the demo console: hosted agents overview, project list, edits, default, au
   // Viewers cannot list or manage hosted agents.
   const viewer = demo(as('viewer'))
   assert.equal((await viewer.call('GET', `/api/workspaces/${wsId}/agents`)).status, 403)
+})
+
+// P-16, P-31: per-agent settings in the demo follow the server's rules: sparse
+// overrides that show as Custom or Project default, values equal to the
+// project default are no override, and only the person who connected an
+// agent may loosen it (or widen who may use it).
+test('the demo console: per-agent overrides, Reset, and only the connector loosens an agent', async () => {
+  const { call, state } = demo(as('admin'))
+  const wsId = state.workspaces[0].id
+  const list = (await call('GET', `/api/workspaces/${wsId}/projects/${NOTES_PROJECT}/agents`)).json
+  // Robin connected "Demo agent"; the admin (Jo) manages it but did not connect it.
+  const robins = list.agents.find((agent) => agent.createdBy?.userId === userId('robin'))
+  assert.ok(robins, 'an agent someone else connected')
+  assert.deepEqual(robins.overrides, {})
+  assert.equal(robins.projectDefaults.draftPr, true)
+  const url = `/api/workspaces/${wsId}/projects/${NOTES_PROJECT}/agents/${robins.id}/settings`
+  const loosen = await call('PUT', url, { draftPr: false })
+  assert.equal(loosen.status, 403)
+  assert.equal(loosen.json.error.code, 'connector_only')
+  assert.match(loosen.json.error.message, /Only Robin Ash can loosen/)
+  // Tightening is fine and shows as Custom (an override); null is Reset.
+  const tighter = (await call('PUT', url, { dailyTurns: 20 })).json.agent
+  assert.deepEqual(tighter.overrides, { dailyTurns: 20 })
+  assert.equal(tighter.settings.dailyTurns, 20)
+  assert.equal((await call('PUT', url, { dailyTurns: 200 })).status, 403, 'back up to the default is loosening for the admin')
+  // A value equal to the project default is no override.
+  assert.deepEqual((await call('PUT', url, { draftPr: true })).json.agent.overrides, { dailyTurns: 20 })
+  // Bad values are refused as on the server.
+  assert.equal((await call('PUT', url, { dailyTurns: -5 })).status, 400)
+  assert.equal((await call('PUT', url, { maxTier: 'everyone' })).status, 400)
+
+  // Robin may loosen their own agent, and Reset it.
+  const robin = { call: (...args) => ((state.viewAs = 'owner'), call(...args)) }
+  const jo = (...args) => ((state.viewAs = 'admin'), call(...args))
+  const own = (await robin.call('PUT', url, { draftPr: false, dailyTurns: null })).json.agent
+  assert.deepEqual(own.overrides, { draftPr: false })
+  assert.equal(own.settings.draftPr, false)
+  assert.deepEqual((await robin.call('PUT', url, { draftPr: null })).json.agent.overrides, {})
+
+  // Who may use it: the admin may narrow it, only Robin may widen it again.
+  const audience = `/api/workspaces/${wsId}/projects/${NOTES_PROJECT}/agents/${robins.id}/audience`
+  assert.equal((await jo('PUT', audience, { audience: 'owner' })).status, 200)
+  const widen = await jo('PUT', audience, { audience: 'trusted' })
+  assert.equal(widen.status, 403)
+  assert.equal(widen.json.error.code, 'connector_only')
+  assert.equal((await robin.call('PUT', audience, { audience: 'trusted' })).status, 200)
+})
+
+test('the demo per-agent settings rules agree with the server', () => {
+  const policies = [{}, { maxTier: 'team', shell: false, draftPr: false, dailyTurns: 50 }, { maxTier: 'open', browser: false }]
+  const owns = [
+    {},
+    { maxTier: 'open' },
+    { shell: false, dailyClaims: 5 },
+    { draftPr: false, onlyMentions: true },
+    { maxTier: 'solo', browser: true },
+  ]
+  for (const policy of policies) {
+    const t = { get: () => ({ agent_policy: JSON.stringify(policy) }) }
+    const defaults = projectAgentDefaults({ ...SERVER_DEFAULT_POLICY, ...policy })
+    for (const own of owns) {
+      const server = serverEffective(t, { project_id: 'p', settings: JSON.stringify(own) })
+      assert.deepEqual(effectiveDemoAgentSettings(defaults, own), server, JSON.stringify({ policy, own }))
+      for (const other of owns) {
+        const next = serverEffective(t, { project_id: 'p', settings: JSON.stringify(other) })
+        assert.equal(isDemoSettingsLoosening(server, next), serverLoosening(server, next), JSON.stringify({ policy, own, other }))
+      }
+    }
+  }
+  // An override that matched the old default follows the project, unless that loosens the agent.
+  const base = projectAgentDefaults({})
+  assert.deepEqual(followProjectDefaults({ dailyTurns: 200 }, base, { ...base, dailyTurns: 100 }), {})
+  assert.deepEqual(followProjectDefaults({ dailyTurns: 200 }, base, { ...base, dailyTurns: 300 }), { dailyTurns: 200 })
+  assert.deepEqual(nextDemoOverrides({ shell: false }, { shell: true, dailyTurns: 9 }, base), { dailyTurns: 9 })
+})
+
+// P-03: a member's own agents, the way the server lists them for a member.
+test('the demo console: a member gets their own agents of a project and no default, as on the server', async () => {
+  const { call, state } = demo(as('member'))
+  const wsId = state.workspaces[0].id
+  // The person "View as: Member" is (fixtures.js PERSONA_ORDER).
+  const member = PERSONA_ORDER.map(userId).find((id) =>
+    state.memberships.some((item) => item.workspaceId === wsId && item.userId === id && item.role === 'member'),
+  )
+  for (const project of state.projects.filter((item) => item.workspaceId === wsId)) {
+    const answer = await call('GET', `/api/workspaces/${wsId}/projects/${project.id}/agents`)
+    assert.equal(answer.status, 200)
+    assert.equal(answer.json.scope, 'own')
+    assert.equal(answer.json.defaultAgentId, null)
+    assert.ok(answer.json.agents.every((agent) => agent.createdBy?.userId === member))
+  }
 })

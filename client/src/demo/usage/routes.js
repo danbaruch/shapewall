@@ -279,7 +279,7 @@ export function usageRoutes(ctx) {
       audience: {
         kind: agent.audience,
         effective: agent.audience,
-        text: agent.audience === 'owner' ? 'Only the person who connected it' : 'Everyone the agent policy trusts',
+        text: agent.audience === 'owner' ? 'Only the person who connected it' : "Everyone this project's guardrails trust",
         users: [],
       },
       approval: { rule: agent.rule, effectiveRule: auto ? 'auto' : 'ask', mode: auto ? 'auto' : 'ask' },
