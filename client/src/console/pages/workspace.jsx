@@ -99,7 +99,7 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
     if (workspaceName && !projectId) document.title = [pageName, workspaceName, 'Shapewall'].join(' · ')
   }, [pageName, workspaceName, projectId])
   useEffect(() => {
-    if (unknown && section !== 'projects') navigate(`/w/`, { replace: true })
+    if (unknown && section !== 'projects') navigate(`/w/${workspaceId}`, { replace: true })
   }, [unknown, section, workspaceId])
   if (detail.loading && !detail.data) return <Loading />
   if (!detail.data) {
