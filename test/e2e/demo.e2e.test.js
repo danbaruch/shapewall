@@ -605,7 +605,7 @@ test('the demo console has the real hosted Agents page: every agent, its role, d
     assert.match(await page.title(), /^Agents · /)
     // Agents across projects has its own rail entry, and it is the current one here (W-08).
     assert.equal((await page.locator('[data-sw-nav="all-agents"][aria-current="page"]').count()) > 0, true)
-    assert.equal(await page.locator('[data-sw-nav="all-tokens"]').count() > 0, true)
+    assert.equal((await page.locator('[data-sw-nav="all-tokens"]').count()) > 0, true)
     // Settings keeps the general workspace settings only.
     await page.locator('[data-sw-nav="settings"]').first().click()
     await page.waitForSelector('[data-sw-settings-name]')
