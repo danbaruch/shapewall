@@ -489,6 +489,10 @@ export function chatRoutes(ctx) {
           fix: body?.fix === true,
           // Agents > How fixes run: a fix waits on its own branch.
           branch: agentWorkOf(state).branchMode.enabled,
+          // The name on the board's Fix with button, for the scripted lines.
+          agentName:
+            demoAgentLook(state, demoAgentOf(threadAt(key, params[1]).profileId, state).id).label ||
+            demoAgentOf(threadAt(key, params[1]).profileId, state).label,
           regenerate: Boolean(previous),
           board: view.board,
           user: access.user,
@@ -571,7 +575,7 @@ export function chatRoutes(ctx) {
                   // Under the name the visitor gave the agent, when they gave it one.
                   author: demoAgentLook(state, demoAgentOf(threadAt(key, params[1]).profileId, state).id).label || 'Coding agent',
                   agent: true,
-                  body: fixReplyText(described, { branch: branchMode.enabled }),
+                  body: fixReplyText(described, { branch: branchMode.enabled, agentName: context.agentName }),
                   createdAt: iso(),
                 })
                 fixing.updatedAt = iso()

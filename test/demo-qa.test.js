@@ -168,7 +168,7 @@ test('the demo Agents page names only fictional people, folders and addresses', 
 
 // B-08, B-09: the scripted agent answers what was asked, about the element
 // and page pinned, says one true thing about recapturing, and its reply on
-// the comment names the step that works (Fix again).
+// the comment names the step that works (Fix with <agent> again).
 const answerOf = async (answer, call, threadId) => {
   let done = null
   for await (const [name, data] of answer.events) {
@@ -179,7 +179,7 @@ const answerOf = async (answer, call, threadId) => {
   return done
 }
 
-test('Fix with agent: the answer and the reply are about the pinned element, and Fix again picks up "not yet"', async () => {
+test('Fix with agent: the answer and the reply are about the pinned element, and Fix with Demo agent picks up "not yet"', async () => {
   const { call } = demo()
   const made = await call('POST', '/api/boards/demo/comments', {
     pageId: 'pricing',
@@ -204,11 +204,11 @@ test('Fix with agent: the answer and the reply are about the pinned element, and
   assert.equal(comment.agentStatus, 'done')
   const reply = comment.replies.at(-1)
   assert.match(reply.body, /^Made the heading "Plans for every team" bigger\./)
-  assert.match(reply.body, /choose Fix again/)
+  assert.match(reply.body, /choose Fix with Demo agent again/)
   assert.match(reply.body, /the page was not recaptured/)
   assert.doesNotMatch(reply.body, /reply "not yet"|recaptured the page\./)
 
-  // "Not yet": a reply says what is still wrong, Fix again works on it.
+  // "Not yet": a reply says what is still wrong, Fix with Demo agent works on it.
   await call('POST', `/api/boards/demo/comments/${id}/replies`, { body: 'not yet, rename it to "Pick a plan"' })
   const again = await answerOf(
     await call('POST', `/api/agent/boards/demo/threads/${thread}/messages`, { text: 'Fix this', fix: true }),

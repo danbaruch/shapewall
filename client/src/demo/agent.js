@@ -8,6 +8,7 @@ import { replyText, settleCardPositions } from '../../../src/agent/reply-text.js
 import { demoUsedOptions } from './backend/composer.js'
 import { commentText } from '../../../src/comment-fields.js'
 import { NAME_SEPARATOR, anchorName } from '../../../src/capture/element-name.js'
+import { fixLabel } from '../chat/profiles.js'
 
 const sleep = (ms, signal) =>
   new Promise((resolve) => {
@@ -118,11 +119,11 @@ export function pickScript(text, context) {
   if (/fix|change|edit|update|make it|can you/.test(lower)) {
     const target = matchComment(text, open, context) || (ANY_COMMENT.test(lower) ? open.find(waitingForAgent) || open[0] : null)
     if (target) return fixScript(context, target)
-    return whichScript(open)
+    return whichScript(context, open)
   }
   // A question about one page: that page's open comments.
   const page = namedPage(text, context)
-  if (page) return pageScript(page, open)
+  if (page) return pageScript(context, page, open)
   if (/summar|\bopen\b|\bleft\b|status|to ?do/.test(lower) || !lower) return summaryScript(context, open)
   return helpScript(context)
 }
@@ -143,7 +144,7 @@ const commentLine = (item) => {
 }
 
 // A question about one page: its open comments, from the board's own data.
-function pageScript(page, open) {
+function pageScript(context, page, open) {
   const here = open.filter((item) => item.pageId === page.id)
   const waiting = here.filter((item) => item.agentStatus === 'needs-human').length
   const shown = here.slice(0, 6)
@@ -155,7 +156,7 @@ function pageScript(page, open) {
       say: here.length
         ? `${page.title} has **${here.length} open comment${here.length === 1 ? '' : 's'}**:\n\n${shown.map(commentLine).join('\n')}${
             more ? `\n\n...and ${more} more.` : ''
-          }\n\n${waiting ? `${waiting} ${waiting === 1 ? 'is' : 'are'} waiting for a person to decide. ` : ''}Open one and choose **Fix with agent**, or ask me to fix one by its number.`
+          }\n\n${waiting ? `${waiting} ${waiting === 1 ? 'is' : 'are'} waiting for a person to decide. ` : ''}Open one and choose **${fixLabel({ name: context.agentName })}**, or ask me to fix one by its number.`
         : `Nothing is open on ${page.title}. Every comment there has been resolved.`,
     },
     { suggest: next ? [`Fix comment #${next.id}`, "What's still open?"] : ["What's still open?"] },
@@ -164,12 +165,12 @@ function pageScript(page, open) {
 
 // A "fix ..." that names no comment the demo can find: ask which one
 // rather than fix another.
-function whichScript(open) {
+function whichScript(context, open) {
   return [
     { tool: { id: 'list', name: 'list_comments', label: 'Read the open comments' }, detail: `${open.length} open` },
     {
       say: open.length
-        ? `I could not tell which comment you mean. Name it by its number (for example **Fix comment #${open[0].id}**) or by its page, or open the comment and choose **Fix with agent**.`
+        ? `I could not tell which comment you mean. Name it by its number (for example **Fix comment #${open[0].id}**) or by its page, or open the comment and choose **${fixLabel({ name: context.agentName })}**.`
         : 'Nothing is open on this board, so there is nothing to fix.',
     },
     { suggest: open.length ? ['Fix the next @agent comment', "What's still open?"] : [] },
@@ -207,7 +208,7 @@ function summaryScript(context, open) {
 const waitingForAgent = (item) => item.status === 'open' && /@agent/.test(item.body) && item.agentStatus !== 'done'
 
 // What the person asked for last on a comment: a person's reply after the
-// agent's last one (the "not yet, ..." before Fix again), else the comment.
+// agent's last one (the "not yet, ..." before Fix with <agent> again), else the comment.
 function latestAsk(comment) {
   const replies = comment.replies || []
   const lastAgent = replies.findLastIndex((item) => item.agent === true)
@@ -296,12 +297,12 @@ export function describeFix(context, comment) {
 }
 
 // The reply the demo leaves on a comment after an approved fix: what changed
-// and the next step that works (Fix again, or the branch's Apply).
-export function fixReplyText(fix, { branch = false } = {}) {
+// and the next step that works (Fix with <agent> again, or the branch's Apply).
+export function fixReplyText(fix, { branch = false, agentName = null } = {}) {
   const did = fix.did.charAt(0).toUpperCase() + fix.did.slice(1)
   return branch
     ? `${did} on its own branch. Apply the branch or discard it from the thread. (Demo: no file changed and the page was not recaptured.)`
-    : `${did}. Check it, then resolve this. If it is not right yet, reply with what is still wrong and choose Fix again. (Demo: no file changed and the page was not recaptured.)`
+    : `${did}. Check it, then resolve this. If it is not right yet, reply with what is still wrong and choose ${fixLabel({ name: agentName })} again. (Demo: no file changed and the page was not recaptured.)`
 }
 
 function fixScript(context, comment) {
@@ -319,8 +320,8 @@ function fixScript(context, comment) {
   const next = replies
     ? context.branch
       ? "The change waits on its own branch: apply it or discard it from the comment's thread."
-      : 'I replied on the comment: check it, then resolve it, or reply with what is still wrong and choose **Fix again**.'
-    : 'Open the comment and choose **Fix with agent** to see the whole loop, with a reply on the comment.'
+      : `I replied on the comment: check it, then resolve it, or reply with what is still wrong and choose **${fixLabel({ name: context.agentName })}** again.`
+    : `Open the comment and choose **${fixLabel({ name: context.agentName })}** to see the whole loop, with a reply on the comment.`
   return [
     { status: 'Reading the comment' },
     { tool: { id: 'read', name: 'get_comment', label: `Read comment #${comment.id}` }, detail: `${page}, ${comment.viewport}` },
