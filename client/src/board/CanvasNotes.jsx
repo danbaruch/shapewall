@@ -108,6 +108,8 @@ export function CanvasNotes({
   lead = null,
   // Defer the first-run tip while a lead banner is visible so CanvasNotes stays single-row above FollowBar/PresenceBar.
   hideTip = false,
+  // On a phone the notes sit in the top stack under the canvas chips (Board.jsx), in its flow.
+  inline = false,
 }) {
   const modeLabel = (id) => modes.find((item) => item.id === id)?.label || id
   const touchInput = useTouchInput()
@@ -126,7 +128,10 @@ export function CanvasNotes({
     ? `Scroll or drag to move, Ctrl+scroll or pinch to zoom. Click a page for its actions${canComment && !comparePair ? ': Comment is first. Or press C, or use the Comment tool below' : ''}.`
     : `Pinch to zoom. Tap a page for its actions${canComment && !comparePair ? ': Comment is first. Or use the comment tool below' : ''}.`
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex flex-col items-center gap-1.5 px-2" data-sw-canvas-notes="true">
+    <div
+      className={cn('pointer-events-none flex flex-col items-center gap-1.5', inline ? 'w-full' : 'absolute inset-x-0 top-3 z-30 px-2')}
+      data-sw-canvas-notes="true"
+    >
       {lead}
       {showLinks && !activePage && !shownSteps && countLinks(data?.links, presentPages, hiddenLinkTargets) > IDLE_LINKS_MAX ? (
         <p

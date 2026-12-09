@@ -154,6 +154,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const refetchComments = commentsQuery.refetch
   const [importedRefresh, setImportedRefresh] = useState(0)
   const [importedOkShown, setImportedOkShown] = useState(false)
+  // Phones: where the presence and Follow chips go, one compact row (B-07).
+  const [chipSlot, setChipSlot] = useState(null)
   const prevCommentsData = useRef(commentsQuery.data)
   useEffect(() => {
     if (commentsQuery.data === prevCommentsData.current) return
@@ -1842,6 +1844,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const keyboardUp = useKeyboardUp(!wide)
   const phoneCovered =
     !wide && (Boolean(draft) || threadSheet || sheetOpen || menuOpen || Boolean(checksOpen) || Boolean(chatThread) || hostedAgentSheet)
+  // A hosted board on a phone: presence and Follow share one row of chips.
+  const phoneChips = !wide && Boolean(info?.hosted) && !DEMO
   const toolsOffered = Boolean(data) && tools.length > 1
   const toolsShown = toolsOffered && !phoneCovered && !keyboardUp
   const canvasWidth = useCanvasWidth(canvasRef)
@@ -2194,7 +2198,74 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                     }}
                   />
                 ) : null}
-                {drawingOn ? null : (
+                {phoneChips ? (
+                  // Phones: one stack at the top of the canvas: the canvas
+                  // chips (presence and Follow, as one compact row) and under
+                  // them the notes, in flow, so a note that wraps pushes down
+                  // and never lands on a chip. Hidden while a sheet is open.
+                  <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex flex-col gap-1.5 px-2" data-sw-canvas-top="true">
+                    <div
+                      ref={setChipSlot}
+                      className={cn(
+                        'pointer-events-auto ml-auto flex w-max max-w-full flex-wrap items-center justify-end gap-0.5 rounded-xl border border-line bg-surface/95 p-0.5 shadow-pop empty:hidden',
+                        phoneCovered && 'hidden',
+                      )}
+                      data-sw-canvas-chips="true"
+                    />
+                    {drawingOn ? null : (
+                      <CanvasNotes
+                        lead={
+                          hostedMember && ['admin', 'owner'].includes(info?.role) ? (
+                            <Suspense fallback={null}>
+                              <ImportedOk
+                                boardId={boardId}
+                                wide={wide}
+                                titleOf={targetTitle}
+                                refreshKey={importedRefresh}
+                                onVisibleChange={setImportedOkShown}
+                                onSent={() => {
+                                  commentsQuery.refetch()
+                                  agentsQuery.refetch()
+                                }}
+                              />
+                            </Suspense>
+                          ) : null
+                        }
+                        hideTip={importedOkShown}
+                        wide={wide}
+                        commentMode={commentMode}
+                        canComment={canComment}
+                        composing={commentState === 'composing'}
+                        parkedDraft={
+                          draft && draftParked
+                            ? { title: targetTitle(draft.pageId), onReopen: reopenDraft, onDiscard: () => setDraft(null) }
+                            : null
+                        }
+                        showLinks={showLinks}
+                        activePage={activePage}
+                        shownSteps={shownSteps}
+                        data={data}
+                        presentPages={presentPages}
+                        hiddenLinkTargets={hiddenLinkTargets}
+                        showAllLinks={showAllLinks}
+                        targetTitle={targetTitle}
+                        updateParams={updateParams}
+                        tipOpen={tipOpen}
+                        tryOpen={tryOpen}
+                        journey={journey}
+                        builder={builder}
+                        viewNotice={viewNotice}
+                        undoViewNotice={undoViewNotice}
+                        noticeInSheet={!wide && threadSheet && viewNotice?.id === selectedCommentId}
+                        covered={phoneCovered}
+                        dismissTip={dismissTip}
+                        modes={modes}
+                        comparePair={comparePair}
+                        inline={phoneChips}
+                      />
+                    )}
+                  </div>
+                ) : drawingOn ? null : (
                   <CanvasNotes
                     lead={
                       hostedMember && ['admin', 'owner'].includes(info?.role) ? (
@@ -2243,6 +2314,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                     dismissTip={dismissTip}
                     modes={modes}
                     comparePair={comparePair}
+                    inline={phoneChips}
                   />
                 )}
                 {!data && view.error ? (
@@ -2374,6 +2446,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                   <PresenceLayer
                     touch={!wide}
                     belowNote={canvasNoteOpen}
+                    slot={phoneChips ? chipSlot || false : null}
                     enabled={Boolean(data) && !STATIC}
                     boardId={boardId}
                     canvasRef={canvasRef}
@@ -2399,6 +2472,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                       touch={!wide}
                       belowPresence={Boolean(info?.hosted) && !wide}
                       belowNote={canvasNoteOpen}
+                      slot={phoneChips ? chipSlot || false : null}
                       titleOf={titleOfPage}
                       enabled={followEnabled}
                       hosted={Boolean(info?.hosted)}
