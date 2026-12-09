@@ -46,7 +46,12 @@ export function projectChanged(before, after) {
   )
 }
 
-export async function recaptureComment({ config, board, id, pageIds = [], capture = null, log = () => {} }) {
+// What to do when the fix is not right: a plain reply does not start another
+// fix, so the note names the button that does (the board's "Fix with <agent>").
+export const notRightYet = (agentName) =>
+  `If it is not right yet, reply with what is still wrong and choose Fix with ${String(agentName || '').trim() || 'agent'} again.`
+
+export async function recaptureComment({ config, board, id, pageIds = [], capture = null, agentName = null, log = () => {} }) {
   const comment = getComment(config, board.id, id)
   if (String(comment.pageId).startsWith('variant:')) throw new Error('Recapture variants from the terminal before marking this fix done.')
   const ids = [...new Set([comment.pageId, ...pageIds])]
@@ -60,8 +65,8 @@ export async function recaptureComment({ config, board, id, pageIds = [], captur
   await addReply(config, board.id, id, {
     author: 'shapewall',
     body: comment.captureVersion
-      ? `Recaptured ${ids.join(', ')}. Before and after are ready below this comment. Check the change, then resolve or reply “not yet”.`
-      : `Recaptured ${ids.join(', ')}. This comment has no original capture for comparison. Check the updated page, then resolve or reply “not yet”.`,
+      ? `Recaptured ${ids.join(', ')}. Before and after are ready below this comment. Check the change, then resolve it. ${notRightYet(agentName)}`
+      : `Recaptured ${ids.join(', ')}. This comment has no original capture for comparison. Check the updated page, then resolve it. ${notRightYet(agentName)}`,
   })
   return result
 }
@@ -97,6 +102,7 @@ export async function finishFix({
   signal,
   previousStatus = null,
   claim = null,
+  agentName = null,
   log = () => {},
 }) {
   const status = (value, options = {}) =>
@@ -137,7 +143,7 @@ export async function finishFix({
     return
   }
   try {
-    await recaptureComment({ config, board, id, capture, pageIds, log })
+    await recaptureComment({ config, board, id, capture, pageIds, agentName, log })
     if (signal?.aborted) {
       await status('needs-human')
     } else if (getComment(config, board.id, id).status === 'open' && getComment(config, board.id, id).agentStatus !== 'needs-human') {

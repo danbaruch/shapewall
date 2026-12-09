@@ -242,12 +242,13 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null, showRole =
   )
 }
 // The console's address for a project's agents, or one agent's Manage page: ?tab=agents&agent=.
-// An older /w/:ws/agents/:pid still works (the console redirects), but this skips the hop.
+// `manageUrl` is the project's Agents tab (railLinks.js projectAgentsUrlFor); an
+// older /w/:ws/agents/:pid still works (the console redirects), but this skips the hop.
 const agentsHref = (manageUrl, agentId = null) => {
   const legacy = /^(.*)\/w\/([^/]+)\/agents\/([^/?#]+)\/?$/.exec(manageUrl || '')
-  if (!legacy) return agentId ? `${manageUrl}/${agentId}` : manageUrl
-  const base = `${legacy[1]}/w/${legacy[2]}/projects/${legacy[3]}?tab=agents`
-  return agentId ? `${base}&agent=${encodeURIComponent(agentId)}` : base
+  const base = legacy ? `${legacy[1]}/w/${legacy[2]}/projects/${legacy[3]}?tab=agents` : manageUrl
+  if (!agentId || !base) return base
+  return `${base}${base.includes('?') ? '&' : '?'}agent=${encodeURIComponent(agentId)}`
 }
 const lowerFirst = (text) => (/^(Only|Everyone)/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text)
 
@@ -469,7 +470,8 @@ export function HostedAgentPanel({
         )}
         {!activity.waiting.length && !activity.working.length && !busy ? (
           <p className="text-xs text-muted" data-sw-hosted-agent-idle="true">
-            Nothing is running, and nothing waits for you. To hand a comment to an agent, open it and choose Send to agent.
+            Nothing is running, and nothing waits for you. Open a comment and choose Fix with to get it fixed, or Send to agent to ask about
+            it.
           </p>
         ) : null}
       </div>

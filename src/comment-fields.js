@@ -219,13 +219,13 @@ export function onResolve(comment, { requested, now = new Date() } = {}) {
 //   queued                agent claims it          working
 //   working               agent finishes           agent done
 //   working               agent asks               needs human
-//   needs human, done     Fix again                queued
+//   needs human, done     Fix with agent again     queued
 //   any open state        Resolve                  resolved (queued/working -> done,
 //                                                  needs-human cleared, done and
 //                                                  branch-ready kept)
 //   resolved              Reopen                   reopened (agent status cleared,
 //                                                  branch-ready kept: it still waits)
-//   resolved              Fix again                reopened + queued (one write)
+//   resolved              Fix with agent again     reopened + queued (one write)
 //   reopened              agent sets a status      that status (the reopen is history)
 //
 // Older or imported rows can carry a reopen and an agent status written

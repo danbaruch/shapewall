@@ -596,14 +596,14 @@ function BudgetsWidget({ ctx }) {
             <h2 className="text-title font-semibold text-fg">Budgets today</h2>
             <InfoTip
               label="About Budgets today"
-              content="Daily UTC limits configured in each project's Agent policy. Forecasts appear once enough of the UTC day has elapsed."
+              content="Daily UTC limits set in each project's guardrails. Forecasts appear once enough of the UTC day has elapsed."
             />
           </div>
           <p
             className="mt-0.5 truncate text-ui text-muted"
-            title="Each project's agent policy caps chat turns and fixes per day (the day is UTC). A forecast shows once enough of the day has passed."
+            title="Each project's guardrails cap chat turns and fixes per day (the day is UTC). A forecast shows once enough of the day has passed."
           >
-            Each project&apos;s agent policy caps chat turns and fixes per day (the day is UTC). A forecast shows once enough of the day has
+            Each project&apos;s guardrails cap chat turns and fixes per day (the day is UTC). A forecast shows once enough of the day has
             passed.
           </p>
         </div>
@@ -668,7 +668,7 @@ function BudgetsWidget({ ctx }) {
         </ul>
       ) : (
         <p className="px-4 py-6 text-center text-xs text-muted" data-sw-fit data-sw-fit-end>
-          No project has an agent policy with a budget yet.
+          No project has a daily limit in its guardrails yet.
         </p>
       )}
     </Card>

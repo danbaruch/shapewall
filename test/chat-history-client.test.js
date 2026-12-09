@@ -17,6 +17,7 @@ import {
   markdownFileName,
   newChatId,
   rememberChatParam,
+  shownTitle,
   threadForChatParam,
   threadMarkdown,
 } from '../client/src/chat/threads.js'
@@ -224,4 +225,12 @@ test('demo history: a demo saved before history gets the sample chats once', asy
   })
   assert.ok((await list(old.call)).some((item) => item.id === 'chat-seedalttextaudt1'))
   assert.ok(old.state.threadMeta)
+})
+
+test('a stored chat title is shown without one trailing period; an ellipsis and other titles stay', () => {
+  assert.equal(shownTitle('Fix the header.'), 'Fix the header')
+  assert.equal(shownTitle('Fix the header'), 'Fix the header')
+  assert.equal(shownTitle('Wait...'), 'Wait...')
+  assert.equal(shownTitle('Why?'), 'Why?')
+  assert.equal(shownTitle(null), '')
 })

@@ -37,7 +37,7 @@ import { useAgentOptions, useOnScreen } from './agentOptions'
 import { useHostedTurn } from './useHostedTurn'
 import { excerpt } from './text'
 import { ChatHistory, exportThread, restoreVersion } from './history'
-import { fallbackTitle, isChatThread, newChatId, threadKind } from './threads'
+import { fallbackTitle, isChatThread, newChatId, shownTitle, threadKind } from './threads'
 import { mentionDelivery, tokenAuthorHandles } from './delivery'
 import { agentHandles } from '../../../src/agent/triggers.js'
 import { useAnswerRatings } from './actions'
@@ -609,7 +609,7 @@ export default function ChatPanel({
     onThread(newChatId())
   }
   const threadTitle = useMemo(() => {
-    if (selectedThread?.title) return selectedThread.title
+    if (selectedThread?.title) return shownTitle(selectedThread.title)
     if (commentId) return comment ? excerpt(commentText(comment), 48) : 'Comment chat'
     return fallbackTitle(threadId)
   }, [comment, commentId, selectedThread, threadId])

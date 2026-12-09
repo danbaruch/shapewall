@@ -35,7 +35,7 @@ import {
 } from '../components/ui'
 import { api } from '../lib/api'
 import { cn, formatRelative, shownTime } from '../lib/utils'
-import { fallbackTitle, groupThreads, markdownFileName, threadKind, threadMarkdown } from './threads'
+import { fallbackTitle, groupThreads, markdownFileName, shownTitle, threadKind, threadMarkdown } from './threads'
 import { previewText, readableText } from './refs'
 // A chat name's limit, as the server keeps it.
 import { TITLE_MAX as NAME_MAX } from '../../../src/agent/thread-history.js'
@@ -102,7 +102,7 @@ const EMPTY_BOARD_THREAD = { id: 'board', kind: 'board', title: null, count: 0, 
 function ThreadRow({ thread, current, comment, touch, busy, onSelect, onRename, onArchive, onExport, onDelete }) {
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState('')
-  const title = thread.title || fallbackTitle(thread.id, comment)
+  const title = shownTitle(thread.title) || fallbackTitle(thread.id, comment)
   const kind = threadKind(thread.id)
   const save = async () => {
     if (await onRename(thread, name)) setRenaming(false)
@@ -421,7 +421,7 @@ function HistoryBody({
       >
         <p className="px-5 py-4 text-sm text-muted">
           {confirm && threadKind(confirm.id) === 'chat'
-            ? `"${confirm.title || 'This chat'}" and its earlier versions are removed for good. Download it first to keep a copy.`
+            ? `"${shownTitle(confirm.title) || 'This chat'}" and its earlier versions are removed for good. Download it first to keep a copy.`
             : 'Everyone who can chat on this board shares this chat. Clearing removes its messages for all of them, and the agent forgets it.'}
         </p>
       </Dialog>

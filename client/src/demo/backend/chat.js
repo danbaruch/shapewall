@@ -528,7 +528,7 @@ export function chatRoutes(ctx) {
           profile: demoAgentOf(threadAt(key, params[1]).profileId, state),
           fix: Boolean(fixing),
         })
-        // The visitor asked the agent something: "Ask the agent" in Try this is done.
+        // The visitor asked the agent something: "Chat with the agent" in Try this is done.
         announceDemoAgentAsked()
         const events = (async function* stream() {
           let reply = null

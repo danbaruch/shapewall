@@ -708,7 +708,7 @@ export async function runAgentLink({
         if (!record) {
           await finish(
             refused(
-              'This fix is no longer available to push: it was already pushed, a newer fix replaced it, or it was made before an update. Ask the agent for a fresh fix.',
+              'This fix is no longer available to push: it was already pushed, a newer fix replaced it, or it was made before an update. Choose Fix with the agent again for a fresh fix.',
               'no_held_fix',
             ),
           )

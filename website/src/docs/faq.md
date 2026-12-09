@@ -24,7 +24,7 @@ Any agent that can run a shell command or speak MCP or ACP -- including **Claude
 
 ## Is it safe to connect an agent to a shared board?
 
-Every board comment and captured page text is treated as untrusted data. Interactive edits run on a separate git branch with approval cards, and shared boards support allowlisted named commands, project agent policies, and container sandboxing (`shapewall agent sandbox`). See [Agent security and sandbox](/docs/agent-security).
+Every board comment and captured page text is treated as untrusted data. Interactive edits run on a separate git branch with approval cards, and shared boards support allowlisted named commands, project guardrails, and container sandboxing (`shapewall agent sandbox`). See [Agent security and sandbox](/docs/agent-security).
 
 ## Can my team use Shapewall together?
 

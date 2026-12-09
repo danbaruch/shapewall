@@ -1389,7 +1389,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
           info?.workspace?.id &&
           info?.project?.id &&
           (['admin', 'owner'].includes(info?.role) || (info?.role === 'member' && info?.workspace?.memberAgents !== false))
-            ? `/w/${info.workspace.id}/agents/${info.project.id}`
+            ? projectAgentsUrlFor(info?.consoleUrl, info.workspace.id, info.project.id)
             : null,
         onOpenComment: (id) => {
           const comment = comments.find((item) => item.id === id)
