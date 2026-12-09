@@ -584,8 +584,8 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
         ? [
             'Responds to',
             link.policy.respond === 'thread'
-              ? 'An @mention or Send to agent; every message in threads its owner set that way'
-              : 'An @mention or Send to agent',
+              ? 'Every message in a private chat; in shared threads, an @mention or Send to agent, or every message where set that way'
+              : 'Every message in a private chat; in shared threads, an @mention or Send to agent',
             'responds',
           ]
         : null,
@@ -1262,7 +1262,7 @@ function EditAgentDialog({ agent, kinds, url, onClose, onSaved }) {
           <Button
             size="touch"
             variant="default"
-            className="lg:h-9"
+            className={cn('lg:h-9', SAVE_DISABLED)}
             onClick={submit}
             disabled={save.busy || !changed || Boolean(problem)}
             data-sw-agent-edit-save
@@ -1365,7 +1365,7 @@ function AudienceDialog({ agent, members, meUserId = null, policyHref = null, ur
           <Button
             size="touch"
             variant="default"
-            className="lg:h-9"
+            className={cn('lg:h-9', SAVE_DISABLED)}
             onClick={submit}
             disabled={save.busy || wideningBlocked}
             data-sw-agent-audience-save
@@ -1591,7 +1591,7 @@ function ApprovalDialog({ agent, role, meUserId = null, url, onClose, onSaved })
             <Button
               size="touch"
               variant="default"
-              className="lg:h-9"
+              className={cn('lg:h-9', SAVE_DISABLED)}
               onClick={submit}
               disabled={save.busy || !changed}
               data-sw-agent-approval-save
