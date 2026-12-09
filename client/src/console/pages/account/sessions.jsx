@@ -45,7 +45,7 @@ export function Sessions() {
     .filter(Boolean)
     .join(' ')
   return (
-    <Card id="account-devices" className="scroll-mt-20" data-sw-sessions>
+    <Card id="account-devices" className="scroll-mt-36 lg:scroll-mt-20" data-sw-sessions>
       <CardHeader
         icon={Monitor}
         title="Signed-in devices"

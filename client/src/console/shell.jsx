@@ -40,7 +40,7 @@ function SecurityNotice({ notice, onSeen }) {
       await onSeen()
     })
   return (
-    <div className="mx-auto max-w-6xl px-3 pt-4 sm:px-6" data-sw-security-notice>
+    <div className="mx-auto max-w-6xl min-[1800px]:ml-10 px-3 pt-4 sm:px-6" data-sw-security-notice>
       <Notice
         tone="warn"
         title="Someone signed in to your account with a recovery code"
@@ -78,7 +78,7 @@ function HeldPasskeyNotice({ passkey, onRemoved }) {
     })
   const byRecovery = passkey.source === 'recovery'
   return (
-    <div className="mx-auto max-w-6xl px-3 pt-4 sm:px-6" data-sw-held-passkey={passkey.id}>
+    <div className="mx-auto max-w-6xl min-[1800px]:ml-10 px-3 pt-4 sm:px-6" data-sw-held-passkey={passkey.id}>
       <Notice
         tone="warn"
         title={byRecovery ? 'A passkey was added with a recovery code' : `A passkey was added from ${passkey.device || 'a tailnet device'}`}
@@ -148,6 +148,7 @@ export function AppShell({ children }) {
   const path = usePath()
   const current = /^\/w\/(ws_[a-f0-9]{24})/.exec(path)?.[1] || null
   const workspace = me.workspaces.find((item) => item.id === current)
+  const home = workspace || (me.workspaces.length === 1 ? me.workspaces[0] : null)
 
   const wide = useMediaQuery(DESKTOP_LAYOUT_QUERY)
   const [expanded, toggle] = useSidebarExpanded(wide)
@@ -186,10 +187,11 @@ export function AppShell({ children }) {
     ...(board ? [{ id: 'board', label: boardLabel, icon: LayoutDashboard, href: board }] : []),
     {
       id: 'workspace',
-      // (Its name is in the switcher at the top of the page, once.)
-      label: workspace ? 'Workspace' : 'Workspaces',
+      // (Its name is in the switcher at the top of the page, once.) One label wherever you are: in one
+      // workspace it is "Workspace" on every page, Account included; only with several, outside one, "Workspaces".
+      label: home ? 'Workspace' : 'Workspaces',
       icon: Building2,
-      to: workspace ? `/w/${workspace.id}` : '/',
+      to: home ? `/w/${home.id}` : '/',
       active: path !== '/account' && path !== '/device',
     },
     { id: 'account', label: 'Account and security', icon: UserRound, to: '/account', active: path === '/account' },
@@ -230,7 +232,7 @@ export function AppShell({ children }) {
           ) : null}
           <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
             <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
-              <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:px-6">
+              <div className="mx-auto flex h-14 max-w-6xl min-[1800px]:ml-10 items-center gap-2 px-3 sm:px-6">
                 {wide ? null : (
                   <>
                     {/* A finger's size (44 px) around the logo, which stays its own size. */}
@@ -285,7 +287,7 @@ export function AppShell({ children }) {
               ? (() => {
                   const recoveryPasskey = (me.heldPasskeys || []).find((key) => key.source === 'recovery')
                   return (
-                    <div className="mx-auto max-w-6xl px-3 pt-4 sm:px-6" data-sw-recovery-banner>
+                    <div className="mx-auto max-w-6xl min-[1800px]:ml-10 px-3 pt-4 sm:px-6" data-sw-recovery-banner>
                       <Notice
                         tone="warn"
                         title={
@@ -316,7 +318,7 @@ export function AppShell({ children }) {
                 <HeldPasskeyNotice key={passkey.id} passkey={passkey} onRemoved={refresh} />
               ))}
             {demo?.storageFull ? (
-              <div className="mx-auto max-w-6xl px-3 pt-4 sm:px-6" data-sw-demo-storage-full>
+              <div className="mx-auto max-w-6xl min-[1800px]:ml-10 px-3 pt-4 sm:px-6" data-sw-demo-storage-full>
                 <Notice
                   tone="warn"
                   title="The demo ran out of browser storage"
@@ -331,7 +333,7 @@ export function AppShell({ children }) {
               </div>
             ) : null}
             <main
-              className="mx-auto w-full max-w-6xl flex-1 animate-fade-in px-3 pt-5 pb-10 outline-none sm:px-6 sm:pt-8"
+              className="mx-auto w-full max-w-6xl min-[1800px]:ml-10 flex-1 animate-fade-in px-3 pt-5 pb-10 outline-none sm:px-6 sm:pt-8"
               id="main"
               tabIndex={-1}
             >

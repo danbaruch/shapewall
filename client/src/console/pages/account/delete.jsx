@@ -44,11 +44,15 @@ export function DeleteAccount() {
       </Card>
     )
   return (
-    <DangerCard data-sw-delete-account>
+    <DangerCard id="account-delete" className="scroll-mt-36 lg:scroll-mt-20" data-sw-delete-account>
       <CardHeader
         icon={Trash2}
         title="Delete account"
-        description={demoNote('Removes your account, passkeys and sessions. Comments you wrote keep your name.')}
+        description={demoNote(
+          me?.passkeysOff
+            ? 'Removes your account and signs out every device. Comments you wrote keep your name.'
+            : 'Removes your account, passkeys and sessions. Comments you wrote keep your name.',
+        )}
         actions={
           <Tooltip content={DEMO ? 'Disabled in the demo.' : 'Preview what will be deleted or left before confirming.'}>
             <DangerButton onClick={start} disabled={DEMO} data-sw-delete-account-open>
@@ -100,7 +104,7 @@ export function DeleteAccount() {
                 there are revoked.
               </p>
             ) : null}
-            {!blocked ? <p className="text-bad">This cannot be undone. Shapewall asks you to confirm it.</p> : null}
+            {!blocked ? <p className="text-bad">This cannot be undone.</p> : null}
           </div>
         ) : null}
       </ConfirmDialog>

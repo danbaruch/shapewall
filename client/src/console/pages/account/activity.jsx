@@ -31,7 +31,7 @@ export function SecurityLog() {
   // Repeats in a row (the same sign-in, device and address) are one line: "Signed in by tailnet ×12".
   const rows = collapseEvents(events, (event) => [event.action, securityLabel(event), securityExtra(event)].join('\u0000'))
   return (
-    <Card id="activity" className="scroll-mt-20" data-sw-security-log>
+    <Card id="activity" className="scroll-mt-36 lg:scroll-mt-20" data-sw-security-log>
       <CardHeader icon={History} title="Account activity" description="Sign-ins and security changes on your account." />
       {log.error ? (
         <div className="p-4">
