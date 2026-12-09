@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { fade, m } from '../../lib/animate'
 import { cn } from '../../lib/utils'
-import { Card, HubHeaderContext, LoadError, Loading, WorkspaceBadge } from '../components'
+import { Card, HubHeaderContext, LoadError, Loading, WorkspaceBadge, scrollCurrentIntoView } from '../components'
 import { api, wsUrl } from '../lib/api'
 import { ROLE_LABEL, roleAtLeast } from '../lib/format'
 import { Link, navigate } from '../lib/router'
@@ -330,10 +330,15 @@ function NavPills({ active, children }) {
   }, [])
   useEffect(() => {
     const node = list.current
-    node?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    scrollCurrentIntoView(node)
     measure()
     window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
+    const observer = typeof ResizeObserver === 'function' && node ? new ResizeObserver(measure) : null
+    if (observer) for (const child of [node, ...node.children]) observer.observe(child)
+    return () => {
+      window.removeEventListener('resize', measure)
+      observer?.disconnect()
+    }
   }, [active, measure])
   return (
     <div className="relative" data-sw-nav-pills>

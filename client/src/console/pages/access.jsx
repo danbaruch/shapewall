@@ -440,7 +440,8 @@ function ByPerson({ data }) {
           <div className="space-y-2 px-4 py-4 text-sm sm:px-5">
             <ScopeBadges scopes={token.scopes} />
             <p className="text-muted">
-              Made by {token.createdBy?.displayName || 'unknown'} · last used <Time value={token.lastUsedAt} empty="never" /> ·{' '}
+              Made by {token.createdBy?.displayName || 'unknown'} ·{' '}
+              {token.lastUsedAt ? <Time value={token.lastUsedAt} prefix="last used " /> : 'never used'} ·{' '}
               {token.expiresAt ? <Time value={token.expiresAt} prefix="expires " /> : 'no expiry'}
             </p>
             {token.createdBy?.left ? (
@@ -464,7 +465,8 @@ function ByPerson({ data }) {
               ) : null}
             </div>
             <p className="text-muted">
-              Opened {share.opens} {share.opens === 1 ? 'time' : 'times'} · last <Time value={share.lastUsedAt} empty="never" /> ·{' '}
+              Opened {share.opens} {share.opens === 1 ? 'time' : 'times'}
+              {share.lastUsedAt ? <Time value={share.lastUsedAt} prefix=", last opened " /> : null} ·{' '}
               <Time value={share.expiresAt} prefix="expires " />
             </p>
             <p className="text-muted">

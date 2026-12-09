@@ -784,7 +784,7 @@ function NotificationsCard({ workspaceId, projectId = null, boards = [] }) {
                             {channelSubtitle(ch)}
                             {ch.lastSentAt ? (
                               <>
-                                {' · last '}
+                                {' · last sent '}
                                 <Time value={ch.lastSentAt} />
                               </>
                             ) : null}

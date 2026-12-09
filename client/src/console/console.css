@@ -30,6 +30,17 @@ html.sw-scrollbars {
   display: none;
 }
 
+/* A header's or a notice's actions on a phone: below the text, full width, so the text keeps the
+   card's width instead of a narrow column beside a big button. A lone switch stays beside its title. */
+@media (max-width: 639.98px) {
+  .sw-head-actions:has(> :not([role='switch'])) {
+    flex-basis: 100%;
+  }
+  .sw-head-actions > :not([role='switch']) {
+    flex: 1 1 auto;
+  }
+}
+
 /* Secrets (tokens, links, recovery codes) wrap anywhere. */
 .sw-secret {
   overflow-wrap: anywhere;
@@ -55,4 +66,13 @@ html.sw-scrollbars {
   background:
     radial-gradient(circle at 28% 18%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 55%),
     radial-gradient(circle at 80% 90%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 50%), var(--surface-2);
+}
+
+/* Phone layout (the max-lg variant's query): fields at 16 px, so iOS does not zoom in on focus. */
+@media not ((min-width: 1024px) or ((min-width: 700px) and (hover: hover) and (pointer: fine))) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }

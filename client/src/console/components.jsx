@@ -26,6 +26,21 @@ export function WorkspaceBadge() {
   )
 }
 
+// A sideways strip of tabs or pills: bring the current one into view inside the strip only (scrollIntoView
+// would also scroll the page), clear of the edge fades (the strip's scroll padding).
+export function scrollCurrentIntoView(list) {
+  const item = list?.querySelector('[aria-current="page"]')
+  if (!item) return
+  const style = getComputedStyle(list)
+  const padLeft = parseFloat(style.scrollPaddingLeft) || 0
+  const padRight = parseFloat(style.scrollPaddingRight) || 0
+  const box = item.getBoundingClientRect()
+  const left = box.left - list.getBoundingClientRect().left + list.scrollLeft
+  const right = left + box.width
+  if (left - padLeft < list.scrollLeft) list.scrollLeft = Math.max(0, left - padLeft)
+  else if (right + padRight > list.scrollLeft + list.clientWidth) list.scrollLeft = right + padRight - list.clientWidth
+}
+
 // P-27: a tab with a count reads "Agents, 2", not "Agents2".
 const hasCount = (tab) => tab.count !== undefined && tab.count !== null
 const countLabel = (tab) => (hasCount(tab) ? `${tab.label}, ${tab.count}` : undefined)
@@ -47,10 +62,17 @@ export function IconTabBar({ tabs, active, label = 'Section tabs', onSelect = nu
   // Counts arrive after the first paint and widen the tabs: bring the current one back into view then too.
   const shape = tabs.map((tab) => `${tab.id}:${tab.count ?? ''}`).join(',')
   useEffect(() => {
-    listRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    const node = listRef.current
+    scrollCurrentIntoView(node)
     measure()
     window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
+    // Web fonts and late counts widen the tabs after the first paint: measure again then, so the fade shows.
+    const observer = typeof ResizeObserver === 'function' && node ? new ResizeObserver(measure) : null
+    if (observer) for (const child of [node, ...node.children]) observer.observe(child)
+    return () => {
+      window.removeEventListener('resize', measure)
+      observer?.disconnect()
+    }
   }, [active, shape, measure])
   const fade = `linear-gradient(to right, ${more.left ? 'transparent, black 2rem' : 'black, black'}, ${more.right ? 'black calc(100% - 2.5rem), transparent' : 'black'})`
   return (
@@ -157,7 +179,7 @@ export function CardHeader({ title, description, info, actions, icon: Icon, clas
         </div>
         {description ? <p className="mt-0.5 text-ui text-muted">{description}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="sw-head-actions flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   )
 }
@@ -178,7 +200,7 @@ export function PageHeader({ title, description, actions, badge }) {
           </div>
           {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? <div className="sw-head-actions flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
       {hub?.tabs ? <IconTabBar tabs={hub.tabs} active={hub.active} onSelect={hub.onSelect} /> : null}
     </>
@@ -196,7 +218,7 @@ export function Notice({ tone = 'info', title, children, action, className, ...r
   const [classes, Icon] = NOTICE[tone]
   return (
     <div
-      className={cn('flex gap-3 rounded-lg border px-3.5 py-3 text-sm', classes, className)}
+      className={cn('flex flex-wrap gap-x-3 gap-y-2.5 rounded-lg border px-3.5 py-3 text-sm sm:flex-nowrap', classes, className)}
       role={tone === 'bad' ? 'alert' : undefined}
       {...rest}
     >
@@ -205,11 +227,12 @@ export function Notice({ tone = 'info', title, children, action, className, ...r
         className={cn('mt-0.5 shrink-0', tone === 'bad' ? 'text-bad' : tone === 'warn' ? 'text-warn' : 'text-muted')}
         aria-hidden="true"
       />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_0]">
         {title ? <p className="font-medium">{title}</p> : null}
         {children ? <div className={cn('text-muted', title && 'mt-0.5')}>{children}</div> : null}
       </div>
-      {action ? <div className="shrink-0 self-center">{action}</div> : null}
+      {/* On a phone the action goes under the text, full width, in line with it. */}
+      {action ? <div className="sw-head-actions shrink-0 self-center max-sm:pl-7">{action}</div> : null}
     </div>
   )
 }

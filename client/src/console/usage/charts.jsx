@@ -444,7 +444,7 @@ export function Legend({ items, onPick, pressed = [], className, fill = false })
                   type="button"
                   onClick={() => onPick(item.key)}
                   aria-pressed={pressed.includes(item.key)}
-                  className="inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-xs text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent"
+                  className="inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-xs text-fg outline-none hover:bg-surface-2 max-lg:min-h-11 focus-visible:outline-2 focus-visible:outline-accent"
                   data-sw-legend-item={item.key}
                 >
                   {content}
@@ -792,7 +792,7 @@ export function BreakdownChart({
                 aria-pressed={pressed?.includes(group.key)}
                 aria-label={`${group.label}: ${formatMetric(metric, value, { exact: true })}${unknown ? '' : `, ${percent(value, total)} of the total`}, ${group.calls} turns. Show only this.`}
                 className={cn(
-                  'group grid w-full items-center gap-x-3 rounded-md px-2 py-1.5 text-left outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+                  'group grid w-full items-center gap-x-3 rounded-md px-2 py-1.5 text-left outline-none max-lg:min-h-11 hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
                   fill
                     ? 'grid-cols-[minmax(0,38%)_minmax(0,1fr)_auto] @min-[30rem]/chart:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto]'
                     : 'grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto]',

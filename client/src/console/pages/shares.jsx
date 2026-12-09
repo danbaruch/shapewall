@@ -184,14 +184,20 @@ export function ShareList({ shares, onChanged, projectId }) {
                 <Time value={share.createdAt} />
               </p>
             </div>
-            <div className="text-xs text-muted">
-              <p>
-                Opened {share.opens} {share.opens === 1 ? 'time' : 'times'}
-              </p>
-              <p className="mt-0.5">
-                Last <Time value={share.lastUsedAt} empty="never" />
-              </p>
-            </div>
+            <p className="text-xs text-muted" data-sw-share-opens>
+              {share.opens ? (
+                <>
+                  Opened {share.opens} {share.opens === 1 ? 'time' : 'times'}
+                  {share.lastUsedAt ? (
+                    <>
+                      , last opened <Time value={share.lastUsedAt} />
+                    </>
+                  ) : null}
+                </>
+              ) : (
+                'Not opened yet'
+              )}
+            </p>
             <div className="text-xs text-muted">
               {share.status === 'revoked' ? (
                 <Time value={share.revokedAt} prefix="Revoked " />
@@ -199,7 +205,7 @@ export function ShareList({ shares, onChanged, projectId }) {
                 <Time value={share.expiresAt} prefix={share.status === 'expired' ? 'Expired ' : 'Expires '} />
               )}
             </div>
-            <div className="flex flex-wrap gap-2 md:justify-end">
+            <div className="flex flex-wrap gap-2 max-md:[&>*]:flex-1 md:justify-end" data-sw-share-actions>
               {guestsOn && (projectId || share.projectId) ? (
                 <Tooltip content="View browsers that opened this link and end individual guest sessions.">
                   <Button
@@ -222,7 +228,7 @@ export function ShareList({ shares, onChanged, projectId }) {
                       revoke.setError(null)
                       setRevoking(share)
                     }}
-                    className="lg:h-8"
+                    className="border border-bad/30 lg:h-8"
                     aria-label={`Revoke ${share.name}`}
                     data-sw-revoke-share={share.name}
                   >

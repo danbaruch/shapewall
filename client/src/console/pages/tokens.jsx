@@ -337,9 +337,7 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
               </p>
             </div>
             <div className="text-xs text-muted">
-              <p>
-                Last used <Time value={token.lastUsedAt} empty="never" />
-              </p>
+              <p>{token.lastUsedAt ? <Time value={token.lastUsedAt} prefix="Last used " /> : 'Never used'}</p>
               <p className="mt-0.5">
                 {/* A revoked token says when it stopped, not when it would have expired. */}
                 {token.status === 'revoked' && token.revokedAt ? (
