@@ -632,27 +632,41 @@ test('per-agent safety & behavior lives inside Manage; project guardrails stay c
   // Open Scout's Manage view and edit safety & behavior directly on the agent.
   await page.click('[data-sw-agent-manage="Scout"]')
   await page.waitForSelector('[data-sw-agent-settings-panel="Scout"]')
-  assert.equal(await page.getAttribute('[data-sw-agent-setting="shell"]', 'aria-checked'), 'true')
-  await page.click('[data-sw-agent-setting="shell"]')
-  await page.click('[data-sw-agent-setting="draftPr"]')
-  await page.click('[data-sw-agent-setting-tier="team"]')
+  // P-08: Scout is a watcher. Shell, browser, tier, drafts and chat turns apply only to a connected agent, so they
+  // are not offered; one line says why.
+  for (const key of ['shell', 'browser', 'draftPr']) assert.equal(await page.locator(`[data-sw-agent-setting="${key}"]`).count(), 0, key)
+  assert.equal(await page.locator('[data-sw-agent-setting-tier]').count(), 0)
+  assert.match(await page.textContent('[data-sw-agent-settings-watcher]'), /apply only to agents connected/)
+  assert.equal(await page.getAttribute('[data-sw-agent-setting="onlyMentions"]', 'aria-checked'), 'false')
+  assert.match(await page.textContent('[data-sw-agent-setting-inherited="onlyMentions"]'), /Project default: off/)
+  await page.click('[data-sw-agent-setting="onlyMentions"]')
+  await page.waitForSelector('[data-sw-agent-setting-custom="onlyMentions"]')
   await page.click('[data-sw-agent-limits-toggle]')
-  await page.fill('[data-sw-agent-limit="dailyTurns"]', '75')
+  assert.equal(await page.locator('[data-sw-agent-limit="dailyTurns"]').count(), 0)
+  // P-04: a bad number says what is wrong, and Save says why it waits.
+  await page.fill('[data-sw-agent-limit="dailyClaims"]', '-1')
+  await page.waitForSelector('[data-sw-agent-settings-invalid]')
+  assert.equal(await page.locator('[data-sw-agent-settings-save]').isDisabled(), true)
+  await page.fill('[data-sw-agent-limit="dailyClaims"]', '12')
+  await page.waitForSelector('[data-sw-agent-settings-invalid]', { state: 'detached' })
   await page.click('[data-sw-agent-settings-save]')
   await page.waitForFunction(() => document.querySelector('[data-sw-agent-settings-save]')?.disabled === true)
 
   // Persists across reload, and leaves Builder's settings untouched.
   await page.reload()
   await page.waitForSelector('[data-sw-agent-settings-panel="Scout"]')
-  assert.equal(await page.getAttribute('[data-sw-agent-setting="shell"]', 'aria-checked'), 'false')
-  assert.equal(await page.getAttribute('[data-sw-agent-setting="draftPr"]', 'aria-checked'), 'false')
-  assert.equal(await page.getAttribute('[data-sw-agent-setting-tier="team"]', 'aria-checked'), 'true')
-  assert.equal(await page.inputValue('[data-sw-agent-limit="dailyTurns"]'), '75')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting="onlyMentions"]', 'aria-checked'), 'true')
+  // A custom limit keeps the limits open.
+  await page.waitForSelector('[data-sw-agent-limit="dailyClaims"]')
+  assert.equal(await page.inputValue('[data-sw-agent-limit="dailyClaims"]'), '12')
+  // P-05: set back to the project's value, it is no override (it reads as the project default again).
+  await page.click('[data-sw-agent-setting="onlyMentions"]')
+  await page.waitForSelector('[data-sw-agent-setting-inherited="onlyMentions"]')
 
   await page.goto(`${hosted.origin}/w/${ws}/projects/${project.id}?tab=agents&agent=${builder.agentId}`)
   await page.waitForSelector('[data-sw-agent-settings-panel="Builder"]')
-  assert.equal(await page.getAttribute('[data-sw-agent-setting="shell"]', 'aria-checked'), 'true')
-  assert.equal(await page.getAttribute('[data-sw-agent-setting-tier="solo"]', 'aria-checked'), 'true')
+  assert.equal(await page.getAttribute('[data-sw-agent-setting="onlyMentions"]', 'aria-checked'), 'false')
+  assert.equal(await page.locator('[data-sw-agent-setting-custom]').count(), 0)
 
   // Clicking Project guardrails expands the optional project-wide form on demand.
   await page.click('[data-sw-agents-back]')
