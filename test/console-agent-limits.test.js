@@ -13,7 +13,7 @@ test('tiers: most permissive first, one line each, no parentheticals', () => {
   assert.deepEqual(TIER_IDS, ['solo', 'team', 'open'])
   for (const id of TIER_IDS) {
     assert.ok(TIER_WHO[id] && TIER_ALLOWS[id], id)
-    assert.doesNotMatch(TIER_ALLOWS[id], /\(|strictest|—/, id)
+    assert.doesNotMatch(TIER_ALLOWS[id], /\(|strictest|\u2014/, id)
   }
 })
 
