@@ -38,6 +38,7 @@ import { PresenceLayer } from './presence/Presence'
 import { useResolvedMode } from '../lib/theme'
 const MigrationBanner = lazy(() => import('../share/ShareDialog').then((module) => ({ default: module.MigrationBanner })))
 import { TRY_CHIP_TOUCH, TryThis, useTryThis } from './TryThis'
+import { ShortcutsSheet, useShortcutsKey } from './ShortcutsSheet'
 
 import {
   FIT_OPTIONS,
@@ -304,6 +305,9 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const [minimapChoice, setMinimapChoice] = useState(() => minimapSaved())
   const minimapOn = minimapChoice ?? minimapDefault(data?.board?.pages?.length || 0)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  // "?": the keyboard shortcuts (B-19).
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  useShortcutsKey(setShortcutsOpen)
   // The comment an agent is working on right now (chat/agentFocus.js): its
   // pin and card ring. One per board; waiting on a permission still counts.
   const focusEntry = useAgentFocus(boardId)
@@ -1985,6 +1989,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     canChecks,
     openChecks,
     openWhiteboardExport: () => setWhiteboardExportOpen(true),
+    openShortcuts: wide ? () => setShortcutsOpen(true) : null,
   })
 
   // What the toolbar and the phone menu both need.
@@ -2747,6 +2752,12 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
         journeys={journeys}
         activeJourney={journey}
         currentMode={mode}
+      />
+      <ShortcutsSheet
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+        journeys={Boolean(journeys?.length)}
+        canComment={canComment}
       />
       <CommandPalette
         open={paletteOpen}
