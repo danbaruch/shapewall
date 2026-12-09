@@ -24,6 +24,10 @@ Read-only boards (`serve --read-only`) and static exports do not show chat. On a
 2. Click **Connect** next to any detected coding agent CLI (Claude Code, Codex, Antigravity, Gemini CLI, or goose) and confirm the prompt.
 3. Shapewall tests the connection and opens chat immediately -- no config edits or restart needed. If a CLI needs an ACP adapter or sign-in first (`claude-agent-acp`, `codex-acp`, or `agy acp --login`), the panel shows the exact command.
 
+**Agent** opens your private chat with the agent: the last one you used in this tab, otherwise your most recent private chat (with the agent you picked, on hosted boards), otherwise a new one that is saved when you send the first message. Every message in a private chat goes to the agent. The shared **Board chat** stays one click away in the chat list, marked as shared with everyone on the board: there the agent answers only when you `@mention` it, unless someone turns on **Answer every message**. A comment's thread opens from **Send to agent**, **Fix with <agent>** or **View the fix**. The same rules apply on local boards, hosted boards and the demo.
+
+A message, comment or reply that mentions an agent handle nobody answers there (another agent, or the name of a login token) shows a short line under it with the handle or button that works.
+
 To add more agents, pick a default agent, rename an agent or set an avatar/icon, or connect a custom OpenAI-compatible API endpoint (`SHAPEWALL_AGENT_BASE_URL`, `SHAPEWALL_AGENT_MODEL`, and an API key env var such as `SHAPEWALL_AGENT_API_KEY`, never stored in `shapewall.config.json`), open your board's **Agents** settings (in Console on local boards, or under the project's Agents page on hosted boards).
 
 ### Supported ACP adapters <a id="claude-code"></a> <a id="restrict-the-agents-own-tools"></a>
@@ -41,7 +45,7 @@ You can also pass a custom ACP command at launch with `--agent-acp "CMD"` or `SH
 ## Fix comments, branches, and Draft PRs <a id="fix-a-comment-with-your-agent"></a> <a id="work-on-a-branch"></a> <a id="fix-several-comments-at-once"></a>
 
 1. Pin a comment to any element on a screen (optionally attach screenshots, draw on the screen, or dictate by voice).
-2. Click **Fix with <agent>** inside the comment popover. Shapewall sends the element selector, screen URL, viewport, and screenshot.
+2. Click **Fix with <agent>** inside the comment popover (the same button runs another fix later). To ask about a comment without fixing it, use **Send to agent**; **View the fix** opens the result. Shapewall sends the element selector, screen URL, viewport, and screenshot.
 3. Review **Before** and **After** in place once the agent recaptures, then click **Resolve** (or **Undo** to revert cleanly).
 
 - **Branches & approvals:** Hosted boards always isolate fixes on a dedicated git branch (such as `shapewall/comment-12-short-slug`). Local boards edit your checkout directly by default; turn on **Work on a branch** in project agent settings (or set `"agent": { "branchMode": true }` / `SHAPEWALL_AGENT_BRANCH_MODE=1`) to isolate local fixes on a branch too. Interactive edits pause for **Allow / Deny** approval unless you relax approvals in settings or via `shapewall agent set command-approval`.
@@ -50,7 +54,7 @@ You can also pass a custom ACP command at launch with `--agent-acp "CMD"` or `SH
 
 ### Explicit triggers & shared boards <a id="when-an-agent-answers"></a> <a id="sharing-a-board"></a> <a id="host-only-agent-management"></a>
 
-An agent never replies automatically to casual teammate chatter. On comment threads it only runs when an authorized person clicks **Fix with agent**, **Send to agent**, `@mentions` it, or enables **Answer every message** for that thread (private **New chat** threads always go to the agent, and agent-written text can never trigger another turn). On team boards, only people allowed by the agent's audience and project guardrails can trigger it, and all agent credentials stay on the machine running the agent -- never on the shared server.
+An agent never replies automatically to casual teammate chatter. On comment threads it only runs when an authorized person clicks **Fix with agent**, **Send to agent**, `@mentions` it, or enables **Answer every message** for that thread (private chats, which the **Agent** button opens by default, always go to the agent, and text an agent wrote never gets an agent to answer, so agents do not set each other off). On team boards, only people allowed by the agent's audience and project guardrails can trigger it, and all agent credentials stay on the machine running the agent -- never on the shared server.
 
 ## Terminal & IDE workflow (MCP and `AGENTS.md`) <a id="your-agent-finds-the-board"></a> <a id="mcp-server-shapewall-mcp"></a>
 
