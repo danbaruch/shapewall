@@ -343,14 +343,12 @@ test('desktop 1440: C and the inline composer (Enter, Shift+Enter, Esc, @mention
     assert.ok(made, 'stored')
     assert.equal(made.body, 'Bigger CTA @robin \nSecond line')
     assert.deepEqual(made.mentions, ['robin'])
-    // The new thread opens at its pin; comment mode stays on for the next one.
+    // B-28: the new thread opens at its pin and comment mode turns off.
     await page.waitForSelector(`[data-sw-thread-popover="${made.id}"]`)
-    await page.waitForSelector('[data-sw-comment-mode][aria-pressed="true"]')
+    await page.waitForSelector('[data-sw-comment-mode][aria-pressed="false"]')
     await page.locator(`[data-sw-thread-popover="${made.id}"]`).focus()
     await page.keyboard.press('Escape')
     await page.waitForSelector('[data-sw-thread-popover]', { state: 'detached' })
-    await page.keyboard.press('c')
-    await page.waitForSelector('[data-sw-comment-mode][aria-pressed="false"]')
     assert.deepEqual(errors, [])
   } catch (error) {
     await failShot(page, 'composer')
@@ -431,6 +429,23 @@ test('phone 390: tap a pin for the thread sheet, react and reply, 44 px targets,
     await page.goBack()
     await page.waitForSelector('[data-sw-composer]', { state: 'detached' })
     assert.equal(listComments(setup.config, 'demo').length, count)
+    assert.equal(await page.locator('[data-sw-board="demo"]').count(), 1)
+
+    // B-28: Post on a phone opens the new thread's sheet and leaves comment mode, as on desktop.
+    if (!(await page.locator('[data-sw-comment-mode][aria-pressed="true"]').count())) await page.tap('[data-sw-comment-mode]')
+    await page.touchscreen.tap(frame.x + frame.width / 2, frame.y + Math.min(frame.height / 2, 200))
+    await page.waitForSelector('[role="dialog"] [data-sw-composer] [data-sw-comment-input]')
+    await page.fill('[data-sw-comment-input]', 'Posted from a phone')
+    await page.tap('[data-sw-save-comment]')
+    await page.waitForSelector('[data-sw-composer]', { state: 'detached' })
+    const posted = listComments(setup.config, 'demo').find((item) => item.body === 'Posted from a phone')
+    assert.ok(posted, 'stored')
+    await page.waitForSelector(`[data-sw-thread-sheet="${posted.id}"]`)
+    // Back closes the new thread and stays on the board, out of comment mode
+    // (the tools hide under a sheet).
+    await page.goBack()
+    await page.waitForSelector('[data-sw-comment-mode][aria-pressed="false"]')
+    await page.waitForSelector(`[data-sw-thread-sheet="${posted.id}"]`, { state: 'detached' })
     assert.equal(await page.locator('[data-sw-board="demo"]').count(), 1)
     assert.deepEqual(errors, [])
   } finally {

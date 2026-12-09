@@ -1137,7 +1137,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     setLocalName,
     setNotice,
     updateParams,
-    wide,
     filter,
     targetTitle,
     people,
@@ -1148,6 +1147,13 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     media: commentMedia,
     pageImage,
     envTitle: (id) => environments.find((env) => env.id === id)?.title || id,
+    onPosted: () => {
+      setCommentMode(false)
+      if (!wide) {
+        cameFromList(false)
+        setThreadSheet(true)
+      }
+    },
   })
   // Which side of a compare card the open thread is on (null outside compare
   // mode and on a variant), and what the thread says about it.

@@ -119,8 +119,14 @@ async function addAnchoredComment(page, frame, elementSelector, body) {
   await page.fill('[data-sw-comment-input]', body)
   await page.click('[data-sw-save-comment]')
   await page.waitForSelector('[data-sw-composer]', { state: 'detached' })
-  // Comment mode stays on for the next one (as in design tools); C turns it off.
-  if (await page.locator('[data-sw-comment-mode][aria-pressed="true"]').count()) await page.click('[data-sw-comment-mode]')
+  // Posting opens the new thread and leaves comment mode (B-28). On a phone
+  // that thread is a sheet over the tools: Back closes it.
+  await page.waitForSelector('[data-sw-thread-popover], [data-sw-thread-sheet]')
+  if (await page.locator('[data-sw-thread-sheet]').count()) {
+    await page.goBack()
+    await page.waitForSelector('[data-sw-thread-sheet]', { state: 'detached' })
+  }
+  await page.waitForSelector('[data-sw-comment-mode][aria-pressed="false"]')
   const comment = listComments(setup.config, 'demo').find((item) => item.body === body)
   assert.ok(comment, 'the comment was stored')
   assert.ok(comment.anchor, 'the comment is anchored to an element')
