@@ -176,7 +176,7 @@ function Row({ comment, title, selected, unread, mentionsMe = false, touch, onFo
           />
           <span className="mt-1.5 flex min-w-0 items-center gap-2 text-xs text-muted">
             <span
-              className="inline-flex h-5 min-w-0 items-center gap-1 rounded bg-surface-2 px-1.5 text-[11px] text-muted"
+              className="inline-flex h-5 min-w-0 items-center gap-1 rounded bg-surface-2 px-1.5 text-[11px] text-muted min-[1920px]:text-xs"
               data-sw-comment-page="true"
             >
               <span className="shrink-0 font-semibold text-fg/70 tabular">#{comment.id}</span>
