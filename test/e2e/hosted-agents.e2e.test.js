@@ -266,18 +266,19 @@ test('the console: a project with no agent says how to connect one; then each ag
   assert.deepEqual(errors, [])
 })
 
-test('single-model IA: Agents and API tokens live per project (never in Workspace-wide), while legacy /agents stays valid', async () => {
+test('Agents and API tokens: each project has its own, and Workspace-wide lists them across projects', async () => {
   const docs = await createProject(ada, ws, 'Docs')
   const { page, errors } = await open(ada)
   await page.goto(`${hosted.origin}/w/${ws}`)
   await page.waitForSelector('[data-sw-nav="projects"]')
-  // Per-project sections never appear under Workspace-wide.
-  assert.equal(await page.locator('[data-sw-nav="agents"]').count(), 0, 'Agents is not in Workspace-wide')
-  assert.equal(await page.locator('[data-sw-nav="tokens"]').count(), 0, 'API tokens is not in Workspace-wide')
-  // Legacy /agents deep link still works cleanly as an across-projects view and highlights Projects.
+  // The across-projects lists have their own rail entries (W-08); the project tabs keep their own names.
+  assert.equal(await page.locator('[data-sw-nav="all-agents"]').count(), 1, 'Agents across projects is in Workspace-wide')
+  assert.equal(await page.locator('[data-sw-nav="all-tokens"]').count(), 1, 'API tokens across projects is in Workspace-wide')
+  // /agents is the across-projects view, and its own rail entry is the current one.
   await page.goto(`${hosted.origin}/w/${ws}/agents`)
   await page.waitForSelector('[data-sw-agents-overview] [data-sw-overview-agent="Builder"]')
-  assert.equal(await page.locator('[data-sw-nav="projects"][aria-current="page"]').count(), 1)
+  assert.equal(await page.locator('[data-sw-nav="all-agents"][aria-current="page"]').count(), 1)
+  assert.equal(await page.locator('[data-sw-nav="projects"][aria-current="page"]').count(), 0)
   const row = page.locator('[data-sw-overview-agent="Scout"]')
   assert.equal(await row.getAttribute('data-sw-overview-project'), 'Site')
   assert.match(await row.locator('[data-sw-overview-owner]').textContent(), /Ada\s*\(you\)/)

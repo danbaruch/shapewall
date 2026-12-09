@@ -603,9 +603,9 @@ test('the demo console has the real hosted Agents page: every agent, its role, d
     assert.match(await page.locator('[data-sw-overview-agent="Demo agent"]').textContent(), /Default/)
     assert.equal((await page.locator('h1').first().textContent()).trim(), 'Agents')
     assert.match(await page.title(), /^Agents · /)
-    assert.equal(await page.locator('[data-sw-nav="agents"]').count(), 0, 'Agents is per-project, not Workspace-wide')
-    assert.equal(await page.locator('[data-sw-nav="tokens"]').count(), 0, 'API tokens is per-project, not Workspace-wide')
-    assert.equal((await page.locator('[data-sw-nav="projects"][aria-current="page"]').count()) > 0, true)
+    // Agents across projects has its own rail entry, and it is the current one here (W-08).
+    assert.equal((await page.locator('[data-sw-nav="all-agents"][aria-current="page"]').count()) > 0, true)
+    assert.equal(await page.locator('[data-sw-nav="all-tokens"]').count() > 0, true)
     // Settings keeps the general workspace settings only.
     await page.locator('[data-sw-nav="settings"]').first().click()
     await page.waitForSelector('[data-sw-settings-name]')
