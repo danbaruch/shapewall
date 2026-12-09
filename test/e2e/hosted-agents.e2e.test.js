@@ -280,7 +280,7 @@ test('single-model IA: Agents and API tokens live per project (never in Workspac
   assert.match(await row.locator('[data-sw-overview-owner]').textContent(), /Ada\s*\(you\)/)
   assert.match(await row.textContent(), /Only Ada/)
   assert.match(await row.textContent(), /Offline/)
-  assert.match(await page.locator('[data-sw-overview-agent="Builder"]').textContent(), /Everyone this project's agent policy trusts/)
+  assert.match(await page.locator('[data-sw-overview-agent="Builder"]').textContent(), /Everyone this project's guardrails trust/)
   // A project nobody serves is listed too, with the way to connect one.
   assert.equal(await page.locator('[data-sw-agents-without] [data-sw-overview-connect="Docs"]').count(), 1)
   await shot(page, 'console-overview-1440-light')
@@ -380,7 +380,7 @@ test('the board lists the agents with their state; the toolbar says which are on
     await builderRow.locator('[data-sw-hosted-agent-mode="watcher"]').textContent(),
     /Picks up queued comments in the background/,
   )
-  assert.match(await builderRow.locator('[data-sw-hosted-agent-audience]').textContent(), /everyone this project's agent policy trusts/)
+  assert.match(await builderRow.locator('[data-sw-hosted-agent-audience]').textContent(), /everyone this project's guardrails trust/)
   const scoutRow = page.locator('[data-sw-hosted-agent-name="Scout"]')
   assert.match(await scoutRow.textContent(), /Offline, never connected/)
   assert.equal(await scoutRow.locator('[data-sw-agent-avatar]').getAttribute('data-sw-agent-avatar'), 'owl')

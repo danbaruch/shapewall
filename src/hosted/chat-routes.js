@@ -755,7 +755,7 @@ export function mountChatRoutes(
   function appendTurnRequest(req, { ctx, threadId, store }, agent, body) {
     const policy = agentPolicy(req.t, req.project.id, ctx.board.id)
     if (store.turnsToday(req.project.id) >= policy.dailyTurns)
-      throw new HttpError(429, 'turn_budget', "This project has used today's agent turns (the agent policy sets the number).")
+      throw new HttpError(429, 'turn_budget', "This project has used today's agent turns (this project's guardrails set the number).")
     const agentRow = agentsFor(req.t).get(req.project.id, agent.id) || { project_id: req.project.id, settings: '{}' }
     if (store.turnsToday(req.project.id, agent.id) >= effectiveAgentSettings(req.t, agentRow, ctx.board.id).dailyTurns)
       throw new HttpError(429, 'turn_budget', `${agent.name} has reached its daily chat turn limit.`)
@@ -1274,7 +1274,7 @@ export function mountChatRoutes(
             throw new HttpError(
               403,
               'shell_disabled',
-              'Commands and the shell were switched off for this agent or project. Deny this request or re-enable shell in Agent policy.',
+              "Commands and the shell were switched off for this agent or project. Deny this request, or allow shell commands in this project's guardrails.",
             )
           }
         }

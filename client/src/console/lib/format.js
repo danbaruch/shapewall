@@ -66,7 +66,7 @@ export const expiryLabel = (n) => (n === 1 ? '1 day' : n === 7 ? '1 week' : n ==
 export const AGENT_AUDIENCE_LABEL = {
   owner: 'only the person who connected it',
   members: 'named members',
-  trusted: 'everyone the agent policy trusts',
+  trusted: "everyone this project's guardrails trust",
 }
 
 // Audit actions as a sentence fragment after the actor's name.

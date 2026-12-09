@@ -751,7 +751,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       inherited: Boolean(row.audience_inherited) && row.audience === 'trusted',
       text:
         row.audience === 'trusted'
-          ? "Everyone this project's agent policy trusts"
+          ? "Everyone this project's guardrails trust"
           : row.audience === 'owner'
             ? `Only ${personName(owner)}`
             : listNames(names),
@@ -766,7 +766,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
     if (!roleAtLeast(role, 'member')) return { ok: false, reason: 'Viewers cannot send work to an agent.' }
     if (!live(row)) return { ok: false, reason: `${row.name} was revoked.` }
     if (!trusted(row.project_id, boardId, userId))
-      return { ok: false, reason: "This project's agent policy does not let you send work to an agent. Ask an admin." }
+      return { ok: false, reason: "This project's guardrails do not let you send work to an agent. Ask an admin." }
     if (inAudience(row, userId)) return { ok: true, reason: null }
     const audience = audienceOf(row)
     const ownerName = personName(people().get(row.created_by))

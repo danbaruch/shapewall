@@ -1371,7 +1371,7 @@ export function mountAgentLink(
           throw new HttpError(429, 'agent_busy', 'This agent has too many turns open.')
         // A review counts as a turn of the day, as a person's chat does (chat-routes.js).
         if (store.turnsToday(req.project.id) >= agentPolicy(req.t, req.project.id, ctx.board.id).dailyTurns)
-          throw new HttpError(429, 'turn_budget', "This project has used today's agent turns (the agent policy sets the number).")
+          throw new HttpError(429, 'turn_budget', "This project has used today's agent turns (this project's guardrails set the number).")
         if (store.turnsToday(req.project.id, req.agent.id) >= effectiveAgentSettings(req.t, req.agent, ctx.board.id).dailyTurns)
           throw new HttpError(429, 'turn_budget', `${req.agent.name} has reached its daily chat turn limit.`)
         const { created } = store.ensure(req.project.id, ctx.board.id, threadId, {

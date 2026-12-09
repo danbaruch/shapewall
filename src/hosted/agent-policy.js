@@ -435,7 +435,11 @@ export function createAgentPolicy(t, { handleFor = () => null, now = () => new D
       project,
     }).n
     if (daily >= policy.dailyClaims || open >= policy.maxOpenClaims)
-      throw new AgentPolicyError(429, 'agent_budget', 'The project agent budget is exhausted. Ask an admin to check Agent policy.')
+      throw new AgentPolicyError(
+        429,
+        'agent_budget',
+        "This project's daily or concurrent run limit is reached. Ask an admin to check this project's guardrails.",
+      )
     if (agent) {
       const agentRow = t.get('SELECT project_id, settings FROM agents WHERE workspace_id = :ws AND project_id = :project AND id = :id', {
         project,
