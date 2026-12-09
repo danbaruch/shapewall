@@ -11,7 +11,7 @@
 // A fragment survives a reload on any static host. A route's own fragment
 // (/w/<ws>/access#roles) follows a second '#'.
 
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { DEMO } from '../../lib/demo'
 
 const listeners = new Set()
@@ -74,7 +74,30 @@ const isAppPath = (pathname) => !/^\/(w\/[^/]+\/p|s)\//.test(pathname) && !pathn
 // Demo: routes are absolute paths ("/w/..."); anything else (index.html?...) is the board.
 const isDemoRoute = (to) => typeof to === 'string' && to.startsWith('/') && !to.startsWith('//') && isAppPath(to.split(/[?#]/)[0])
 
+// Forms with unsaved edits (useLeaveGuard): navigating away inside the app asks first. A full page
+// load or closing the tab is the browser's own "Leave site?" (beforeunload).
+const leaveGuards = new Set()
+const mayLeave = () => [...leaveGuards].every((guard) => guard())
+
+export function useLeaveGuard(active, message) {
+  useEffect(() => {
+    if (!active) return undefined
+    const guard = () => window.confirm(message)
+    const warn = (event) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    leaveGuards.add(guard)
+    window.addEventListener('beforeunload', warn)
+    return () => {
+      leaveGuards.delete(guard)
+      window.removeEventListener('beforeunload', warn)
+    }
+  }, [active, message])
+}
+
 export function navigate(to, { replace = false } = {}) {
+  if (!replace && leaveGuards.size && !mayLeave()) return
   if (DEMO) {
     if (!isDemoRoute(to)) {
       window.location.assign(new URL(to, window.location.href).href)
@@ -151,3 +174,11 @@ export const withParam = (url, key, value) => `${url}${url.includes('?') ? '&' :
 
 // A "next" path from a query string, only if it is a path on this site (lib/next.js).
 export { safeNext } from './next.js'
+
+// Sets the route's own fragment ("#activity") in place: no new history entry, no scroll (the page has
+// scrolled already) and no re-render, so a section a page jumped to has a link that can be shared.
+export function replaceHash(hash) {
+  const fragment = hash ? '#' + String(hash).replace(/^#/, '') : ''
+  if (DEMO) window.history.replaceState(window.history.state, '', '#' + currentPath() + currentSearch() + fragment)
+  else window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + fragment)
+}
