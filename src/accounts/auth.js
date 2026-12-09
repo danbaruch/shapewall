@@ -141,6 +141,8 @@ export function createAuth({
   sessions = localSessions,
   recordPasskeySource,
   queries = accountQueries(db),
+  // (row, reason) when this module itself ends a session (readSession: 'expired'); the hosted server logs it.
+  onSessionEnded = null,
 }) {
   const q = queries
   const iso = (offsetMs = 0) => new Date(now().getTime() + offsetMs).toISOString()
@@ -497,6 +499,7 @@ export function createAuth({
     if (!row) throw new AuthError(404, 'unknown_session', 'No such session.')
     if (row.token_hash === currentHash) throw new AuthError(409, 'current_session', 'That is this session. Use Sign out instead.')
     q.run('DELETE FROM sessions WHERE token_hash = :hash', { hash: row.token_hash })
+    return [row.token_hash]
   }
 
   // { user, session } for a live session token, sliding its expiry (written
@@ -508,7 +511,7 @@ export function createAuth({
     const hash = session.token_hash
     const life = lifetimeOf(session)
     if (session.expires_at <= iso() || Date.parse(session.created_at) + life.maxMs <= now().getTime()) {
-      q.run('DELETE FROM sessions WHERE token_hash = :hash', { hash })
+      if (q.run('DELETE FROM sessions WHERE token_hash = :hash', { hash }).changes) onSessionEnded?.(session, 'expired')
       return null
     }
     const user = q.get('SELECT * FROM users WHERE id = :id', { id: session.user_id })
@@ -569,8 +572,14 @@ export function createAuth({
   // A recovery session may add a passkey for a short while after signing in.
   const canAddAfterRecovery = (session) => session.via === 'recovery' && now().getTime() - Date.parse(session.created_at) <= RECOVERY_ADD_MS
   const deleteSession = (sessionHash) => q.run('DELETE FROM sessions WHERE token_hash = :hash', { hash: sessionHash })
-  const deleteOtherSessions = (userId, keepHash) =>
+  // Returns the hashes of the sessions it ended.
+  const deleteOtherSessions = (userId, keepHash) => {
+    const ended = q
+      .all('SELECT token_hash FROM sessions WHERE user_id = :user AND token_hash != :keep', { user: userId, keep: keepHash })
+      .map((row) => row.token_hash)
     q.run('DELETE FROM sessions WHERE user_id = :user AND token_hash != :keep', { user: userId, keep: keepHash })
+    return ended
+  }
 
   return {
     registrationOptions,

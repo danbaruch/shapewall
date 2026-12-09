@@ -4,6 +4,7 @@ import { sha256 } from '../shared/account-tokens.js'
 import { transaction } from '../shared/sqlite.js'
 import { accounts } from './tenancy.js'
 import { knownVia } from './session-via.js'
+import { endedReason, recordEnded } from './session-ends.js'
 export * from '../accounts/auth.js'
 
 // Admin and owner sessions: console admin pages need a request in the last
@@ -17,6 +18,11 @@ export const LOCAL_SESSION_IDLE_MS = 24 * 3_600_000
 export const LOCAL_SESSION_MAX_MS = 7 * 24 * 3_600_000
 
 const tokenHash = (via, token) => sha256(via === 'tailnet' ? `tailnet:${token}` : via === 'local' ? `local:${token}` : token)
+// Every hash a cookie's token could be stored under (for a session that ended: src/hosted/session-ends.js).
+export const tokenHashes = (token) =>
+  typeof token === 'string' && token.length >= 20 && token.length <= 100
+    ? ['passkey', 'tailnet', 'local'].map((via) => tokenHash(via, token))
+    : []
 
 const hostedSessions = {
   insert(q, token, fields, login) {
@@ -60,7 +66,16 @@ export function createAuth({ db, now = () => new Date(), ...options }) {
   const passkeysOf = (user) => q.all('SELECT * FROM passkeys WHERE user_id = :user ORDER BY created_at', { user })
   const recordPasskeySource = (id, source) =>
     q.run('UPDATE passkeys SET tailnet_added_from = :source WHERE id = :id', { id, source: String(source).slice(0, 80) })
-  const auth = createAccountAuth({ ...options, db, now, sessions: hostedSessions, recordPasskeySource, queries: q })
+  const auth = createAccountAuth({
+    ...options,
+    db,
+    now,
+    sessions: hostedSessions,
+    recordPasskeySource,
+    queries: q,
+    // A session found past its age when its browser comes back: in the account's activity (session-ends.js).
+    onSessionEnded: (row, reason) => recordEnded(db, [row], reason, { at: iso() }),
+  })
 
   // On hold, and added by a tailnet session with no passkey check (the first
   // passkey of an account its tailnet signs in). Until the hold ends, any
@@ -151,6 +166,8 @@ export function createAuth({ db, now = () => new Date(), ...options }) {
     restricted,
     passedPasskey,
     deleteTailnetSessions,
+    // { reason, at } when this cookie's session ended (and the server knows why), else null.
+    endedReason: (token) => endedReason(db, tokenHashes(token)),
     isHeldByTailnet: (userId, id, at = null) => passkeysOf(userId).some((key) => key.id === id && heldByTailnet(key, at)),
   }
 }
