@@ -4,7 +4,18 @@ import { Awareness, applyAwarenessUpdate, removeAwarenessStates } from 'y-protoc
 const PROTOCOL = 'shapewall-presence-v1'
 
 // Loaded only for hosted boards, keeping awareness out of the local board entry.
-export function connectPresence({ boardId, canvasRef, flow, latest, sendRef, setPeers, setCount, setFollowing, setStatus }) {
+export function connectPresence({
+  boardId,
+  canvasRef,
+  flow,
+  latest,
+  sendRef,
+  setPeers,
+  setCount,
+  setFollowing,
+  setStatus,
+  setMe = () => {},
+}) {
   const doc = new Doc()
   const awareness = new Awareness(doc)
   awareness.setLocalState(null)
@@ -25,7 +36,8 @@ export function connectPresence({ boardId, canvasRef, flow, latest, sendRef, set
         .filter(([id]) => id !== ownId)
         .slice(0, 50)
         .map(([id, state]) => ({ ...state, id }))
-        .filter((peer) => typeof peer.name === 'string' && peer.name.length <= 80 && /^#[a-f0-9]{6}$/i.test(peer.color)),
+        .filter((peer) => typeof peer.name === 'string' && peer.name.length <= 80 && /^#[a-f0-9]{6}$/i.test(peer.color))
+        .map((peer) => ({ ...peer, person: typeof peer.person === 'string' && peer.person.length <= 32 ? peer.person : null })),
     )
   awareness.on('change', update)
   const send = () => {
@@ -68,6 +80,8 @@ export function connectPresence({ boardId, canvasRef, flow, latest, sendRef, set
         const value = JSON.parse(event.data)
         if (value.type === 'ready') {
           ownId = value.id
+          // Who this tab is (an opaque key per board): your other tabs share it.
+          setMe(typeof value.person === 'string' ? value.person : null)
           countsOnly = value.countsOnly
           retryMs = 1000
           setStatus('online')

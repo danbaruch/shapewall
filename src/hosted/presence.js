@@ -1,6 +1,6 @@
 // Transient board awareness, never a shared document. The server owns every
 // awareness id and identity; clients submit only bounded display coordinates.
-import { randomInt } from 'node:crypto'
+import { createHash, randomInt } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
 import { Doc } from 'yjs'
 import { Awareness, encodeAwarenessUpdate } from 'y-protocols/awareness.js'
@@ -37,6 +37,11 @@ export function presenceColor(name) {
   for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) >>> 0
   return COLORS[hash % COLORS.length]
 }
+// Who a connection is, the same for every tab that person has open on the
+// board and different for anyone else: an opaque key per room (never a user
+// id), so a client can count its own other tabs once and tell two people of
+// the same name apart (their colour follows it).
+export const presencePerson = (room, who) => createHash('sha256').update(`${room}|${who}`).digest('base64url').slice(0, 16)
 const keys = (value, names) =>
   value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every((key) => names.includes(key))
 const coordinate = (value) => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 10000000
@@ -122,12 +127,20 @@ export function presenceAuthorizer({
         board: member[3],
         kind: 'member',
         name: cleanDisplayName(session.user.display_name) || 'Member',
+        who: `user:${session.user.id}`,
       }
     } else if (share) {
       if (!cookie(req, guestCookieName(secure))) return null
       const guest = readGuest({ headers: req.headers, params: { sid: share[1] } }, { db, secure, iso, now })
       if (!guest) return null
-      access = { workspace: guest.workspaceId, project: guest.projectId, board: share[2], kind: 'guest', name: 'Guest' }
+      access = {
+        workspace: guest.workspaceId,
+        project: guest.projectId,
+        board: share[2],
+        kind: 'guest',
+        name: 'Guest',
+        who: `guest:${guest.guestId}`,
+      }
     } else if (publicRoute && !guestOnly) {
       const viewer = readPublic({ params: { pubid: publicRoute[1] } }, db)
       if (!viewer) return null
@@ -138,7 +151,9 @@ export function presenceAuthorizer({
     if (!workspace || workspace.suspended_at) return null
     const projects = createProjectStore(t, { db, dataDir })
     if (!projects.get(access.project) || !projects.board(access.project, access.board)) return null
-    return { ...access, room: `${access.workspace}:${access.project}:${access.board}` }
+    const room = `${access.workspace}:${access.project}:${access.board}`
+    const { who, ...rest } = access
+    return { ...rest, room, person: who ? presencePerson(room, who) : null }
   }
 }
 
@@ -169,7 +184,13 @@ export function createPresenceHub({ events = null, limits = {}, now = () => Date
     } catch {
       /* fail closed */
     }
-    if (!access || access.room !== peer.access.room || access.kind !== peer.access.kind || access.name !== peer.access.name) {
+    if (
+      !access ||
+      access.room !== peer.access.room ||
+      access.kind !== peer.access.kind ||
+      access.name !== peer.access.name ||
+      access.person !== peer.access.person
+    ) {
       peer.drop(1008, 'Access ended')
       return false
     }
@@ -287,6 +308,8 @@ export function createPresenceHub({ events = null, limits = {}, now = () => Date
         const doc = access.kind === 'public' ? null : new Doc()
         if (doc) doc.clientID = id
         const awareness = doc ? new Awareness(doc) : null
+        // Set by the server only: the colour follows the person, not the name.
+        const identity = { name: access.name, color: presenceColor(access.person || access.name), kind: access.kind, person: access.person }
         const peer = {
           ws,
           req,
@@ -358,19 +381,22 @@ export function createPresenceHub({ events = null, limits = {}, now = () => Date
           if (keys(input, ['type']) && input.type === 'ping') return
           const state = cleanPresenceState(input)
           if (!state || access.kind === 'public') return drop(1008, 'Invalid state')
-          awareness.setLocalState({ ...state, name: access.name, color: presenceColor(access.name), kind: access.kind })
+          awareness.setLocalState({ ...state, ...identity })
         })
         peers.add(peer)
         room.peers.add(peer)
         total += 1
         bump(perWorkspace, access.workspace, 1)
         bump(perIp, ip, 1)
-        send(peer, { type: 'ready', id: access.kind === 'public' ? null : id, countsOnly: access.kind === 'public' })
+        send(peer, {
+          type: 'ready',
+          id: access.kind === 'public' ? null : id,
+          person: access.kind === 'public' ? null : access.person,
+          countsOnly: access.kind === 'public',
+        })
         if (awareness) {
           awareness.setLocalState({
-            name: access.name,
-            color: presenceColor(access.name),
-            kind: access.kind,
+            ...identity,
             cursor: null,
             viewport: null,
             selection: null,
