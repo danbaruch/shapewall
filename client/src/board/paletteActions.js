@@ -1,4 +1,4 @@
-import { Bot, Download, Flag, GitCompare, Map as MapIcon, Maximize, MessageSquarePlus, Waypoints } from 'lucide-react'
+import { Bot, Download, Flag, GitCompare, Keyboard, Map as MapIcon, Maximize, MessageSquarePlus, Waypoints } from 'lucide-react'
 
 // The board's own actions in the command palette (Ctrl/Cmd+K), after pages,
 // journeys and comments: what this person can do on this board right now.
@@ -23,6 +23,7 @@ export function boardPaletteActions({
   canChecks,
   openChecks,
   openWhiteboardExport = null,
+  openShortcuts = null,
 }) {
   return [
     canComment
@@ -55,5 +56,6 @@ export function boardPaletteActions({
           run: openWhiteboardExport,
         }
       : null,
+    openShortcuts ? { id: 'shortcuts', label: 'Keyboard shortcuts', icon: Keyboard, keys: '?', run: openShortcuts } : null,
   ].filter(Boolean)
 }

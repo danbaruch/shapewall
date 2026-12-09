@@ -570,7 +570,8 @@ export function BoardToolbar({
       <h1 className="sr-only">Shapewall: {boardTitle}</h1>
       <div className={cn('flex min-w-0 items-center', innerGap)} data-sw-toolbar-zone="left">
         <div className="flex min-w-0 flex-col justify-center" style={{ maxWidth: TOOLBAR.name[fit.step] }}>
-          {project && !sidebarTitled ? <ProjectCrumb project={project} /> : null}
+          {/* Not when it would only repeat the board's own name just below it (B-31). */}
+          {project && !sidebarTitled && !sameName(project.name, boardTitle) ? <ProjectCrumb project={project} /> : null}
           {picker}
         </div>
         {canCapture ? null : status}
@@ -677,3 +678,11 @@ export function BoardToolbar({
     </header>
   )
 }
+
+const sameName = (a, b) =>
+  String(a || '')
+    .trim()
+    .toLowerCase() ===
+  String(b || '')
+    .trim()
+    .toLowerCase()

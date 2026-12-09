@@ -2,7 +2,7 @@
 // pins: picking a thread flies to its pin and opens it there, hovering one
 // lights up its pin (and a hovered pin lights up its row), and threads with
 // news since you last opened them carry a dot.
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import { AnimatePresence, LayoutMotion, listItem, m, usePresenceProps } from '../lib/animate'
 import { useBoardView, useBoardViewStore } from './boardView'
 import { viewportIcon } from './viewports'
@@ -43,7 +43,7 @@ import { COMMENT_STATES } from './flow'
 import { AgentStatusChip, AuthorAvatar, ReopenedChip, commentAuthor } from './commentParts'
 import { useCommentAgentFocus } from '../chat/agentFocus'
 import { BatchProgress, SelectBox, batchRunning, batchable } from './BatchFixes'
-import { commentText } from '../../../src/comment-fields.js'
+import { commentText, shownThreadState } from '../../../src/comment-fields.js'
 import { commentMentionsPerson } from '../../../src/mentions.js'
 
 // "No filter" in the state and mention selects (Radix items cannot be "").
@@ -80,7 +80,8 @@ function RowState({ comment }) {
         {focus.state === 'waiting' ? 'Needs your OK' : 'Agent working'}
       </Badge>
     )
-  if (comment.agentStatus) return <AgentStatusChip status={comment.agentStatus} at={comment.agentStatusAt} />
+  const shown = shownThreadState(comment)
+  if (shown.agentStatus) return <AgentStatusChip status={shown.agentStatus} at={comment.agentStatusAt} />
   return <ReopenedChip comment={comment} />
 }
 
@@ -159,7 +160,7 @@ function Row({ comment, title, selected, unread, mentionsMe = false, touch, onFo
             <span className="ml-auto flex shrink-0 items-center gap-1.5">
               {mentionsMe && unread ? (
                 <Badge tone="ok" className="bg-ok/15 text-ok" data-sw-mention-me-badge="true">
-                  @you
+                  @me
                 </Badge>
               ) : null}
               <RowState comment={comment} />
@@ -175,7 +176,7 @@ function Row({ comment, title, selected, unread, mentionsMe = false, touch, onFo
           />
           <span className="mt-1.5 flex min-w-0 items-center gap-2 text-xs text-muted">
             <span
-              className="inline-flex h-5 min-w-0 items-center gap-1 rounded bg-surface-2 px-1.5 text-[11px] text-muted"
+              className="inline-flex h-5 min-w-0 items-center gap-1 rounded bg-surface-2 px-1.5 text-[11px] text-muted min-[1920px]:text-xs"
               data-sw-comment-page="true"
             >
               <span className="shrink-0 font-semibold text-fg/70 tabular">#{comment.id}</span>
@@ -212,7 +213,7 @@ function Row({ comment, title, selected, unread, mentionsMe = false, touch, onFo
                 {count > 1 ? <span className="ml-0.5 tabular">{count}</span> : null}
               </span>
             ))}
-            {comment.agentStatus && comment.reopenCount > 0 && comment.status === 'open' ? <ReopenedChip comment={comment} /> : null}
+            {shownThreadState(comment).reopened === 'past' ? <ReopenedChip comment={comment} /> : null}
           </span>
           {comment.orphanReason ? <span className="mt-1 block text-xs text-muted">{comment.orphanReason}</span> : null}
           {comment.imported && comment.agentStatus ? <span className="mt-1 block text-xs text-faint">Imported history</span> : null}
@@ -369,11 +370,11 @@ export default function CommentsPanel({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ANY}>Any state</SelectItem>
-                <SelectSeparator />
-                {COMMENT_STATES.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.label}
-                  </SelectItem>
+                {COMMENT_STATES.map((item, index) => (
+                  <Fragment key={item.id}>
+                    {item.group !== COMMENT_STATES[index - 1]?.group ? <SelectSeparator /> : null}
+                    <SelectItem value={item.id}>{item.label}</SelectItem>
+                  </Fragment>
                 ))}
               </SelectContent>
             </Select>
@@ -387,7 +388,7 @@ export default function CommentsPanel({
                   <>
                     <SelectSeparator />
                     <SelectItem value={myHandle} data-sw-mention-me-option="true">
-                      Me (@{myHandle})
+                      @me (@{myHandle})
                     </SelectItem>
                   </>
                 ) : null}
@@ -560,7 +561,7 @@ export default function CommentsPanel({
                 className="ml-1.5 inline-flex items-center rounded-full bg-accent/15 px-1.5 py-0.5 text-[11px] font-semibold text-accent transition-colors hover:bg-accent/25 focus-visible:outline-2 focus-visible:outline-accent"
                 data-sw-unread-mentions-jump="true"
               >
-                {unreadMentionsShown} @you
+                {unreadMentionsShown} @me
               </button>
             ) : null}
           </span>

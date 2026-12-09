@@ -112,7 +112,13 @@ export default function ChecksPanel({
     () =>
       categoryTotals(views, issues).map((t) =>
         t.id === 'seo'
-          ? { ...t, warnings: seoSummary.errors + seoSummary.warnings, advisories: seoSummary.tips, unchecked: !seoSummary.checked }
+          ? {
+              ...t,
+              warnings: seoSummary.errors + seoSummary.warnings,
+              advisories: seoSummary.tips,
+              unchecked: !seoSummary.checked,
+              checked: seoSummary.checked,
+            }
           : t,
       ),
     [views, issues, seoSummary],

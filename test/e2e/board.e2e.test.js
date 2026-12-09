@@ -119,8 +119,14 @@ async function addAnchoredComment(page, frame, elementSelector, body) {
   await page.fill('[data-sw-comment-input]', body)
   await page.click('[data-sw-save-comment]')
   await page.waitForSelector('[data-sw-composer]', { state: 'detached' })
-  // Comment mode stays on for the next one (as in design tools); C turns it off.
-  if (await page.locator('[data-sw-comment-mode][aria-pressed="true"]').count()) await page.click('[data-sw-comment-mode]')
+  // Posting opens the new thread and leaves comment mode (B-28). On a phone
+  // that thread is a sheet over the tools: Back closes it.
+  await page.waitForSelector('[data-sw-thread-popover], [data-sw-thread-sheet]')
+  if (await page.locator('[data-sw-thread-sheet]').count()) {
+    await page.goBack()
+    await page.waitForSelector('[data-sw-thread-sheet]', { state: 'detached' })
+  }
+  await page.waitForSelector('[data-sw-comment-mode][aria-pressed="false"]')
   const comment = listComments(setup.config, 'demo').find((item) => item.body === body)
   assert.ok(comment, 'the comment was stored')
   assert.ok(comment.anchor, 'the comment is anchored to an element')
@@ -685,10 +691,10 @@ test('desktop 1440: @me mention triage highlights self-mentions, pins Me in the 
       unreadBefore,
     )
 
-    // Mention dropdown pins "Me (@robin)" at the top.
+    // Mention dropdown pins "@me (@robin)" at the top.
     await page.click('[data-sw-comment-mention]')
     await page.waitForSelector('[role="listbox"] [data-sw-mention-me-option="true"]')
-    assert.equal((await page.textContent('[role="listbox"] [data-sw-mention-me-option="true"]')).trim(), 'Me (@robin)')
+    assert.equal((await page.textContent('[role="listbox"] [data-sw-mention-me-option="true"]')).trim(), '@me (@robin)')
     await page.keyboard.press('Escape')
     await page.waitForSelector('[role="listbox"]', { state: 'detached' })
 
@@ -696,7 +702,7 @@ test('desktop 1440: @me mention triage highlights self-mentions, pins Me in the 
     await page.click('[data-sw-comment-mention-me]')
     await page.waitForFunction(() => new URL(window.location.href).searchParams.get('m') === 'robin')
     assert.equal(await page.getAttribute('[data-sw-comment-mention-me]', 'aria-pressed'), 'true')
-    assert.match(await page.textContent('[data-sw-comment-mention]'), /Me \(@robin\)/)
+    assert.match(await page.textContent('[data-sw-comment-mention]'), /@me \(@robin\)/)
     assert.equal(await page.locator(`[data-sw-comment="${ping.id}"]`).count(), 1)
 
     // Opening the comment marks it read, clearing its unread @you badge and decrementing the unread count.

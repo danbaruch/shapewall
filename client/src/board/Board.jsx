@@ -37,7 +37,8 @@ import { DEMO_AGENT_ASKED } from '../lib/demoEvents'
 import { PresenceLayer } from './presence/Presence'
 import { useResolvedMode } from '../lib/theme'
 const MigrationBanner = lazy(() => import('../share/ShareDialog').then((module) => ({ default: module.MigrationBanner })))
-import { TryThis, useTryThis } from './TryThis'
+import { TRY_CHIP_TOUCH, TryThis, useTryThis } from './TryThis'
+import { ShortcutsSheet, useShortcutsKey } from './ShortcutsSheet'
 
 import {
   FIT_OPTIONS,
@@ -154,6 +155,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const refetchComments = commentsQuery.refetch
   const [importedRefresh, setImportedRefresh] = useState(0)
   const [importedOkShown, setImportedOkShown] = useState(false)
+  // Phones: where the presence and Follow chips go, one compact row (B-07).
+  const [chipSlot, setChipSlot] = useState(null)
   const prevCommentsData = useRef(commentsQuery.data)
   useEffect(() => {
     if (commentsQuery.data === prevCommentsData.current) return
@@ -302,6 +305,9 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const [minimapChoice, setMinimapChoice] = useState(() => minimapSaved())
   const minimapOn = minimapChoice ?? minimapDefault(data?.board?.pages?.length || 0)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  // "?": the keyboard shortcuts (B-19).
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  useShortcutsKey(setShortcutsOpen)
   // The comment an agent is working on right now (chat/agentFocus.js): its
   // pin and card ring. One per board; waiting on a permission still counts.
   const focusEntry = useAgentFocus(boardId)
@@ -1131,7 +1137,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     setLocalName,
     setNotice,
     updateParams,
-    wide,
     filter,
     targetTitle,
     people,
@@ -1142,6 +1147,13 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     media: commentMedia,
     pageImage,
     envTitle: (id) => environments.find((env) => env.id === id)?.title || id,
+    onPosted: () => {
+      setCommentMode(false)
+      if (!wide) {
+        cameFromList(false)
+        setThreadSheet(true)
+      }
+    },
   })
   // Which side of a compare card the open thread is on (null outside compare
   // mode and on a variant), and what the thread says about it.
@@ -1780,6 +1792,25 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [selectingKey, hand, commentMode])
+  // A selected card's action bar belongs to that card alone: opening a
+  // thread (from a pin, the list or search) puts it away, and so does Esc
+  // once nothing else is open (B-16).
+  useEffect(() => {
+    if (selectedCommentId) setFocusedKey(null)
+  }, [selectedCommentId])
+  useEffect(() => {
+    // Comment mode, a draft or Hand: Esc is theirs first (the page's bar stays with comment mode).
+    if (!focusedKey || selectingKey || commentMode || draft || hand) return undefined
+    const onKey = (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || isEditable(event.target)) return
+      if (document.querySelector('[role="dialog"], [role="menu"], [role="listbox"], [data-sw-composer-popover]')) return
+      // One Esc, one step: the bar goes first, a journey or compare on the next.
+      event.preventDefault()
+      setFocusedKey(null)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [focusedKey, selectingKey, commentMode, draft, hand])
   // Esc leaves compare mode once nothing else is open. Everything that Esc
   // closes first (a thread, the composer, a menu, a dialog, comment mode,
   // selecting text, Hand, a journey) uses the key up before it gets here
@@ -1842,6 +1873,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const keyboardUp = useKeyboardUp(!wide)
   const phoneCovered =
     !wide && (Boolean(draft) || threadSheet || sheetOpen || menuOpen || Boolean(checksOpen) || Boolean(chatThread) || hostedAgentSheet)
+  // A hosted board on a phone: presence and Follow share one row of chips.
+  const phoneChips = !wide && Boolean(info?.hosted) && !DEMO
   const toolsOffered = Boolean(data) && tools.length > 1
   const toolsShown = toolsOffered && !phoneCovered && !keyboardUp
   const canvasWidth = useCanvasWidth(canvasRef)
@@ -1855,6 +1888,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const sheetPanel = canvasRoom && !keyboardUp ? sheetPanelMax(canvasRoom) : null
   const noteSqueezed = Boolean(toolNote) && canvasWidth < NOTE_ROOM
   const minimapWanted = wide && minimapOn && !liveKeys.size && !journey && !builder && !noteSqueezed
+  // Not while a comment is being written: the card or chip would sit on the composer (B-32).
+  const tryShown = Boolean(tryOpen && data && !journey && !builder && !drawingOn && !(commentMode && !wide) && !noteSqueezed && !draft)
   const toolsPlace = !toolsShown
     ? { shift: 0, compact: 0, right: true }
     : wide
@@ -1868,6 +1903,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
           width: canvasWidth,
           tools: toolsWidth(tools.length, true),
           left: journey || builder ? [] : [DOCK.fit],
+          // The demo's folded "Try this" chip shares the row, at the right (B-07).
+          right: tryShown ? TRY_CHIP_TOUCH : 0,
           margin: DOCK.touchMargin,
         })
   const toggleLinks = () => updateParams({ links: showLinks ? null : '1' })
@@ -1959,6 +1996,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     canChecks,
     openChecks,
     openWhiteboardExport: () => setWhiteboardExportOpen(true),
+    openShortcuts: wide ? () => setShortcutsOpen(true) : null,
   })
 
   // What the toolbar and the phone menu both need.
@@ -2025,6 +2063,57 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
       noticeInSheet: !wide && threadSheet && viewNotice?.id === selectedCommentId,
       modes,
     })
+  // The canvas notes (tips, links, the view notice): under the chips on a phone, alone elsewhere.
+  const canvasNotes = drawingOn ? null : (
+    <CanvasNotes
+      lead={
+        hostedMember && ['admin', 'owner'].includes(info?.role) ? (
+          <Suspense fallback={null}>
+            <ImportedOk
+              boardId={boardId}
+              wide={wide}
+              titleOf={targetTitle}
+              refreshKey={importedRefresh}
+              onVisibleChange={setImportedOkShown}
+              onSent={() => {
+                commentsQuery.refetch()
+                agentsQuery.refetch()
+              }}
+            />
+          </Suspense>
+        ) : null
+      }
+      hideTip={importedOkShown}
+      wide={wide}
+      commentMode={commentMode}
+      canComment={canComment}
+      composing={commentState === 'composing'}
+      parkedDraft={
+        draft && draftParked ? { title: targetTitle(draft.pageId), onReopen: reopenDraft, onDiscard: () => setDraft(null) } : null
+      }
+      showLinks={showLinks}
+      activePage={activePage}
+      shownSteps={shownSteps}
+      data={data}
+      presentPages={presentPages}
+      hiddenLinkTargets={hiddenLinkTargets}
+      showAllLinks={showAllLinks}
+      targetTitle={targetTitle}
+      updateParams={updateParams}
+      tipOpen={tipOpen}
+      tryOpen={tryOpen}
+      journey={journey}
+      builder={builder}
+      viewNotice={viewNotice}
+      undoViewNotice={undoViewNotice}
+      noticeInSheet={!wide && threadSheet && viewNotice?.id === selectedCommentId}
+      covered={phoneCovered}
+      dismissTip={dismissTip}
+      modes={modes}
+      comparePair={comparePair}
+      inline={phoneChips}
+    />
+  )
   return (
     <BoardProviders board={boardContext} view={boardView} people={people} viewer={myHandle}>
       <div
@@ -2194,57 +2283,77 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                     }}
                   />
                 ) : null}
-                {drawingOn ? null : (
-                  <CanvasNotes
-                    lead={
-                      hostedMember && ['admin', 'owner'].includes(info?.role) ? (
-                        <Suspense fallback={null}>
-                          <ImportedOk
-                            boardId={boardId}
-                            wide={wide}
-                            titleOf={targetTitle}
-                            refreshKey={importedRefresh}
-                            onVisibleChange={setImportedOkShown}
-                            onSent={() => {
-                              commentsQuery.refetch()
-                              agentsQuery.refetch()
-                            }}
-                          />
-                        </Suspense>
-                      ) : null
-                    }
-                    hideTip={importedOkShown}
-                    wide={wide}
-                    commentMode={commentMode}
-                    canComment={canComment}
-                    composing={commentState === 'composing'}
-                    parkedDraft={
-                      draft && draftParked
-                        ? { title: targetTitle(draft.pageId), onReopen: reopenDraft, onDiscard: () => setDraft(null) }
-                        : null
-                    }
-                    showLinks={showLinks}
-                    activePage={activePage}
-                    shownSteps={shownSteps}
-                    data={data}
-                    presentPages={presentPages}
-                    hiddenLinkTargets={hiddenLinkTargets}
-                    showAllLinks={showAllLinks}
-                    targetTitle={targetTitle}
-                    updateParams={updateParams}
-                    tipOpen={tipOpen}
-                    tryOpen={tryOpen}
-                    journey={journey}
-                    builder={builder}
-                    viewNotice={viewNotice}
-                    undoViewNotice={undoViewNotice}
-                    noticeInSheet={!wide && threadSheet && viewNotice?.id === selectedCommentId}
-                    covered={phoneCovered}
-                    dismissTip={dismissTip}
-                    modes={modes}
-                    comparePair={comparePair}
-                  />
+                {phoneChips ? (
+                  // Phones: one stack at the top of the canvas: the canvas
+                  // chips (presence and Follow, as one compact row) and under
+                  // them the notes, in flow, so a note that wraps pushes down
+                  // and never lands on a chip. Hidden while a sheet is open.
+                  <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex flex-col gap-1.5 px-2" data-sw-canvas-top="true">
+                    <div
+                      ref={setChipSlot}
+                      className={cn(
+                        'pointer-events-auto ml-auto flex w-max max-w-full flex-wrap items-center justify-end gap-0.5 rounded-xl border border-line bg-surface/95 p-0.5 shadow-pop empty:hidden',
+                        phoneCovered && 'hidden',
+                      )}
+                      data-sw-canvas-chips="true"
+                    />
+                    {canvasNotes}
+                  </div>
+                ) : (
+                  canvasNotes
                 )}
+                {/* Before the canvas in the page, so Tab reaches who is viewing and Follow before the board's cards and zoom (B-34). */}
+                {info?.hosted && !DEMO ? (
+                  <PresenceLayer
+                    touch={!wide}
+                    belowNote={canvasNoteOpen}
+                    slot={phoneChips ? chipSlot || false : null}
+                    enabled={Boolean(data) && !STATIC}
+                    boardId={boardId}
+                    canvasRef={canvasRef}
+                    flow={flow}
+                    selection={selectedCommentId}
+                    mode={mode}
+                    modes={modeIds}
+                    // Through setMode: an open thread on the old screen size is put aside, and the default size leaves the address.
+                    onMode={setMode}
+                    onInvalidate={() => {
+                      commentsQuery.refetch()
+                      view.refetch()
+                      // An agent took or finished something.
+                      agentsQuery.refetch()
+                      setImportedRefresh((count) => count + 1)
+                    }}
+                  />
+                ) : null}
+                {followEnabled && (followRequest || followCandidates.length) ? (
+                  <Suspense fallback={null}>
+                    <FollowAgent
+                      candidates={followCandidates}
+                      touch={!wide}
+                      belowPresence={Boolean(info?.hosted) && !wide}
+                      belowNote={canvasNoteOpen}
+                      slot={phoneChips ? chipSlot || false : null}
+                      titleOf={titleOfPage}
+                      enabled={followEnabled}
+                      hosted={Boolean(info?.hosted)}
+                      boardId={boardId}
+                      request={followRequest}
+                      comments={comments}
+                      manifest={data?.manifest}
+                      agents={agentList?.agents ?? null}
+                      focus={focusEntry}
+                      selectedCommentId={selectedCommentId}
+                      historyPageId={historyPageId}
+                      canvasRef={canvasRef}
+                      focusComment={focusComment}
+                      openHistory={openHistory}
+                      closeHistory={closeHistory}
+                      updateParams={updateParams}
+                      setToast={setToast}
+                    />
+                  </Suspense>
+                ) : null}
                 {!data && view.error ? (
                   <BoardLoadError error={view.error} onRetry={view.refetch} />
                 ) : !data ? (
@@ -2363,65 +2472,20 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                       liveKeys={liveKeys}
                       toggleMinimap={toggleMinimap}
                       hideFit={Boolean(journey || builder)}
-                      hideMinimap={Boolean(journey || builder) || noteSqueezed || !toolsPlace.right}
+                      // A comment being written or a thread open beside its pin needs the canvas: the minimap steps aside (B-32).
+                      hideMinimap={
+                        Boolean(journey || builder) || noteSqueezed || !toolsPlace.right || Boolean(wide && (draft || selectedCommentId))
+                      }
                       compact={toolsPlace.compact === 1}
                       hideZoom={wide && toolsPlace.compact === 2}
                       fitBoard={fitBoard}
                     />
                   </ReactFlow>
                 )}
-                {info?.hosted && !DEMO ? (
-                  <PresenceLayer
-                    touch={!wide}
-                    belowNote={canvasNoteOpen}
-                    enabled={Boolean(data) && !STATIC}
-                    boardId={boardId}
-                    canvasRef={canvasRef}
-                    flow={flow}
-                    selection={selectedCommentId}
-                    mode={mode}
-                    modes={modeIds}
-                    // Through setMode: an open thread on the old screen size is put aside, and the default size leaves the address.
-                    onMode={setMode}
-                    onInvalidate={() => {
-                      commentsQuery.refetch()
-                      view.refetch()
-                      // An agent took or finished something.
-                      agentsQuery.refetch()
-                      setImportedRefresh((count) => count + 1)
-                    }}
-                  />
-                ) : null}
-                {followEnabled && (followRequest || followCandidates.length) ? (
-                  <Suspense fallback={null}>
-                    <FollowAgent
-                      candidates={followCandidates}
-                      touch={!wide}
-                      belowPresence={Boolean(info?.hosted) && !wide}
-                      belowNote={canvasNoteOpen}
-                      titleOf={titleOfPage}
-                      enabled={followEnabled}
-                      hosted={Boolean(info?.hosted)}
-                      boardId={boardId}
-                      request={followRequest}
-                      comments={comments}
-                      manifest={data?.manifest}
-                      agents={agentList?.agents ?? null}
-                      focus={focusEntry}
-                      selectedCommentId={selectedCommentId}
-                      historyPageId={historyPageId}
-                      canvasRef={canvasRef}
-                      focusComment={focusComment}
-                      openHistory={openHistory}
-                      closeHistory={closeHistory}
-                      updateParams={updateParams}
-                      setToast={setToast}
-                    />
-                  </Suspense>
-                ) : null}
-                {tryOpen && data && !journey && !builder && !drawingOn && !(commentMode && !wide) && !noteSqueezed ? (
+                {tryShown ? (
                   <TryThis
                     touch={!wide}
+                    inRow={toolsShown && toolsPlace.right}
                     // A tool's note is up: the card folds to its chip, clear of it.
                     chip={Boolean(toolNote)}
                     done={tryDone}
@@ -2647,6 +2711,12 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
         journeys={journeys}
         activeJourney={journey}
         currentMode={mode}
+      />
+      <ShortcutsSheet
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+        journeys={Boolean(journeys?.length)}
+        canComment={canComment}
       />
       <CommandPalette
         open={paletteOpen}

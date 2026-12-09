@@ -131,11 +131,13 @@ async function waitFor(check, what, timeout = 15000) {
 // The steps every case shares, once the viewer is following:
 // `take()` makes the agent take the comment, `recapture()` recaptures its page and one more.
 async function followFlow(page, { comment, take, recapture, name, ...options }) {
+  // On a phone the canvas chips hide while a sheet (the thread) is open (B-07).
+  const shown = options.phone ? { state: 'attached' } : undefined
   await page.waitForSelector('[data-sw-follow-bar="following"]')
   assert.match(await page.textContent('[data-sw-follow-line]'), /Waiting for .* to take a comment/)
   await take()
   // The pin it took: the board flies there and opens it.
-  await page.waitForSelector(`[data-sw-follow-bar="following"][data-sw-follow-comment="${comment.id}"]`)
+  await page.waitForSelector(`[data-sw-follow-bar="following"][data-sw-follow-comment="${comment.id}"]`, shown)
   await waitFor(async () => param(page, 'c') === String(comment.id), 'the comment to open')
   await page.waitForSelector(`[data-sw-pin="${comment.id}"]`, { state: 'visible' })
   await shot(page, `${name}-took`)
@@ -154,7 +156,7 @@ async function followFlow(page, { comment, take, recapture, name, ...options }) 
   await shot(page, `${name}-compare`)
   // Closing it keeps following; the quiet count is still there.
   await page.keyboard.press('Escape')
-  await page.waitForSelector('[data-sw-follow-bar="following"]')
+  await page.waitForSelector('[data-sw-follow-bar="following"]', shown)
   await page.waitForSelector('[role="dialog"] [data-sw-history-side]', { state: 'detached' })
   assert.equal(param(page, 'hist'), null)
   assert.match(await page.textContent('[data-sw-follow-more]'), /3 more screens changed/)

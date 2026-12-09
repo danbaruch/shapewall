@@ -40,7 +40,7 @@ import { AttachButton, ComposerImages, DrawSheet, DrawTools, MessageImages, imag
 import { imagesPayload, useImageDraft } from './commentImages'
 import { drawing, drawingPayload, useDrawing } from './drawing'
 import { replyDraftKey, replyDrafts } from './replyDrafts'
-import { hasCommentMedia } from '../../../src/comment-fields.js'
+import { hasCommentMedia, shownThreadState } from '../../../src/comment-fields.js'
 import { COMMENT_MAX, sendsOnEnter } from './commentInput'
 import { Reactions } from './Reactions'
 import { DictationButton, DictationStatus, dictationPlaceholder } from './DictationButton'
@@ -420,7 +420,7 @@ function DrawingNote({ item, currentVersion, onShow }) {
           ) : null}
         </>
       ) : (
-        <span>Drawn on the page ({count === 1 ? 'one shape' : `${count} shapes`}), shown over the frame.</span>
+        <span>{count === 1 ? 'Has a drawing on the page.' : `Has ${count} drawings on the page.`}</span>
       )}
     </p>
   )
@@ -506,7 +506,12 @@ export function ThreadView({
   // A resolved thread has no agent at work: only "Agent done" still shows,
   // and a fix still waiting on its branch (apply or discard it from the chat;
   // src/comment-fields.js keeps it through a resolve).
-  const agentStatus = resolved && !['done', 'branch-ready'].includes(comment.agentStatus) ? null : comment.agentStatus
+  // An open thread shows the status that is current against its reopen.
+  const agentStatus = resolved
+    ? ['done', 'branch-ready'].includes(comment.agentStatus)
+      ? comment.agentStatus
+      : null
+    : shownThreadState(comment).agentStatus
   const size = touch ? 'icon' : 'icon-sm'
   const ViewportIcon = viewportIcon(comment.viewport, null)
   const fixable = Boolean(actions.onFixAgent) && comment.status === 'open'
@@ -599,11 +604,10 @@ export function ThreadView({
             >
               <ChevronLeft size={16} aria-hidden="true" />
             </IconButton>
-            {onClose ? null : (
-              <span className="tabular px-0.5 text-xs whitespace-nowrap text-muted" data-sw-thread-step-of="true">
-                {nav.index + 1} of {nav.total}
-              </span>
-            )}
+            {/* Where you are in the list, on desktop as on a phone (B-20). */}
+            <span className="tabular px-0.5 text-xs whitespace-nowrap text-muted" data-sw-thread-step-of="true">
+              {nav.index + 1} of {nav.total}
+            </span>
             <IconButton
               size={size}
               onClick={nav.onNext}
@@ -756,6 +760,7 @@ export function ThreadView({
               <MentionText
                 text={comment.body}
                 plain={Boolean(comment.authorGuest)}
+                links
                 className="block text-ui break-words whitespace-pre-wrap text-fg"
               />
             ) : null}
@@ -773,7 +778,7 @@ export function ThreadView({
                 >
                   <Crosshair size={11} className="shrink-0" aria-hidden="true" />
                   <span className="shrink-0">Pinned to</span>
-                  <span className="truncate text-fg">{pinnedTo}</span>
+                  <span className="truncate text-fg">{pinnedPhrase(pinnedTo)}</span>
                 </p>
               </Tooltip>
             ) : null}
@@ -818,6 +823,7 @@ export function ThreadView({
                       <MentionText
                         text={reply.body}
                         plain={Boolean(reply.guest)}
+                        links
                         className="block text-ui break-words whitespace-pre-wrap text-fg"
                       />
                     ) : null}
@@ -869,4 +875,13 @@ export function ThreadView({
       )}
     </div>
   )
+}
+
+// "Pinned to a group" for an element known only by its kind ("Group"),
+// "Pinned to Button · Save" for a named one (B-24).
+export function pinnedPhrase(name) {
+  const text = String(name || '')
+  if (!text || text.includes(' · ')) return text
+  const kind = text.toLowerCase()
+  return `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`
 }

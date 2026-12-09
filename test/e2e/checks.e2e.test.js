@@ -153,6 +153,8 @@ for (const { width, colorScheme } of [1440, 1024, 768, 390, 320].flatMap((width)
       // Issues first: the summary tiles and the real finding lead the panel.
       await panel.locator('[data-sw-checks-summary]').waitFor()
       assert.match(await panel.locator('[data-sw-checks-tile="reliability"]').textContent(), /to fix/)
+      // No accessibility run exists: the tile says so instead of a green "No issues".
+      assert.match(await panel.locator('[data-sw-checks-tile="accessibility"]').textContent(), /Not checked/)
       assert.doesNotMatch(await panel.textContent(), /SEO was not enabled/)
       await panel.getByRole('tab', { name: 'Pages', exact: true }).click()
       assert.ok((await panel.textContent()).includes('Not checked'))
@@ -265,7 +267,14 @@ for (const { width, colorScheme } of [1440, 1024, 768, 390, 320].flatMap((width)
       await input.waitFor({ state: 'detached' })
       assert.equal(writes.filter((r) => /\/comments$/.test(r.url)).length, 1)
       assert.equal(writes.filter((r) => r.url.includes('send-to-agent') || r.url.includes('claims')).length, 0)
-      if (width < 1024) await page.locator('[data-sw-menu]').click()
+      if (width < 1024) {
+        // Post opens the new thread as a sheet (B-28): close it first.
+        const sheet = page.locator('[data-sw-thread-sheet]')
+        await sheet.waitFor()
+        await page.keyboard.press('Escape')
+        await sheet.waitFor({ state: 'detached' })
+        await page.locator('[data-sw-menu]').click()
+      }
       await page.getByRole('button', { name: 'Checks', exact: true }).click()
       await page.locator('[data-sw-checks-panel]').waitFor()
       if (width < 1024) {

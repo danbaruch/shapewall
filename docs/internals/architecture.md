@@ -254,8 +254,9 @@ taken where it lands on the board, so it never starts autoscroll (Windows) or pa
 
 ## Comments on the board
 
-Pins are avatar bubbles (the author's initials and colour, a pointed corner on the spot, a count badge
-for replies, a dot for news) drawn at screen size; pins closer than about 30 screen pixels on a frame merge into one bubble with a
+Pins are avatar bubbles (the author's initials and colour, a pointed corner on the spot, a badge with the
+comment's #id, the number the list, the thread header and search use, a dot for news; the reply count is in the pin's label and hover
+preview) drawn at screen size; pins closer than about 30 screen pixels on a frame merge into one bubble with a
 count, and clicking it zooms in until they part (`clusterPins` in `client/src/board/pins.jsx`). Hovering a pin previews the thread in
 a kit `HoverCard`. Resolved threads are hidden by the Open filter, which is the toggle for showing them.
 

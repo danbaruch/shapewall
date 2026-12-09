@@ -318,16 +318,18 @@ export function historyCount(versions, pageId) {
   return Math.max(0, ...Object.values(byViewport).map((list) => list.length))
 }
 
-// Comment states the board can narrow to, besides open/resolved.
+// Comment states the board can narrow to, besides open/resolved, in two
+// groups: where the agent is (the labels match the list's chips,
+// commentParts.jsx AGENT_LABELS), then the thread itself.
 export const COMMENT_STATES = [
-  { id: 'agent-queued', label: 'Agent queued' },
-  { id: 'agent-working', label: 'Agent working' },
-  { id: 'agent-done', label: 'Agent done' },
-  { id: 'agent-branch', label: 'Fix ready on branch' },
-  { id: 'needs-human', label: 'Needs a person' },
-  { id: 'reopened', label: 'Reopened' },
-  { id: 'replies', label: 'With replies' },
-  { id: 'unanchored', label: 'Pinned by position' },
+  { id: 'agent-queued', label: 'Agent queued', group: 'agent' },
+  { id: 'agent-working', label: 'Agent working', group: 'agent' },
+  { id: 'agent-done', label: 'Agent done', group: 'agent' },
+  { id: 'agent-branch', label: 'Fix ready on branch', group: 'agent' },
+  { id: 'needs-human', label: 'Needs a person', group: 'agent' },
+  { id: 'reopened', label: 'Reopened', group: 'thread' },
+  { id: 'replies', label: 'Has replies', group: 'thread' },
+  { id: 'unanchored', label: 'Not on an element', group: 'thread' },
 ]
 
 export function commentInState(comment, state) {

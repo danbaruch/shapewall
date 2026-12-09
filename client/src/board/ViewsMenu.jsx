@@ -68,9 +68,17 @@ export function ViewsMenu({
   const shown = filtering && needle ? journeys.filter((item) => item.name.toLowerCase().includes(needle)) : journeys
   const listRef = useRef(null)
   const item = 'pr-2'
+  // A box that reads as off when empty, not a check that is simply missing (B-21).
   const check = (value) => (
-    <span className={cn('ml-auto inline-flex h-4 w-4 items-center justify-center', value ? '!text-accent' : 'opacity-0')}>
-      <Check size={14} className="!text-accent" aria-hidden="true" />
+    <span
+      className={cn(
+        'ml-auto inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border',
+        value ? 'border-accent bg-accent' : 'border-line-strong bg-surface',
+      )}
+      data-sw-check={value ? 'on' : 'off'}
+      aria-hidden="true"
+    >
+      {value ? <Check size={12} strokeWidth={3} className="!text-accent-fg" /> : null}
     </span>
   )
   const brokenText = broken ? `${broken} broken link${broken === 1 ? '' : 's'}` : null

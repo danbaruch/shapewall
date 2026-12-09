@@ -421,10 +421,10 @@ export function Frame({ targetId, frame, image, kind, version, emptyText, note }
           ) : null}
           {note && !live ? (
             <p
-              className="pointer-events-none absolute inset-x-0 bottom-0 flex items-start gap-1 bg-surface/90 px-1.5 py-1 text-[9.5px] leading-[13px] text-muted"
+              className="pointer-events-none absolute inset-x-0 bottom-0 flex items-start gap-1 bg-surface/90 px-1.5 py-1 text-xs text-muted"
               data-sw-page-note="true"
             >
-              <Info size={10} className="mt-px shrink-0" aria-hidden="true" /> {note}
+              <Info size={12} className="mt-0.5 shrink-0" aria-hidden="true" /> {note}
             </p>
           ) : null}
           {openHere?.anchor && !drawingOn ? (

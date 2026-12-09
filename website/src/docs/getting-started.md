@@ -92,7 +92,7 @@ shapewall serve --open
 
 - **Zoom & pan:** Scroll or pinch to see the whole app at once, or zoom into any screen.
 - **Desktop / Phone / Both:** Toggle viewports in the top bar.
-- **Pin a comment:** <a id="images-and-drawings"></a> Click the **Comment** tool, click any live element, and write your instruction. You can also paste images, draw arrows/boxes on the screen, or dictate with the microphone.
+- **Pin a comment:** <a id="images-and-drawings"></a> Click the **Comment** tool, click any live element, and write your instruction. You can also paste images, draw arrows/boxes on the screen, or dictate with the microphone. Each pin shows its comment's number (#3), the same number the Comments list and search use.
 - **Links & Journeys:** Turn on **Links** to see navigation arrows between screens, or save named [Journeys](/docs/journeys).
 
 ## Let your agent find the board

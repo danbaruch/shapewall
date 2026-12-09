@@ -583,6 +583,14 @@ body {
   z-index: 4;
 }
 
+/* A card reached with the keyboard: a clear 2 px ring on screen at any zoom
+   (--sw-inv is 1 / zoom), not the faint default outline (B-34). */
+.react-flow__node:focus-visible {
+  outline: calc(2px * var(--sw-inv, 1)) solid var(--accent);
+  outline-offset: calc(3px * var(--sw-inv, 1));
+  border-radius: calc(6px * var(--sw-inv, 1));
+}
+
 /* Comment mode, picking a target: a crosshair over the whole canvas. */
 .sw-commenting .react-flow__pane,
 .sw-commenting .react-flow__node {

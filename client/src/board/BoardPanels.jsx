@@ -68,6 +68,14 @@ const RAIL_WIDTH_KEY = 'side'
 
 const railMax = () => Math.max(RAIL_MIN, Math.min(RAIL_MAX, Math.floor(window.innerWidth * RAIL_MAX_SHARE)))
 
+// The width a panel opens at when nobody resized it: 384 px up to a 1920 px
+// window, then a fifth of every pixel past that, up to 512 (2560 px wide), so
+// on an ultrawide the list is not a strip at the edge.
+export function railDefault(windowWidth = window.innerWidth) {
+  return Math.round(Math.min(RAIL_WIDE_MAX, RAIL_DEFAULT + Math.max(0, windowWidth - 1920) * 0.2))
+}
+const RAIL_WIDE_MAX = 512
+
 // Also on load: a wider width remembered by an earlier version comes back
 // inside the limit.
 function clampRail(width) {
@@ -77,7 +85,8 @@ function clampRail(width) {
 // A side panel with a drag handle on its left edge. Drag (or arrow keys on
 // the focused handle) to resize, double-click to go back to the default.
 // The width is shared by every panel and remembered in this browser.
-function Rail({ panel, defaultWidth = RAIL_DEFAULT, className, children, ...props }) {
+function Rail({ panel, defaultWidth: fixedDefault = null, className, children, ...props }) {
+  const defaultWidth = fixedDefault ?? railDefault()
   const [width, setWidth] = useState(() => clampRail(railWidthSaved(RAIL_WIDTH_KEY) ?? defaultWidth))
   const [dragging, setDragging] = useState(false)
   const drag = useRef(null)
@@ -88,10 +97,11 @@ function Rail({ panel, defaultWidth = RAIL_DEFAULT, className, children, ...prop
   useLayoutEffect(() => () => publishSidePanelWidth(null), [])
 
   useEffect(() => {
-    const fit = () => setWidth((current) => clampRail(current))
+    // Not resized by hand: the panel follows the window's default width.
+    const fit = () => setWidth((current) => clampRail(railWidthSaved(RAIL_WIDTH_KEY) === null ? (fixedDefault ?? railDefault()) : current))
     window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
-  }, [])
+  }, [fixedDefault])
 
   const commit = (next) => {
     const clamped = clampRail(next)
