@@ -310,7 +310,7 @@ export function PhoneSheets({
           // (compare mode's is 145 px at 390) comes off the sheet rather than
           // off the strip of board the pin lands on (sheetFit.js).
           <div
-            className="relative flex max-h-[62dvh] flex-col outline-none"
+            className="relative flex max-h-[62dvh] flex-col outline-none sm:[@media(max-height:500px)]:max-h-[calc(100dvh-4.5rem)]"
             style={keyboardUp ? { maxHeight: 'none' } : sheetContentMax ? { maxHeight: sheetContentMax } : undefined}
             tabIndex={-1}
             data-autofocus

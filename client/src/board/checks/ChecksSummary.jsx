@@ -63,7 +63,7 @@ export default function ChecksSummary({ totals, active, onPick }) {
               )}
             >
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+                <span className="flex items-center gap-1.5 text-[11px] font-medium max-lg:text-xs text-muted">
                   <Icon size={13} aria-hidden="true" />
                   {t.label}
                 </span>
@@ -79,7 +79,7 @@ export default function ChecksSummary({ totals, active, onPick }) {
                   )}
                 </span>
                 {t.advisories ? (
-                  <span className="block text-[11px] text-muted">
+                  <span className="block text-[11px] text-muted max-lg:text-xs">
                     <span className="tabular">{t.advisories}</span> {t.advisories === 1 ? 'note' : 'notes'}
                   </span>
                 ) : null}
