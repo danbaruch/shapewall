@@ -162,22 +162,20 @@ test('demo desktop: chips with previews, code with Copy, a summary whose diff op
       await page.waitForSelector('[data-sw-ref-preview="comment"]')
       await page.mouse.move(5, 5)
 
-      // The code block: a language label, Copy, one horizontal scroll.
-      const code = answer.locator('[data-sw-chat-code="html"]')
-      assert.equal(await code.locator('[data-sw-chat-code-lang]').textContent(), 'HTML')
+      // The code block: a language label, Copy, one horizontal scroll. #17
+      // asks for more space, so the pretend change is to spacing (agent.js describeFix).
+      const code = answer.locator('[data-sw-chat-code="css"]')
+      assert.equal(await code.locator('[data-sw-chat-code-lang]').textContent(), 'CSS')
       assert.equal(await code.locator('pre').evaluate((node) => getComputedStyle(node).whiteSpace), 'pre')
       await code.locator('[data-sw-chat-code-copy]').click()
       await code.locator('[data-sw-chat-code-copy="ok"]').waitFor()
-      assert.equal(
-        await page.evaluate(() => navigator.clipboard.readText()),
-        '<a class="button button-primary" href="/signup">Get started</a>',
-      )
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'main {\n  padding: 1rem;\n}')
 
       // The summary: the file with counts; its diff opens in place.
       const summary = answer.locator('[data-sw-chat-summary="files"]')
       const file = summary.locator('[data-sw-chat-summary-file]')
       assert.equal(await file.count(), 1)
-      assert.match(await file.textContent(), /src\/pages\/.+\.html.*\+3.*-1/)
+      assert.match(await file.textContent(), /src\/pages\/home\.css.*\+1.*-1/)
       await summary.locator('[data-sw-chat-summary-toggle]').click()
       await summary.locator('[data-sw-chat-diff]').waitFor()
       // The demo cannot capture: Recapture says so instead of failing.
