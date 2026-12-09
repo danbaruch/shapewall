@@ -37,7 +37,7 @@ import { DEMO_AGENT_ASKED } from '../lib/demoEvents'
 import { PresenceLayer } from './presence/Presence'
 import { useResolvedMode } from '../lib/theme'
 const MigrationBanner = lazy(() => import('../share/ShareDialog').then((module) => ({ default: module.MigrationBanner })))
-import { TryThis, useTryThis } from './TryThis'
+import { TRY_CHIP_TOUCH, TryThis, useTryThis } from './TryThis'
 
 import {
   FIT_OPTIONS,
@@ -1782,6 +1782,24 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [selectingKey, hand, commentMode])
+  // A selected card's action bar belongs to that card alone: opening a
+  // thread (from a pin, the list or search) puts it away, and so does Esc
+  // once nothing else is open (B-16).
+  useEffect(() => {
+    if (selectedCommentId) setFocusedKey(null)
+  }, [selectedCommentId])
+  useEffect(() => {
+    if (!focusedKey || selectingKey) return undefined
+    const onKey = (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || isEditable(event.target)) return
+      if (document.querySelector('[role="dialog"], [role="menu"], [role="listbox"], [data-sw-composer-popover]')) return
+      // One Esc, one step: the bar goes first, a journey or compare on the next.
+      event.preventDefault()
+      setFocusedKey(null)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [focusedKey, selectingKey])
   // Esc leaves compare mode once nothing else is open. Everything that Esc
   // closes first (a thread, the composer, a menu, a dialog, comment mode,
   // selecting text, Hand, a journey) uses the key up before it gets here
@@ -1859,6 +1877,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const sheetPanel = canvasRoom && !keyboardUp ? sheetPanelMax(canvasRoom) : null
   const noteSqueezed = Boolean(toolNote) && canvasWidth < NOTE_ROOM
   const minimapWanted = wide && minimapOn && !liveKeys.size && !journey && !builder && !noteSqueezed
+  // Not while a comment is being written: the card or chip would sit on the composer (B-32).
+  const tryShown = Boolean(tryOpen && data && !journey && !builder && !drawingOn && !(commentMode && !wide) && !noteSqueezed && !draft)
   const toolsPlace = !toolsShown
     ? { shift: 0, compact: 0, right: true }
     : wide
@@ -1872,6 +1892,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
           width: canvasWidth,
           tools: toolsWidth(tools.length, true),
           left: journey || builder ? [] : [DOCK.fit],
+          // The demo's folded "Try this" chip shares the row, at the right (B-07).
+          right: tryShown ? TRY_CHIP_TOUCH : 0,
           margin: DOCK.touchMargin,
         })
   const toggleLinks = () => updateParams({ links: showLinks ? null : '1' })
@@ -2435,7 +2457,10 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                       liveKeys={liveKeys}
                       toggleMinimap={toggleMinimap}
                       hideFit={Boolean(journey || builder)}
-                      hideMinimap={Boolean(journey || builder) || noteSqueezed || !toolsPlace.right}
+                      // A comment being written or a thread open beside its pin needs the canvas: the minimap steps aside (B-32).
+                      hideMinimap={
+                        Boolean(journey || builder) || noteSqueezed || !toolsPlace.right || Boolean(wide && (draft || selectedCommentId))
+                      }
                       compact={toolsPlace.compact === 1}
                       hideZoom={wide && toolsPlace.compact === 2}
                       fitBoard={fitBoard}
@@ -2493,9 +2518,10 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                     />
                   </Suspense>
                 ) : null}
-                {tryOpen && data && !journey && !builder && !drawingOn && !(commentMode && !wide) && !noteSqueezed ? (
+                {tryShown ? (
                   <TryThis
                     touch={!wide}
+                    inRow={toolsShown && toolsPlace.right}
                     // A tool's note is up: the card folds to its chip, clear of it.
                     chip={Boolean(toolNote)}
                     done={tryDone}
