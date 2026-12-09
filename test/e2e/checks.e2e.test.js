@@ -267,7 +267,14 @@ for (const { width, colorScheme } of [1440, 1024, 768, 390, 320].flatMap((width)
       await input.waitFor({ state: 'detached' })
       assert.equal(writes.filter((r) => /\/comments$/.test(r.url)).length, 1)
       assert.equal(writes.filter((r) => r.url.includes('send-to-agent') || r.url.includes('claims')).length, 0)
-      if (width < 1024) await page.locator('[data-sw-menu]').click()
+      if (width < 1024) {
+        // Post opens the new thread as a sheet (B-28): close it first.
+        const sheet = page.locator('[data-sw-thread-sheet]')
+        await sheet.waitFor()
+        await page.keyboard.press('Escape')
+        await sheet.waitFor({ state: 'detached' })
+        await page.locator('[data-sw-menu]').click()
+      }
       await page.getByRole('button', { name: 'Checks', exact: true }).click()
       await page.locator('[data-sw-checks-panel]').waitFor()
       if (width < 1024) {

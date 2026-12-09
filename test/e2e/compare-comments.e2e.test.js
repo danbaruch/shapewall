@@ -169,14 +169,13 @@ test('desktop: a comment goes on the side it is placed on, stays there, and its 
 
     // Leave comment mode, open the Production thread from its pin: it says
     // which side it is on; reply, resolve and reopen all work.
-    // The new comment's thread is open: Escape closes it, C leaves comment
-    // mode (as outside compare, comments.e2e).
+    // The new comment's thread is open and Post left comment mode (B-28, as
+    // outside compare, comments.e2e): Escape closes the thread.
     if (await page.locator('[data-sw-thread-popover]').count()) {
       await page.locator('[data-sw-thread-popover]').first().focus()
       await page.keyboard.press('Escape')
       await page.waitForSelector('[data-sw-thread-popover]', { state: 'detached' })
     }
-    await page.keyboard.press('c')
     await page.waitForSelector('[data-sw-comment-mode][aria-pressed="false"]')
     await page.click(`[data-sw-pin="${onProduction.id}"]`)
     const popover = `[data-sw-thread-popover="${onProduction.id}"]`
