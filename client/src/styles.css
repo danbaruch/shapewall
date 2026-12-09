@@ -854,8 +854,8 @@ body {
 /* The chat's small print (times, counts, notes under a rating, the model
    chip) is 11 px on a desktop; on a phone 12 px, the least that reads there. */
 @media (max-width: 63.98rem) {
-  :is([data-sw-chat], [data-sw-chat-history-sheet]) {
-    --text-caption: 0.75rem;
+  :is([data-sw-chat], [data-sw-chat-history-sheet]) .text-caption {
+    font-size: 0.75rem;
   }
 }
 
