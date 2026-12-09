@@ -17,7 +17,7 @@ export const ADMIN_IDLE_MS = 12 * 3_600_000
 export const LOCAL_SESSION_IDLE_MS = 24 * 3_600_000
 export const LOCAL_SESSION_MAX_MS = 7 * 24 * 3_600_000
 
-const tokenHash = (via, token) => sha256(via === 'tailnet' ? `tailnet:${token}` : via === 'local' ? `local:${token}` : token)
+export const tokenHash = (via, token) => sha256(via === 'tailnet' ? `tailnet:${token}` : via === 'local' ? `local:${token}` : token)
 // Every hash a cookie's token could be stored under (for a session that ended: src/hosted/session-ends.js).
 export const tokenHashes = (token) =>
   typeof token === 'string' && token.length >= 20 && token.length <= 100

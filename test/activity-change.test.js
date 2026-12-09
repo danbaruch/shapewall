@@ -2,7 +2,8 @@
 // settings screens' words, never raw keys or upload ids.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { changeOf } from '../src/shared/activity-core.js'
+import { activityCsv, activityEntry, changeOf, publicDetail } from '../src/shared/activity-core.js'
+import { auditEntry } from '../src/hosted/admin.js'
 
 test('agent settings saved together: only the fields that changed, with their labels', () => {
   const before = { maxTier: 'solo', shell: true, browser: true, draftPr: false, onlyMentions: false, dailyClaims: 50 }
@@ -36,4 +37,29 @@ test('a lone setting stays a bare value; simple from/to entries are unchanged', 
       after: 'Who can use it: some; People: 2 people',
     },
   )
+})
+
+test('session lookup tags never leave the server: account rows in Activity, the Audit log and both exports', () => {
+  const tag = 'b33e8007dcdd666bbc5160263bdf83e6'
+  const row = {
+    id: 7,
+    action: 'sessions_revoked',
+    target: null,
+    at: '2026-12-09T00:00:00.000Z',
+    ip: '127.0.0.1',
+    handle: 'ada',
+    user_name: 'Ada',
+    token_id: null,
+    detail: JSON.stringify({ ended: [tag, tag.replace('b', 'c')] }),
+  }
+  const audit = auditEntry(row)
+  assert.deepEqual(audit.detail, { sessionsEnded: 2 })
+  const names = () => ({ agent: new Map(), project: new Map() })
+  // An entry that reached Activity with its raw detail (the demo builds its own) is stripped there too.
+  const entry = activityEntry({ ...audit, detail: JSON.parse(row.detail) }, names, { account: true })
+  assert.deepEqual(entry.detail, { sessionsEnded: 2 })
+  const csv = activityCsv([entry])
+  assert.doesNotMatch(csv, new RegExp(tag))
+  assert.doesNotMatch(JSON.stringify(entry), /"ended"/)
+  assert.deepEqual(publicDetail({ via: 'tailnet' }), { via: 'tailnet' })
 })

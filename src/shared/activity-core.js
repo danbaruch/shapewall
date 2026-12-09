@@ -152,17 +152,28 @@ export function changeOf(action, detail) {
   return null
 }
 
+// An audit event's detail as any reader sees it (Account activity, the
+// workspace Activity and Audit log, their JSON and CSV exports): session
+// lookup tags (`ended`, written by an earlier build of the session-end change,
+// src/hosted/session-ends.js) never leave the server; their count does.
+export function publicDetail(detail) {
+  if (!detail || typeof detail !== 'object' || !Array.isArray(detail.ended)) return detail
+  const { ended, ...rest } = detail
+  return { ...rest, sessionsEnded: rest.sessionsEnded ?? ended.length }
+}
+
 // An audit entry (src/hosted/admin.js auditEntry) as the Activity page shows
 // it: plus its group, where it came from, the agent and project it is about,
 // and what changed for a setting. `names()`: { agent, project } maps of id
 // to name.
 export function activityEntry(entry, names, { account = false } = {}) {
-  const detail = entry.detail
+  const detail = publicDetail(entry.detail) || {}
   const agentId = [entry.target, detail.agent, detail.from].find((value) => typeof value === 'string' && AGENT_ID.test(value)) || null
   const projectId =
     [entry.target?.slice?.(0, 27), detail.project].find((value) => typeof value === 'string' && PROJECT_ID.test(value)) || null
   return {
     ...entry,
+    detail,
     group: actionGroup(entry.action),
     scope: account ? 'account' : 'workspace',
     source: entry.actor.type === 'user' ? 'person' : entry.actor.type,

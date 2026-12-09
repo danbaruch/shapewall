@@ -7,7 +7,11 @@ import test, { after } from 'node:test'
 import { relinkMember } from '../src/hosted/operator-access.js'
 import { tokenHashes } from '../src/hosted/auth.js'
 import { TAILNET_DEVICE_SESSIONS } from '../src/hosted/tailnet-routes.js'
-import { endTag, publicDetail } from '../src/hosted/session-ends.js'
+import { ENDED_KEEP_DAYS, endTag, endedReason, publicDetail, rememberEnded } from '../src/hosted/session-ends.js'
+import { openDatabase } from '../src/hosted/db.js'
+import { sessionCookieName } from '../src/hosted/cookies.js'
+import { ROLLBACK_30 } from './fixtures/hosted-rollbacks.js'
+import { tempDir } from './helpers.js'
 import { signUp } from './hosted-helpers.js'
 import { askMe, me, startTailnet } from './tailnet-helpers.js'
 
@@ -54,7 +58,8 @@ test('the per-device cap ends the least recently used session, logs it once, and
   const ended = events(server, ada.user.id, 'session_ended')
   assert.equal(ended.length, 1, 'one event for the one session the cap ended')
   assert.equal(ended[0].detail.reason, 'replaced')
-  assert.deepEqual(ended[0].detail.ended, [endTag(staleHash)])
+  assert.equal(ended[0].detail.ended, undefined, 'no lookup tag in the event')
+  assert.equal(server.db.prepare('SELECT reason FROM ended_sessions WHERE tag = ?').get(endTag(staleHash)).reason, 'replaced')
 
   // The evicted browser: told why, once; its cookie goes and nothing signs it back in by itself.
   const first = await askMe(stale)
@@ -76,7 +81,7 @@ test('the per-device cap ends the least recently used session, logs it once, and
   const row = log.json.events.find((event) => event.action === 'session_ended')
   assert.equal(row.detail.reason, 'replaced')
   assert.equal(row.detail.ended, undefined)
-  assert.equal(row.detail.sessionsEnded, 1)
+  assert.equal(row.detail.sessionsEnded, undefined, 'one event per session: nothing to count')
 })
 
 test('a sign-in from a browser that still holds an earlier cookie replaces that session instead of adding a row', async () => {
@@ -89,6 +94,11 @@ test('a sign-in from a browser that still holds an earlier cookie replaces that 
   // Signing in again from the same browser: still one row.
   assert.equal((await browser.post('/auth/tailnet/sign-in', {}, { headers: { 'Sec-Fetch-Site': 'same-origin' } })).status, 200)
   assert.equal(sessionsOf(server, ada.user.id), 1)
+  assert.equal(
+    events(server, ada.user.id, 'session_ended').length,
+    0,
+    'replaced by the same account in its own browser: its signed_in says it',
+  )
   // The same cookie arriving with another identity does not count there; the sign-in it leads to replaces it.
   const made = await ada.browser.post(`/api/workspaces/${ada.workspaceId}/invites`, { role: 'member', tailnetLogin: BEN.login })
   assert.equal(made.status, 201, made.text)
@@ -97,7 +107,10 @@ test('a sign-in from a browser that still holds an earlier cookie replaces that 
   for (const [name, value] of browser.jar) shared.jar.set(name, value)
   assert.equal((await shared.post('/auth/tailnet/join', {})).status, 201)
   assert.equal(sessionsOf(server, ada.user.id), 0, 'the browser’s earlier session ended with the new sign-in')
-  assert.equal(events(server, ada.user.id, 'session_ended').length, 0, 'replaced in its own browser: no end to report')
+  // Ada's session ended because someone else signed in on that browser: said once, on Ada's own log.
+  const ended = events(server, ada.user.id, 'session_ended')
+  assert.equal(ended.length, 1)
+  assert.equal(ended[0].detail.reason, 'replaced')
 })
 
 test('expiry and the operator each log one end, and the browser learns which', async () => {
@@ -137,6 +150,99 @@ test('a session ended from another device: its browser is told it was signed out
   const told = await askMe(other)
   assert.equal(told.json.sessionEnded.reason, 'elsewhere')
   assert.equal(events(server, ada.user.id, 'session_ended').length, 0, 'sessions_revoked is the one event for it')
+})
+
+test('a cookie that is no session and never ended here: no audit-log read, nothing said, the cookie cleared', async () => {
+  const server = await tailnet('session-ends-miss')
+  const device = await server.device(ADA)
+  await signUp(server.as(device), { handle: 'ada', displayName: 'Ada', linkTailnet: true })
+  // A busy log: a lookup that read it would have plenty to read.
+  const insert = server.db.prepare(
+    'INSERT INTO audit_log (workspace_id, user_id, action, target, ip, at, detail) VALUES (NULL, NULL, \'signed_in\', NULL, NULL, ?, \'{"ended":["x"]}\')',
+  )
+  for (let i = 0; i < 2000; i += 1) insert.run('2026-01-01T00:00:00.000Z')
+  const stranger = server.direct()
+  const cookie = sessionCookieName(server.origin.startsWith('https:'))
+  stranger.jar.set(cookie, 'a'.repeat(43))
+  const asked = await askMe(stranger)
+  assert.equal(asked.json.user, null)
+  assert.equal(asked.json.sessionEnded, undefined, 'nothing to say')
+  assert.match(String(asked.headers['set-cookie']), /sw_session=;[^,]*Max-Age=0/, 'cleared on a miss too')
+  assert.equal(stranger.jar.has(cookie), false)
+
+  // What the lookup reads, on a fresh handle (so no statement comes from a cache): only keyed rows of
+  // sessions and ended_sessions, never the audit log.
+  const seen = []
+  const watched = new Proxy(server.db, {
+    get(target, prop) {
+      if (prop === 'prepare')
+        return (sql) => {
+          seen.push(sql)
+          return target.prepare(sql)
+        }
+      const value = target[prop]
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  })
+  assert.deepEqual(endedReason(watched, tokenHashes('b'.repeat(43))), { ended: null })
+  assert.ok(seen.length > 0)
+  for (const sql of seen) {
+    assert.doesNotMatch(sql, /audit_log/)
+    assert.match(sql, /WHERE (token_hash|tag) = :(hash|tag)$/)
+  }
+})
+
+test('a cookie of a live session that does not count on this request is left alone', async () => {
+  const server = await tailnet('session-ends-live')
+  const adaDevice = await server.device(ADA)
+  await signUp(server.as(adaDevice), { handle: 'ada', displayName: 'Ada', linkTailnet: true })
+  const browser = adaDevice.browser()
+  assert.equal((await me(browser)).json.user.handle, 'ada')
+  // The same tailnet cookie seen from a device of someone else: not Ada here, and not ended either.
+  const benDevice = await server.device(BEN)
+  const elsewhere = benDevice.browser()
+  for (const [name, value] of browser.jar) elsewhere.jar.set(name, value)
+  const asked = await askMe(elsewhere)
+  assert.equal(asked.json.user, null)
+  assert.equal(asked.json.sessionEnded, undefined)
+  assert.doesNotMatch(String(asked.headers['set-cookie'] || ''), /sw_session=;/)
+  assert.equal((await askMe(browser)).json.user.handle, 'ada', 'still Ada’s on her own device')
+})
+
+test('ended_sessions keeps ENDED_KEEP_DAYS, and the documented rollback of migration 30 takes it out', async () => {
+  const db = await openDatabase(`${tempDir('session-ends-sweep')}/shapewall.db`)
+  try {
+    const day = 86_400_000
+    const now = Date.parse('2026-12-09T00:00:00.000Z')
+    rememberEnded(db, ['old-hash'], 'expired', new Date(now - (ENDED_KEEP_DAYS + 1) * day).toISOString())
+    assert.equal(endedReason(db, ['old-hash']).ended.reason, 'expired')
+    rememberEnded(db, ['new-hash'], 'operator', new Date(now).toISOString())
+    assert.deepEqual(endedReason(db, ['old-hash']), { ended: null }, 'swept')
+    assert.equal(endedReason(db, ['new-hash']).ended.reason, 'operator')
+    assert.throws(() => rememberEnded(db, ['x'], 'bogus', new Date(now).toISOString()), /unknown session end/)
+    db.exec(ROLLBACK_30)
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'ended_sessions'").get().n, 0)
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 29)
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM schema_migrations WHERE version = 30').get().n, 0)
+  } finally {
+    db.close()
+  }
+})
+
+test('sign-ins in the same millisecond never evict the session they just made', async () => {
+  const server = await tailnet('session-ends-same-ms')
+  const device = await server.device(ADA)
+  const ada = await signUp(server.as(device), { handle: 'ada', displayName: 'Ada', linkTailnet: true })
+  const browsers = []
+  for (let i = 0; i < TAILNET_DEVICE_SESSIONS + 2; i += 1) {
+    // Every row with the same timestamps, so ordering alone cannot tell the new one apart.
+    server.db.prepare("UPDATE sessions SET last_seen_at = '2026-01-01T00:00:00.000Z', created_at = '2026-01-01T00:00:00.000Z'").run()
+    const browser = device.browser()
+    assert.equal((await me(browser)).json.user.handle, 'ada', `sign-in ${i} keeps its own session`)
+    browsers.push(browser)
+  }
+  assert.equal(sessionsOf(server, ada.user.id), TAILNET_DEVICE_SESSIONS)
+  assert.equal((await askMe(browsers.at(-1))).json.user.handle, 'ada')
 })
 
 test('publicDetail keeps the lookup tags on the server', () => {

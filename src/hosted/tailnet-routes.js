@@ -18,7 +18,7 @@
 // Everything else needs the session cookie as before, and for a tailnet
 // session the identity as well.
 
-import { deviceLabel } from './auth.js'
+import { deviceLabel, tokenHash } from './auth.js'
 import { parseCookies } from './cookies.js'
 import { sha256 } from './crypto.js'
 import { transaction } from './db.js'
@@ -28,7 +28,7 @@ import { onePerWorkspace } from './membership.js'
 import { consumeSetupCode, removeSetupLink } from './setup-link.js'
 import { cleanTailnetLogin } from './tailnet-identity.js'
 import { tailnetOutCookie } from './tailnet.js'
-import { deleteRows, endedTags, recordEnded, rowsOf } from './session-ends.js'
+import { deleteRows, noteEnded, recordEnded, rowsOf } from './session-ends.js'
 import { auditAccount, findInviteByHash, findInvitesForTailnetLogin, inviteUsable, roleIn, seenDevice, tenant } from './tenancy.js'
 
 const OUT_DAYS = 30
@@ -100,53 +100,64 @@ export function mountTailnetAuth(authRouter, deps) {
   // req.auth; the browser's earlier session (any account) ends.
   // The session lifecycle and what each end logs: src/hosted/session-ends.js.
   function signIn(req, res, user, identity) {
-    const previous = sessionOf(req)
-    if (previous) auth.deleteSession(previous.session.hash)
-    // The browser's own earlier cookie, also one that no longer counts here (its tailnet identity did not
-    // match on this request, say): replaced by the new session instead of left behind as a second row.
-    else {
-      const stale = auth.readSession(parseCookies(req.headers.cookie)[SESSION_COOKIE])
-      if (stale) auth.deleteSession(stale.session.hash)
-    }
     const browser = deviceLabel(req.headers['user-agent'])
     const device = identity.nodeName ? `${browser} · ${identity.nodeName}`.slice(0, 80) : browser
     const ip = clientIp(req)
     const at = iso()
-    const token = auth.createSession(user.id, { via: 'tailnet', tailnetLogin: identity.login, device, ip })
-    // The cap: at most TAILNET_DEVICE_SESSIONS for the same (device, ip), so repeated fresh browser contexts
-    // from one tailnet machine do not pile up duplicate rows, and at most TAILNET_SESSIONS for the login, so a
-    // client that signs in again and again (a script in a loop) never piles up sessions. The least recently
-    // used go first; the new session is the most recent, so it always stays. Each one ended is in the
-    // account's activity, and its browser is told why on its next visit.
-    const evicted = []
-    const evict = (where, params) => {
-      const rows = rowsOf(db, where, params)
-      deleteRows(db, rows)
-      evicted.push(...rows)
-    }
-    if (ip)
+    // One transaction: the replaced cookie, the new session, the cap's evictions, their events and the
+    // signed_in event all land together or not at all.
+    const token = transaction(db, () => {
+      // The browser's earlier session ends: the one that counts on this request, or else its own earlier
+      // cookie that no longer counts here (its tailnet identity did not match on this request, say), so it
+      // is replaced instead of left behind as a second row. Another account's session ending here is in
+      // that account's activity (the same account's is said by its new signed_in).
+      const previous = sessionOf(req) || auth.readSession(parseCookies(req.headers.cookie)[SESSION_COOKIE])
+      if (previous) {
+        const rows = rowsOf(db, 'token_hash = :hash', { hash: previous.session.hash })
+        deleteRows(db, rows)
+        const others = rows.filter((row) => row.user_id !== user.id)
+        if (others.length) recordEnded(db, others, 'replaced', { at, ip })
+      }
+      const made = auth.createSession(user.id, { via: 'tailnet', tailnetLogin: identity.login, device, ip })
+      // The cap: at most TAILNET_DEVICE_SESSIONS for the same (device, ip), so repeated fresh browser contexts
+      // from one tailnet machine do not pile up duplicate rows, and at most TAILNET_SESSIONS for the login, so
+      // a client that signs in again and again (a script in a loop) never piles up sessions. The session made
+      // just now is left out of both choices and takes one place of each cap, so it is never the one evicted,
+      // even when others share its timestamps; of the rest, the least recently used go first. Each one ended
+      // is in the account's activity, and its browser is told why on its next visit.
+      const fresh = tokenHash('tailnet', made)
+      const evicted = []
+      const evict = (where, params) => {
+        const rows = rowsOf(db, where, params)
+        deleteRows(db, rows)
+        evicted.push(...rows)
+      }
+      if (ip)
+        evict(
+          `token_hash IN (SELECT token_hash FROM sessions
+             WHERE user_id = :user AND tailnet_login = :login AND user_agent = :device AND ip = :ip AND token_hash != :fresh
+             ORDER BY last_seen_at DESC, created_at DESC LIMIT -1 OFFSET :keep)`,
+          { user: user.id, login: identity.login, device, ip, fresh, keep: TAILNET_DEVICE_SESSIONS - 1 },
+        )
       evict(
         `token_hash IN (SELECT token_hash FROM sessions
-           WHERE user_id = :user AND tailnet_login = :login AND user_agent = :device AND ip = :ip
+           WHERE user_id = :user AND tailnet_login = :login AND token_hash != :fresh
            ORDER BY last_seen_at DESC, created_at DESC LIMIT -1 OFFSET :keep)`,
-        { user: user.id, login: identity.login, device, ip, keep: TAILNET_DEVICE_SESSIONS },
+        { user: user.id, login: identity.login, fresh, keep: TAILNET_SESSIONS - 1 },
       )
-    evict(
-      `token_hash IN (SELECT token_hash FROM sessions WHERE user_id = :user AND tailnet_login = :login
-         ORDER BY last_seen_at DESC, created_at DESC LIMIT -1 OFFSET :keep)`,
-      { user: user.id, login: identity.login, keep: TAILNET_SESSIONS },
-    )
-    if (evicted.length) recordEnded(db, evicted, 'replaced', { at, ip })
+      if (evicted.length) recordEnded(db, evicted, 'replaced', { at, ip })
+      auditAccount(db, {
+        userId: user.id,
+        action: 'signed_in',
+        ip,
+        at,
+        detail: { via: 'tailnet', tailnet: identity.login, device, ...(seenDevice(db, user.id, device) ? {} : { newDevice: true }) },
+      })
+      return made
+    })
     setCookie(res, SESSION_COOKIE, token, 30 * 86400)
     setCookie(res, CEREMONY_COOKIE, '', 0)
     setCookie(res, OUT_COOKIE, '', 0)
-    auditAccount(db, {
-      userId: user.id,
-      action: 'signed_in',
-      ip,
-      at: iso(),
-      detail: { via: 'tailnet', tailnet: identity.login, device, ...(seenDevice(db, user.id, device) ? {} : { newDevice: true }) },
-    })
     req.sessionChecked = true
     req.auth = auth.readSession(token)
     return req.auth
@@ -337,7 +348,7 @@ export function mountTailnetAuth(authRouter, deps) {
           action: 'tailnet_unlinked',
           ip: clientIp(req),
           at: iso(),
-          detail: { tailnet: login, ...(others.length ? { ended: endedTags(others) } : {}) },
+          detail: { tailnet: login, ...noteEnded(db, 'tailnet_unlinked', others, iso()) },
         })
       if (viaTailnet) setCookie(res, SESSION_COOKIE, '', 0)
       res.json({ linked: null, signedOut: viaTailnet })

@@ -17,7 +17,7 @@ import { moveInfo } from './rebind.js'
 import { SOLO_BOUND_DELETE_MESSAGE, deletesSoloBinding } from './solo/binding.js'
 import { consumeSetupCode, removeSetupLink, userCount } from './setup-link.js'
 import { mountTailnetAuth } from './tailnet-routes.js'
-import { endedTags, publicDetail } from './session-ends.js'
+import { noteEnded, publicDetail } from './session-ends.js'
 import {
   accountEvents,
   auditAccount,
@@ -276,7 +276,7 @@ export function mountAuthRoutes(authRouter, deps) {
           otherSessionsEnded: true,
           device: deviceLabel(req.headers['user-agent']),
           ...(seenDevice(db, user.id, deviceLabel(req.headers['user-agent'])) ? {} : { newDevice: true }),
-          ...(ended.length ? { ended: endedTags(ended) } : {}),
+          ...noteEnded(db, 'signed_in', ended, iso()),
         },
       })
       res.json({ user: publicUser(user), recoveryCodesLeft: auth.recoveryRemaining(user.id) })
@@ -362,10 +362,11 @@ export function mountAuthRoutes(authRouter, deps) {
   function endedNotice(req, res) {
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE]
     if (!token) return {}
-    const ended = auth.endedReason(token)
-    if (!ended) return {}
+    const found = auth.endedReason(token)
+    if (found.live) return {}
+    // Found or not, the cookie is no session any more: cleared, so the next visit does not look again.
     setCookie(res, SESSION_COOKIE, '', 0)
-    return { sessionEnded: ended }
+    return found.ended ? { sessionEnded: found.ended } : {}
   }
 
   // A recovery code was used on this account since its owner last looked:
@@ -667,7 +668,7 @@ export function mountAuthRoutes(authRouter, deps) {
             device: deviceLabel(req.headers['user-agent']),
             addedFrom: key.tailnet_added_from,
             addedAt: key.created_at,
-            ...(ended.length ? { ended: endedTags(ended) } : {}),
+            ...noteEnded(db, 'passkey_removed', ended, iso()),
           },
         })
         return res.json({
@@ -683,7 +684,7 @@ export function mountAuthRoutes(authRouter, deps) {
         action: 'passkey_removed',
         ip: clientIp(req),
         at: iso(),
-        detail: { otherSessionsEnded: true, ...(ended.length ? { ended: endedTags(ended) } : {}) },
+        detail: { otherSessionsEnded: true, ...noteEnded(db, 'passkey_removed', ended, iso()) },
       })
       res.json({ passkeys: auth.listPasskeys(req.user.id) })
     }),
@@ -709,7 +710,7 @@ export function mountAuthRoutes(authRouter, deps) {
         action: 'sessions_revoked',
         ip: clientIp(req),
         at: iso(),
-        detail: ended.length ? { ended: endedTags(ended) } : {},
+        detail: noteEnded(db, 'sessions_revoked', ended, iso()),
       })
       res.json({ ok: true, sessions: auth.listSessions(req.user.id, req.auth.session.hash) })
     }),
@@ -736,7 +737,7 @@ export function mountAuthRoutes(authRouter, deps) {
         target: id,
         ip: clientIp(req),
         at: iso(),
-        detail: { ended: endedTags(ended) },
+        detail: noteEnded(db, 'session_revoked', ended, iso()),
       })
       res.json({ sessions: auth.listSessions(req.user.id, req.auth.session.hash) })
     }),
