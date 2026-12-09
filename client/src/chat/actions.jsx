@@ -344,7 +344,13 @@ export function AnswerActions({
           {saved ? <span data-sw-chat-feedback-saved>Rating saved</span> : null}
         </span>
         {current === 'up' && !form && !saved ? (
-          <Button variant="link" size="xs" className="ml-1 text-caption" onClick={() => setForm('up')} data-sw-chat-feedback-add-note>
+          <Button
+            variant="link"
+            size="xs"
+            className={cn('ml-1 text-caption', touch && 'h-11 px-2')}
+            onClick={() => setForm('up')}
+            data-sw-chat-feedback-add-note
+          >
             {rating?.note ? 'Edit note' : 'Add a note'}
           </Button>
         ) : null}

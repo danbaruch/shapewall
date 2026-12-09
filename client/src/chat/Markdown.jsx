@@ -11,6 +11,7 @@
 
 import { Fragment, useMemo } from 'react'
 import CodeBlock from './CodeBlock'
+import { useEdgeFade } from './edgeFade'
 import { RefChip, useRefs } from './RefChip'
 import { plainToken, resolveName, resolvePath, resolveToken } from './refs'
 
@@ -255,12 +256,12 @@ function Block({ block, id }) {
     }
     case 'table':
       return (
-        <div className="overflow-x-auto">
+        <ScrollBox>
           <table className="w-full border-collapse text-[12px]">
             <thead>
               <tr>
                 {block.head.map((cell, index) => (
-                  <th key={index} className="border border-line bg-surface-2 px-2 py-1 text-left font-semibold">
+                  <th key={index} className="min-w-28 border border-line bg-surface-2 px-2 py-1 text-left font-semibold">
                     {renderInline(cell, `${id}-h${index}`, refs)}
                   </th>
                 ))}
@@ -270,7 +271,7 @@ function Block({ block, id }) {
               {block.rows.map((row, rowIndex) => (
                 <tr key={rowIndex}>
                   {row.map((cell, index) => (
-                    <td key={index} className="border border-line px-2 py-1 align-top">
+                    <td key={index} className="min-w-28 border border-line px-2 py-1 align-top">
                       {renderInline(cell, `${id}-${rowIndex}-${index}`, refs)}
                     </td>
                   ))}
@@ -278,7 +279,7 @@ function Block({ block, id }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
       )
     default:
       return <p className="whitespace-pre-wrap">{renderInline(block.text, id, refs)}</p>
@@ -320,4 +321,16 @@ export function speakableText(text, { lines = false } = {}) {
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
     .join('\n')
+}
+
+// A table wider than the answer scrolls sideways in its own box, faded at
+// the edge that has more columns behind it. Each column keeps a readable
+// width (min-w-28 above) instead of squeezing to a word per line on a phone.
+function ScrollBox({ children }) {
+  const [ref, fade] = useEdgeFade()
+  return (
+    <div ref={ref} className="overflow-x-auto" style={fade || undefined} data-sw-chat-table-scroll={fade ? 'fade' : 'true'}>
+      {children}
+    </div>
+  )
 }

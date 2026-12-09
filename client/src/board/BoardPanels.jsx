@@ -233,11 +233,23 @@ export function PhoneSheets({
         </Dialog>
       ) : null}
       {chatAvailable ? (
-        <Dialog open={Boolean(chatThread)} onClose={() => updateParams({ chat: null })} title="Agent" size="md">
-          <div className="flex h-[78dvh] flex-col">
+        // The chat's own header is the sheet's title row (the agent, Chat
+        // settings and the close), so the sheet keeps only its handle: one
+        // row less before the conversation. A set height, so on a short
+        // screen (a phone on its side) the conversation and the composer
+        // share what there is instead of the composer falling off the end.
+        <Dialog
+          open={Boolean(chatThread)}
+          onClose={() => updateParams({ chat: null })}
+          title="Agent"
+          size="md"
+          headerless
+          className="h-[88dvh] sm:h-[min(calc(100dvh-3rem),52rem)]"
+        >
+          <div className="flex h-full min-h-0 flex-col" data-sw-agent-sheet="true">
             <PanelBoundary retry={BoardChat}>
               <Suspense fallback={<ChatSkeleton heading={false} />}>
-                <BoardChat {...chatProps} heading={false} />
+                <BoardChat {...chatProps} heading={false} onClose={() => updateParams({ chat: null })} />
               </Suspense>
             </PanelBoundary>
           </div>

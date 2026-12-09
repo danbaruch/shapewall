@@ -174,7 +174,10 @@ export function ChatSettings({
           </Button>
         </PopoverTrigger>
       </Tooltip>
-      <PopoverContent align="end" className="max-h-[80vh] w-80 space-y-3 overflow-y-auto p-3">
+      <PopoverContent
+        align="end"
+        className="max-h-[min(80dvh,var(--radix-popover-content-available-height))] w-80 space-y-3 overflow-y-auto p-3"
+      >
         {/* This chat first: what the menu is for. Agent-wide and setup items sit behind Agent settings. */}
         <div className="space-y-2" data-sw-chat-settings-thread="true">
           <p className="text-[11px] font-medium tracking-wide text-faint uppercase">This chat</p>
@@ -419,6 +422,100 @@ export function ChatHeader({
   // More Chat settings from the panel (the composer's "Allow for this chat" list).
   settingsExtra = null,
 }) {
+  const settings = configured ? (
+    <ChatSettings
+      agent={agent}
+      voiceUri={voiceUri}
+      onVoice={onVoice}
+      readAloud={readAloud}
+      onReadAloud={onReadAloud}
+      onClear={onClear}
+      canClear={canClear}
+      onOpenSettings={onOpenSettings}
+      agentSettingsHref={agentSettingsHref}
+      settingsHint={settingsHint}
+      onExport={onExport}
+      touch={touch}
+    >
+      {settingsExtra}
+    </ChatSettings>
+  ) : null
+  const thread = configured ? (
+    <>
+      {/* The thread on screen; opens chat history (history.jsx). */}
+      <Tooltip content="Open chat history to switch, search, rename, or archive chats.">
+        <Button
+          variant="secondary"
+          size={touch ? 'touch' : 'sm'}
+          className="min-w-0 flex-1 justify-start"
+          onClick={onOpenHistory}
+          aria-label={`Chat history. Current: ${threadTitle}${threadBadge === 'Shared' ? ', shared with everyone on this board' : ''}`}
+          aria-haspopup="dialog"
+          data-sw-chat-thread={threadId}
+          data-sw-chat-history-open="true"
+        >
+          <History size={14} className="shrink-0 text-muted" aria-hidden="true" />
+          {threadBadge ? (
+            <Badge tone="accent" className="shrink-0 tabular-nums max-lg:text-xs">
+              {threadBadge}
+            </Badge>
+          ) : null}
+          <span className="min-w-0 truncate" data-sw-chat-title="true">
+            {threadTitle}
+          </span>
+          <ChevronDown size={13} className="ml-auto shrink-0 text-faint" aria-hidden="true" />
+        </Button>
+      </Tooltip>
+      <IconButton
+        size={touch ? 'icon' : 'icon-sm'}
+        variant="secondary"
+        label="New chat"
+        tooltip={
+          onNewChat ? "New chat: starts fresh, without this chat's context" : 'Wait for or stop the current answer to start a new chat'
+        }
+        onClick={onNewChat}
+        disabled={!onNewChat}
+        data-sw-chat-new="header"
+      >
+        <SquarePen size={14} aria-hidden="true" />
+      </IconButton>
+    </>
+  ) : null
+  if (!heading) {
+    // In a sheet (the phone's Agent sheet, whose own title row this is): the
+    // agent, Chat settings and the close on one line, the chat history under
+    // them, or all on one line where the sheet is wide (a phone on its side).
+    return (
+      <header className="@container relative z-10 shrink-0 border-b border-line bg-surface" data-sw-chat-header="true">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 px-3 pt-1 pb-2" data-sw-chat-header-row="true">
+          {configured ? (
+            <AgentSwitch agent={agent} state={agentState} picker={picker} touch={touch} className="max-w-[65%] @min-[34rem]:max-w-56" />
+          ) : null}
+          {configured ? (
+            <div
+              className="order-last flex min-w-0 basis-full items-center gap-1.5 @min-[34rem]:order-none @min-[34rem]:flex-1 @min-[34rem]:basis-0"
+              data-sw-chat-header-thread="true"
+            >
+              {thread}
+            </div>
+          ) : null}
+          <span className="min-w-0 flex-1 @min-[34rem]:hidden" />
+          {settings}
+          {onClose ? (
+            <IconButton
+              size={touch ? 'icon' : 'icon-sm'}
+              label="Close chat"
+              onClick={onClose}
+              className="-mr-1.5"
+              data-sw-chat-close="true"
+            >
+              <X size={18} aria-hidden="true" />
+            </IconButton>
+          ) : null}
+        </div>
+      </header>
+    )
+  }
   return (
     <header className="relative z-10 shrink-0 border-b border-line bg-surface" data-sw-chat-header="true">
       <Row heading={heading} onClose={onClose} touch={touch}>
@@ -426,66 +523,9 @@ export function ChatHeader({
           <AgentSwitch agent={agent} state={agentState} picker={picker} touch={touch} className={heading ? 'ml-1' : ''} />
         ) : null}
         <span className="min-w-0 flex-1" />
-        {configured ? (
-          <ChatSettings
-            agent={agent}
-            voiceUri={voiceUri}
-            onVoice={onVoice}
-            readAloud={readAloud}
-            onReadAloud={onReadAloud}
-            onClear={onClear}
-            canClear={canClear}
-            onOpenSettings={onOpenSettings}
-            agentSettingsHref={agentSettingsHref}
-            settingsHint={settingsHint}
-            onExport={onExport}
-            touch={touch}
-          >
-            {settingsExtra}
-          </ChatSettings>
-        ) : null}
+        {settings}
       </Row>
-      {configured ? (
-        <div className="flex items-center gap-1.5 px-3 pt-1 pb-2">
-          {/* The thread on screen; opens chat history (history.jsx). */}
-          <Tooltip content="Open chat history to switch, search, rename, or archive chats.">
-            <Button
-              variant="secondary"
-              size={touch ? 'touch' : 'sm'}
-              className="min-w-0 flex-1 justify-start"
-              onClick={onOpenHistory}
-              aria-label={`Chat history. Current: ${threadTitle}${threadBadge === 'Shared' ? ', shared with everyone on this board' : ''}`}
-              aria-haspopup="dialog"
-              data-sw-chat-thread={threadId}
-              data-sw-chat-history-open="true"
-            >
-              <History size={14} className="shrink-0 text-muted" aria-hidden="true" />
-              {threadBadge ? (
-                <Badge tone="accent" className="shrink-0 tabular-nums">
-                  {threadBadge}
-                </Badge>
-              ) : null}
-              <span className="min-w-0 truncate" data-sw-chat-title="true">
-                {threadTitle}
-              </span>
-              <ChevronDown size={13} className="ml-auto shrink-0 text-faint" aria-hidden="true" />
-            </Button>
-          </Tooltip>
-          <IconButton
-            size={touch ? 'icon' : 'icon-sm'}
-            variant="secondary"
-            label="New chat"
-            tooltip={
-              onNewChat ? "New chat: starts fresh, without this chat's context" : 'Wait for or stop the current answer to start a new chat'
-            }
-            onClick={onNewChat}
-            disabled={!onNewChat}
-            data-sw-chat-new="header"
-          >
-            <SquarePen size={14} aria-hidden="true" />
-          </IconButton>
-        </div>
-      ) : null}
+      {configured ? <div className="flex items-center gap-1.5 px-3 pt-1 pb-2">{thread}</div> : null}
     </header>
   )
 }
