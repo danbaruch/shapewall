@@ -14,6 +14,7 @@ import { Check, ChevronDown, ChevronUp, Copy, ListChecks, Terminal } from 'lucid
 import { Badge, Button, InfoTip, ToggleGroup, Tooltip } from '../../components/ui'
 import { cn } from '../../lib/utils'
 import { TIER_DOCS_URL, TIER_WHO as TIER_MEANING } from '../lib/agent-limits'
+import { CommandWords } from '../components'
 
 export const STATE_WORDS = { on: 'On', ask: 'Asks first', off: 'Off', unknown: 'Unknown' }
 const STATE_TONE = { on: 'ok', ask: 'accent', off: 'neutral', unknown: 'warn' }
@@ -64,7 +65,7 @@ function CopyCommand({ command }) {
         className="min-w-0 flex-1 rounded border border-line bg-surface px-2 py-1.5 font-mono text-[11.5px] leading-4 overflow-x-auto break-normal text-fg select-all"
         data-sw-cap-fix
       >
-        {command}
+        <CommandWords text={command} />
       </code>
       <Button
         size="touch"

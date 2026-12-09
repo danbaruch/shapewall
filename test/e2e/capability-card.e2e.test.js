@@ -306,7 +306,7 @@ test('board 1440: the agent panel stays minimal (no capability chips) and links 
   assert.equal(await page.locator('[data-sw-hosted-agent-can]').count(), 0, 'board panel hides capability chips')
   assert.match(
     await page.getAttribute('[data-sw-hosted-agent-name="Solo"] [data-sw-hosted-agent-manage-link]', 'href'),
-    new RegExp(`/w/${ws}/agents/${project.id}/ag_[a-f0-9]{24}$`),
+    new RegExp(`/w/${ws}/projects/${project.id}\\?tab=agents&agent=ag_[a-f0-9]{24}$`),
   )
   await shot(page, 'board-panel-capabilities-1440')
   assert.deepEqual(errors, [])

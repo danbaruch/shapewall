@@ -44,12 +44,14 @@ export function IconTabBar({ tabs, active, label = 'Section tabs', onSelect = nu
     const right = node.scrollLeft + node.clientWidth < node.scrollWidth - 4
     setMore((current) => (current.left === left && current.right === right ? current : { left, right }))
   }, [])
+  // Counts arrive after the first paint and widen the tabs: bring the current one back into view then too.
+  const shape = tabs.map((tab) => `${tab.id}:${tab.count ?? ''}`).join(',')
   useEffect(() => {
     listRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [active, measure])
+  }, [active, shape, measure])
   const fade = `linear-gradient(to right, ${more.left ? 'transparent, black 2rem' : 'black, black'}, ${more.right ? 'black calc(100% - 2.5rem), transparent' : 'black'})`
   return (
     <LayoutMotion>
@@ -347,7 +349,7 @@ export function CopyField({ value, label = 'Copy', className, testId, command = 
           data-sw-copy-value={testId}
           data-sw-secret
         >
-          {value}
+          {command ? <CommandWords text={value} /> : value}
         </code>
         <Button size="touch" variant={copied ? 'secondary' : 'default'} onClick={copy} className="lg:h-auto" data-sw-copy={testId}>
           {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
@@ -584,6 +586,18 @@ export function Switch({ checked, onChange, disabled, label, id }) {
       </span>
     </button>
   )
+}
+
+// P-20: a command that wraps only between its words, never inside one (`--auto` stays whole).
+export function CommandWords({ text }) {
+  return String(text)
+    .split(' ')
+    .map((word, index) => (
+      <span key={index}>
+        {index ? ' ' : ''}
+        <span className="whitespace-nowrap">{word}</span>
+      </span>
+    ))
 }
 
 // P-28: a disabled Save that looks disabled in both schemes (the accent fill at half opacity reads as live in dark).

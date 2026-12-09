@@ -214,8 +214,7 @@ const SCOPE_WORDS = { project: 'project', 'agent-config': 'agent config' }
 function InstructionsLine({ list }) {
   if (!Array.isArray(list) || !list.length) return null
   return (
-    <span className="mt-0.5 block" data-sw-agent-instructions>
-      Instructions:{' '}
+    <span data-sw-agent-instructions>
       {list.map((file, index) => (
         <span key={`${file.scope}:${file.path}`}>
           {index ? ', ' : ''}

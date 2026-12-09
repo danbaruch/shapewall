@@ -216,7 +216,10 @@ test('the console: a project with no agent says how to connect one; then each ag
 
   // Builder is for the team: everyone the agent policy trusts. Saving asks
   // for a passkey check in the last ten minutes (the session is fresh).
-  assert.match(await page.getAttribute('[data-sw-agent-policy-link]', 'href'), new RegExp(`/w/${ws}/projects/${project.id}#agent-policy$`))
+  assert.match(
+    await page.getAttribute('[data-sw-agent-policy-link]', 'href'),
+    new RegExp(`/w/${ws}/projects/${project.id}(\\?tab=agents)?#agent-policy$`),
+  )
   fresh()
   await page.click('[data-sw-agent-audience-edit="Builder"]')
   await page.waitForSelector('[data-sw-agent-audience-dialog]')
@@ -286,7 +289,8 @@ test('single-model IA: Agents and API tokens live per project (never in Workspac
   await shot(page, 'console-overview-1440-light')
   await page.click('[data-sw-overview-manage="Scout"]')
   await page.waitForSelector('[data-sw-agent-detail] [data-sw-agent-row="Scout"]')
-  assert.match(await page.locator('[data-sw-agent-detail] [data-sw-agent-owner]').textContent(), /Owner:\s*Ada\s*\(you\)/)
+  assert.match(await page.locator('[data-sw-agent-detail] [data-sw-agent-owner]').textContent(), /Ada\s*\(you\)/)
+  assert.match(await page.locator('[data-sw-agent-detail] [data-sw-agent-fact="owner"]').textContent(), /Owner\s*Ada\s*\(you\)/)
   assert.ok(page.url().endsWith(`/w/${ws}/projects/${project.id}?tab=agents&agent=${scout.agentId}`))
   // Project stays highlighted in the sidebar with its project tabs visible.
   assert.equal(await page.locator(`[data-sw-nav-project="${project.id}"][aria-current="page"]`).count(), 1)
@@ -385,7 +389,10 @@ test('the board lists the agents with their state; the toolbar says which are on
   assert.match(await scoutRow.textContent(), /Offline, never connected/)
   assert.equal(await scoutRow.locator('[data-sw-agent-avatar]').getAttribute('data-sw-agent-avatar'), 'owl')
   assert.match(await page.getAttribute(agent, 'aria-label'), /Builder online, Scout offline/)
-  assert.match(await page.getAttribute('[data-sw-hosted-agent-manage]', 'href'), new RegExp(`/w/${ws}/agents/${project.id}$`))
+  assert.match(
+    await page.getAttribute('[data-sw-hosted-agent-manage]', 'href'),
+    new RegExp(`/w/${ws}/projects/${project.id}\\?tab=agents$`),
+  )
   // Nothing about a token reaches the board.
   assert.doesNotMatch(await page.content(), /swp_|tk_[a-f0-9]{24}/)
   await shot(page, 'board-panel-2-online-1440-light')

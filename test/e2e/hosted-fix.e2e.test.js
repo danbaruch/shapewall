@@ -588,7 +588,10 @@ test('the Agents panel and the console say which mode each agent is in, and why 
     await view.waitForSelector('[data-sw-agent-row="Builder"] [data-sw-agent-mode="ask"]')
   })
   const row = page.locator('[data-sw-agent-row="Builder"]')
-  assert.match(await row.textContent(), /makes fixes on a branch, each edit allowed by a person/)
+  assert.match(
+    await row.locator('[data-sw-agent-fact="mode"]').textContent(),
+    /Can do\s*Chats on the board\. Edits on a branch, asking every time\./,
+  )
   assert.match(await row.locator('[data-sw-agent-mode]').textContent(), /Edits on a branch, asking every time\. Admins and up answer/)
   await shots(list, 'console-agents-modes')
   await each(list, async (view, entry) => {
