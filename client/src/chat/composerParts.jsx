@@ -138,6 +138,7 @@ export function PromptChips({ items, onPick, touch, label, hook }) {
       className={cn('mb-2 flex gap-1.5', touch ? '-mx-3 overflow-x-auto px-3 pb-1 [scrollbar-width:none]' : 'flex-wrap')}
       role="group"
       aria-label={label}
+      data-sw-chat-chips="true"
     >
       {items.map((text) => (
         <Button

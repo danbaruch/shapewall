@@ -1833,8 +1833,10 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // over the canvas comes off the sheet rather than off the strip of board
   // the pin lands on (sheetFit.js).
   const canvasRoom = useCanvasRoom(canvasRef, !wide)
-  const sheetContent = canvasRoom ? sheetContentMax(canvasRoom) : null
-  const sheetPanel = canvasRoom ? sheetPanelMax(canvasRoom) : null
+  // With the keyboard up the sheet is for typing: it takes everything above
+  // the keyboard (lib/keyboard.js) instead of keeping the strip of board.
+  const sheetContent = canvasRoom && !keyboardUp ? sheetContentMax(canvasRoom) : null
+  const sheetPanel = canvasRoom && !keyboardUp ? sheetPanelMax(canvasRoom) : null
   const noteSqueezed = Boolean(toolNote) && canvasWidth < NOTE_ROOM
   const minimapWanted = wide && minimapOn && !liveKeys.size && !journey && !builder && !noteSqueezed
   const toolsPlace = !toolsShown
@@ -2563,6 +2565,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
             threadFromList={threadBack}
             sheetContentMax={sheetContent}
             sheetPanelMax={sheetPanel}
+            keyboardUp={keyboardUp}
           />
           <BoardMenu
             {...barProps}

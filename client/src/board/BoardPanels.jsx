@@ -205,6 +205,9 @@ export function PhoneSheets({
   // and the stylesheet's own share stands.
   sheetContentMax = null,
   sheetPanelMax = null,
+  // The on-screen keyboard is up: the thread gives its share cap up and
+  // takes what the sheet has above the keyboard (lib/keyboard.js).
+  keyboardUp = false,
 }) {
   return (
     <>
@@ -263,7 +266,7 @@ export function PhoneSheets({
           // off the strip of board the pin lands on (sheetFit.js).
           <div
             className="relative flex max-h-[62dvh] flex-col outline-none"
-            style={sheetContentMax ? { maxHeight: sheetContentMax } : undefined}
+            style={keyboardUp ? { maxHeight: 'none' } : sheetContentMax ? { maxHeight: sheetContentMax } : undefined}
             tabIndex={-1}
             data-autofocus
             data-sw-thread-sheet={selectedComment.id}

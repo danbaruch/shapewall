@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { cva } from 'class-variance-authority'
 import { ChevronLeft, X } from 'lucide-react'
@@ -6,11 +6,13 @@ import { cn } from '../../lib/utils'
 import { useOverlayEntry } from '../../lib/hooks'
 import { LayoutMotion, fade, m, pop, sheet, useDragControls, useSheetLayout } from '../../lib/animate'
 import { useExitGhost } from '../../lib/exit-ghost'
+import { revealFocused, sheetOverKeyboard, useKeyboard } from '../../lib/keyboard'
 import { isKeyboardModality, suppressFocusTooltip } from './tooltip'
 
 const panelVariants = cva(
-  // A bottom sheet on phones, centered from the sm breakpoint up.
-  'fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface text-fg shadow-pop outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[calc(100dvh-3rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl',
+  // A bottom sheet on phones, standing on the on-screen keyboard when one is
+  // laid over the page (lib/keyboard.js), centered from the sm breakpoint up.
+  'fixed inset-x-0 bottom-[var(--sw-keyboard-inset,0px)] z-50 flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface text-fg shadow-pop outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[calc(100dvh-3rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl',
   {
     variants: {
       size: {
@@ -158,6 +160,18 @@ function DialogPanel({
   useExitGhost(ref, phone ? 'sheet' : 'pop')
   const drag = useDragControls()
   const draggable = phone && !sticky
+  // Keyboard up on a phone: the sheet fits what is left above it and its body
+  // shares that out, so a composer at its foot keeps its whole button row in
+  // view, and the field being typed in is scrolled into view with its own
+  // buttons once the keyboard has taken its room (lib/keyboard.js).
+  const keyboard = useKeyboard(phone)
+  const overKeyboard = sheetOverKeyboard(keyboard, maxHeight)
+  const body = useRef(null)
+  useEffect(() => {
+    if (!keyboard) return undefined
+    const frame = requestAnimationFrame(() => revealFocused(body.current))
+    return () => cancelAnimationFrame(frame)
+  }, [keyboard])
   return (
     <DialogPrimitive.Content
       asChild
@@ -179,7 +193,7 @@ function DialogPanel({
       <m.div
         ref={ref}
         className={cn(panelVariants({ size }), className)}
-        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', ...(maxHeight ? { maxHeight } : null) }}
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', ...(maxHeight ? { maxHeight } : null), ...overKeyboard }}
         {...(phone ? sheet : pop)}
         {...(draggable
           ? {
@@ -254,7 +268,16 @@ function DialogPanel({
             </DialogPrimitive.Close>
           )}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        {/* Keyboard up: the body's content is squeezed to fit (its own
+            scrolling box gives way) rather than scrolled past the keyboard. */}
+        <div
+          ref={body}
+          className={cn('min-h-0 flex-1 overflow-y-auto', overKeyboard && 'flex flex-col [&>*]:min-h-0')}
+          data-sw-keyboard={overKeyboard ? 'true' : undefined}
+          onFocus={keyboard ? () => requestAnimationFrame(() => revealFocused(body.current)) : undefined}
+        >
+          {children}
+        </div>
         {footer ? <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div> : null}
       </m.div>
     </DialogPrimitive.Content>

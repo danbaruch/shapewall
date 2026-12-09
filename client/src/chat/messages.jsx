@@ -132,7 +132,7 @@ function EditMessage({ message, touch, onCancel, onSave }) {
     if (sent) onCancel()
   }
   return (
-    <div className="w-full max-w-[88%] space-y-1.5" data-sw-chat-editing={message.id}>
+    <div className="w-full max-w-[88%] space-y-1.5" data-sw-chat-editing={message.id} data-sw-field-group="true">
       <Textarea
         size={touch ? 'touch' : 'md'}
         value={text}
