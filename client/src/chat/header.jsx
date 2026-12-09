@@ -15,7 +15,7 @@ import { STATE_DOT, STATE_TEXT } from './profiles'
 import { AgentPicker } from './AgentPicker'
 import { AgentFace, faceOf } from './agentIcons'
 import { DOCS_URL, HARDENING_URL, QuickConnect } from './QuickConnect'
-import { localPermissionLine } from './composerModel.js'
+import { hostedAgentLines, localPermissionLine } from './composerModel.js'
 import { SettingsHint } from '../settings/SettingsHint'
 
 // ---- Not connected -------------------------------------------------------------
@@ -120,7 +120,7 @@ export function AgentDestination({ agent, className }) {
     return (
       <p className={cn('text-xs text-muted', className)} data-sw-chat-host="connected">
         <span className="text-fg">{agent.label}</span> runs on its own computer{agent.machine ? ` (${agent.machine})` : ''}, where the
-        project's code is. It reads the project and answers. It does not change files or run commands from here.
+        project's code is. {hostedAgentLines(agent).chat} {hostedAgentLines(agent).fix}
       </p>
     )
   }
@@ -175,51 +175,8 @@ export function ChatSettings({
         </PopoverTrigger>
       </Tooltip>
       <PopoverContent align="end" className="max-h-[80vh] w-80 space-y-3 overflow-y-auto p-3">
-        <div className="space-y-2" data-sw-chat-settings-agent="true">
-          <p className="text-[11px] font-medium tracking-wide text-faint uppercase">Agent</p>
-          <AgentDestination agent={agent} />
-          {onOpenSettings ? (
-            <Button
-              variant="secondary"
-              size={touch ? 'touch' : 'sm'}
-              className="w-full justify-start"
-              onClick={() => {
-                setOpen(false)
-                onOpenSettings()
-              }}
-              data-sw-settings-open="chat"
-            >
-              <Settings2 size={13} aria-hidden="true" /> Agent settings
-            </Button>
-          ) : agentSettingsHref ? (
-            <Button asChild variant="secondary" size={touch ? 'touch' : 'sm'} className="w-full justify-start">
-              <a href={agentSettingsHref} onClick={() => setOpen(false)} data-sw-chat-agent-settings="true">
-                <Settings2 size={13} aria-hidden="true" /> Agent settings
-              </a>
-            </Button>
-          ) : settingsHint ? (
-            <p className="text-xs text-muted" data-sw-settings-hint="chat">
-              <SettingsHint />
-            </p>
-          ) : null}
-        </div>
-        {children}
-        <div className="space-y-2 border-t border-line pt-3" data-sw-chat-settings-voice="true">
-          <ReadAloudSettings settings={readAloud} onChange={onReadAloud} voiceUri={voiceUri} onVoice={onVoice} touch={touch} />
-          <div className="space-y-1 text-[11px] leading-4 text-muted" data-sw-chat-voice-privacy="true">
-            <p>
-              Dictation uses your browser’s speech service, which may send audio to its provider. Only text you send goes to the agent.
-              System voices may use their provider; downloaded natural voices run on this device.
-            </p>
-            {unavailable ? <p>{unavailable}</p> : null}
-          </div>
-        </div>
-        {agent?.demo ? null : (
-          <div className="border-t border-line pt-3">
-            <McpSetup open touch={touch} />
-          </div>
-        )}
-        <div className="space-y-2 border-t border-line pt-3" data-sw-chat-settings-thread="true">
+        {/* This chat first: what the menu is for. Agent-wide and setup items sit behind Agent settings. */}
+        <div className="space-y-2" data-sw-chat-settings-thread="true">
           <p className="text-[11px] font-medium tracking-wide text-faint uppercase">This chat</p>
           {onExport ? (
             <div className="grid grid-cols-2 gap-2" data-sw-chat-export="true">
@@ -263,6 +220,47 @@ export function ChatSettings({
             <Trash2 size={13} aria-hidden="true" /> Clear this chat
           </Button>
         </div>
+        {children}
+        <div className="space-y-2 border-t border-line pt-3" data-sw-chat-settings-voice="true">
+          <ReadAloudSettings settings={readAloud} onChange={onReadAloud} voiceUri={voiceUri} onVoice={onVoice} touch={touch} />
+          <div className="space-y-1 text-[11px] leading-4 text-muted" data-sw-chat-voice-privacy="true">
+            <p>
+              Dictation uses your browser’s speech service, which may send audio to its provider. Only text you send goes to the agent.
+              System voices may use their provider; downloaded natural voices run on this device.
+            </p>
+            {unavailable ? <p>{unavailable}</p> : null}
+          </div>
+        </div>
+        <div className="space-y-2 border-t border-line pt-3" data-sw-chat-settings-agent="true">
+          <p className="text-[11px] font-medium tracking-wide text-faint uppercase">Agent</p>
+          <AgentDestination agent={agent} />
+          {onOpenSettings ? (
+            <Button
+              variant="secondary"
+              size={touch ? 'touch' : 'sm'}
+              className="w-full justify-start"
+              onClick={() => {
+                setOpen(false)
+                onOpenSettings()
+              }}
+              data-sw-settings-open="chat"
+            >
+              <Settings2 size={13} aria-hidden="true" /> Agent settings
+            </Button>
+          ) : agentSettingsHref ? (
+            <Button asChild variant="secondary" size={touch ? 'touch' : 'sm'} className="w-full justify-start">
+              <a href={agentSettingsHref} onClick={() => setOpen(false)} data-sw-chat-agent-settings="true">
+                <Settings2 size={13} aria-hidden="true" /> Agent settings
+              </a>
+            </Button>
+          ) : settingsHint ? (
+            <p className="text-xs text-muted" data-sw-settings-hint="chat">
+              <SettingsHint />
+            </p>
+          ) : null}
+          {/* Setting up Claude Code or Codex in a project folder: only where that folder is this board's (not a demo, not a hosted board). */}
+          {agent?.demo || agent?.hosted ? null : <McpSetup touch={touch} className="mt-0" />}
+        </div>
       </PopoverContent>
     </Popover>
   )
@@ -279,7 +277,11 @@ const AGENT_STATES = {
 function agentTip(agent) {
   if (agent?.demo) return 'Scripted answers that run in this browser. Nothing is sent anywhere and nothing is changed.'
   if (agent?.hosted)
-    return `Runs on its own computer${agent.machine ? ` (${agent.machine})` : ''}. Reads the project and answers; no edits, no commands.`
+    return [
+      `Runs on its own computer${agent.machine ? ` (${agent.machine})` : ''}.`,
+      hostedAgentLines(agent).chat,
+      hostedAgentLines(agent).fix,
+    ].join(' ')
   if (agent?.local) return 'Runs on the server’s computer, with its own login and its own permission settings.'
   if (agent?.host) return `Messages go to ${agent.host}${agent.sendsKey ? ", with the server's API key" : ''}.`
   return null
@@ -452,7 +454,7 @@ export function ChatHeader({
               size={touch ? 'touch' : 'sm'}
               className="min-w-0 flex-1 justify-start"
               onClick={onOpenHistory}
-              aria-label={`Chat history. Current: ${threadTitle}`}
+              aria-label={`Chat history. Current: ${threadTitle}${threadBadge === 'Shared' ? ', shared with everyone on this board' : ''}`}
               aria-haspopup="dialog"
               data-sw-chat-thread={threadId}
               data-sw-chat-history-open="true"

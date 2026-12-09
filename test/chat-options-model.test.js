@@ -10,6 +10,9 @@ import {
   agentPicks,
   chatOptionKey,
   choicesFor,
+  compactOptionsLabel,
+  hostedAgentLines,
+  modelSections,
   currentLabel,
   footerLayout,
   isOptionNote,
@@ -108,7 +111,12 @@ test('prefs survive a reload, stay small, and a broken store reads as empty', ()
 test('labels: real names, never "Default (recommended) · ..."', () => {
   assert.equal(currentLabel(OPTIONS[0]), 'Fast')
   const model = { category: 'model', name: 'Model' }
-  assert.equal(valueLabel(model, { name: 'Default (recommended)', description: 'Opus 5.5 · Best for everyday tasks' }), 'Default model')
+  // The default names the model it runs, so the chip does not say "Default model · ..." (B-14).
+  assert.equal(valueLabel(model, { name: 'Default (recommended)', description: 'Opus 5.5 · Best for everyday tasks' }), 'Opus 5.5')
+  assert.equal(valueLabel(model, { name: 'Default (recommended)', description: 'Fable 5.2' }), 'Fable 5.2')
+  assert.equal(valueLabel(model, { name: 'Default (recommended)', description: 'Best for everyday tasks' }), 'Default model')
+  assert.equal(valueLabel({ category: 'thought_level', name: 'Effort' }, { name: 'xhigh' }), 'Extra high')
+  assert.equal(valueLabel({ category: 'thought_level', name: 'Effort' }, { name: 'Xhigh' }), 'Extra high')
   assert.equal(valueLabel(model, { name: 'Default (currently Sonnet 5.5)' }), 'Sonnet 5.5')
   assert.equal(valueLabel(model, { name: 'Default', description: 'Uses the default model (currently Opus 5.5)' }), 'Opus 5.5')
   assert.equal(valueLabel({ category: 'thought_level', name: 'Effort' }, { name: 'Default' }), 'Default effort')
@@ -182,4 +190,87 @@ test('an agent’s picks are kept under its id: renaming it keeps them, and pick
   // And a reload reads the same.
   saveOptionPrefs(moved, store)
   assert.deepEqual(agentPicks(loadOptionPrefs(store), 'claude'), { model: 'deep', effort: 'low' })
+})
+
+test('a long model list: the newest of each family in front, earlier versions under More models (B-15)', () => {
+  const names = [
+    'Opus 5.5',
+    'Fable 5.2',
+    'Sonnet 5.5',
+    'Haiku 5.5',
+    'Fable 5.1',
+    'Haiku 4.5',
+    'Sonnet 5',
+    'Opus 5',
+    'Fable 5',
+    'Opus 4.8',
+    'Opus 4.7',
+  ]
+  const option = {
+    category: 'model',
+    currentValue: 'Opus 4.7',
+    values: [
+      { value: 'default', name: 'Default (recommended)', description: 'Fable 5.2' },
+      ...names.map((name) => ({ value: name, name, description: 'Some words' })),
+    ],
+  }
+  const { main, more } = modelSections(option)
+  assert.deepEqual(
+    main.map((item) => item.value),
+    ['default', 'Opus 5.5', 'Fable 5.2', 'Sonnet 5.5', 'Haiku 5.5', 'Opus 4.7'],
+    'the default, the newest per family and the one in use',
+  )
+  assert.deepEqual(
+    more.map((item) => item.value),
+    ['Fable 5.1', 'Haiku 4.5', 'Sonnet 5', 'Opus 5', 'Fable 5', 'Opus 4.8'],
+  )
+  assert.equal(
+    new Set(more.filter((item) => item.value.startsWith('Fable')).map((item) => item.description)).size,
+    1,
+    'siblings read the same',
+  )
+  // A short list, or another kind of option, is left alone.
+  assert.equal(modelSections({ ...option, values: option.values.slice(0, 4) }).more.length, 0)
+  assert.equal(modelSections({ ...option, category: 'thought_level' }).more.length, 0)
+})
+
+test('the footer in one control: the model, and the effort only when chosen (B-14)', () => {
+  const model = {
+    category: 'model',
+    currentValue: 'default',
+    values: [{ value: 'default', name: 'Default (recommended)', description: 'Fable 5.2' }],
+  }
+  const effort = {
+    category: 'thought_level',
+    name: 'Effort',
+    currentValue: 'default',
+    values: [
+      { value: 'default', name: 'Default' },
+      { value: 'high', name: 'High' },
+    ],
+  }
+  assert.equal(compactOptionsLabel({ model, effort }), 'Fable 5.2')
+  assert.equal(compactOptionsLabel({ model, effort: { ...effort, currentValue: 'high' } }), 'Fable 5.2 · High')
+})
+
+test('a hosted agent says what it really does from the chat and from Fix with (B-05)', () => {
+  const lines = (states) => Object.entries(states).map(([id, state]) => ({ id, state }))
+  const reads = hostedAgentLines({ label: 'Harry', edits: { mode: 'none' } })
+  assert.match(reads.chat, /does not change files or run commands from here/)
+  assert.match(reads.fix, /Fixes from the board are off/)
+  const fixes = hostedAgentLines({
+    label: 'Harry',
+    edits: { mode: 'ask', text: 'Edits on a branch, each allowed by an admin' },
+    chatCan: { lines: lines({ edits: 'off', shell: 'off', browser: 'off' }) },
+  })
+  assert.match(fixes.chat, /does not change files or run commands from here/)
+  assert.equal(fixes.fix, 'Fix with Harry on a comment makes the change on a branch there: edits on a branch, each allowed by an admin.')
+  const runs = hostedAgentLines({
+    label: 'Harry',
+    edits: { mode: 'auto', text: 'Edits on a branch, allowed without asking' },
+    chatCan: { lines: lines({ shell: 'on' }) },
+  })
+  assert.match(runs.chat, /can run commands on its computer/)
+  assert.doesNotMatch(runs.chat, /run commands from here/)
+  assert.match(hostedAgentLines({ label: 'Harry', chatCan: { lines: lines({ shell: 'ask' }) } }).chat, /can ask to run commands/)
 })

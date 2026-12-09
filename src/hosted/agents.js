@@ -1206,6 +1206,20 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
         })
         return compactCard(summaryCard(summary, { narrowing }), { path: 'fix', tier })
       })(),
+      // The same for a chat turn this person alone asks for: what the chat
+      // panel says the agent does from there (chat/header.jsx AgentDestination).
+      chatCan: (() => {
+        const summary = linked(row) ? cleanCapabilitySummary(capsOf(row).summary) : null
+        if (!summary) return null
+        const narrowing = narrowingForAgent(t, row, boardId)
+        const tier = viewerTier(summary, {
+          audience: row.audience,
+          machineAudience: machinePolicy(row).audience,
+          owner: Boolean(viewer.userId) && viewer.userId === row.created_by,
+          narrowing,
+        })
+        return compactCard(summaryCard(summary, { narrowing }), { path: 'chat', tier })
+      })(),
       chat: (() => {
         const chat = chatCheck(row, { ...viewer, boardId })
         return { ok: chat.ok, code: chat.code, reason: chat.reason }

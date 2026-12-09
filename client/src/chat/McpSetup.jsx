@@ -21,7 +21,7 @@ function McpCommands({ touch }) {
           <div key={client.id} className="space-y-1">
             <p className="text-[11px] font-medium text-fg">{client.label}</p>
             <div className="flex min-w-0 items-center gap-1.5 rounded-md border border-line bg-sunken py-1 pr-1 pl-2">
-              <code className="min-w-0 flex-1 overflow-x-auto font-mono text-[11px] whitespace-nowrap text-fg">{command}</code>
+              <code className="min-w-0 flex-1 font-mono text-[11px] break-words whitespace-pre-wrap text-fg">{command}</code>
               <Button
                 size={touch ? 'touch' : 'xs'}
                 variant="ghost"

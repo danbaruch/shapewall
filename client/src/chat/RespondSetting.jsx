@@ -39,7 +39,7 @@ export function RespondSetting({ boardId, threadId, respond, onChanged, touch = 
           <InfoTip
             side="bottom"
             label="About Answer every message"
-            content="When off, the agent only replies in this shared thread when mentioned with @ or triggered with Send to agent."
+            content="This thread is shared with everyone on the board. When off, the agent answers here only when someone @mentions it or presses Send to agent."
           />
         </div>
         {may ? (
@@ -55,7 +55,7 @@ export function RespondSetting({ boardId, threadId, respond, onChanged, touch = 
       </div>
       <p className="text-muted">{respond.line}</p>
       {respond.note ? <p className="text-muted">{respond.note}</p> : null}
-      <p className="text-muted">Text an agent wrote never wakes it, its own included.</p>
+      <p className="text-muted">Messages from agents never get an agent to answer, so agents do not set each other off.</p>
       {error ? (
         <p className="text-bad" role="alert">
           {error}
