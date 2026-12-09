@@ -349,7 +349,7 @@ export function InviteDialog({ open, onClose, onCreated }) {
             </Field>
           </div>
           <p className="-mt-1 text-xs text-muted">{ROLE_SUMMARY[role]}</p>
-          <Field label="Who it is for (optional)" hint="A note for the pending list, like Ada (design). Only admins see it.">
+          <Field label="Who it is for (optional)" hint="A note for the pending list. Only admins see it.">
             {(props) => (
               <Input
                 {...props}
@@ -358,7 +358,7 @@ export function InviteDialog({ open, onClose, onCreated }) {
                 onChange={(event) => setNote(event.target.value)}
                 maxLength={80}
                 autoComplete="off"
-                placeholder="Ada (design)"
+                placeholder="e.g. Ada (design)"
                 data-sw-invite-note-input
               />
             )}
