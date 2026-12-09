@@ -374,10 +374,16 @@ async function sizesIn(page, selector) {
   return page.$$eval(`${selector} button:not([data-sw-reaction-add][class*="opacity-0"])`, (nodes) =>
     nodes
       .filter((node) => node.getClientRects().length)
-      .map((node) => ({
-        hook: [...node.attributes].find((a) => a.name.startsWith('data-sw'))?.name,
-        height: node.getBoundingClientRect().height,
-      })),
+      .map((node) => {
+        // A reaction pill stays small and takes taps on an invisible ::before
+        // around it (placed from inside its border): count that hit area.
+        const hit = getComputedStyle(node, '::before')
+        const pad = hit.position === 'absolute' ? node.clientHeight - parseFloat(hit.top) - parseFloat(hit.bottom) : 0
+        return {
+          hook: [...node.attributes].find((a) => a.name.startsWith('data-sw'))?.name,
+          height: Math.max(node.getBoundingClientRect().height, pad),
+        }
+      }),
   )
 }
 
