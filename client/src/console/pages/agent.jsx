@@ -1,23 +1,26 @@
-// A project's agent policy: who may send comments to an agent, daily limits,
-// and project-wide safety & capability ceilings. Individual agents (via Manage)
-// can only narrow these rules. The server checks and enforces all of it.
+// A project's guardrails (stored as its agent policy): who may send work to
+// an agent, the defaults each agent starts from (draft pull requests,
+// mention-only) and the hard limits no agent here goes past (shell, browser,
+// trust tier, project totals). Each agent's Manage page can only narrow
+// these. The server checks and enforces all of it.
 
 import { useEffect, useMemo, useState } from 'react'
-import { Check, ChevronDown, Gauge, Globe, Search, ShieldCheck, Terminal, Users, X } from 'lucide-react'
-import {
-  Badge,
-  Button,
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-  InfoTip,
-  Input,
-  Spinner,
-  Textarea,
-  Tooltip,
-} from '../../components/ui'
+import { ArrowUpRight, Check, ChevronDown, Globe, Lock, Search, ShieldCheck, SlidersHorizontal, Terminal, Users, X } from 'lucide-react'
+import { Badge, Button, Collapsible, CollapsibleContent, CollapsibleTrigger, InfoTip, Input, Spinner, Textarea } from '../../components/ui'
 import { cn } from '../../lib/utils'
-import { Card, CardHeader, CheckToggle, Field, FormError, Loading, LoadError, Notice } from '../components'
+import {
+  Card,
+  CheckToggle,
+  ConfirmDialog,
+  Field,
+  FormError,
+  INFO_TIP_TARGET,
+  Loading,
+  LoadError,
+  Notice,
+  SAVE_DISABLED,
+} from '../components'
+import { TIER_ALLOWS, TIER_DOCS_URL, TIER_IDS, TIER_NAME, TIER_PICKER_INFO } from '../lib/agent-limits'
 import { ROLE_LABEL } from '../lib/format'
 import { api, wsUrl } from '../lib/api'
 import { currentHash } from '../lib/router'
@@ -25,29 +28,24 @@ import { useAction, useLoad, useToast } from '../state'
 import { useWorkspace } from './workspace'
 
 // [key, label, the most, what an older server that does not send it means, tooltip]
-const LIMITS = [
+// Project totals: every agent here together (an agent's own limit is set on its Manage page).
+export const LIMITS = [
   [
     'dailyClaims',
-    'Runs per day (UTC)',
+    'Runs per day (UTC), project total',
     10000,
     50,
-    'Maximum comment fixes or background runs agents can start each UTC day; set to 0 to pause runs.',
+    'Comment fixes and background runs all agents here may start each UTC day, together. 0 pauses runs.',
   ],
-  ['maxOpenClaims', 'Runs in progress at once', 100, 3, 'Maximum number of comments agents can work on at the same time in this project.'],
+  ['maxOpenClaims', 'Runs at once, project total', 100, 3, 'Comments all agents here may work on at the same time, together.'],
   // Chat with connected agents (`shapewall agent connect`).
   [
     'dailyTurns',
-    'Chat turns per day (UTC)',
+    'Chat turns per day (UTC), project total',
     100000,
     200,
-    'Maximum board chat replies connected agents can send each UTC day; set to 0 to pause chat.',
+    'Board chat replies all connected agents here may send each UTC day, together. 0 pauses chat.',
   ],
-]
-
-const TIER_CHOICES = [
-  ['solo', 'Solo (default)', 'Allows up to each agent machine’s solo tier when only its owner prompts it.'],
-  ['team', 'Team', 'Caps turns at the team tier even for the agent’s owner.'],
-  ['open', 'Open (strictest)', 'Caps every turn at the open tier (strictest sandbox, no full shell).'],
 ]
 
 function normalizePolicy(policy) {
@@ -100,7 +98,7 @@ export function AgentPolicySection({ workspaceId, projectId, boards = [] }) {
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold text-fg">Project guardrails &amp; defaults</h2>
+              <h2 className="text-sm font-semibold text-fg">Project guardrails</h2>
               {load.data ? (
                 <Badge tone={isCustom ? 'accent' : 'neutral'} className="px-2 py-0.5 text-[11px]">
                   {isCustom ? 'Customized' : 'Defaults'}
@@ -108,8 +106,8 @@ export function AgentPolicySection({ workspaceId, projectId, boards = [] }) {
               ) : null}
             </div>
             <p className="mt-0.5 text-xs text-muted">
-              Optional project-wide ceilings (role trust, admin approval for non-admins, hard safety caps). Everyday setup lives inside each
-              agent&apos;s Manage screen.
+              Who may send work to agents here, the defaults each agent starts from, and hard limits no agent here goes past. Each
+              agent&apos;s Manage page can only narrow these.
             </p>
           </div>
         </div>
@@ -148,7 +146,7 @@ export function AgentPolicySection({ workspaceId, projectId, boards = [] }) {
   )
 }
 
-function SectionHeading({ icon: Icon, title, description }) {
+function SectionHeading({ icon: Icon, title, description, children }) {
   return (
     <div className="mb-3">
       <h3 className="flex items-center gap-1.5 text-sm font-semibold text-fg">
@@ -156,6 +154,7 @@ function SectionHeading({ icon: Icon, title, description }) {
         {title}
       </h3>
       {description ? <p className="mt-0.5 text-xs text-muted">{description}</p> : null}
+      {children}
     </div>
   )
 }
@@ -232,9 +231,11 @@ function PolicyForm({ policy, members, boards, url, onSaved }) {
     action.setError(null)
   }
 
-  const save = (event) => {
-    event.preventDefault()
-    if (invalid || !dirty) return
+  // P-17: no role and nobody named: no one can send work to an agent here.
+  const nobody = draft.trustedRoles.length === 0 && draft.trustedHandles.length === 0
+  const [confirmNobody, setConfirmNobody] = useState(false)
+
+  const put = () =>
     action.run(async () => {
       await api.put(url, {
         ...draft,
@@ -242,310 +243,366 @@ function PolicyForm({ policy, members, boards, url, onSaved }) {
         trustedHandles: draft.trustedHandles,
         boards: parsedOverrides,
       })
-      toast('Agent policy saved')
+      setConfirmNobody(false)
+      toast('Guardrails saved')
       await onSaved()
     })
+
+  const save = (event) => {
+    event.preventDefault()
+    if (invalid || !dirty) return
+    if (nobody) {
+      setConfirmNobody(true)
+      return
+    }
+    put()
   }
 
   return (
-    <form className="divide-y divide-line" onSubmit={save} noValidate>
-      {/* 1. Who can send work */}
-      <section className="space-y-4 px-4 py-4 sm:px-5" data-sw-policy-section="access">
-        <SectionHeading
-          icon={Users}
-          title="Who can send work"
-          description="People whose comments and board chat prompts are allowed to trigger an agent here."
-        />
+    <>
+      <form className="divide-y divide-line" onSubmit={save} noValidate>
+        {/* 1. Who can send work */}
+        <section className="space-y-4 px-4 py-4 sm:px-5" data-sw-policy-section="access">
+          <SectionHeading
+            icon={Users}
+            title="Who can send work"
+            description="People whose comments and board chat prompts may reach an agent here. Each agent can narrow this to fewer people."
+          />
 
-        <fieldset>
-          <legend className="mb-1.5 flex items-center gap-1.5 text-ui font-medium text-fg">
-            <span>Trusted roles</span>
-            <InfoTip
-              label="About trusted roles"
-              content="Anyone with a checked role can send comments to this project's agents; guests are never trusted."
-            />
-          </legend>
-          <div className="grid gap-2 sm:grid-cols-3">
-            {['member', 'admin', 'owner'].map((role) => (
-              <CheckToggle
-                key={role}
-                checked={draft.trustedRoles.includes(role)}
-                onChange={(checked) =>
-                  set('trustedRoles', checked ? [...draft.trustedRoles, role] : draft.trustedRoles.filter((item) => item !== role))
-                }
-              >
-                {ROLE_LABEL[role] || role}
-              </CheckToggle>
-            ))}
-          </div>
-        </fieldset>
-
-        <div>
-          <div className="mb-1.5 flex items-center gap-1.5 text-ui font-medium text-fg">
-            <span>Extra trusted people</span>
-            <InfoTip
-              label="About extra trusted people"
-              content="Pick specific workspace members whose comments can trigger an agent even when their role above is not checked."
-            />
-          </div>
-          {uncoveredMembers.length > 8 ? (
-            <Input
-              icon={Search}
-              size="touch"
-              className="mb-2 max-w-xs lg:h-8 lg:text-xs"
-              value={memberFilter}
-              onChange={(event) => setMemberFilter(event.target.value)}
-              placeholder="Filter workspace members"
-              aria-label="Filter workspace members"
-            />
-          ) : null}
-          {uncoveredMembers.length || extraSavedHandles.length ? (
-            <div className="flex flex-wrap gap-1.5" data-sw-policy-member-chips>
-              {shownMembers.map((member) => {
-                const lower = member.handle.toLowerCase()
-                const explicit = draft.trustedHandles.includes(lower)
-                return (
-                  <button
-                    key={member.userId}
-                    type="button"
-                    aria-pressed={explicit}
-                    onClick={() => toggleHandle(lower)}
-                    data-sw-policy-member={lower}
-                    className={cn(
-                      'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors duration-(--motion-fast) ease-standard outline-none focus-visible:outline-2 focus-visible:outline-accent',
-                      explicit
-                        ? 'border-accent/50 bg-accent/10 text-fg'
-                        : 'border-line bg-surface text-fg hover:border-line-strong hover:bg-surface-2/50',
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
-                        explicit ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface',
-                      )}
-                      aria-hidden="true"
-                    >
-                      {explicit ? <Check size={10} /> : null}
-                    </span>
-                    <span>{member.displayName}</span>
-                    <span className="text-muted">@{member.handle}</span>
-                  </button>
-                )
-              })}
-              {extraSavedHandles.map((handle) => (
-                <button
-                  key={handle}
-                  type="button"
-                  onClick={() => toggleHandle(handle)}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 px-3 text-xs font-medium text-fg outline-none hover:bg-accent/15 focus-visible:outline-2 focus-visible:outline-accent"
-                  data-sw-policy-extra-handle={handle}
+          <fieldset>
+            <legend className="mb-1.5 flex items-center gap-1.5 text-ui font-medium text-fg">
+              <span>Trusted roles</span>
+              <InfoTip
+                label="About trusted roles"
+                className={INFO_TIP_TARGET}
+                content="Anyone with a checked role can send comments to this project's agents; guests are never trusted."
+              />
+            </legend>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {['member', 'admin', 'owner'].map((role) => (
+                <CheckToggle
+                  key={role}
+                  checked={draft.trustedRoles.includes(role)}
+                  onChange={(checked) =>
+                    set('trustedRoles', checked ? [...draft.trustedRoles, role] : draft.trustedRoles.filter((item) => item !== role))
+                  }
+                  data-sw-policy-role={role}
                 >
-                  <span>@{handle}</span>
-                  <span className="text-[10.5px] text-muted">· left</span>
-                  <X size={12} aria-hidden="true" className="text-muted" />
-                </button>
+                  {ROLE_LABEL[role] || role}
+                </CheckToggle>
               ))}
             </div>
-          ) : (
-            <p className="text-xs text-muted" data-sw-policy-all-covered>
-              Everyone in the workspace is already covered by Trusted roles above.
-            </p>
-          )}
-        </div>
+          </fieldset>
 
-        <CheckToggle
-          checked={draft.approveNonAdmin}
-          onChange={(checked) => set('approveNonAdmin', checked)}
-          info="When on, comments sent to an agent by non-admin members wait for an admin or owner to approve before any agent runs."
-        >
-          An admin approves runs that other people ask for
-        </CheckToggle>
-      </section>
+          <div>
+            <div className="mb-1.5 flex items-center gap-1.5 text-ui font-medium text-fg">
+              <span>Extra trusted people</span>
+              <InfoTip
+                label="About extra trusted people"
+                className={INFO_TIP_TARGET}
+                content="Pick specific workspace members whose comments can trigger an agent even when their role above is not checked."
+              />
+            </div>
+            {uncoveredMembers.length > 8 ? (
+              <Input
+                icon={Search}
+                size="touch"
+                className="mb-2 max-w-xs lg:h-8 lg:text-xs"
+                value={memberFilter}
+                onChange={(event) => setMemberFilter(event.target.value)}
+                placeholder="Filter workspace members"
+                aria-label="Filter workspace members"
+              />
+            ) : null}
+            {uncoveredMembers.length || extraSavedHandles.length ? (
+              <div className="flex flex-wrap gap-1.5" data-sw-policy-member-chips>
+                {shownMembers.map((member) => {
+                  const lower = member.handle.toLowerCase()
+                  const explicit = draft.trustedHandles.includes(lower)
+                  return (
+                    <button
+                      key={member.userId}
+                      type="button"
+                      aria-pressed={explicit}
+                      onClick={() => toggleHandle(lower)}
+                      data-sw-policy-member={lower}
+                      className={cn(
+                        'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors duration-(--motion-fast) ease-standard outline-none focus-visible:outline-2 focus-visible:outline-accent',
+                        explicit
+                          ? 'border-accent/50 bg-accent/10 text-fg'
+                          : 'border-line bg-surface text-fg hover:border-line-strong hover:bg-surface-2/50',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
+                          explicit ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface',
+                        )}
+                        aria-hidden="true"
+                      >
+                        {explicit ? <Check size={10} /> : null}
+                      </span>
+                      <span>{member.displayName}</span>
+                      <span className="text-muted">@{member.handle}</span>
+                    </button>
+                  )
+                })}
+                {extraSavedHandles.map((handle) => (
+                  <button
+                    key={handle}
+                    type="button"
+                    onClick={() => toggleHandle(handle)}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 px-3 text-xs font-medium text-fg outline-none hover:bg-accent/15 focus-visible:outline-2 focus-visible:outline-accent"
+                    data-sw-policy-extra-handle={handle}
+                  >
+                    <span>@{handle}</span>
+                    <span className="text-[10.5px] text-muted">· left</span>
+                    <X size={12} aria-hidden="true" className="text-muted" />
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted" data-sw-policy-all-covered>
+                Everyone in the workspace is already covered by Trusted roles above.
+              </p>
+            )}
+          </div>
 
-      {/* 2. Triggers & daily limits */}
-      <section className="space-y-4 px-4 py-4 sm:px-5" data-sw-policy-section="limits">
-        <SectionHeading
-          icon={Gauge}
-          title="Triggers &amp; daily limits"
-          description="Control how comments wake agents up and cap daily volume across this project."
-        />
-        <div className="grid items-start gap-4 sm:grid-cols-3">
-          {LIMITS.map(([key, label, max, , info]) => (
-            <Field
-              key={key}
-              label={label}
-              info={info}
-              hint={key === 'dailyTurns' ? '0 pauses board chat.' : '0 pauses new runs.'}
-              error={limitProblem(key, max)}
-            >
-              {(field) => (
-                <Input
-                  {...field}
-                  size="touch"
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  max={max}
-                  value={limits[key]}
-                  onChange={(event) => setLimits({ ...limits, [key]: event.target.value })}
-                />
-              )}
-            </Field>
-          ))}
-        </div>
-        <CheckToggle
-          checked={draft.onlyMentions}
-          onChange={(checked) => set('onlyMentions', checked)}
-          info="When on, agents ignore normal comments unless someone mentions @agent or clicks Send to agent."
-        >
-          Only comments that mention @agent
-        </CheckToggle>
-      </section>
+          {nobody ? (
+            <Notice tone="warn" title="Nobody can send work to an agent here" data-sw-policy-nobody>
+              No role is checked and no person is picked, so no comment or chat prompt will reach an agent in this project. Check a role or
+              pick a person, unless that is what you want.
+            </Notice>
+          ) : null}
 
-      {/* 3. Safety & capabilities */}
-      <section className="space-y-4 px-4 py-4 sm:px-5" data-sw-policy-section="safety">
-        <SectionHeading
-          icon={ShieldCheck}
-          title="Safety &amp; capabilities"
-          description="Narrow what connected agents may do in this project. Nothing here can widen what an agent's own machine allows."
-        />
-        <div className="space-y-2">
           <CheckToggle
-            checked={draft.draftPr}
-            onChange={(checked) => set('draftPr', checked)}
-            info="When on, pull requests opened by an agent start as drafts so they cannot be merged until marked ready for review."
-            data-sw-agent-draft-pr
+            checked={draft.approveNonAdmin}
+            onChange={(checked) => set('approveNonAdmin', checked)}
+            info="When on, comments sent to an agent by non-admin members wait for an admin or owner to approve before any agent runs."
           >
-            Open agent pull requests as drafts
+            An admin approves runs that other people ask for
           </CheckToggle>
+        </section>
+
+        {/* 2. Defaults: where each agent starts; its Manage page can change them. */}
+        <section className="space-y-3 px-4 py-4 sm:px-5" data-sw-policy-section="defaults">
+          <SectionHeading
+            icon={SlidersHorizontal}
+            title="Defaults"
+            description="Where each agent here starts. An agent's Manage page can change these for that agent."
+          />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <CheckToggle
+              checked={draft.draftPr}
+              onChange={(checked) => set('draftPr', checked)}
+              info="When on, pull requests opened by an agent start as drafts, so they cannot be merged until someone marks them ready for review."
+              note="In the repository each agent's machine pushes to."
+              data-sw-agent-draft-pr
+            >
+              Agent pull requests start as drafts
+            </CheckToggle>
+            <CheckToggle
+              checked={draft.onlyMentions}
+              onChange={(checked) => set('onlyMentions', checked)}
+              info="When on, agents ignore normal comments unless someone mentions @agent or clicks Send to agent."
+              data-sw-agent-only-mentions
+            >
+              Only comments that mention @agent
+            </CheckToggle>
+          </div>
+        </section>
+
+        {/* 3. Hard limits: no agent here goes past these. */}
+        <section className="space-y-4 px-4 py-4 sm:px-5" data-sw-policy-section="safety">
+          <SectionHeading
+            icon={Lock}
+            title="Hard limits"
+            description="No agent here goes past these, whatever its own settings say. They only take away: nothing here adds what an agent's machine does not allow."
+          />
           <div className="grid gap-2 sm:grid-cols-2">
             <CheckToggle
               checked={draft.shell}
               onChange={(checked) => set('shell', checked)}
-              info="Turn off to block connected agents from running shell commands in this project, even if their machine permits it."
+              info="Off blocks shell and named commands for every agent here. On leaves it to each agent's own settings and machine."
+              note={draft.shell ? "Allowed here. Each agent's machine still decides." : 'Off for every agent here.'}
               data-sw-agent-shell
             >
               <span className="inline-flex items-center gap-1.5">
-                <Terminal size={14} aria-hidden="true" className="text-muted" /> Allow shell commands
+                <Terminal size={14} aria-hidden="true" className="text-muted" /> Shell commands allowed
               </span>
             </CheckToggle>
             <CheckToggle
               checked={draft.browser}
               onChange={(checked) => set('browser', checked)}
-              info="Turn off to block connected agents from driving a browser during runs in this project."
+              info="Off blocks the agents' browser here. On leaves it to each agent's own settings and machine."
+              note={draft.browser ? "Allowed here. Each agent's machine still decides." : 'Off for every agent here.'}
               data-sw-agent-browser
             >
               <span className="inline-flex items-center gap-1.5">
-                <Globe size={14} aria-hidden="true" className="text-muted" /> Allow browser actions
+                <Globe size={14} aria-hidden="true" className="text-muted" /> Browser allowed
               </span>
             </CheckToggle>
           </div>
-        </div>
 
-        <fieldset>
-          <legend className="mb-1.5 flex items-center gap-1.5 text-ui font-medium text-fg">
-            <span>Maximum trust tier</span>
-            <InfoTip
-              label="About maximum trust tier"
-              content="Caps the highest capability tier an agent can use in this project. Solo lets the agent's owner use their machine's full tier; Team and Open apply stricter sandboxes."
-            />
-          </legend>
-          <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Maximum trust tier" data-sw-agent-max-tier>
-            {TIER_CHOICES.map(([value, title, detail]) => {
-              const selected = draft.maxTier === value
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => set('maxTier', value)}
-                  data-sw-agent-tier={value}
-                  className={cn(
-                    'flex flex-col rounded-lg border p-3 text-left transition-colors duration-(--motion-fast) ease-standard outline-none focus-visible:outline-2 focus-visible:outline-accent',
-                    selected
-                      ? 'border-accent bg-accent/8 text-fg'
-                      : 'border-line bg-surface text-fg hover:border-line-strong hover:bg-surface-2/40',
-                  )}
-                >
-                  <span className="flex items-center justify-between gap-2 text-xs font-semibold">
-                    {title}
-                    <span
-                      className={cn(
-                        'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
-                        selected ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface',
-                      )}
-                      aria-hidden="true"
-                    >
-                      {selected ? <Check size={10} /> : null}
+          <fieldset>
+            <legend className="mb-1.5 flex flex-wrap items-center gap-1.5 text-ui font-medium text-fg">
+              <span>Maximum trust tier</span>
+              <InfoTip label="About maximum trust tier" className={INFO_TIP_TARGET} content={TIER_PICKER_INFO} />
+              <a
+                href={TIER_DOCS_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 items-center gap-1 text-xs font-normal text-accent underline-offset-2 hover:underline lg:min-h-6"
+                data-sw-tier-docs
+              >
+                Compare the tiers <ArrowUpRight size={12} aria-hidden="true" />
+              </a>
+            </legend>
+            <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Maximum trust tier" data-sw-agent-max-tier>
+              {TIER_IDS.map((value) => {
+                const selected = draft.maxTier === value
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => set('maxTier', value)}
+                    data-sw-agent-tier={value}
+                    className={cn(
+                      'flex flex-col rounded-lg border p-3 text-left transition-colors duration-(--motion-fast) ease-standard outline-none focus-visible:outline-2 focus-visible:outline-accent',
+                      selected
+                        ? 'border-accent bg-accent/8 text-fg'
+                        : 'border-line bg-surface text-fg hover:border-line-strong hover:bg-surface-2/40',
+                    )}
+                  >
+                    <span className="flex items-center justify-between gap-2 text-xs font-semibold">
+                      {TIER_NAME[value]}
+                      <span
+                        className={cn(
+                          'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
+                          selected ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface',
+                        )}
+                        aria-hidden="true"
+                      >
+                        {selected ? <Check size={10} /> : null}
+                      </span>
                     </span>
-                  </span>
-                  <span className="mt-1 text-xs leading-relaxed text-muted">{detail}</span>
-                </button>
-              )
-            })}
-          </div>
-        </fieldset>
+                    <span className="mt-1 text-xs leading-relaxed text-muted">{TIER_ALLOWS[value]}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </fieldset>
 
-        {showBoardOverrides ? (
-          <Collapsible defaultOpen={Object.keys(initial.boards || {}).length > 0}>
-            <CollapsibleTrigger className="-mx-2 w-auto" data-sw-agent-overrides-toggle>
-              Advanced: different rules for one board
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <div className="pt-2">
-                <Field
-                  label="Per-board rules (JSON)"
-                  info="Optional JSON map of board IDs to policy overrides when one board needs stricter limits or different trusted roles."
-                  hint="Keyed by board id. Leave it as {} unless one board needs different rules from the project."
-                  error={overridesProblem}
-                >
-                  {(field) => (
-                    <Textarea
-                      {...field}
-                      size="touch"
-                      className="font-mono lg:text-sm"
-                      rows={4}
-                      spellCheck={false}
-                      value={overrides}
-                      onChange={(event) => setOverrides(event.target.value)}
-                    />
-                  )}
-                </Field>
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
-        ) : null}
-      </section>
-
-      {/* Footer: rule reminder + Save/Reset */}
-      <div className="space-y-3 bg-surface-2/25 px-4 py-4 sm:px-5">
-        <Notice>Agents never act on guest comments or their own comments. Editing a comment clears its approval.</Notice>
-        <FormError error={action.error} />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            {dirty ? (
-              <Badge tone="warn" data-sw-policy-dirty>
-                Unsaved changes
-              </Badge>
-            ) : (
-              <span className="text-xs text-muted">All changes saved</span>
-            )}
+          <div className="grid items-start gap-4 sm:grid-cols-3" data-sw-policy-limits>
+            {LIMITS.map(([key, label, max, , info]) => (
+              <Field
+                key={key}
+                label={label}
+                info={info}
+                hint={key === 'dailyTurns' ? '0 pauses board chat.' : key === 'dailyClaims' ? '0 pauses new runs.' : null}
+                error={limitProblem(key, max)}
+              >
+                {(field) => (
+                  <Input
+                    {...field}
+                    size="touch"
+                    type="number"
+                    inputMode="numeric"
+                    min="0"
+                    max={max}
+                    value={limits[key]}
+                    onChange={(event) => setLimits({ ...limits, [key]: event.target.value })}
+                    data-sw-policy-limit={key}
+                  />
+                )}
+              </Field>
+            ))}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {dirty ? (
-              <Button type="button" size="touch" variant="ghost" className="lg:h-9" disabled={action.busy} onClick={reset}>
-                Reset
+
+          {showBoardOverrides ? (
+            <Collapsible defaultOpen={Object.keys(initial.boards || {}).length > 0}>
+              <CollapsibleTrigger className="-mx-2 w-auto" data-sw-agent-overrides-toggle>
+                Advanced: different rules for one board
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <div className="pt-2">
+                  <Field
+                    label="Per-board rules (JSON)"
+                    info="Optional JSON map of board IDs to rule changes, when one board needs stricter limits or different trusted roles."
+                    hint="Keyed by board id. Leave it as {} unless one board needs different rules from the project."
+                    error={overridesProblem}
+                  >
+                    {(field) => (
+                      <Textarea
+                        {...field}
+                        size="touch"
+                        className="font-mono lg:text-sm"
+                        rows={4}
+                        spellCheck={false}
+                        value={overrides}
+                        onChange={(event) => setOverrides(event.target.value)}
+                      />
+                    )}
+                  </Field>
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
+          ) : null}
+        </section>
+
+        {/* Footer: rule reminder + Save/Reset */}
+        <div className="space-y-3 bg-surface-2/25 px-4 py-4 sm:px-5">
+          <Notice>Agents never act on guest comments or their own comments. Editing a comment clears its approval.</Notice>
+          <FormError error={action.error} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              {invalid ? (
+                <span className="text-xs text-bad" data-sw-policy-invalid>
+                  Fix the highlighted field to save.
+                </span>
+              ) : dirty ? (
+                <Badge tone="warn" data-sw-policy-dirty>
+                  Unsaved changes
+                </Badge>
+              ) : (
+                <span className="text-xs text-muted">All changes saved</span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {dirty ? (
+                <Button type="button" size="touch" variant="ghost" className="lg:h-9" disabled={action.busy} onClick={reset}>
+                  Reset
+                </Button>
+              ) : null}
+              <Button
+                type="submit"
+                size="touch"
+                variant="default"
+                className={cn('lg:h-9', SAVE_DISABLED)}
+                disabled={action.busy || invalid || !dirty}
+              >
+                {action.busy && !confirmNobody ? <Spinner /> : null} Save guardrails
               </Button>
-            ) : null}
-            <Tooltip content={invalid ? 'Fix the invalid limit or per-board JSON before saving.' : null}>
-              <Button type="submit" size="touch" variant="default" className="lg:h-9" disabled={action.busy || invalid || !dirty}>
-                {action.busy ? <Spinner /> : null} Save agent policy
-              </Button>
-            </Tooltip>
+            </div>
           </div>
         </div>
-      </div>
-    </form>
+      </form>
+      <ConfirmDialog
+        open={confirmNobody}
+        onClose={() => setConfirmNobody(false)}
+        title="Save with nobody able to send work?"
+        confirmLabel="Save guardrails"
+        busy={action.busy}
+        error={action.error}
+        onConfirm={put}
+      >
+        <p data-sw-policy-nobody-confirm>
+          No role is checked and no person is picked. Once saved, no comment or chat prompt reaches an agent in this project until someone
+          changes these guardrails.
+        </p>
+      </ConfirmDialog>
+    </>
   )
 }

@@ -278,7 +278,7 @@ export function describeAudit(entry) {
       return d.respond === 'always' ? 'set a shared chat to answer every message' : 'set a shared chat to answer mentions only'
     // Settings and exports.
     case 'agent_policy_changed':
-      return `changed the agent policy of ${d.name || target}${Array.isArray(d.changed) && d.changed.length ? ` (${d.changed.join(', ')})` : ''}`
+      return `changed the guardrails of ${d.name || target}${Array.isArray(d.changed) && d.changed.length ? ` (${d.changed.join(', ')})` : ''}`
     case 'notification_channel_created':
       return `added notification channel ${d.name || target} (${d.kind || 'channel'})`
     case 'notification_channel_updated':
