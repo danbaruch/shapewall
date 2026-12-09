@@ -435,3 +435,21 @@ test('mentions in code or quoted lines do not count; handles compare the same wa
   // A name with no letters answers @agent only.
   assert.deepEqual(agentHandles({ name: '🚀🚀' }), ['agent'])
 })
+
+test('the Agent tab default: its private chat answers every message; shared threads keep their mention rules', async () => {
+  const { defaultChatThread } = await import('../client/src/chat/threads.js')
+  const opened = defaultChatThread([{ id: 'board', kind: 'board', updatedAt: '2026-12-09T10:00:00.000Z' }])
+  assert.equal(isPrivateThread(opened), true)
+  const message = { role: 'user', text: 'u there?' }
+  assert.deepEqual(shouldRespond({ threadId: opened, message, handles: ['agent', 'harry'] }), { ok: true, reason: 'private' })
+  for (const threadId of ['board', 'comment-3']) {
+    assert.deepEqual(shouldRespond({ threadId, message, handles: ['agent', 'harry'] }), { ok: false, reason: 'not_addressed' })
+    assert.deepEqual(shouldRespond({ threadId, message: { ...message, text: '@harry u there?' }, handles: ['agent', 'harry'] }), {
+      ok: true,
+      reason: 'mention',
+    })
+  }
+  // Loop protection holds in the private chat too.
+  assert.deepEqual(shouldRespond({ threadId: opened, message: { role: 'assistant', text: 'hi' } }), { ok: false, reason: 'agent_author' })
+  assert.match(respondLine({ threadId: 'board', name: 'Harry' }), /^Shared with everyone on this board\./)
+})

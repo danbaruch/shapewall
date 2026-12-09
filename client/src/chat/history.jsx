@@ -96,6 +96,9 @@ function useSearch(boardId, query, refresh = 0) {
   return state
 }
 
+// The Board chat before anyone wrote in it: listed all the same.
+const EMPTY_BOARD_THREAD = { id: 'board', kind: 'board', title: null, count: 0, updatedAt: null, archived: false, shared: true }
+
 function ThreadRow({ thread, current, comment, touch, busy, onSelect, onRename, onArchive, onExport, onDelete }) {
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState('')
@@ -173,12 +176,14 @@ function ThreadRow({ thread, current, comment, touch, busy, onSelect, onRename, 
           ) : null}
           {kind === 'board' ? (
             <span className="inline-flex shrink-0 items-center gap-1" data-sw-chat-history-shared="true">
-              <Users size={11} aria-hidden="true" /> Shared ·
+              <Users size={11} aria-hidden="true" /> Shared with everyone on this board{thread.count ? ' ·' : ''}
             </span>
           ) : null}
-          <span className="truncate tabular-nums">
-            {formatRelative(thread.updatedAt)} · {thread.count} {thread.count === 1 ? 'message' : 'messages'}
-          </span>
+          {thread.count ? (
+            <span className="truncate tabular-nums">
+              {formatRelative(thread.updatedAt)} · {thread.count} {thread.count === 1 ? 'message' : 'messages'}
+            </span>
+          ) : null}
         </span>
         {thread.match ? (
           <span className="line-clamp-2 w-full text-caption text-faint" data-sw-chat-history-match="true">
@@ -186,50 +191,52 @@ function ThreadRow({ thread, current, comment, touch, busy, onSelect, onRename, 
           </span>
         ) : null}
       </button>
-      <DropdownMenu>
-        <Tooltip content="Chat actions">
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size={touch ? 'icon' : 'icon-sm'}
-              className={cn(
-                'mr-1 shrink-0',
-                !touch && !current && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
-              )}
-              aria-label={`Actions for ${title}`}
-              data-sw-chat-history-menu={thread.id}
+      {thread.count ? (
+        <DropdownMenu>
+          <Tooltip content="Chat actions">
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size={touch ? 'icon' : 'icon-sm'}
+                className={cn(
+                  'mr-1 shrink-0',
+                  !touch && !current && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
+                )}
+                aria-label={`Actions for ${title}`}
+                data-sw-chat-history-menu={thread.id}
+              >
+                <MoreHorizontal size={15} aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+          </Tooltip>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              onSelect={() => {
+                setName(thread.title || '')
+                setRenaming(true)
+              }}
+              data-sw-chat-history-action="rename"
             >
-              <MoreHorizontal size={15} aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-        </Tooltip>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            onSelect={() => {
-              setName(thread.title || '')
-              setRenaming(true)
-            }}
-            data-sw-chat-history-action="rename"
-          >
-            <Pencil size={14} aria-hidden="true" /> Rename
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onArchive(thread, !thread.archived)} data-sw-chat-history-action="archive">
-            {thread.archived ? <ArchiveRestore size={14} aria-hidden="true" /> : <Archive size={14} aria-hidden="true" />}
-            {thread.archived ? 'Unarchive' : 'Archive'}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => onExport(thread, 'copy')} data-sw-chat-history-action="copy">
-            <Copy size={14} aria-hidden="true" /> Copy as Markdown
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onExport(thread, 'download')} data-sw-chat-history-action="download">
-            <Download size={14} aria-hidden="true" /> Download .md
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem tone="danger" onSelect={() => onDelete(thread)} data-sw-chat-history-action="delete">
-            <Trash2 size={14} aria-hidden="true" /> {kind === 'chat' ? 'Delete' : 'Clear chat'}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+              <Pencil size={14} aria-hidden="true" /> Rename
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onArchive(thread, !thread.archived)} data-sw-chat-history-action="archive">
+              {thread.archived ? <ArchiveRestore size={14} aria-hidden="true" /> : <Archive size={14} aria-hidden="true" />}
+              {thread.archived ? 'Unarchive' : 'Archive'}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => onExport(thread, 'copy')} data-sw-chat-history-action="copy">
+              <Copy size={14} aria-hidden="true" /> Copy as Markdown
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onExport(thread, 'download')} data-sw-chat-history-action="download">
+              <Download size={14} aria-hidden="true" /> Download .md
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem tone="danger" onSelect={() => onDelete(thread)} data-sw-chat-history-action="delete">
+              <Trash2 size={14} aria-hidden="true" /> {kind === 'chat' ? 'Delete' : 'Clear chat'}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
     </li>
   )
 }
@@ -258,8 +265,11 @@ function HistoryBody({
   const commentOf = (thread) => (thread.commentId ? comments.find((item) => item.id === thread.commentId) || null : null)
   const searching = Boolean(query.trim())
   const list = searching ? search.threads || [] : threads || []
-  const active = list.filter((thread) => !thread.archived)
-  const archived = list.filter((thread) => thread.archived)
+  // The shared Board chat has a place of its own above the person's chats,
+  // always there to switch to, even before anyone wrote in it.
+  const boardThread = searching ? null : (threads || []).find((thread) => thread.id === 'board') || EMPTY_BOARD_THREAD
+  const active = list.filter((thread) => !thread.archived && (searching || thread.id !== 'board'))
+  const archived = list.filter((thread) => thread.archived && (searching || thread.id !== 'board'))
   const groups = groupThreads(active, { timeOf: shownTime })
 
   const act = async (work, done) => {
@@ -342,9 +352,17 @@ function HistoryBody({
           >
             <MessageSquare size={20} className="text-faint" aria-hidden="true" />
             <p className="text-ui text-muted">
-              {searching ? `No chats match "${query.trim()}".` : 'No chats yet. Ask the agent something to start one.'}
+              {searching ? `No chats match "${query.trim()}".` : 'No private chats yet. Write to the agent to start one.'}
             </p>
           </div>
+        ) : null}
+        {boardThread && !(loading && !threads) ? (
+          <section aria-labelledby="sw-history-shared" data-sw-chat-history-group="shared">
+            <h3 id="sw-history-shared" className="px-2.5 pt-3 pb-1 text-caption font-medium text-faint">
+              Shared: the agent answers here when @mentioned
+            </h3>
+            <ul className="space-y-0.5">{row(boardThread)}</ul>
+          </section>
         ) : null}
         {groups.map((group) => (
           <section key={group.id} aria-labelledby={`sw-history-${group.id}`} data-sw-chat-history-group={group.id}>

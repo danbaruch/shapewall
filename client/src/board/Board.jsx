@@ -24,7 +24,7 @@ import { isUnread, useSeen } from '../lib/unread'
 import { projectAgentsUrlFor } from './railLinks'
 import { canDeleteComment, canEditComment } from '../../../src/shared/permissions.js'
 import { boardPeople, canonicalHandle, commentMentionsPerson, handleFor, isAgentHandle } from '../../../src/mentions.js'
-import { newChatId, threadForComment } from '../chat/threads'
+import { latestOwnChat, newChatId, threadForComment } from '../chat/threads'
 import { useAgentFocus } from '../chat/agentFocus'
 import { AppUpdates } from '../components/app-updates'
 import { BoardLoadError } from '../components/app-states'
@@ -1303,8 +1303,16 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const hostedAgentOpen = hostedAgent && wide && params.get('ha') === '1' && !checksOpen
   const hostedAgentSheet = hostedAgent && !wide && params.get('ha') === '1' && !checksOpen && !chatThread
   const openHostedAgent = () => updateParams({ ha: '1', checks: null, cv: null })
-  // A new chat of this person's own with one connected agent.
+  // This person's own chat with one connected agent: their most recent one
+  // with it, else a new one (chat/threads.js latestOwnChat).
   const openHostedChat = async (agent) => {
+    try {
+      const data = await api.get(`/api/agent/boards/${encodeURIComponent(boardId)}/threads`)
+      const existing = latestOwnChat(data?.threads, { agentId: agent.id })
+      if (existing) return openChat(existing)
+    } catch {
+      // The list could not be read: a new chat opens.
+    }
     const threadId = newChatId()
     try {
       await api.post(`/api/agent/boards/${encodeURIComponent(boardId)}/threads/${threadId}/profile`, { profileId: agent.id })

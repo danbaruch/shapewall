@@ -885,7 +885,7 @@ export default function ChatPanel({
           onClose={onClose}
           threadId={threadId}
           threadTitle={threadTitle}
-          threadBadge={commentId ? `#${commentId}` : null}
+          threadBadge={commentId ? `#${commentId}` : threadKind(threadId) === 'board' ? 'Shared' : null}
           onOpenHistory={() => setHistoryOpen(true)}
           onNewChat={running ? null : newChat}
           onExport={exportCurrent}
