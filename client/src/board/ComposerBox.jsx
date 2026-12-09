@@ -29,47 +29,51 @@ export function ComposerBox({
   className,
   ...props
 }) {
-  const ring = cn(
-    'rounded-lg border border-line bg-surface transition-[border-color,box-shadow] duration-(--motion-base) ease-out focus-within:border-accent/60',
-    listening && 'border-accent ring-3 ring-accent/15',
-  )
-  if (inline)
-    return (
-      <div
-        className={cn(ring, 'flex items-end gap-0.5 p-0.5', className)}
-        data-sw-composer-box={listening ? 'listening' : 'idle'}
-        data-sw-composer-inline="true"
-        {...props}
-      >
-        {tools ? (
-          <div className="flex shrink-0 items-center" {...toolsProps}>
-            {tools}
-          </div>
-        ) : null}
-        <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center self-stretch">{children}</div>
-        <div className="flex shrink-0 items-center gap-0.5" data-sw-composer-actions="true">
-          {actions}
-        </div>
-      </div>
-    )
+  // One tree in both shapes, so the text field is never remounted (and never
+  // loses focus or the caret) when a reply grows out of its one line: in the
+  // inline shape the row lends its two groups to the box's own line
+  // (`contents`) and CSS order puts them either side of the text.
   return (
-    <div className={cn(ring, className)} data-sw-composer-box={listening ? 'listening' : 'idle'} {...props}>
-      {children}
+    <div
+      className={cn(
+        'rounded-lg border border-line bg-surface transition-[border-color,box-shadow] duration-(--motion-base) ease-out focus-within:border-accent/60',
+        listening && 'border-accent ring-3 ring-accent/15',
+        inline && 'flex items-end gap-0.5 p-0.5',
+        className,
+      )}
+      data-sw-composer-box={listening ? 'listening' : 'idle'}
+      data-sw-composer-inline={inline ? 'true' : undefined}
+      {...props}
+    >
+      {touch ? (
+        <div className={cn(inline && 'order-2 flex min-h-11 min-w-0 flex-1 flex-col justify-center self-stretch')}>{children}</div>
+      ) : (
+        children
+      )}
       {/* Desktop: the row wraps. When the tools (a full drawing row, a
           narrow card, wide fonts) leave no room for the microphone and the
           send button, those move to a line of their own, still rightmost,
           rather than sit over a tool. On a phone the row keeps one line:
           its tools are one button and a label that shortens. */}
       <div
-        className={cn('flex items-center', touch ? 'gap-1 px-1.5 pb-1.5' : 'flex-wrap gap-x-0.5 gap-y-1 px-1 pb-1')}
+        className={cn(
+          inline ? 'contents' : 'flex items-center',
+          !inline && (touch ? 'gap-1 px-1.5 pb-1.5' : 'flex-wrap gap-x-0.5 gap-y-1 px-1 pb-1'),
+        )}
         data-sw-composer-actions="true"
       >
         {/* flex-auto, not flex-1, on a desktop: the row breaks by the
             tools' whole width, so they keep one line where the card has it. */}
-        <div className={cn('flex min-w-0 items-center gap-0.5', touch ? 'flex-1' : stacked ? 'basis-full' : 'flex-auto')} {...toolsProps}>
+        <div
+          className={cn(
+            'flex min-w-0 items-center gap-0.5',
+            inline ? 'order-1 shrink-0 empty:hidden' : touch ? 'flex-1' : stacked ? 'basis-full' : 'flex-auto',
+          )}
+          {...toolsProps}
+        >
           {tools}
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div>
+        <div className={cn('flex shrink-0 items-center', inline ? 'order-3 gap-0.5' : 'ml-auto gap-1')}>{actions}</div>
       </div>
     </div>
   )
