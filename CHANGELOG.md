@@ -8,6 +8,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Added
 
 - **Rename a project:** Project settings has a Rename action next to the project name. Admins and owners can use it, and each rename is recorded in the audit log. The project's id, board address and tokens stay the same.
+- **Keyboard shortcuts sheet:** Press `?` on the board (outside a text field) for the list of board shortcuts. It is also in the command palette.
+- **Who is viewing:** The viewer count on hosted boards opens a list of who is here, with Follow beside each person. Your own other tabs count once.
 
 ### Changed
 
@@ -26,6 +28,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Workspace Activity and Audit log:** Each page says what it is for: Activity is the readable feed of what people and agents did, Audit log is the complete record with filters and export. Activity shows only the fields that changed, in the words the settings screens use, and wraps on phones. The circular links between Activity and Usage are gone.
 - **Workspace rail:** Agents and API tokens across all projects have their own entries, and an unknown workspace address opens Projects.
 - **Workspace copy:** Settings says that switches save at once and lists only what you can change; Access explains its icons and tells same-named tokens apart; Notifications, Add channel, Usage and Invites use plain words and say what is missing.
+- **Pins show the comment number:** A pin's badge is the comment's `#id`; the reply count is in its label and preview.
+- **New comments open straight away:** After Post, the new thread opens and comment mode turns off, on desktop and on phones.
+- **Wider comments panel on big screens:** Past 1920 px the right panel grows to about 500 px, small text gets a 12 px floor, card titles use free space instead of truncating, and Fit uses more of a wide canvas.
+- **Clearer comment filters:** Agent and thread states are grouped, labels match the list's chips, and "@me" is the one word for mentions of you.
+- **Threads sit beside their card:** An open thread on desktop goes into free canvas beside its page when there is room, shows "N of M" between Previous and Next, and links web addresses in messages.
 
 ### Fixed
 
@@ -37,6 +44,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Tailnet sign-in keeps your link:** Opening a board or page link in a browser that is not yet signed in through the tailnet now lands on that link after sign-in instead of stopping at "You are signed in as". Only same-site paths are followed. The sign-in page no longer asks the server for passkey options when Tailscale is the only sign-in.
 - **Ended sessions say why:** A session ended by the device limit, by expiry, by the server operator or from another device is recorded in Account activity, and that browser's sign-in page says why in one line instead of signing straight back in. The device limit now ends the least recently used session and never the one just signed in. The reason is kept for 30 days in a new table (database migration 30; to roll back, drop `ended_sessions` and remove version 30 from `schema_migrations`).
 - **Removing claim access asks first:** "Remove claim access" on API tokens confirms and says what stops working.
+- **Checks say "Not checked":** A Checks category no view was checked for reads "Not checked", never "No issues".
+- **Reopened threads:** Reopening a thread clears an agent's old status in the list, pins and thread; older rows that carry both show it as past history.
+- **Phone board chrome:** On phones the viewers and Follow chips share one compact row, hide under an open sheet, and the demo's Try this chip sits in the tools row instead of stacking on it.
+- **Mention picker:** It no longer offers the system user or yourself.
+- **Composer and board details:** Drawing no longer moves the composer's buttons; narrow (phone) cards keep their comment badge; the capture dot turns grey when captures are over a week old; the Views menu shows an off state; pin dots and history badges have 24 px targets; Tab reaches viewers and Follow before the cards, and a focused card has a clear ring; the before and after ring no longer hides the change; plainer wording in several places.
 - **Phone keyboard no longer hides the composer:** On phones, the comment thread, Agent and other bottom sheets now sit on top of the on-screen keyboard, so the reply box keeps its whole button row (image, Draw on the page, microphone, send) in view. Typing a rating note or editing a message in the Agent sheet scrolls the field into view together with its Cancel / Save buttons.
 
 ## 1.3.4 - 2026-12-08
