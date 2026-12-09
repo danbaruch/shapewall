@@ -105,9 +105,10 @@ async function shot(page, name) {
 const assistantMessages = (page) => page.locator('[data-sw-chat-message="assistant"]')
 
 test('desktop 1440: complete Markdown replies, tool cards, read aloud, threads persist', async () => {
-  const { context, page, errors } = await openBoard(boardUrl)
+  // The shared Board chat, by its link (the Agent tab opens a private chat;
+  // chat-history.e2e covers that). The voice tests below read its answers.
+  const { context, page, errors } = await openBoard(`${boardUrl}?chat=board`)
   try {
-    await page.click('[data-sw-chat-toggle]')
     await page.waitForSelector('[data-sw-chat="board"] [data-sw-chat-empty="thread"]')
     // Where messages (and the key) go is on screen.
     assert.match(
@@ -383,7 +384,7 @@ test('desktop 1440: attach a file, a page screenshot and a comment element crop'
   const { context, page, errors } = await openBoard(`${boardUrl}?c=1`)
   try {
     stub.calls.length = 0
-    // From the comment: Ask agent opens its own thread.
+    // From the comment: Send to agent opens its own thread.
     await page.click('[data-sw-thread-menu="1"]')
     await page.click('[role="menu"] [data-sw-ask-agent="1"]')
     await page.waitForSelector('[data-sw-chat="comment-1"] [data-sw-chat-about="1"]')
@@ -459,10 +460,10 @@ test('phone 390: the chat opens as a sheet, answers, has 44 px controls, and Bac
     // On a phone the agent is in the More menu.
     await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
     await page.tap('[role="dialog"] [data-sw-chat-toggle]')
-    await page.waitForSelector('[role="dialog"] [data-sw-chat="board"]')
+    await page.waitForSelector('[role="dialog"] [data-sw-chat]')
     await page.fill('[data-sw-chat-input]', 'Hello on a phone')
     await page.tap('[data-sw-chat-send]')
-    // The board thread already has answers from the desktop tests: wait for this one.
+    // The chat may already have answers from the tests before: wait for this one.
     await page.waitForFunction(() => {
       const last = [...document.querySelectorAll('[role="dialog"] [data-sw-chat-message]')].at(-1)
       return (
@@ -1002,7 +1003,8 @@ test('stored starter progress shows as it is written while command permissions r
       message.cards[0].state = 'approved'
       return route.fulfill({ json: { ok: true } })
     })
-    await page.click('[data-sw-chat-toggle]')
+    // The shared Board chat, by its link, now that the stored thread is in place.
+    await page.goto(`${boardUrl}?chat=board`)
     await page.waitForSelector('[data-sw-chat-thinking]')
     await page.locator('[data-status="streaming"] [data-sw-markdown]').getByText('Still working on the answer.').waitFor()
     assert.equal(await page.locator('[data-sw-chat-activity-label]').textContent(), 'Waiting for your answer')
@@ -1089,7 +1091,7 @@ test('triggers: a board chat set to mentions only keeps a plain message, answers
   const owned = await listen(
     createApp({ config: agentConfig, settingsToken: token, env: { SHAPEWALL_AGENT_API_KEY: 'sk-e2e-not-a-real-key-000000' } }),
   )
-  const { context, page, errors } = await openBoard(`http://127.0.0.1:${owned.address().port}/#settings-token=${token}`)
+  const { context, page, errors } = await openBoard(`http://127.0.0.1:${owned.address().port}/?chat=board#settings-token=${token}`)
   // The board thread carries the answers of the tests before this one, and a long
   // history is drawn in part only: wait for the answer right after this message.
   const answeredAfter = (text) =>
@@ -1104,7 +1106,6 @@ test('triggers: a board chat set to mentions only keeps a plain message, answers
       )
     }, text)
   try {
-    await page.click('[data-sw-chat-toggle]')
     await page.waitForSelector('[data-sw-chat="board"] [data-sw-chat-input]')
     // Only the owner chats on this board: it answers every message until the owner says otherwise.
     await page.click('[data-sw-chat="board"] [data-sw-chat-settings]')

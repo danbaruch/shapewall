@@ -150,7 +150,7 @@ test('desktop 1440: Claude Code found, Connect, chatting; no file edit, no resta
     await note.waitFor()
     assert.match(await note.textContent(), /Connected to Claude Code\. Handshake ok, login not checked/)
     assert.match(await note.textContent(), /\/login/)
-    await page.waitForSelector('[data-sw-chat="board"] [data-sw-chat-empty="thread"]')
+    await page.waitForSelector('[data-sw-chat] [data-sw-chat-empty="thread"]')
     await shot(page, 'connect-desktop-connected')
     // Saved to the person's own file, not the project.
     assert.equal(Object.values(JSON.parse(fs.readFileSync(settingsFile(), 'utf8')).projects)[0].acpCommand, 'claude-agent-acp')
@@ -306,8 +306,9 @@ for (const width of [1440, 390])
         (await page.locator('[data-sw-chat-message="assistant"] [data-sw-markdown]').last().textContent()).trim(),
         'Hello from the stream.',
       )
+      // The thread the Agent tab opened (a private chat; the URL names it).
       const selected = await page.evaluate(
-        async (id) => (await fetch(`/api/agent/boards/${id}/threads/board`)).json(),
+        async (id) => (await fetch(`/api/agent/boards/${id}/threads/${new URL(location.href).searchParams.get('chat') || 'board'}`)).json(),
         setup.config.boards[0].id,
       )
       assert.equal(selected.profileId, 'codex')
@@ -609,7 +610,7 @@ test('desktop 1440: rename while the Connect is still testing: Save waits for th
     // The chat header says it is not finished yet.
     // (The panel may still be open from before the reload.)
     const chip = page.locator('[data-sw-chat-label="Scout"]').first()
-    if (!(await page.locator('[data-sw-chat="board"]').count())) await page.click('[data-sw-chat-toggle]')
+    if (!(await page.locator('[data-sw-chat]').count())) await page.click('[data-sw-chat-toggle]')
     await chip.waitFor()
     assert.match(await chip.getAttribute('aria-label'), /Testing the connection/)
 

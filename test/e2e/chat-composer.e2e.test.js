@@ -79,7 +79,7 @@ test('desktop 1440: mentions, commands, a text file, next steps, usage, model, q
   const { context, page, errors } = await openBoard({ viewport: { width: 1440, height: 900 } })
   try {
     await page.click('[data-sw-chat-toggle]')
-    await page.waitForSelector('[data-sw-chat="board"] [data-sw-chat-empty="thread"]')
+    await page.waitForSelector('[data-sw-chat] [data-sw-chat-empty="thread"]')
     const input = page.locator('[data-sw-chat-input]')
 
     // "@": a picker from the keyboard; the pick becomes a chip and its name
@@ -133,7 +133,7 @@ test('desktop 1440: mentions, commands, a text file, next steps, usage, model, q
     await input.focus()
     await page.keyboard.press('Escape')
     await page.locator('[data-sw-chat-help]').waitFor({ state: 'detached' })
-    assert.equal(await page.locator('[data-sw-chat="board"]').count(), 1)
+    assert.equal(await page.locator('[data-sw-chat]').count(), 1)
     await page.keyboard.type('/he')
     await picker.waitFor()
     await page.keyboard.press('Enter')
@@ -280,7 +280,7 @@ test('desktop 1440: mentions, commands, a text file, next steps, usage, model, q
     })
     await card.locator('[data-sw-chat-permission-allow-chat]').click()
     await page.getByText('That approval was declined.').waitFor()
-    await page.click('[data-sw-chat="board"] [data-sw-chat-settings]')
+    await page.click('[data-sw-chat] [data-sw-chat-settings]')
     await page.locator('[data-sw-chat-voice-privacy]').waitFor()
     assert.equal(await page.locator('[data-sw-chat-auto-allow]').count(), 0)
     assert.equal(attempts, 1)
@@ -304,7 +304,7 @@ test('desktop 1440: mentions, commands, a text file, next steps, usage, model, q
     await shot(page, 'auto-allowed')
 
     // Revoke in chat settings: the next one asks again.
-    await page.click('[data-sw-chat="board"] [data-sw-chat-settings]')
+    await page.click('[data-sw-chat] [data-sw-chat-settings]')
     await page.locator('[data-sw-chat-auto-allow="1"]').waitFor()
     await shot(page, 'auto-allow-settings')
     await page.click('[data-sw-chat-auto-allow-revoke]')
@@ -369,6 +369,9 @@ test('desktop, a narrow panel: one combined control with every option', async ()
   const { context, page, errors } = await openBoard({ viewport: { width: 1440, height: 900 } }, { railWidth: 300 })
   try {
     await page.click('[data-sw-chat-toggle]')
+    // A fresh chat, with the default options: the Agent tab reopens the chat
+    // of the test before, whose shorter choices fit side by side.
+    await page.click('[data-sw-chat-new="header"]')
     const all = page.locator('[data-sw-chat-options-trigger="all"]')
     await all.waitFor()
     assert.equal(await page.locator('[data-sw-chat-actions]').getAttribute('data-sw-chat-layout'), 'combined')
@@ -394,7 +397,7 @@ test('phone 390: the picker, footer and queue fit, with 44px targets', async () 
     // On a phone the agent is in the More menu.
     await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
     await page.tap('[role="dialog"] [data-sw-chat-toggle]')
-    await page.waitForSelector('[role="dialog"] [data-sw-chat="board"] [data-sw-chat-input]')
+    await page.waitForSelector('[role="dialog"] [data-sw-chat] [data-sw-chat-input]')
     const before = await page.locator('[data-sw-chat-message="assistant"][data-status="done"]').count()
     const input = page.locator('[data-sw-chat-input]')
     await input.click()
@@ -415,7 +418,7 @@ test('phone 390: the picker, footer and queue fit, with 44px targets', async () 
     await input.focus()
     await page.keyboard.press('Escape')
     await page.locator('[data-sw-chat-help]').waitFor({ state: 'detached' })
-    assert.equal(await page.locator('[role="dialog"] [data-sw-chat="board"]').count(), 1, 'the sheet stays open')
+    assert.equal(await page.locator('[role="dialog"] [data-sw-chat]').count(), 1, 'the sheet stays open')
     await input.fill('usage')
     await picker.waitFor({ state: 'detached' })
     await page.click('[data-sw-chat-send]')
