@@ -642,8 +642,8 @@ export function optionGroups(options) {
 // px-1 with a pointer, a 12 px chevron), rounded up. `reach`: with a pointer
 // the options take the 6px transparent edges of the 44px buttons beside them.
 const FOOTER = {
-  pointer: { button: 44, gap: 8, reach: 12, chip: 22, char: 6, more: 28, ring: 26, usage: 56 },
-  touch: { button: 44, gap: 8, reach: 0, chip: 40, char: 7, more: 44, ring: 44, usage: 64 },
+  pointer: { button: 44, gap: 8, reach: 12, chip: 22, char: 6, more: 28, ring: 36, usage: 56 },
+  touch: { button: 44, gap: 8, reach: 0, chip: 40, char: 7, more: 44, ring: 48, usage: 64 },
 }
 export function footerLayout({ width, options, usage = false, touch = false }) {
   const { model, effort, more } = optionGroups(options)
