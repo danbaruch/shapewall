@@ -5,15 +5,19 @@
 //
 //   pin     the comment's pin
 //   target  the element the comment is on, or null (a spot on a screenshot)
+//   card    the page card the pin is on, or null
 //   box     the canvas
 //   width, height  the popover's size
 //
-// In order: beside the pin on the side away from the element (right, then
-// left); below the element; above it; and only when none of those has room
+// In order: in the free canvas beside the whole card (right, then left), so
+// the page it is about stays in view; beside the pin on the side away from
+// the element (right, then left); below the element; above it; and only when
+// none of those has room
 // (the element fills the canvas, or the canvas is very narrow) the old rule,
 // which may overlap: beside the pin where there is room, else below it.
-// Returns { side, on }: `on` is what the popover is anchored to, the pin or
-// the element's vertical extent at the pin's place across.
+// Returns { side, on }: `on` is what the popover is anchored to, the pin,
+// the card's edge at the pin's height, or the element's vertical extent at
+// the pin's place across.
 export const PLACE_GAP = 10
 // Room kept free inside the canvas: 10px all round, and the bottom strip of
 // the zoom controls and the board's tools (12px margin + 38px bar + 10px).
@@ -32,7 +36,11 @@ export function clampMoved(at, box, width, height, padding = PLACE_PADDING) {
   return { x: Math.round(x), y: Math.round(y) }
 }
 
-export function placePopover({ pin, target = null, box, width, height, gap = PLACE_GAP, padding = PLACE_PADDING }) {
+export function placePopover({ pin, target = null, card = null, box, width, height, gap = PLACE_GAP, padding = PLACE_PADDING }) {
+  if (card) {
+    if (box.right - padding.right - card.right >= width + gap) return { side: 'right', on: 'card' }
+    if (card.left - (box.left + padding.left) >= width + gap) return { side: 'left', on: 'card' }
+  }
   const roomRight = box.right - padding.right - pin.right >= width + gap
   const roomLeft = pin.left - (box.left + padding.left) >= width + gap
   const beside = { side: roomRight ? 'right' : roomLeft ? 'left' : 'bottom', on: 'pin' }

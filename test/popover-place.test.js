@@ -71,3 +71,18 @@ test('a dragged card is held inside the canvas: not under the panel, off screen 
   // Taller than the canvas: its top stays in view.
   assert.equal(clampMoved({ x: 400, y: 300 }, box, 340, 2000).y, 100)
 })
+
+test('B-17: an open thread goes into the free canvas beside its whole card, right then left, before the pin rules', () => {
+  const card = rect(300, 150, 300, 500)
+  const target = rect(320, 200, 200, 60)
+  const pin = pinOn(target)
+  assert.deepEqual(placePopover({ pin, target, card, box, ...size }), { side: 'right', on: 'card' })
+  const rightCard = rect(650, 150, 300, 500)
+  assert.deepEqual(placePopover({ pin: pinOn(rect(700, 200, 200, 60)), target: rect(700, 200, 200, 60), card: rightCard, box, ...size }), {
+    side: 'left',
+    on: 'card',
+  })
+  // No room on either side of a wide card: the pin rules as before.
+  const wide = rect(100, 150, 900, 500)
+  assert.deepEqual(placePopover({ pin, target, card: wide, box, ...size }), placePopover({ pin, target, box, ...size }))
+})
