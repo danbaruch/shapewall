@@ -138,6 +138,8 @@ export function mountAgentRoutes(consoleApi, { db, publicOrigin, handle, inWorks
         policy: { trustedRoles: policy.trustedRoles, trustedHandles: policy.trustedHandles },
         // Tokens that may take work but are not listed as agents (admins/owners only).
         claimTokens: isAdmin ? agents.claimTokens(req.project.id).length : 0,
+        // P-30: which ones, by name.
+        claimTokenList: isAdmin ? agents.claimTokens(req.project.id).map((token) => ({ id: token.id, name: token.name })) : [],
         scope,
         memberAgents,
         connect: { origin: publicOrigin },

@@ -508,7 +508,17 @@ export function mountConsoleRoutes(consoleApi, deps) {
     inWorkspace(NEEDS.tokens),
     inProject,
     handle(async (req, res) => {
-      res.json({ tokens: listTokens(req.t, { projectId: req.project.id, now: iso() }) })
+      // P-18, P-30: a token an agent uses names that agent (Manage it in the
+      // Agents tab); a token that may take work but is not listed as an
+      // agent says so.
+      const agents = agentsFor(req.t)
+      const unlisted = new Set(agents.claimTokens(req.project.id).map((token) => token.id))
+      const tokens = listTokens(req.t, { projectId: req.project.id, now: iso() }).map((token) => {
+        if (unlisted.has(token.id)) return { ...token, agent: null, unlisted: true }
+        const row = agents.forToken(req.project.id, token.id, { create: false })
+        return { ...token, agent: row ? { id: row.id, name: row.name } : null, unlisted: false }
+      })
+      res.json({ tokens })
     }),
   )
   consoleApi.post(
