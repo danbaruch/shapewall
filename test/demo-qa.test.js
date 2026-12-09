@@ -2,6 +2,7 @@
 // a request names, says variants by their titles, share links that do not
 // open say why, every person has one mention handle, the export's times sit
 // on the state's clock, and the console's tab titles name the page.
+import fs from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createDemoBackend } from '../client/src/demo/backend.js'
@@ -141,6 +142,12 @@ test("the console's tab title names the page and the workspace", () => {
   assert.equal(consoleTitle(`#/w/${WORKSPACE_ID}/projects/${NOTES_PROJECT}`, state), 'Lumen Notes · Lumen · Shapewall demo')
   assert.equal(consoleTitle(`#/w/${WORKSPACE_ID}/audit#entries`, state), 'Audit log · Lumen · Shapewall demo')
   assert.equal(consoleTitle(`#/w/${WORKSPACE_ID}/agents`, state), 'Agents · Lumen · Shapewall demo')
+  // W-17: every section the console has is named as the console names it.
+  assert.equal(consoleTitle(`#/w/${WORKSPACE_ID}/notifications`, state), 'Notifications · Lumen · Shapewall demo')
+  assert.equal(consoleTitle(`#/w/${WORKSPACE_ID}/agents/${NOTES_PROJECT}`, state), 'Agents of Lumen Notes · Lumen · Shapewall demo')
+  const routes = fs.readFileSync(new URL('../client/src/console/pages/workspace.jsx', import.meta.url), 'utf8')
+  for (const [, section, title] of routes.matchAll(/^\s+([a-z]+): \{ title: '([^']+)', least:/gm))
+    assert.equal(consoleTitle(`#/w/${WORKSPACE_ID}/${section}`, state), `${title} · Lumen · Shapewall demo`, section)
   assert.equal(consoleTitle('#/account', state), 'Account · Shapewall demo')
   assert.equal(consoleTitle('', state), 'Workspaces · Shapewall demo')
   assert.equal(consoleTitle('#/signin?next=%2F', state), 'Sign in · Shapewall demo')
@@ -157,4 +164,82 @@ test('the demo Agents page names only fictional people, folders and addresses', 
   // A step that would run something on a computer says so in plain words.
   const note = (await call('POST', '/api/agent/settings/profiles/connect', { agentId: 'codex' })).json.demoNote
   assert.equal(note, 'In the demo nothing runs on a computer. On your install this connects the agent.')
+})
+
+// B-08, B-09: the scripted agent answers what was asked, about the element
+// and page pinned, says one true thing about recapturing, and its reply on
+// the comment names the step that works (Fix again).
+const answerOf = async (answer, call, threadId) => {
+  let done = null
+  for await (const [name, data] of answer.events) {
+    if (name === 'tool' && data.kind === 'permission' && data.state === 'pending')
+      await call('POST', `/api/agent/boards/demo/threads/${threadId}/permissions/${data.id}`, { optionId: 'allow' })
+    if (name === 'done') done = data.message
+  }
+  return done
+}
+
+test('Fix with agent: the answer and the reply are about the pinned element, and Fix again picks up "not yet"', async () => {
+  const { call } = demo()
+  const made = await call('POST', '/api/boards/demo/comments', {
+    pageId: 'pricing',
+    viewport: 'desktop',
+    x: 40,
+    y: 10,
+    body: 'Make this heading bigger',
+    anchor: { selector: 'main:nth-of-type(1) > h1:nth-of-type(1)', text: 'Plans for every team', dx: 0.5, dy: 0.5 },
+  })
+  const id = made.json.comment.id
+  const thread = `comment-${id}`
+  const text = (
+    await answerOf(await call('POST', `/api/agent/boards/demo/threads/${thread}/messages`, { text: 'Fix this', fix: true }), call, thread)
+  ).text
+  assert.match(text, /made the heading "Plans for every team" bigger/)
+  assert.match(text, /font-size/)
+  assert.doesNotMatch(text, /button/i)
+  // One true line about recapturing, in the chat and on the comment.
+  assert.match(text, /no file changed and \[\[page:pricing\]\] was not recaptured/)
+  assert.doesNotMatch(text, /In a real run/)
+  let comment = (await call('GET', '/api/boards/demo/comments')).json.comments.find((item) => item.id === id)
+  assert.equal(comment.agentStatus, 'done')
+  const reply = comment.replies.at(-1)
+  assert.match(reply.body, /^Made the heading "Plans for every team" bigger\./)
+  assert.match(reply.body, /choose Fix again/)
+  assert.match(reply.body, /the page was not recaptured/)
+  assert.doesNotMatch(reply.body, /reply "not yet"|recaptured the page\./)
+
+  // "Not yet": a reply says what is still wrong, Fix again works on it.
+  await call('POST', `/api/boards/demo/comments/${id}/replies`, { body: 'not yet, rename it to "Pick a plan"' })
+  const again = await answerOf(
+    await call('POST', `/api/agent/boards/demo/threads/${thread}/messages`, { text: 'Fix this', fix: true }),
+    call,
+    thread,
+  )
+  assert.match(again.text, /You replied: "not yet, rename it to "Pick a plan""/)
+  assert.match(again.text, /changed the words of the heading "Plans for every team" to "Pick a plan"/)
+  assert.match(again.summary.files[0].diff.preview, /\+ {2}<h1>Pick a plan<\/h1>/)
+  comment = (await call('GET', '/api/boards/demo/comments')).json.comments.find((item) => item.id === id)
+  assert.match(comment.replies.at(-1).body, /to "Pick a plan"/)
+})
+
+test('chat answers the page asked about, and says what works when it does not know', () => {
+  const ask = (text) => said(pickScript(text, { ...context(), board: { title: 'Lumen Notes' } }))
+  const pricing = ask('What is still open on the pricing page?')
+  assert.match(pricing, /^Read the comments on Pricing/)
+  assert.match(pricing, /Pricing has \*\*1 open comment\*\*/)
+  assert.match(pricing, /\[\[comment:1\]\] Make Plus the primary button/)
+  assert.doesNotMatch(pricing, /busiest/)
+  assert.match(ask('anything open on Home?'), /Home has \*\*1 open comment\*\*:\n\n- \[\[comment:3\]\]/)
+  // The board as a whole.
+  assert.match(ask("What's still open?"), /busiest pages/)
+  assert.match(ask('What is the status?'), /busiest pages/)
+  // Not something the script knows: an honest answer and prompts that work.
+  const unknown = ask('Who designed this app?')
+  assert.match(unknown, /scripted demo agent/)
+  assert.match(unknown, /What is open on Pricing\?/)
+  assert.match(unknown, /Fix comment #1/)
+  // "Fix ..." that names no comment asks which, rather than fixing another.
+  const which = ask('can you fix it')
+  assert.match(which, /could not tell which comment/)
+  assert.doesNotMatch(which, /Read comment #/)
 })
