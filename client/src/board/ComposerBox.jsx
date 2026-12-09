@@ -9,7 +9,19 @@ import { cn } from '../lib/utils'
 // container takes the accent ring; toggling it never moves anything (the
 // ring is a shadow, the row is always there). Nothing in the row ever
 // covers or clips another control (comment-media.e2e checks the boxes).
-export function ComposerBox({ touch, listening = false, children, tools = null, actions, toolsProps = {}, className, ...props }) {
+// `stacked`: the tools always have the first line to themselves and the
+// buttons the second, so a row that fills up (drawing) moves nothing (B-27).
+export function ComposerBox({
+  touch,
+  listening = false,
+  children,
+  tools = null,
+  actions,
+  toolsProps = {},
+  stacked = false,
+  className,
+  ...props
+}) {
   return (
     <div
       className={cn(
@@ -32,7 +44,7 @@ export function ComposerBox({ touch, listening = false, children, tools = null, 
       >
         {/* flex-auto, not flex-1, on a desktop: the row breaks by the
             tools' whole width, so they keep one line where the card has it. */}
-        <div className={cn('flex min-w-0 items-center gap-0.5', touch ? 'flex-1' : 'flex-auto')} {...toolsProps}>
+        <div className={cn('flex min-w-0 items-center gap-0.5', touch ? 'flex-1' : stacked ? 'basis-full' : 'flex-auto')} {...toolsProps}>
           {tools}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div>
