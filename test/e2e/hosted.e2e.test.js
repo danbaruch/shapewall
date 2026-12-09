@@ -478,6 +478,9 @@ test('remove one board in the console: its captures and comments go, the other b
   assert.equal(await page.locator('[data-sw-project-board]').count(), 2)
   // The dialog names the board and says what goes. The passkey was last used half an hour ago: by default that does not matter.
   staleSignIn()
+  // P-14: no Remove on the board rows; it lives in Settings, behind the board's name typed out.
+  assert.equal(await page.locator('[data-sw-project-board="mistake"] [data-sw-remove-board]').count(), 0)
+  await page.click('[data-sw-project-tab="settings"]')
   await page.click('[data-sw-remove-board="mistake"]')
   await page.waitForSelector('[data-sw-remove-board-note]')
   assert.match(await page.textContent('[role="dialog"]'), /Remove the board mistake\?/)
@@ -486,10 +489,13 @@ test('remove one board in the console: its captures and comments go, the other b
     /captures, the page history and every comment of mistake on this server/,
   )
   assert.match(await page.textContent('[data-sw-remove-board-note]'), /brings its captures back, but not the comments/)
+  assert.equal(await page.locator('[data-sw-confirm]').isDisabled(), true, 'nothing goes until the name is typed')
+  await page.locator('[role="dialog"] input').fill('mistake')
   await shot(page, 'board-remove-1-confirm')
   // Signed in as an admin is enough: no passkey prompt, it is removed.
   await page.click('[data-sw-confirm]')
-  await page.waitForSelector('[data-sw-project-board="mistake"]', { state: 'detached' })
+  await page.waitForSelector('[data-sw-remove-board="mistake"]', { state: 'detached' })
+  await page.click('[data-sw-project-tab="boards"]')
   await page.waitForSelector('[data-sw-project-board="demo"]')
   assert.equal(await page.locator('[data-sw-project-board]').count(), 1)
   await shot(page, 'board-remove-2-done')
@@ -868,7 +874,7 @@ test('hosted starter: shell approval on the board, a fixture edit and a mocked p
   const saved = page.waitForResponse(
     (response) => response.request().method() === 'PUT' && response.url().endsWith(`/projects/${project.id}/agent`),
   )
-  await page.getByRole('button', { name: 'Save agent policy' }).click()
+  await page.getByRole('button', { name: 'Save guardrails' }).click()
   assert.equal((await saved).status(), 200)
   await page.waitForSelector('[data-sw-policy-dirty]', { state: 'detached' })
   await shot(page, 'agent-policy')
