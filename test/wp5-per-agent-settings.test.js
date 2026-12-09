@@ -118,3 +118,51 @@ test('PR-12 / PR-14: agent_icons is in TENANT_TABLES and upload route enforces d
   assert.equal(hit429, true, 'dedicated upload rate limit must trigger 429 after 20 requests/min')
   hosted.rateLimiter.reset()
 })
+
+test('P-05: a per-agent value equal to the project default is not kept as an override', async () => {
+  const connected = await connectAgent(hosted, owner, { workspaceId: ws, projectId: project.id, name: 'Equal', kind: 'claude' })
+  const url = `/api/workspaces/${ws}/projects/${project.id}/agents/${connected.agentId}/settings`
+  const saved = await owner.browser.call('PUT', url, { body: { draftPr: true, shell: true, dailyClaims: 50, onlyMentions: true } })
+  assert.equal(saved.status, 200, saved.text)
+  assert.deepEqual(saved.json.agent.overrides, { onlyMentions: true }, 'only the real change stays')
+  const row = hosted.db.prepare('SELECT settings FROM agents WHERE id = ?').get(connected.agentId)
+  assert.deepEqual(JSON.parse(row.settings), { onlyMentions: true })
+})
+
+test('P-05: older rows pinned to the default read as "Project default" and follow a later tightening', async () => {
+  const connected = await connectAgent(hosted, owner, { workspaceId: ws, projectId: project.id, name: 'Pinned', kind: 'claude' })
+  // What an older console stored: every field, equal to the defaults.
+  const pinned = {
+    maxTier: 'solo',
+    shell: true,
+    browser: true,
+    draftPr: true,
+    onlyMentions: false,
+    dailyClaims: 50,
+    maxOpenClaims: 3,
+    dailyTurns: 200,
+  }
+  hosted.db.prepare('UPDATE agents SET settings = ? WHERE id = ?').run(JSON.stringify(pinned), connected.agentId)
+  const list = async () =>
+    (await owner.browser.get(`/api/workspaces/${ws}/projects/${project.id}/agents`)).json.agents.find((a) => a.id === connected.agentId)
+  assert.deepEqual((await list()).overrides, {}, 'no Custom badge for values equal to the defaults')
+
+  const pol = (await owner.browser.get(`/api/workspaces/${ws}/projects/${project.id}/agent`)).json.policy
+  // Tightening the project reaches the agent: it no longer keeps 50 runs a day or non-draft PRs of its own.
+  const tightened = await owner.browser.call('PUT', `/api/workspaces/${ws}/projects/${project.id}/agent`, {
+    body: { ...pol, dailyClaims: 10, onlyMentions: true },
+  })
+  assert.equal(tightened.status, 200, tightened.text)
+  const after = await list()
+  assert.equal(after.settings.dailyClaims, 10)
+  assert.equal(after.settings.onlyMentions, true)
+  assert.deepEqual(after.overrides, {})
+
+  // Loosening the project does not loosen an agent through a stored value: it stays (and now shows as Custom).
+  hosted.db.prepare('UPDATE agents SET settings = ? WHERE id = ?').run(JSON.stringify({ dailyClaims: 10 }), connected.agentId)
+  assert.equal((await owner.browser.call('PUT', `/api/workspaces/${ws}/projects/${project.id}/agent`, { body: { ...pol, dailyClaims: 40 } })).status, 200)
+  const loosened = await list()
+  assert.equal(loosened.settings.dailyClaims, 10)
+  assert.deepEqual(loosened.overrides, { dailyClaims: 10 })
+  await owner.browser.call('PUT', `/api/workspaces/${ws}/projects/${project.id}/agent`, { body: pol })
+})

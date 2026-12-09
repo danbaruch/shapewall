@@ -207,6 +207,31 @@ export function projectAgentDefaults(t, projectId) {
   }
 }
 
+// P-05: an agent's overrides without the ones that equal what it would
+// inherit anyway (`defaults`: projectAgentDefaults). Such a value is not a
+// choice; kept, it would pin the agent when the project changes later.
+export function realOverrides(own, defaults) {
+  return Object.fromEntries(Object.entries(own || {}).filter(([key, value]) => !defaults || value !== defaults[key]))
+}
+
+// P-05: after a project's defaults change, an agent override that matched
+// the old default (it read as "Project default") follows the project again,
+// unless that would loosen the agent: then it stays, as only the person who
+// connected the agent may loosen it. Returns the overrides to store.
+export function followProjectDefaults(t, agentRow, oldDefaults) {
+  const own = parseAgentSettings(agentRow?.settings)
+  let kept = { ...own }
+  for (const key of Object.keys(own)) {
+    if (own[key] !== oldDefaults[key]) continue
+    const without = { ...kept }
+    delete without[key]
+    const before = effectiveAgentSettings(t, { ...agentRow, settings: JSON.stringify(kept) })
+    const after = effectiveAgentSettings(t, { ...agentRow, settings: JSON.stringify(without) })
+    if (!isAgentSettingsLoosening(before, after)) kept = without
+  }
+  return kept
+}
+
 export function isAgentSettingsLoosening(before, after) {
   if ((TIER_RANK[after.maxTier] ?? 2) > (TIER_RANK[before.maxTier] ?? 2)) return true
   if (!before.shell && after.shell) return true

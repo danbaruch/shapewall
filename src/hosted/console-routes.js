@@ -8,7 +8,7 @@ import { boardJobBusyMessage, readBoardJob } from '../board-job.js'
 import { ID_RE } from '../config.js'
 import { projectDir } from './projects.js'
 import { AuthError } from './auth.js'
-import { agentPolicy, cleanPolicy } from './agent-policy.js'
+import { agentPolicy, cleanPolicy, followProjectDefaults, parseAgentSettings, projectAgentDefaults } from './agent-policy.js'
 import { newId, randomToken, sha256 } from './crypto.js'
 import { transaction } from './db.js'
 import { mountDeviceApprovals } from './device-routes.js'
@@ -431,6 +431,18 @@ export function mountConsoleRoutes(consoleApi, deps) {
       res.status(201).json({ project: publicProject(project) })
     }),
   )
+  // P-15: renames a project: { name }. The same role that creates and
+  // deletes projects; its id, slug and board URLs stay the same.
+  consoleApi.patch(
+    '/workspaces/:ws/projects/:pid',
+    inWorkspace(NEEDS.projects),
+    inProject,
+    handle(async (req, res) => {
+      const { project, from } = req.projects.rename(req.project.id, req.body?.name)
+      if (from !== project.name) auditOf(req, 'project_renamed', project.id, { from, to: project.name })
+      res.json({ project: publicProject(project) })
+    }),
+  )
   consoleApi.delete(
     '/workspaces/:ws/projects/:pid',
     inWorkspace(NEEDS.projects),
@@ -525,10 +537,27 @@ export function mountConsoleRoutes(consoleApi, deps) {
     handle((req, res) => {
       const policy = cleanPolicy(req.body)
       const before = agentPolicy(req.t, req.project.id)
+      const oldDefaults = projectAgentDefaults(req.t, req.project.id)
       req.t.run('UPDATE projects SET agent_policy = :policy WHERE workspace_id = :ws AND id = :project', {
         project: req.project.id,
         policy: JSON.stringify(policy),
       })
+      // P-05: an agent value that matched the old project default (the
+      // console showed it as "Project default") follows the new one, unless
+      // that would loosen the agent.
+      for (const row of req.t.all(
+        "SELECT id, project_id, settings FROM agents WHERE workspace_id = :ws AND project_id = :project AND settings != '{}'",
+        {
+          project: req.project.id,
+        },
+      )) {
+        const kept = followProjectDefaults(req.t, row, oldDefaults)
+        if (JSON.stringify(kept) !== JSON.stringify(parseAgentSettings(row.settings)))
+          req.t.run('UPDATE agents SET settings = :settings WHERE workspace_id = :ws AND id = :id', {
+            settings: JSON.stringify(kept),
+            id: row.id,
+          })
+      }
       // What changed, setting by setting (names of settings and their values;
       // for the board overrides, which settings of which board changed).
       const shown = (value) =>
