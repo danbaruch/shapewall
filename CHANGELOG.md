@@ -5,6 +5,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Fixed
+
+- **Phone keyboard no longer hides the composer:** On phones, the comment thread, Agent and other bottom sheets now sit on top of the on-screen keyboard, so the reply box keeps its whole button row (image, Draw on the page, microphone, send) in view. Typing a rating note or editing a message in the Agent sheet scrolls the field into view together with its Cancel / Save buttons.
+
 ## 1.3.4 - 2026-12-08
 
 ### Changed

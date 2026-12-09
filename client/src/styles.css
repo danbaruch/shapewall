@@ -819,3 +819,19 @@ body {
     opacity: 0;
   }
 }
+
+/* A field brought into view in a phone sheet with the keyboard up comes with
+   a little room around it and its buttons (lib/keyboard.js: revealFocused). */
+[data-sw-sheet] :is(form, [data-sw-field-group]) {
+  scroll-margin-block: 0.5rem;
+}
+
+/* Typing a rating's note or an edit inside the Agent sheet with the keyboard
+   up leaves the conversation a sliver between the chat's own header and the
+   composer. The header and the prompt chips step aside until the keyboard
+   goes, so the field and its Cancel / Save fit in the conversation. */
+[data-sw-keyboard='true']
+  [data-sw-chat]:has(:is([data-sw-chat-feedback-note], [data-sw-chat-edit-input]):focus)
+  :is([data-sw-chat-header], [data-sw-chat-chips]) {
+  display: none;
+}
