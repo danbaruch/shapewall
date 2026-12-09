@@ -160,7 +160,10 @@ test('P-05: older rows pinned to the default read as "Project default" and follo
 
   // Loosening the project does not loosen an agent through a stored value: it stays (and now shows as Custom).
   hosted.db.prepare('UPDATE agents SET settings = ? WHERE id = ?').run(JSON.stringify({ dailyClaims: 10 }), connected.agentId)
-  assert.equal((await owner.browser.call('PUT', `/api/workspaces/${ws}/projects/${project.id}/agent`, { body: { ...pol, dailyClaims: 40 } })).status, 200)
+  assert.equal(
+    (await owner.browser.call('PUT', `/api/workspaces/${ws}/projects/${project.id}/agent`, { body: { ...pol, dailyClaims: 40 } })).status,
+    200,
+  )
   const loosened = await list()
   assert.equal(loosened.settings.dailyClaims, 10)
   assert.deepEqual(loosened.overrides, { dailyClaims: 10 })
