@@ -395,6 +395,7 @@ export default function CommentsPanel({
                 {otherPeople.map((person) => (
                   <SelectItem key={person.handle} value={person.handle}>
                     @{person.handle}
+                    {person.role ? ' (' + person.role + ')' : ''}
                   </SelectItem>
                 ))}
               </SelectContent>

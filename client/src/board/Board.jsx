@@ -25,6 +25,7 @@ import { projectAgentsUrlFor } from './railLinks'
 import { canDeleteComment, canEditComment } from '../../../src/shared/permissions.js'
 import { boardPeople, canonicalHandle, commentMentionsPerson, handleFor, isAgentHandle } from '../../../src/mentions.js'
 import { latestOwnChat, newChatId, threadForComment } from '../chat/threads'
+import { mentionAgents } from './hostedAgents'
 import { useAgentFocus } from '../chat/agentFocus'
 import { AppUpdates } from '../components/app-updates'
 import { BoardLoadError } from '../components/app-states'
@@ -462,7 +463,18 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     },
     [pagesById, variantsById],
   )
-  const people = useMemo(() => boardPeople(comments), [comments])
+  // Hosted boards: the project's agents as this person may see and use them
+  // (src/hosted/agents.js), for the Agent panel, "Send to <agent>" on a
+  // thread and the faces on agents' replies. Members only; refreshed on a
+  // timer, since an agent going offline is nobody's write.
+  const hostedMember = Boolean(info?.hosted && !DEMO && !info?.guest && info?.role && boardId)
+  const agentsQuery = useResource(hostedMember ? `/api/boards/${encodeURIComponent(boardId)}/agents` : null, { pollMs: 15000 })
+  const agentList = hostedMember ? agentsQuery.data || null : null
+  // Everyone a mention can reach: people from the comments, and on a hosted
+  // board the project's real agents, each once under its own handle (with a
+  // role when one agent chats and another watches), never a handle a plain
+  // login token's name would make (B-04).
+  const people = useMemo(() => boardPeople(comments, { agents: mentionAgents(agentList) }), [comments, agentList])
   const activeMention = useMemo(() => (mentionFilter ? canonicalHandle(mentionFilter, people) : null), [mentionFilter, people])
   const { tabComments, visibleComments, pinsByTarget, counts } = useCommentLists({
     comments,
@@ -1039,13 +1051,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     landedTimer.current = window.setTimeout(() => boardView.set({ landedId: null }), LANDED_MS)
   }
 
-  // Hosted boards: the project's agents as this person may see and use them
-  // (src/hosted/agents.js), for the Agent panel, "Send to <agent>" on a
-  // thread and the faces on agents' replies. Members only; refreshed on a
-  // timer, since an agent going offline is nobody's write.
-  const hostedMember = Boolean(info?.hosted && !DEMO && !info?.guest && info?.role && boardId)
-  const agentsQuery = useResource(hostedMember ? `/api/boards/${encodeURIComponent(boardId)}/agents` : null, { pollMs: 15000 })
-  const agentList = hostedMember ? agentsQuery.data || null : null
   useEffect(() => rememberHostedAgents(agentList?.agents || []), [agentList])
   // Follow an agent (followAgent.js, FollowAgent.jsx): fly to the pin it
   // takes, before and after of that screen when it recaptures. Local boards (any viewer of

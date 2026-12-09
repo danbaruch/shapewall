@@ -38,6 +38,8 @@ import { useHostedTurn } from './useHostedTurn'
 import { excerpt } from './text'
 import { ChatHistory, exportThread, restoreVersion } from './history'
 import { fallbackTitle, isChatThread, newChatId, threadKind } from './threads'
+import { mentionDelivery, tokenAuthorHandles } from './delivery'
+import { agentHandles } from '../../../src/agent/triggers.js'
 import { useAnswerRatings } from './actions'
 import { AllowForChat } from './allowForChat'
 import { HostedAnswer, HostedPush, answerHostedPermission } from './hostedPermissions.js'
@@ -726,6 +728,17 @@ export default function ChatPanel({
       ? followUpsFor({ message: lastShown, comment, comments, fixWithAgent: Boolean(agent?.fixWithAgent) })
       : []
   const candidates = useMemo(() => mentionCandidates({ pages, comments, journeys, people }), [pages, comments, journeys, people])
+  // Under a person's message that names an agent handle nobody answers here
+  // (another agent, a login token's name): say so, and which handle works (B-04).
+  const deliveryFor = useMemo(() => {
+    const threadHandles = selectedThread?.respond?.handles || agentHandles({ name: agent?.label })
+    const agents = people
+      .filter((person) => person.agent && person.known && person.handle !== 'agent')
+      .map((person) => ({ name: person.name, handles: [person.handle, ...(person.aliases || [])], online: true }))
+    const tokenHandles = tokenAuthorHandles(comments)
+    const suggest = threadHandles.find((handle) => handle !== 'agent') || 'agent'
+    return (message) => mentionDelivery({ text: message.text, where: 'chat', agents, threadHandles, people, tokenHandles, suggest })
+  }, [selectedThread?.respond?.handles, agent?.label, people, comments])
   const commands = availableCommands({
     comment,
     ownerWrites,
@@ -997,6 +1010,7 @@ export default function ChatPanel({
                     onEdit={hosted ? null : editMessage}
                     onVersion={chooseVersion}
                     editDisabled={running || dictation.listening}
+                    deliveryFor={deliveryFor}
                     ratings={answerRatings.ratings}
                     onRate={hosted ? null : answerRatings.rate}
                     onRegenerate={hosted ? null : (message, request) => submit('', false, { regenerate: { message, request } })}

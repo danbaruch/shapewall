@@ -1170,6 +1170,9 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
       id: row.id,
       name: row.name,
       kind: row.kind,
+      // The @handles that wake it (never "agent", which every agent answers to):
+      // the board lists each agent once under them, and says who a mention reaches.
+      handles: triggerHandles(row).filter((handle) => handle !== 'agent'),
       ...face(row),
       iconUrl: iconUrlOf(row),
       machine: row.machine || null,

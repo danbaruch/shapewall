@@ -53,6 +53,8 @@ import SendToAgent from './SendToAgent'
 import FixWithAgent from './FixWithAgent'
 import HostedFix from './HostedFix'
 import { isInteractiveAgent } from './hostedAgents'
+import { deliveryAgents, mentionDelivery, tokenAuthorHandles } from '../chat/delivery'
+import { MentionDelivery } from '../chat/MentionDelivery'
 import { MentionText, MentionTextarea } from './Mentions'
 import {
   AgentStatusChip,
@@ -465,6 +467,25 @@ export function ThreadView({
     if (!match) return null
     return isInteractiveAgent(match) ? 'chat' : 'watcher'
   }
+  // Under the comment and each reply that names an agent handle: whether it
+  // reaches that agent, and the handle or button that would (B-04). Hosted
+  // boards know their agents; a local board only flags a login token's name.
+  const deliveryOf = (text, where, author) => {
+    const known = Array.isArray(agents?.agents)
+    const list = known ? deliveryAgents(agents) : []
+    const chatty = known ? agents.agents.find((item) => isInteractiveAgent(item) && (item.handles || []).length) : null
+    return mentionDelivery({
+      text,
+      author,
+      where,
+      agents: list,
+      people,
+      // This thread's own token-written names (the board-wide set is in the @ list's people).
+      tokenHandles: tokenAuthorHandles([comment]),
+      suggest: chatty ? chatty.handles[0] : null,
+      agentsKnown: known,
+    })
+  }
   const [editing, setEditing] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const pinnedTo = useResolvedAnchorName(media?.boardId, comment) || anchorLabel(comment.anchor)
@@ -738,6 +759,9 @@ export function ThreadView({
                 className="block text-ui break-words whitespace-pre-wrap text-fg"
               />
             ) : null}
+            {!editing && comment.body && !comment.authorGuest ? (
+              <MentionDelivery line={deliveryOf(comment.body, 'comment', comment)} className="mt-1" />
+            ) : null}
             <MessageImages boardId={media?.boardId} images={comment.images} touch={touch} label={`Comment ${comment.id}`} />
             <DrawingNote item={comment} currentVersion={currentVersion} onShow={showBefore} />
             {comment.anchor ? (
@@ -797,6 +821,7 @@ export function ThreadView({
                         className="block text-ui break-words whitespace-pre-wrap text-fg"
                       />
                     ) : null}
+                    {reply.body && !reply.guest ? <MentionDelivery line={deliveryOf(reply.body, 'reply', reply)} className="mt-1" /> : null}
                     <MessageImages boardId={media?.boardId} images={reply.images} touch={touch} label={`Reply ${reply.id}`} />
                     <DrawingNote item={reply} currentVersion={currentVersion} onShow={showBefore} />
                   </Message>
