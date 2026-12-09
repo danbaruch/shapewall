@@ -120,6 +120,8 @@ function PinDot({ comment, spot, scale, selected, unread, working, onSelect, onH
       tabIndex={-1}
       className={cn(
         'nodrag nopan absolute z-10 h-2.5 w-2.5 rounded-full border border-white shadow-card',
+        // A 10 px dot, a 24 px target (B-33).
+        "before:absolute before:-inset-[7px] before:rounded-full before:content-['']",
         touch && 'pointer-events-none',
         comment.status === 'resolved' && !selected && 'opacity-60',
         selected ? 'z-20 ring-2 ring-accent' : unread ? 'ring-2 ring-accent/70' : null,
