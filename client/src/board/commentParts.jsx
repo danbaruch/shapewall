@@ -73,7 +73,7 @@ export function GithubLinks({ github, touch }) {
 // The agent status (set by `shapewall watch`, MCP clients or the CLI) as a
 // small chip. Read-only on the board.
 const AGENT_LABELS = {
-  queued: { label: 'Queued', tone: 'neutral' },
+  queued: { label: 'Agent queued', tone: 'neutral' },
   working: { label: 'Agent working', tone: 'accent' },
   done: { label: 'Agent done', tone: 'ok' },
   'needs-human': { label: 'Needs a person', tone: 'warn' },

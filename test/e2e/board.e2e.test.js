@@ -691,10 +691,10 @@ test('desktop 1440: @me mention triage highlights self-mentions, pins Me in the 
       unreadBefore,
     )
 
-    // Mention dropdown pins "Me (@robin)" at the top.
+    // Mention dropdown pins "@me (@robin)" at the top.
     await page.click('[data-sw-comment-mention]')
     await page.waitForSelector('[role="listbox"] [data-sw-mention-me-option="true"]')
-    assert.equal((await page.textContent('[role="listbox"] [data-sw-mention-me-option="true"]')).trim(), 'Me (@robin)')
+    assert.equal((await page.textContent('[role="listbox"] [data-sw-mention-me-option="true"]')).trim(), '@me (@robin)')
     await page.keyboard.press('Escape')
     await page.waitForSelector('[role="listbox"]', { state: 'detached' })
 
