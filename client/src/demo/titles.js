@@ -12,17 +12,20 @@ const SECTION_TITLES = {
   usage: 'Usage',
   activity: 'Activity',
   feedback: 'Agent ratings',
+  notifications: 'Notifications',
   settings: 'Settings',
 }
 export function consoleTitle(hash, state) {
   const raw = String(hash || '').replace(/^#/, '')
   const path = (raw.startsWith('/') ? raw : '/').split('#')[0].split('?')[0]
   const parts = []
-  const match = /^\/w\/(ws_[a-f0-9]{24})(?:\/([a-z]+))?(?:\/((?:pr|us|ag)_[a-f0-9]{24}))?\/?$/.exec(path)
+  // The console's own routes (console/App.jsx WS_RE), with a project's agent.
+  const match = /^\/w\/(ws_[a-f0-9]{24})(?:\/([a-z]+))?(?:\/((?:pr|us|ag)_[a-f0-9]{24}))?(?:\/(ag_[a-f0-9]{24}))?\/?$/.exec(path)
   if (state.viewAs === 'guest') parts.push('Guest')
   else if (match) {
     const project = match[3]?.startsWith('pr_') ? state.projects.find((item) => item.id === match[3]) : null
-    parts.push(project ? project.name : SECTION_TITLES[match[2]] || 'Projects')
+    // As console/pages/workspace.jsx names the page.
+    parts.push(project ? (match[2] === 'agents' ? `Agents of ${project.name}` : project.name) : SECTION_TITLES[match[2]] || 'Projects')
     const workspace = state.workspaces.find((item) => item.id === match[1])
     if (workspace) parts.push(workspace.name)
   } else {

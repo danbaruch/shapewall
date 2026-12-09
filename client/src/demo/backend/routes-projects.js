@@ -3,6 +3,22 @@
 
 import { SHARE_DAYS, TOKEN_SCOPES } from '../fixtures.js'
 import { DAY, SHARES_PER_PROJECT, TOKENS_PER_PROJECT, fail, newId, randomToken, cleanText } from './util.js'
+import { effectiveDemoAgentSettings, isDemoSettingsLoosening, projectAgentDefaults } from './routes-agents.js'
+
+// After a project's defaults change, an agent value that matched the old
+// default follows the new one, unless that loosens the agent (the server's
+// followProjectDefaults, src/hosted/agent-policy.js).
+export function followProjectDefaults(own, oldDefaults, newDefaults) {
+  let kept = { ...own }
+  for (const key of Object.keys(own)) {
+    if (own[key] !== oldDefaults[key]) continue
+    const without = { ...kept }
+    delete without[key]
+    if (!isDemoSettingsLoosening(effectiveDemoAgentSettings(newDefaults, kept), effectiveDemoAgentSettings(newDefaults, without)))
+      kept = without
+  }
+  return kept
+}
 
 const DEFAULT_AGENT_POLICY = {
   trustedHandles: [],
@@ -142,7 +158,12 @@ export function projectRoutes(ctx) {
       ({ params, body }) => {
         inWorkspace(params[0], 'tokens')
         const project = projectIn(params[0], params[1])
+        const oldDefaults = projectAgentDefaults(project.agentPolicy)
         project.agentPolicy = cleanAgentPolicy(body)
+        const newDefaults = projectAgentDefaults(project.agentPolicy)
+        for (const agent of state.hostedAgents?.items || [])
+          if (agent.projectId === project.id && agent.settings && Object.keys(agent.settings).length)
+            agent.settings = followProjectDefaults(agent.settings, oldDefaults, newDefaults)
         return { policy: project.agentPolicy }
       },
     ],

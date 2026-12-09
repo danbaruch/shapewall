@@ -14,7 +14,7 @@
 
 import { cleanAgentName, isAgentTint, isBuiltInIcon } from '../../../../src/agent/identity.js'
 import { logoForAgent } from '../../../../src/agent/agent-logos.js'
-import { roleAtLeast } from '../../../../src/shared/permissions.js'
+import { isAudienceWidening, roleAtLeast } from '../../../../src/shared/permissions.js'
 import { DEMO_AGENTS, demoAgentState, fail } from './util.js'
 import { demoWorld } from '../world.js'
 import { WORKSPACE_ID } from '../fixtures.js'
@@ -59,6 +59,93 @@ const DETECTED = [
 // The fictional project folder: the demo world's (world.js).
 export const demoSource = () => demoWorld().source
 export const DEMO_ENDPOINT = { baseUrl: 'https://api.example.com/v1', model: 'example-model', label: 'Example endpoint' }
+
+// ---- Per-agent settings, by the server's rules -------------------------------------
+// src/hosted/agent-policy.js (DEFAULT_AGENT_SETTINGS, cleanAgentSettings,
+// effectiveAgentSettings, isAgentSettingsLoosening) and agents.js setSettings,
+// in a form the browser can load (the server's file needs Node).
+// test/demo-backend.test.js checks they agree with the server's.
+export const DEMO_AGENT_SETTINGS = {
+  maxTier: 'solo',
+  shell: true,
+  browser: true,
+  draftPr: true,
+  onlyMentions: false,
+  dailyClaims: 50,
+  maxOpenClaims: 3,
+  dailyTurns: 200,
+}
+const SETTING_LIMITS = { dailyClaims: 10000, maxOpenClaims: 100, dailyTurns: 100000 }
+// src/agent/capabilities.js TIERS: "open" is the narrowest, "solo" the widest.
+const TIER_RANK = { open: 0, team: 1, solo: 2 }
+const narrowestTier = (...tiers) => tiers.reduce((low, tier) => ((TIER_RANK[tier] ?? 0) < (TIER_RANK[low] ?? 0) ? tier : low))
+
+// What a project gives its agents when they set nothing of their own.
+export const projectAgentDefaults = (policy) =>
+  Object.fromEntries(Object.keys(DEMO_AGENT_SETTINGS).map((key) => [key, policy?.[key] ?? DEMO_AGENT_SETTINGS[key]]))
+
+// The keys a change sends, checked; null clears that key's override.
+export function cleanDemoAgentSettings(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) fail(400, 'invalid_settings', 'Expected an agent settings object.')
+  const out = {}
+  if (input.maxTier !== undefined) {
+    if (input.maxTier !== null && !Object.hasOwn(TIER_RANK, input.maxTier)) fail(400, 'invalid_settings', 'maxTier: solo, team or open.')
+    out.maxTier = input.maxTier
+  }
+  for (const key of ['onlyMentions', 'draftPr', 'shell', 'browser']) {
+    if (input[key] === undefined) continue
+    if (input[key] !== null && typeof input[key] !== 'boolean') fail(400, 'invalid_settings', `Invalid ${key}.`)
+    out[key] = input[key]
+  }
+  for (const [key, max] of Object.entries(SETTING_LIMITS)) {
+    if (input[key] === undefined) continue
+    if (input[key] !== null && (!Number.isInteger(input[key]) || input[key] < 0 || input[key] > max))
+      fail(400, 'invalid_settings', `Invalid ${key}.`)
+    out[key] = input[key]
+  }
+  return out
+}
+
+// What applies to the agent: its own values over the project's, and for the
+// safety keys never wider than the project's.
+export function effectiveDemoAgentSettings(defaults, own = {}) {
+  const pick = (key) => (Object.hasOwn(own, key) ? own[key] : defaults[key])
+  return {
+    maxTier: narrowestTier(defaults.maxTier, own.maxTier ?? DEMO_AGENT_SETTINGS.maxTier),
+    shell: defaults.shell !== false && (own.shell ?? true) !== false,
+    browser: defaults.browser !== false && (own.browser ?? true) !== false,
+    draftPr: pick('draftPr'),
+    onlyMentions: pick('onlyMentions'),
+    dailyClaims: pick('dailyClaims'),
+    maxOpenClaims: pick('maxOpenClaims'),
+    dailyTurns: pick('dailyTurns'),
+  }
+}
+
+export function isDemoSettingsLoosening(before, after) {
+  if ((TIER_RANK[after.maxTier] ?? 2) > (TIER_RANK[before.maxTier] ?? 2)) return true
+  if (!before.shell && after.shell) return true
+  if (!before.browser && after.browser) return true
+  if (before.draftPr && !after.draftPr) return true
+  if (before.onlyMentions && !after.onlyMentions) return true
+  if (after.dailyClaims > before.dailyClaims) return true
+  if (after.maxOpenClaims > before.maxOpenClaims) return true
+  if (after.dailyTurns > before.dailyTurns) return true
+  return false
+}
+
+// The overrides after a change: null clears a key, and a value equal to what
+// the agent would inherit is no override at all (it keeps following the
+// project when the project changes).
+export function nextDemoOverrides(stored, changes, defaults) {
+  const next = { ...stored }
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === null) delete next[key]
+    else next[key] = value
+  }
+  for (const key of Object.keys(next)) if (next[key] === defaults[key]) delete next[key]
+  return next
+}
 
 export function agentRoutes(ctx) {
   const { state, iso, now, inWorkspace, projectIn, userById, roleOf, audit } = ctx
@@ -116,7 +203,7 @@ export function agentRoutes(ctx) {
   }
 
   const formatAudienceText = (ws, item) => {
-    if (item.audience === 'trusted') return "Everyone this project's agent policy trusts"
+    if (item.audience === 'trusted') return "Everyone this project's guardrails trust"
     if (item.audience === 'members') {
       const names = [item.createdBy, ...(item.audienceUsers || [])]
         .filter((v, i, a) => v && a.indexOf(v) === i)
@@ -172,17 +259,11 @@ export function agentRoutes(ctx) {
         autoBy: 'role',
       },
       counts: { working: 0, queued: 0 },
-      settings: {
-        maxTier: 'solo',
-        shell: true,
-        browser: true,
-        draftPr: true,
-        onlyMentions: false,
-        dailyClaims: 50,
-        maxOpenClaims: 3,
-        dailyTurns: 200,
-        ...(item.settings || {}),
-      },
+      // As the server's consoleView: what applies, the agent's own values
+      // (sparse), and what it inherits from the project.
+      settings: effectiveDemoAgentSettings(projectAgentDefaults(project?.agentPolicy), item.settings || {}),
+      overrides: { ...(item.settings || {}) },
+      projectDefaults: projectAgentDefaults(project?.agentPolicy),
       projectCaps: {
         maxTier: project?.agentPolicy?.maxTier || 'solo',
         shell: project?.agentPolicy?.shell !== false,
@@ -337,6 +418,14 @@ export function agentRoutes(ctx) {
           members,
           policy: { trustedRoles: policy.trustedRoles, trustedHandles: policy.trustedHandles || [] },
           claimTokens: 0,
+          // As the server (P-03): a member sees only their own agents, plus the
+          // project's agents by name and which one is the default.
+          projectAgents: isAdmin
+            ? []
+            : listHostedAgents(ws, pid, null)
+                .filter((a) => a.state !== 'revoked')
+                .map((a) => ({ name: a.name, isDefault: a.isDefault })),
+          claimTokenList: [],
           scope,
           memberAgents: true,
           connect: { origin: typeof window !== 'undefined' ? window.location.origin : 'https://shapewall.example.com' },
@@ -401,9 +490,23 @@ export function agentRoutes(ctx) {
         const scope = requireHostedAgentScope(ws)
         projectIn(ws, pid)
         const item = findHostedAgent(ws, pid, aid, scope)
+        if (item.revokedAt) fail(409, 'agent_revoked', 'This agent was revoked.')
         if (!HOSTED_OPTIONS.audiences.includes(body?.audience)) fail(400, 'invalid_audience', 'Invalid audience.')
+        const users =
+          body.audience === 'members' && Array.isArray(body.users)
+            ? [...new Set(body.users.filter((id) => typeof id === 'string' && id !== item.createdBy))].sort()
+            : []
+        // Only the person who connected it may widen who can use it
+        // (agents.js setAudience); anyone who manages it may narrow it.
+        const before = { audience: item.audience, users: item.audience === 'members' ? item.audienceUsers || [] : [] }
+        if (item.createdBy && item.createdBy !== scope.user.id && isAudienceWidening(before, { audience: body.audience, users }))
+          fail(
+            403,
+            'connector_only',
+            `Only ${userById(item.createdBy)?.displayName || 'someone who left'} can widen who may use ${hostedAgentView(ws, item).name}. Admins and owners can only narrow it.`,
+          )
         item.audience = body.audience
-        item.audienceUsers = body.audience === 'members' && Array.isArray(body.users) ? body.users : []
+        item.audienceUsers = users
         return { agent: hostedAgentView(ws, item) }
       },
     ],
@@ -429,20 +532,23 @@ export function agentRoutes(ctx) {
         const scope = requireHostedAgentScope(ws)
         projectIn(ws, pid)
         const item = findHostedAgent(ws, pid, aid, scope)
-        const next = { ...(item.settings || {}) }
-        if (body?.maxTier !== undefined && ['solo', 'team', 'open'].includes(body.maxTier)) next.maxTier = body.maxTier
-        for (const key of ['shell', 'browser', 'draftPr', 'onlyMentions']) {
-          if (typeof body?.[key] === 'boolean') next[key] = body[key]
-        }
-        for (const [key, max] of [
-          ['dailyClaims', 10000],
-          ['maxOpenClaims', 100],
-          ['dailyTurns', 100000],
-        ]) {
-          if (Number.isInteger(body?.[key]) && body[key] >= 0 && body[key] <= max) next[key] = body[key]
-        }
+        if (item.revokedAt) fail(409, 'agent_revoked', 'This agent was revoked.')
+        const changes = cleanDemoAgentSettings(body)
+        const defaults = projectAgentDefaults(projectIn(ws, pid).agentPolicy)
+        const before = effectiveDemoAgentSettings(defaults, item.settings || {})
+        const next = nextDemoOverrides(item.settings || {}, changes, defaults)
+        const after = effectiveDemoAgentSettings(defaults, next)
+        // Only the person who connected the agent may loosen it; admins and
+        // owners may only tighten someone else's (agents.js setSettings).
+        if (item.createdBy && item.createdBy !== scope.user.id && isDemoSettingsLoosening(before, after))
+          fail(
+            403,
+            'connector_only',
+            `Only ${userById(item.createdBy)?.displayName || 'someone who left'} can loosen safety settings or limits on ${hostedAgentView(ws, item).name}. Admins and owners can only tighten them.`,
+          )
         item.settings = next
-        audit(ws, 'agent_settings_changed', { target: aid, detail: { project: pid, name: item.name, after: next } })
+        if (JSON.stringify(before) !== JSON.stringify(after))
+          audit(ws, 'agent_settings_changed', { target: aid, detail: { project: pid, name: item.name, before, after } })
         return { agent: hostedAgentView(ws, item) }
       },
     ],

@@ -466,6 +466,19 @@ test('Fix with agent: the open thread offers it, the agent works on the comment,
     await page.waitForSelector('[data-sw-thread="17"] [data-sw-reply] [data-sw-author="agent"]')
     await page.waitForSelector('[data-sw-fix-agent="17"]:has-text("Fix with")')
     await shot(page, 'fix-with-agent-done')
+    // The agent's reply names the button that works, as the button reads; a
+    // "not yet" reply and Fix with <agent> run the fix on what it says (B-08).
+    const agentReply = await page.locator('[data-sw-thread="17"] [data-sw-reply]:has([data-sw-author="agent"])').last().textContent()
+    const button = (await page.locator('[data-sw-fix-agent="17"]').first().textContent()).trim()
+    assert.match(button, /^Fix with /)
+    assert.ok(agentReply.includes(`choose ${button} again`), `${agentReply} names ${button}`)
+    assert.doesNotMatch(agentReply, /reply "not yet"/)
+    await page.fill('[data-sw-thread="17"] [data-sw-reply-form] textarea', 'not yet, make it bigger')
+    await page.click('[data-sw-thread="17"] [data-sw-reply-send]')
+    await page.waitForSelector('[data-sw-thread="17"] [data-sw-reply]:has-text("not yet, make it bigger")')
+    await page.click('[data-sw-fix-agent="17"]')
+    await page.waitForSelector('[data-sw-chat-permission] [data-sw-chat-permission-option="allow"]', { timeout: 20000 })
+    await page.waitForSelector('[data-sw-chat="comment-17"] :text("You replied: \\"not yet, make it bigger\\"")')
     assert.deepEqual(errors, [])
   } finally {
     await context.close()

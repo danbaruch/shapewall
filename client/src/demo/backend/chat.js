@@ -5,7 +5,7 @@
 // array, as before history); a thread's history fields are in
 // state.threadMeta[key]. Private chats belong to the person viewing as.
 
-import { runScriptedTurn } from '../agent.js'
+import { describeFix, fixReplyText, runScriptedTurn } from '../agent.js'
 import { seedChats } from '../fixtures.js'
 import { agentWorkOf } from './batch.js'
 import {
@@ -487,6 +487,12 @@ export function chatRoutes(ctx) {
           options: (applyChoices(key, body?.options), optionsOf(key)),
           history: messages.length,
           fix: body?.fix === true,
+          // Agents > How fixes run: a fix waits on its own branch.
+          branch: agentWorkOf(state).branchMode.enabled,
+          // The name on the board's Fix with button, for the scripted lines.
+          agentName:
+            demoAgentLook(state, demoAgentOf(threadAt(key, params[1]).profileId, state).id).label ||
+            demoAgentOf(threadAt(key, params[1]).profileId, state).label,
           regenerate: Boolean(previous),
           board: view.board,
           user: access.user,
@@ -506,6 +512,9 @@ export function chatRoutes(ctx) {
         // This fix's claim on the comment (src/store.js local claims): the
         // end of the turn writes only while the comment is still its own.
         const claim = fixing && fixing.status === 'open' ? newId('claim') : null
+        // What the fix changes, read before the turn: the reply on the
+        // comment says what the chat says (agent.js describeFix).
+        const described = fixing ? describeFix(context, fixing) : null
         if (claim) {
           fixing.agentStatus = 'working'
           fixing.agentStatusAt = iso()
@@ -566,9 +575,7 @@ export function chatRoutes(ctx) {
                   // Under the name the visitor gave the agent, when they gave it one.
                   author: demoAgentLook(state, demoAgentOf(threadAt(key, params[1]).profileId, state).id).label || 'Coding agent',
                   agent: true,
-                  body: branchMode.enabled
-                    ? 'Made the change on its own branch and recaptured the page. Apply the branch or discard it from the thread. (Demo: nothing was edited.)'
-                    : 'Made the change and recaptured the page. Have a look, then resolve this or reply "not yet". (Demo: nothing was edited.)',
+                  body: fixReplyText(described, { branch: branchMode.enabled, agentName: context.agentName }),
                   createdAt: iso(),
                 })
                 fixing.updatedAt = iso()
