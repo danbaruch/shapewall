@@ -59,7 +59,6 @@ test('only console pages and boards are followed, never a server endpoint', () =
     '/accountx',
   ])
     assert.equal(safeNext(value), '/', value)
-  for (const value of ['/console', '/device?code=AB', '/invite?t=1', '/s/sh_1/', '/w/ws_1/settings'])
-    assert.equal(safeNext(value), value)
+  for (const value of ['/console', '/device?code=AB', '/invite?t=1', '/s/sh_1/', '/w/ws_1/settings']) assert.equal(safeNext(value), value)
   assert.equal(hasNext('?next=%2Fapi%2Fworkspaces'), false)
 })
