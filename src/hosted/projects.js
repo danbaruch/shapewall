@@ -100,6 +100,17 @@ export function createProjectStore(t, { db, dataDir, maxProjects = PROJECTS_MAX 
     })
   }
 
+  // P-15: a new name for a project (its id, slug and URLs stay). Returns
+  // { project, from }; `from` equals the new name when nothing changed.
+  function rename(projectId, name) {
+    const project = get(projectId)
+    if (!project) throw new ProjectError(404, 'unknown_project', 'No such project.')
+    const clean = cleanProjectName(name)
+    if (clean !== project.name)
+      t.run('UPDATE projects SET name = :name WHERE workspace_id = :ws AND id = :id', { name: clean, id: project.id })
+    return { project: get(project.id), from: project.name }
+  }
+
   // Rows first (comment images, comments, boards, tokens and pushes go with
   // them), then files.
   function remove(projectId) {
@@ -180,5 +191,5 @@ export function createProjectStore(t, { db, dataDir, maxProjects = PROJECTS_MAX 
     return { board: row.board_id, comments: gone.comments, bytes: gone.bytes }
   }
 
-  return { get, list, create, remove, removeBoard, boards, board }
+  return { get, list, create, rename, remove, removeBoard, boards, board }
 }

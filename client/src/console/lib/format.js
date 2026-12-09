@@ -107,6 +107,8 @@ export function describeAudit(entry) {
     }
     case 'project_created':
       return `created the project ${target}`
+    case 'project_renamed':
+      return d.from && d.to ? `renamed the project ${d.from} to ${d.to}` : `renamed the project ${target}`
     case 'project_deleted':
       return `deleted the project ${d.name || target}`
     case 'board_removed':
