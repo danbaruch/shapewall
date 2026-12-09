@@ -19,7 +19,7 @@
 //   listening  hosted boards before 0.4.0: { online, name } of the agent
 //              last heard from for this project; used when `agents` is null
 //
-// Returns { state, working, waiting, count, text, target }:
+// Returns { state, review, working, waiting, count, text, target }:
 //   state   'waiting'  an agent is stopped until a person answers (a
 //                      permission, an approval), or, with nothing running,
 //                      a comment waits on a person (needs a person, a fix
@@ -80,12 +80,16 @@ export function agentActivity({ comments = [], focus = null, approvals = [], tit
           : `Fix ready to apply on ${passive[0].name}`
         : `${passive[0].name} needs a person`,
     )
-  else if (passive.length) parts.push(`${passive.length} comments wait for you: ${names(passive)}`)
+  else if (passive.length) parts.push(`${passive.length} comments wait for you to review: ${names(passive)}`)
   // Hosted: say which agents would act on a comment, if any.
   if (agents) parts.push(agentsSummary(agents))
   else if (listening) parts.push(listening.online ? `Agent online: ${listening.name || 'agent'}` : NO_LISTENER)
   return {
     state,
+    // Waiting only on comments a person should look at (no agent stopped,
+    // none working): the count is "for you to review", not agent activity,
+    // and the toolbar draws it quietly (B-25).
+    review: state === 'waiting' && !blocked.size && !working.size,
     listening: agents ? anyOnline(agents) : listening ? Boolean(listening.online) : null,
     working: list(working),
     waiting,
