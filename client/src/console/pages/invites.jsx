@@ -410,7 +410,7 @@ export function InviteDialog({ open, onClose, onCreated }) {
             <Notice tone="warn">An owner can change or remove anyone, you included. Inviting one always asks you to confirm.</Notice>
           ) : null}
           <FormError error={error} />
-          <div className="flex justify-end gap-2">
+          <div className="sw-dialog-actions flex justify-end gap-2">
             <Button size="touch" variant="ghost" onClick={onClose} disabled={busy} className="lg:h-10">
               Cancel
             </Button>

@@ -616,7 +616,7 @@ export function CreateToken({ open, onClose, projects, projectId = null, onCreat
             )}
           </Field>
           <FormError error={error} />
-          <div className="flex justify-end gap-2">
+          <div className="sw-dialog-actions flex justify-end gap-2">
             <Button size="touch" variant="ghost" onClick={onClose} disabled={busy} className="lg:h-10">
               Cancel
             </Button>
