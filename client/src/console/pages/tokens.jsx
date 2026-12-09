@@ -146,6 +146,8 @@ function ClaimTokens({ onChanged }) {
   const load = useLoad(wsUrl(workspaceId, '/claim-tokens'))
   const action = useAction()
   const toast = useToast()
+  // Removing claim access asks first (W-03): the token stops taking work, and nothing here gives it back.
+  const [removing, setRemoving] = useState(null)
   const list = load.data?.tokens || []
   if (!list.length) return null
   const base = (token) => wsUrl(workspaceId, `/projects/${token.projectId}/claim-tokens/${token.id}`)
@@ -154,6 +156,7 @@ function ClaimTokens({ onChanged }) {
       if (kind === 'agent') await api.post(`${base(token)}/agent`, {})
       else await api.delete(`${base(token)}/claim`)
       toast(kind === 'agent' ? `${token.name} is an agent again` : `${token.name} no longer takes comments`)
+      setRemoving(null)
       await load.reload()
       await onChanged?.()
     })
@@ -162,7 +165,7 @@ function ClaimTokens({ onChanged }) {
       <CardHeader
         icon={Bot}
         title="Has agent access (claim)"
-        description="These tokens may take comments, but are not listed as agents: an older Shapewall made them, and nothing was heard from them in 90 days. Nothing was deleted."
+        description="These tokens can take comments to work on but are not listed as agents: an older version of Shapewall made them, or they were hidden after 90 days without use. Nothing was deleted."
       />
       <ul className="divide-y divide-line">
         {list.map((token) => (
@@ -193,7 +196,10 @@ function ClaimTokens({ onChanged }) {
                 variant="secondary"
                 className="lg:h-8"
                 disabled={action.busy}
-                onClick={() => run(token, 'remove')}
+                onClick={() => {
+                  action.setError(null)
+                  setRemoving(token)
+                }}
                 data-sw-claim-remove={token.name}
               >
                 Remove claim access
@@ -203,8 +209,23 @@ function ClaimTokens({ onChanged }) {
         ))}
       </ul>
       <div className="px-4 pb-3 sm:px-5">
-        <FormError error={action.error} />
+        <FormError error={removing ? null : action.error} />
       </div>
+      <ConfirmDialog
+        open={Boolean(removing)}
+        onClose={() => setRemoving(null)}
+        title={`Remove claim access from ${removing?.name || 'this token'}?`}
+        confirmLabel="Remove claim access"
+        tone="danger"
+        busy={action.busy}
+        error={action.error}
+        onConfirm={() => run(removing, 'remove')}
+      >
+        <p>
+          Whatever uses this token can no longer pick up comments to work on. Its other permissions stay as they are. To let it take
+          comments again, make a new token.
+        </p>
+      </ConfirmDialog>
     </Card>
   )
 }

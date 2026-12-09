@@ -48,6 +48,43 @@ function AccessBadge({ level }) {
   )
 }
 
+// What each row is: a person, an API token or a share link. The icon says it, its tooltip and the legend
+// in words.
+const KIND = {
+  person: { icon: Users, label: 'Person' },
+  token: { icon: KeyRound, label: 'API token' },
+  share: { icon: Link2, label: 'Share link' },
+}
+function KindIcon({ kind, className }) {
+  const Icon = KIND[kind].icon
+  return (
+    <Tooltip content={KIND[kind].label}>
+      <span className={cn('inline-flex shrink-0 text-faint', className)}>
+        <Icon size={15} aria-hidden="true" />
+        <span className="sr-only">{KIND[kind].label}:</span>
+      </span>
+    </Tooltip>
+  )
+}
+function AccessLegend() {
+  return (
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted" data-sw-access-legend>
+      {Object.entries(KIND).map(([kind, item]) => {
+        const Icon = item.icon
+        return (
+          <span key={kind} className="inline-flex items-center gap-1.5">
+            <Icon size={13} className="text-faint" aria-hidden="true" /> {item.label}
+          </span>
+        )
+      })}
+      <span>
+        A token&apos;s chips are what it may do; <span className="font-medium text-warn">push</span> can upload captures, so it is marked.
+        Point at a chip to see what it allows.
+      </span>
+    </p>
+  )
+}
+
 // A short dash as tall as the pills beside it, from the same left edge, so
 // it sits on their line.
 const NoAccess = () => (
@@ -113,6 +150,7 @@ export function AccessSection() {
 function ByProject({ data }) {
   const { workspaceId } = useWorkspace()
   const [picked, setPicked] = useState(data.projects[0]?.id || '')
+  const projectName = (projectId) => data.projects.find((item) => item.id === projectId)?.name || 'a deleted project'
   if (!data.projects.length) {
     return (
       <Card>
@@ -136,7 +174,15 @@ function ByProject({ data }) {
       key: token.id,
       kind: 'token',
       label: token.name,
-      sub: `${token.prefix}…${token.createdBy?.left ? ' · maker left' : ''}`,
+      // Two tokens may share a name: the prefix, the project and when each was last used tell them apart.
+      sub: [
+        `${token.prefix}…`,
+        projectName(token.projectId),
+        token.lastUsedAt ? `used ${formatDate(token.lastUsedAt)}` : 'never used',
+        token.createdBy?.left ? 'maker left' : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
       warn: token.createdBy?.left,
       reaches: (projectId) => projectId === token.projectId,
       cell: (projectId) => (projectId === token.projectId ? <ScopeBadges scopes={token.scopes} /> : <NoAccess />),
@@ -151,7 +197,6 @@ function ByProject({ data }) {
       cell: (projectId) => (projectId === share.projectId ? <ShareModeBadge mode={share.mode} /> : <NoAccess />),
     })),
   ]
-  const KIND_ICON = { person: Users, token: KeyRound, share: Link2 }
   const project = data.projects.find((item) => item.id === picked) || data.projects[0]
   const pendingCount = Object.values(data.pendingInvites).reduce((sum, n) => sum + n, 0)
   return (
@@ -176,6 +221,7 @@ function ByProject({ data }) {
         </Notice>
       ) : null}
       {!data.shareLinksOn ? <p className="text-xs text-muted">Share links are off in this workspace.</p> : null}
+      <AccessLegend />
 
       {/* Wide screens: the matrix. */}
       <Card className="hidden overflow-x-auto md:block" data-sw-access-matrix>
@@ -195,12 +241,11 @@ function ByProject({ data }) {
           </thead>
           <tbody className="divide-y divide-line">
             {rows.map((row) => {
-              const Icon = KIND_ICON[row.kind]
               return (
                 <tr key={row.key} data-sw-access-row={row.kind}>
                   <th scope="row" className="sticky left-0 bg-surface px-5 py-2.5 text-left font-normal">
                     <div className="flex items-center gap-2.5">
-                      <Icon size={15} className="shrink-0 text-faint" aria-hidden="true" />
+                      <KindIcon kind={row.kind} />
                       <div className="min-w-0">
                         <p className="flex items-center gap-1.5 truncate font-medium text-fg">
                           {row.label}
@@ -253,15 +298,16 @@ function ByProject({ data }) {
             {rows
               .filter((row) => row.reaches(project.id))
               .map((row) => {
-                const Icon = KIND_ICON[row.kind]
                 return (
-                  <li key={row.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-                    <Icon size={15} className="shrink-0 text-faint" aria-hidden="true" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-fg">{row.label}</p>
-                      <p className={cn('truncate text-xs', row.warn ? 'text-warn' : 'text-muted')}>{row.sub}</p>
+                  <li key={row.key} className="flex items-start gap-3 px-4 py-3" data-sw-access-item={row.kind}>
+                    <KindIcon kind={row.kind} className="mt-0.5" />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div>
+                        <p className="text-sm font-medium break-words text-fg">{row.label}</p>
+                        <p className={cn('text-xs break-words', row.warn ? 'text-warn' : 'text-muted')}>{row.sub}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-1">{row.cell(project.id)}</div>
                     </div>
-                    <div className="flex flex-wrap gap-1">{row.cell(project.id)}</div>
                   </li>
                 )
               })}
