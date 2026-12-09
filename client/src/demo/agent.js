@@ -252,6 +252,12 @@ export function describeFix(context, comment) {
   // The element as the thread's "Pinned to" names it ("Heading · Plans").
   const pinned = comment.anchor ? anchorName(comment.anchor) : null
   const [kind, name] = pinned ? pinned.split(NAME_SEPARATOR) : [null, null]
+  // The element's own words in full, for the pretend diff (the name is cut short).
+  const words = name
+    ? String(comment.anchor.text || '')
+        .replace(/\s+/g, ' ')
+        .trim() || name
+    : null
   const el = kind ? `the ${kind.toLowerCase()}${name ? ` "${name}"` : ''}` : 'the part of the page you pinned'
   // The element's last selector step, as a stylesheet rule and a tag.
   const step =
@@ -268,7 +274,7 @@ export function describeFix(context, comment) {
   const html = (before, after) => [`-  <${tag || 'p'}>${before}</${tag || 'p'}>`, `+  <${tag || 'p'}>${after}</${tag || 'p'}>`]
   let fix
   if (quoted && /\b(say|says|read|reads|label|text|copy|word|words|wording|rename|call|title)\b/.test(lower))
-    fix = { did: `changed the words of ${el} to "${quoted}"`, file: `src/pages/${fileId}.html`, lines: html(name || '...', quoted) }
+    fix = { did: `changed the words of ${el} to "${quoted}"`, file: `src/pages/${fileId}.html`, lines: html(words || '...', quoted) }
   else if (change)
     fix = {
       did: change.did.replace('{el}', el),
@@ -280,8 +286,8 @@ export function describeFix(context, comment) {
       did: `changed ${el} as the comment asks`,
       file: `src/pages/${fileId}.html`,
       lines: [
-        `-  <${tag || 'div'}>${name || '...'}</${tag || 'div'}>`,
-        `+  <${tag || 'div'} class="updated">${name || '...'}</${tag || 'div'}>`,
+        `-  <${tag || 'div'}>${words || '...'}</${tag || 'div'}>`,
+        `+  <${tag || 'div'} class="updated">${words || '...'}</${tag || 'div'}>`,
       ],
     }
   // The new version of the lines, for the chat's code block.
