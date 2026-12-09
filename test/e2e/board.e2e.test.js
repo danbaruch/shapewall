@@ -702,7 +702,7 @@ test('desktop 1440: @me mention triage highlights self-mentions, pins Me in the 
     await page.click('[data-sw-comment-mention-me]')
     await page.waitForFunction(() => new URL(window.location.href).searchParams.get('m') === 'robin')
     assert.equal(await page.getAttribute('[data-sw-comment-mention-me]', 'aria-pressed'), 'true')
-    assert.match(await page.textContent('[data-sw-comment-mention]'), /Me \(@robin\)/)
+    assert.match(await page.textContent('[data-sw-comment-mention]'), /@me \(@robin\)/)
     assert.equal(await page.locator(`[data-sw-comment="${ping.id}"]`).count(), 1)
 
     // Opening the comment marks it read, clearing its unread @you badge and decrementing the unread count.

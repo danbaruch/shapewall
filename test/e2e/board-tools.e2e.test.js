@@ -1094,6 +1094,11 @@ test('page bar, keyboard: the button is in the tab order; Enter on it, then Ente
       await page.waitForTimeout(300)
     }
     await selectAgain(page)
+    // The new thread put the page's bar away (B-16): select the page again.
+    if (!(await page.locator(button).count())) {
+      const again = await rect(page, '[data-sw-frame="features:desktop"]')
+      await page.mouse.click(again.left + again.width / 2, again.top + 80)
+    }
     await page.waitForSelector(button)
     await page.focus(button)
     await page.keyboard.press('Enter')

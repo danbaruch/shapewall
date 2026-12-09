@@ -1799,7 +1799,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     if (selectedCommentId) setFocusedKey(null)
   }, [selectedCommentId])
   useEffect(() => {
-    if (!focusedKey || selectingKey) return undefined
+    // Comment mode, a draft or Hand: Esc is theirs first (the page's bar stays with comment mode).
+    if (!focusedKey || selectingKey || commentMode || draft || hand) return undefined
     const onKey = (event) => {
       if (event.key !== 'Escape' || event.defaultPrevented || isEditable(event.target)) return
       if (document.querySelector('[role="dialog"], [role="menu"], [role="listbox"], [data-sw-composer-popover]')) return
@@ -1809,7 +1810,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [focusedKey, selectingKey])
+  }, [focusedKey, selectingKey, commentMode, draft, hand])
   // Esc leaves compare mode once nothing else is open. Everything that Esc
   // closes first (a thread, the composer, a menu, a dialog, comment mode,
   // selecting text, Hand, a journey) uses the key up before it gets here
@@ -2062,6 +2063,57 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
       noticeInSheet: !wide && threadSheet && viewNotice?.id === selectedCommentId,
       modes,
     })
+  // The canvas notes (tips, links, the view notice): under the chips on a phone, alone elsewhere.
+  const canvasNotes = drawingOn ? null : (
+    <CanvasNotes
+      lead={
+        hostedMember && ['admin', 'owner'].includes(info?.role) ? (
+          <Suspense fallback={null}>
+            <ImportedOk
+              boardId={boardId}
+              wide={wide}
+              titleOf={targetTitle}
+              refreshKey={importedRefresh}
+              onVisibleChange={setImportedOkShown}
+              onSent={() => {
+                commentsQuery.refetch()
+                agentsQuery.refetch()
+              }}
+            />
+          </Suspense>
+        ) : null
+      }
+      hideTip={importedOkShown}
+      wide={wide}
+      commentMode={commentMode}
+      canComment={canComment}
+      composing={commentState === 'composing'}
+      parkedDraft={
+        draft && draftParked ? { title: targetTitle(draft.pageId), onReopen: reopenDraft, onDiscard: () => setDraft(null) } : null
+      }
+      showLinks={showLinks}
+      activePage={activePage}
+      shownSteps={shownSteps}
+      data={data}
+      presentPages={presentPages}
+      hiddenLinkTargets={hiddenLinkTargets}
+      showAllLinks={showAllLinks}
+      targetTitle={targetTitle}
+      updateParams={updateParams}
+      tipOpen={tipOpen}
+      tryOpen={tryOpen}
+      journey={journey}
+      builder={builder}
+      viewNotice={viewNotice}
+      undoViewNotice={undoViewNotice}
+      noticeInSheet={!wide && threadSheet && viewNotice?.id === selectedCommentId}
+      covered={phoneCovered}
+      dismissTip={dismissTip}
+      modes={modes}
+      comparePair={comparePair}
+      inline={phoneChips}
+    />
+  )
   return (
     <BoardProviders board={boardContext} view={boardView} people={people} viewer={myHandle}>
       <div
@@ -2245,110 +2297,10 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                       )}
                       data-sw-canvas-chips="true"
                     />
-                    {drawingOn ? null : (
-                      <CanvasNotes
-                        lead={
-                          hostedMember && ['admin', 'owner'].includes(info?.role) ? (
-                            <Suspense fallback={null}>
-                              <ImportedOk
-                                boardId={boardId}
-                                wide={wide}
-                                titleOf={targetTitle}
-                                refreshKey={importedRefresh}
-                                onVisibleChange={setImportedOkShown}
-                                onSent={() => {
-                                  commentsQuery.refetch()
-                                  agentsQuery.refetch()
-                                }}
-                              />
-                            </Suspense>
-                          ) : null
-                        }
-                        hideTip={importedOkShown}
-                        wide={wide}
-                        commentMode={commentMode}
-                        canComment={canComment}
-                        composing={commentState === 'composing'}
-                        parkedDraft={
-                          draft && draftParked
-                            ? { title: targetTitle(draft.pageId), onReopen: reopenDraft, onDiscard: () => setDraft(null) }
-                            : null
-                        }
-                        showLinks={showLinks}
-                        activePage={activePage}
-                        shownSteps={shownSteps}
-                        data={data}
-                        presentPages={presentPages}
-                        hiddenLinkTargets={hiddenLinkTargets}
-                        showAllLinks={showAllLinks}
-                        targetTitle={targetTitle}
-                        updateParams={updateParams}
-                        tipOpen={tipOpen}
-                        tryOpen={tryOpen}
-                        journey={journey}
-                        builder={builder}
-                        viewNotice={viewNotice}
-                        undoViewNotice={undoViewNotice}
-                        noticeInSheet={!wide && threadSheet && viewNotice?.id === selectedCommentId}
-                        covered={phoneCovered}
-                        dismissTip={dismissTip}
-                        modes={modes}
-                        comparePair={comparePair}
-                        inline={phoneChips}
-                      />
-                    )}
+                    {canvasNotes}
                   </div>
-                ) : drawingOn ? null : (
-                  <CanvasNotes
-                    lead={
-                      hostedMember && ['admin', 'owner'].includes(info?.role) ? (
-                        <Suspense fallback={null}>
-                          <ImportedOk
-                            boardId={boardId}
-                            wide={wide}
-                            titleOf={targetTitle}
-                            refreshKey={importedRefresh}
-                            onVisibleChange={setImportedOkShown}
-                            onSent={() => {
-                              commentsQuery.refetch()
-                              agentsQuery.refetch()
-                            }}
-                          />
-                        </Suspense>
-                      ) : null
-                    }
-                    hideTip={importedOkShown}
-                    wide={wide}
-                    commentMode={commentMode}
-                    canComment={canComment}
-                    composing={commentState === 'composing'}
-                    parkedDraft={
-                      draft && draftParked
-                        ? { title: targetTitle(draft.pageId), onReopen: reopenDraft, onDiscard: () => setDraft(null) }
-                        : null
-                    }
-                    showLinks={showLinks}
-                    activePage={activePage}
-                    shownSteps={shownSteps}
-                    data={data}
-                    presentPages={presentPages}
-                    hiddenLinkTargets={hiddenLinkTargets}
-                    showAllLinks={showAllLinks}
-                    targetTitle={targetTitle}
-                    updateParams={updateParams}
-                    tipOpen={tipOpen}
-                    tryOpen={tryOpen}
-                    journey={journey}
-                    builder={builder}
-                    viewNotice={viewNotice}
-                    undoViewNotice={undoViewNotice}
-                    noticeInSheet={!wide && threadSheet && viewNotice?.id === selectedCommentId}
-                    covered={phoneCovered}
-                    dismissTip={dismissTip}
-                    modes={modes}
-                    comparePair={comparePair}
-                    inline={phoneChips}
-                  />
+                ) : (
+                  canvasNotes
                 )}
                 {/* Before the canvas in the page, so Tab reaches who is viewing and Follow before the board's cards and zoom (B-34). */}
                 {info?.hosted && !DEMO ? (

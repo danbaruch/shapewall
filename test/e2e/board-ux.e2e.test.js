@@ -570,7 +570,10 @@ test('desktop: the composer keeps off its element, a written comment is never re
     await page.keyboard.press('Escape')
     await page.waitForSelector('[data-sw-thread-popover]', { state: 'detached' })
 
-    // An empty comment still makes way: the pin opens its thread.
+    // An empty comment still makes way: the pin opens its thread. Posting
+    // left comment mode (B-28): C turns it back on.
+    await page.keyboard.press('c')
+    await page.waitForSelector('[data-sw-comment-mode][aria-pressed="true"]')
     await page.mouse.click(...middle(cta))
     await page.waitForSelector(`${composer} ${input}`)
     await page.click(`[data-sw-pin="${other.id}"]`)
