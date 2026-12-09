@@ -162,7 +162,7 @@ export default function LocalConsole({ account = null, onSignOut = null }) {
           >
             Skip to content
           </a>
-          <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
+          <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur [@media(max-height:500px)]:static">
             <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:px-6">
               {wide ? null : (
                 <>

@@ -231,7 +231,8 @@ export function AppShell({ children }) {
             />
           ) : null}
           <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
-            <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
+            {/* A phone on its side (a short window): the bar scrolls away with the page instead of keeping a sixth of the screen. */}
+            <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur [@media(max-height:500px)]:static">
               <div className="mx-auto flex h-14 max-w-6xl min-[1800px]:ml-10 items-center gap-2 px-3 sm:px-6">
                 {wide ? null : (
                   <>

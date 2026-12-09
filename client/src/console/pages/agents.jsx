@@ -455,7 +455,10 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
     return (
       <Card className="p-8 text-center">
         <h1 className="text-lg font-semibold text-fg">Project not found</h1>
-        <Link to={`/w/${workspaceId}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline">
+        <Link
+          to={`/w/${workspaceId}`}
+          className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline"
+        >
           Back to projects
         </Link>
       </Card>
@@ -698,12 +701,12 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               </div>
             </div>
           ) : null}
-          <dl
+          <div
             className="grid divide-y divide-line rounded-lg border border-line bg-surface-2/50 text-xs sm:grid-cols-2 sm:divide-x sm:divide-y-0"
             data-sw-agent-access
           >
             <div className="flex items-start gap-3 p-3" data-sw-agent-audience={agent.audience.kind}>
-              <div className="min-w-0 flex-1">
+              <dl className="min-w-0 flex-1">
                 <dt className="flex items-center gap-1.5 font-medium text-fg">
                   <Users size={13} aria-hidden="true" /> Who can use this agent
                   <InfoTip
@@ -728,17 +731,17 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                     <>They must also be allowed by {guardrailsLink()}.</>
                   )}
                 </dd>
-              </div>
+              </dl>
               {canManageThis ? (
-                <dd className="shrink-0">
+                <div className="shrink-0">
                   <Button size="touch" className="lg:h-8" onClick={() => setAudience(agent)} data-sw-agent-audience-edit={agent.name}>
                     Change
                   </Button>
-                </dd>
+                </div>
               ) : null}
             </div>
             <div className="flex items-start gap-3 p-3" data-sw-agent-approval={agent.approval.effectiveRule}>
-              <div className="min-w-0 flex-1">
+              <dl className="min-w-0 flex-1">
                 <dt className="flex items-center gap-1.5 font-medium text-fg">
                   <ShieldCheck size={13} aria-hidden="true" /> Approvals
                   <InfoTip
@@ -770,16 +773,16 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                     </>
                   )}
                 </dd>
-              </div>
+              </dl>
               {canManageThis ? (
-                <dd className="shrink-0">
+                <div className="shrink-0">
                   <Button size="touch" className="lg:h-8" onClick={() => setApproval(agent)} data-sw-agent-approval-edit={agent.name}>
                     Change
                   </Button>
-                </dd>
+                </div>
               ) : null}
             </div>
-          </dl>
+          </div>
           <AgentSettingsPanel
             key={`${agent.id}:${JSON.stringify(agent.settings || {})}:${JSON.stringify(agent.overrides || {})}`}
             agent={agent}
@@ -867,7 +870,10 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               <Card className="p-8 text-center">
                 <h2 className="text-base font-semibold text-fg">Agent not found</h2>
                 <p className="mt-1 text-sm text-muted">It may have been revoked or belongs to another project.</p>
-                <Link to={backToList} className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline">
+                <Link
+                  to={backToList}
+                  className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline"
+                >
                   Back to {isAdmin ? `agents of ${project.name}` : `my agents in ${project.name}`}
                 </Link>
               </Card>
