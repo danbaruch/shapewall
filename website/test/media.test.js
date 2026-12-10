@@ -185,10 +185,10 @@ test('prerendered pages: posters only, with sizes; real, labelled play buttons; 
   // Home: the narrated tour, the site's one film. The screenshot stays the poster (and the largest paint); the button
   // names the film, its length and sound, and is described as narrated with English subtitles.
   const tourLength = clock(MEDIA.tour.duration)
-  assert.equal(tourLength, '1:40')
+  assert.equal(tourLength, '1:45')
   const pill = pages.home.match(/<button type="button"[^>]*data-film="tour"[^>]*>/)?.[0]
   assert.ok(pill, 'home: the play pill on the screenshot is the tour')
-  assert.match(pill, /aria-label="Play Shapewall product tour, 1:40, with sound"/)
+  assert.match(pill, /aria-label="Play Shapewall product tour, 1:45, with sound"/)
   const noteId = pill.match(/aria-describedby="([^"]+)"/)?.[1]
   assert.ok(noteId, 'home: the pill has an accessible description')
   assert.match(pages.home, new RegExp(`<span id="${noteId}"[^>]*>Narrated, with English subtitles\\.</span>`))
@@ -201,7 +201,7 @@ test('prerendered pages: posters only, with sizes; real, labelled play buttons; 
   for (const where of ['desktop', 'phone']) {
     const control = pages.home.match(new RegExp(`<button type="button"[^>]*data-film-link="${where}"[^>]*>([\\s\\S]*?)</button>`))
     assert.ok(control, `home: the ${where} "Watch the tour" control is a real button`)
-    assert.match(control[0], /aria-label="Watch the tour, 1:40, with sound"/, `${where}: names the film, length and sound`)
+    assert.match(control[0], /aria-label="Watch the tour, 1:45, with sound"/, `${where}: names the film, length and sound`)
     assert.match(control[0], new RegExp(`aria-describedby="${noteId}"`), `${where}: described as narrated, with subtitles`)
     assert.match(control[1], /Watch the tour/)
     assert.match(control[1], new RegExp(tourLength))
@@ -214,7 +214,7 @@ test('prerendered pages: posters only, with sizes; real, labelled play buttons; 
   const homeVideos = ld(pages.home).filter((item) => item['@type'] === 'VideoObject')
   assert.equal(homeVideos.length, 1, 'home: one VideoObject')
   assert.equal(homeVideos[0].name, FILMS.tour.name)
-  assert.equal(homeVideos[0].duration, 'PT1M40S')
+  assert.equal(homeVideos[0].duration, 'PT1M45S')
   assert.match(homeVideos[0].contentUrl, /\/media\/tour-1080\.[0-9a-f]{10}\.mp4$/)
   assert.ok(homeVideos[0].thumbnailUrl.every((url) => url.includes('/media/tour-poster')))
   // Features: no tour (it stays in the manifest for later, but the page neither shows nor names it). A still hero

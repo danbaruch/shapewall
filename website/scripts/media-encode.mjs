@@ -29,8 +29,8 @@ const FILMS = [
   { id: 'launch-film', master: 'shapewall-launch-film.mp4', poster: 'shapewall-launch-film-poster.png', heights: [1080, 720] },
   // The tour's own poster is its end card; on the site it gets a frame of the product instead (an instruction being pinned
   // on Brackwell's Invoices), so the play button sits on the product, not on a second set of buttons. posterAt: seconds
-  // into the master.
-  { id: 'tour', master: 'tour.mp4', posterAt: 36.5, captions: 'tour.vtt', heights: [1080, 720] },
+  // into the master (42.19 since the 2026-12 music cut gave the tour a longer logo intro, +5.69 s: the same frame 36.5 was).
+  { id: 'tour', master: 'tour.mp4', posterAt: 42.19, captions: 'tour.vtt', heights: [1080, 720] },
   // Docs walkthroughs (narrated, with English subtitles): posters pick an active product or config frame.
   { id: 'docs-quickstart', master: 'docs-quickstart.mp4', posterAt: 32, captions: 'docs-quickstart.vtt', heights: [1080, 720] },
   { id: 'docs-agent-loop', master: 'docs-agent-loop.mp4', posterAt: 20, captions: 'docs-agent-loop.vtt', heights: [1080, 720] },
