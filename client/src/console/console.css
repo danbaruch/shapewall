@@ -51,20 +51,6 @@ html.sw-scrollbars {
   word-break: break-all;
 }
 
-/* The edge fade on the workspace nav pills: there is more to scroll. */
-.sw-nav-fade-left {
-  background: linear-gradient(to right, var(--surface-2), transparent);
-}
-.sw-nav-fade-right {
-  background: linear-gradient(to left, var(--surface-2), transparent);
-}
-:root[data-mode='dark'] .sw-nav-fade-left {
-  background: linear-gradient(to right, var(--sunken), transparent);
-}
-:root[data-mode='dark'] .sw-nav-fade-right {
-  background: linear-gradient(to left, var(--sunken), transparent);
-}
-
 /* A project without a captured page yet: a soft accent glow on the track. */
 .sw-project-cover {
   background:

@@ -23,7 +23,7 @@ import {
 } from '../components/ui'
 import { cn } from '../lib/utils'
 import { MENTION_ICONS } from './ComposerInput'
-import { useEdgeFade } from './edgeFade'
+import { useEdgeFade } from '../lib/edgeFade'
 import {
   HELP_LINES,
   compactOptionsLabel,
@@ -143,19 +143,20 @@ export function QueuedMessages({ items, onEdit, onRemove, touch }) {
 
 // Chips above the box: starter prompts, or follow-ups after an answer.
 // On a phone they scroll sideways in one row, faded at an edge with more
-// behind it (edgeFade.js).
+// behind it (lib/edgeFade.js).
 export function PromptChips({ items, onPick, touch, label, hook }) {
-  const [rowRef, fade] = useEdgeFade(touch ? (items || []).join('\n') : null)
+  const fade = useEdgeFade(touch ? (items || []).join('\n') : null)
   if (!items?.length) return null
   return (
     <div
-      ref={touch ? rowRef : undefined}
+      ref={touch ? fade.ref : undefined}
+      onScroll={touch ? fade.onScroll : undefined}
       className={cn('mb-2 flex gap-1.5', touch ? '-mx-3 overflow-x-auto px-3 pb-1 [scrollbar-width:none]' : 'flex-wrap')}
-      style={touch && fade ? fade : undefined}
+      style={touch ? fade.style : undefined}
       role="group"
       aria-label={label}
       data-sw-chat-chips="true"
-      data-sw-chat-chips-fade={touch && fade ? 'true' : undefined}
+      data-sw-chat-chips-fade={touch && fade.style ? 'true' : undefined}
     >
       {items.map((text) => (
         <Button

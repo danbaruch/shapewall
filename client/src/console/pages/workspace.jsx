@@ -4,7 +4,8 @@
 // settings (Boards & sharing, Agents, API tokens, Notifications, Settings) live
 // inside each Project. Every legacy deep URL (/agents, /tokens, /feedback) stays valid.
 
-import { Suspense, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { Suspense, createContext, useContext, useEffect } from 'react'
+import { useEdgeFade } from '../../lib/edgeFade'
 import {
   Activity,
   BarChart3,
@@ -23,7 +24,7 @@ import {
 } from 'lucide-react'
 import { fade, m } from '../../lib/animate'
 import { cn } from '../../lib/utils'
-import { Card, HubHeaderContext, LoadError, Loading, WorkspaceBadge, scrollCurrentIntoView } from '../components'
+import { Card, HubHeaderContext, LoadError, Loading, WorkspaceBadge } from '../components'
 import { api, wsUrl } from '../lib/api'
 import { ROLE_LABEL, roleAtLeast } from '../lib/format'
 import { Link, navigate } from '../lib/router'
@@ -319,36 +320,18 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
 // to see says so, and the current one scrolls into view clear of the fades
 // (scroll padding as wide as each fade).
 function NavPills({ active, children }) {
-  const list = useRef(null)
-  const [more, setMore] = useState({ left: false, right: false })
-  const measure = useCallback(() => {
-    const node = list.current
-    if (!node) return
-    const left = node.scrollLeft > 4
-    const right = node.scrollLeft + node.clientWidth < node.scrollWidth - 4
-    setMore((current) => (current.left === left && current.right === right ? current : { left, right }))
-  }, [])
-  useEffect(() => {
-    const node = list.current
-    scrollCurrentIntoView(node)
-    measure()
-    window.addEventListener('resize', measure)
-    const observer = typeof ResizeObserver === 'function' && node ? new ResizeObserver(measure) : null
-    if (observer) for (const child of [node, ...node.children]) observer.observe(child)
-    return () => {
-      window.removeEventListener('resize', measure)
-      observer?.disconnect()
-    }
-  }, [active, measure])
+  const strip = useEdgeFade(active, { current: true })
   return (
-    <div className="relative" data-sw-nav-pills>
-      <ul ref={list} onScroll={measure} className="sw-scroll-x flex scroll-pr-10 scroll-pl-8 gap-1 overflow-x-auto px-3">
+    <div data-sw-nav-pills>
+      <ul
+        ref={strip.ref}
+        onScroll={strip.onScroll}
+        style={strip.style}
+        className="sw-scroll-x flex scroll-pr-10 scroll-pl-8 gap-1 overflow-x-auto px-3"
+        data-sw-nav-more={strip.edges.end ? '' : undefined}
+      >
         {children}
       </ul>
-      {more.left ? <span className="pointer-events-none absolute inset-y-0 left-0 w-8 sw-nav-fade-left" aria-hidden="true" /> : null}
-      {more.right ? (
-        <span className="pointer-events-none absolute inset-y-0 right-0 w-10 sw-nav-fade-right" aria-hidden="true" data-sw-nav-more />
-      ) : null}
     </div>
   )
 }

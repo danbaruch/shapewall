@@ -1,7 +1,8 @@
 // Console building blocks on top of the board's kit (components/ui):
 // cards, headers, notices, copy fields, confirm dialogs, role badges.
 
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
+import { useEdgeFade } from '../lib/edgeFade'
 import { AlertTriangle, Check, CircleAlert, Copy, Globe, Info, KeyRound, RefreshCw } from 'lucide-react'
 import { Badge, Button, Dialog, InfoTip, Input, Skeleton, Spinner, TapTip, Tooltip } from '../components/ui'
 import { LayoutMotion, SPRING, m } from '../lib/animate'
@@ -26,58 +27,12 @@ export function WorkspaceBadge() {
   )
 }
 
-// A sideways strip of tabs or pills: bring the current one into view inside the strip only (scrollIntoView
-// would also scroll the page), clear of the edge fades (the strip's scroll padding).
-export function scrollCurrentIntoView(list) {
-  const item = list?.querySelector('[aria-current="page"]')
-  if (!item) return
-  const style = getComputedStyle(list)
-  const padLeft = parseFloat(style.scrollPaddingLeft) || 0
-  const padRight = parseFloat(style.scrollPaddingRight) || 0
-  const box = item.getBoundingClientRect()
-  const left = box.left - list.getBoundingClientRect().left + list.scrollLeft
-  const right = left + box.width
-  if (left - padLeft < list.scrollLeft) list.scrollLeft = Math.max(0, left - padLeft)
-  else if (right + padRight > list.scrollLeft + list.clientWidth) list.scrollLeft = right + padRight - list.clientWidth
-}
+// Strips that scroll sideways: the shared helper (one look with the board and the chat).
+export { scrollCurrentIntoView } from '../lib/edgeFade'
 
 // P-27: a tab with a count reads "Agents, 2", not "Agents2".
 const hasCount = (tab) => tab.count !== undefined && tab.count !== null
 const countLabel = (tab) => (hasCount(tab) ? `${tab.label}, ${tab.count}` : undefined)
-
-// A strip that scrolls sideways on a narrow screen: a fade at an edge with more to see says so. Measured again
-// when web fonts or late counts widen the items after the first paint. `key` changes (the current item, the
-// counts) bring the current item back into view. Returns the props for the scrolling element.
-export function useEdgeFade(key) {
-  const ref = useRef(null)
-  const [more, setMore] = useState({ left: false, right: false })
-  const measure = useCallback(() => {
-    const node = ref.current
-    if (!node) return
-    const left = node.scrollLeft > 4
-    const right = node.scrollLeft + node.clientWidth < node.scrollWidth - 4
-    setMore((current) => (current.left === left && current.right === right ? current : { left, right }))
-  }, [])
-  useEffect(() => {
-    const node = ref.current
-    scrollCurrentIntoView(node)
-    measure()
-    window.addEventListener('resize', measure)
-    const observer = typeof ResizeObserver === 'function' && node ? new ResizeObserver(measure) : null
-    if (observer) for (const child of [node, ...node.children]) observer.observe(child)
-    return () => {
-      window.removeEventListener('resize', measure)
-      observer?.disconnect()
-    }
-  }, [key, measure])
-  const fade = `linear-gradient(to right, ${more.left ? 'transparent, black 2rem' : 'black, black'}, ${more.right ? 'black calc(100% - 2.5rem), transparent' : 'black'})`
-  return {
-    ref,
-    onScroll: measure,
-    style: more.left || more.right ? { maskImage: fade, WebkitMaskImage: fade } : undefined,
-    'data-sw-tabs-more': more.right ? 'right' : more.left ? 'left' : undefined,
-  }
-}
 
 export function IconTabBar({ tabs, active, label = 'Section tabs', onSelect = null, testAttr = 'data-sw-section-tab', className }) {
   const indicatorId = useId()
@@ -85,11 +40,17 @@ export function IconTabBar({ tabs, active, label = 'Section tabs', onSelect = nu
   // into view without pushing the first off the edge, and a fade at an edge
   // with more to see says so. Counts arrive after the first paint and widen the tabs.
   const shape = tabs.map((tab) => `${tab.id}:${tab.count ?? ''}`).join(',')
-  const strip = useEdgeFade(`${active}|${shape}`)
+  const strip = useEdgeFade(`${active}|${shape}`, { current: true })
   return (
     <LayoutMotion>
       <nav aria-label={label} className={cn('mb-5 border-b border-line', className)} data-sw-section-tabs>
-        <ul {...strip} className="sw-scroll-x -mb-px flex scroll-pr-10 scroll-pl-8 flex-nowrap gap-1 overflow-x-auto">
+        <ul
+          ref={strip.ref}
+          onScroll={strip.onScroll}
+          style={strip.style}
+          data-sw-tabs-more={strip.edges.end ? 'right' : strip.edges.start ? 'left' : undefined}
+          className="sw-scroll-x -mb-px flex scroll-pr-10 scroll-pl-8 flex-nowrap gap-1 overflow-x-auto"
+        >
           {tabs.map((tab) => {
             const on = tab.id === active
             const Icon = tab.icon
