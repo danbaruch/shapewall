@@ -19,7 +19,7 @@ If you run Shapewall ad-hoc with `npx`, clear the cached version with `npx shape
 
 ```sh
 git fetch origin --tags
-git checkout v1.3.4          # pick the release tag you want
+git checkout v1.4.0          # pick the release tag you want
 npm ci
 npm run build
 ```
