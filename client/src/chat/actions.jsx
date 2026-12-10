@@ -193,7 +193,7 @@ export function FeedbackForm({ rating, initial, onSubmit, onCancel, touch }) {
         </p>
       ) : null}
       <div className="flex justify-end gap-1.5">
-        <Button variant="ghost" size={touch ? 'touch' : 'sm'} onClick={onCancel} data-sw-chat-feedback-cancel>
+        <Button variant="secondary" size={touch ? 'touch' : 'sm'} onClick={onCancel} data-sw-chat-feedback-cancel>
           Cancel
         </Button>
         <Button variant="default" size={touch ? 'touch' : 'sm'} type="submit" disabled={busy} data-sw-chat-feedback-send>

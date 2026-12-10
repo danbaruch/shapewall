@@ -48,6 +48,7 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
+  TapTip,
   Tooltip,
 } from '../../components/ui'
 import { cn } from '../../lib/utils'
@@ -189,7 +190,7 @@ function MachineFacts({ agent }) {
                 <ul className="flex flex-wrap gap-1">
                   {machine.commands.map((command) => (
                     <li key={command} className="max-w-full">
-                      <code className="block truncate rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[11px]">
+                      <code className="block truncate rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[11px] max-lg:text-xs">
                         {command}
                       </code>
                     </li>
@@ -251,11 +252,15 @@ const STATE_TIP = {
 
 export function StateBadge({ agent }) {
   return (
-    <Tooltip content={STATE_TIP[agent.state] || null}>
-      <Badge tone={STATE_TONE[agent.state] || 'neutral'} className="px-2 py-0.5 text-[11px]" data-sw-agent-state={agent.state}>
+    <TapTip content={STATE_TIP[agent.state] || null}>
+      <Badge
+        tone={STATE_TONE[agent.state] || 'neutral'}
+        className="px-2 py-0.5 text-[11px] max-lg:text-xs"
+        data-sw-agent-state={agent.state}
+      >
         {STATE_LABEL[agent.state] || agent.state}
       </Badge>
-    </Tooltip>
+    </TapTip>
   )
 }
 
@@ -273,6 +278,8 @@ function Face({ agent, size = 'lg' }) {
 
 // Interactive agents (`agent connect`) hold a live link and chat/fix; watchers (`shapewall watch`) only pick up queued comments.
 const isInteractiveAgent = (agent) => Boolean(agent?.link?.chats || agent?.link?.connected)
+// Its badge: "Chat & fix" when it may make edits from the board, "Chat" when it only reads and answers.
+const agentRoleTag = (agent) => (isInteractiveAgent(agent) ? (modeOf(agent) === 'none' ? 'Chat' : 'Chat & fix') : 'Watcher')
 
 // ---- The workspace overview ----
 
@@ -336,16 +343,16 @@ export function AgentsOverview() {
                           <p className="flex min-w-0 items-center gap-1.5">
                             <span className="truncate font-medium text-fg">{agent.name}</span>
                             {agent.isDefault ? (
-                              <Badge tone="neutral" className="shrink-0 px-1.5 py-0.5 text-[10.5px]">
+                              <Badge tone="neutral" className="shrink-0 px-1.5 py-0.5 text-[10.5px] max-lg:text-xs">
                                 Default
                               </Badge>
                             ) : null}
                             <Badge
                               tone="neutral"
-                              className="shrink-0 px-1.5 py-0.5 text-[10.5px]"
+                              className="shrink-0 px-1.5 py-0.5 text-[10.5px] max-lg:text-xs"
                               data-sw-overview-type={isInteractiveAgent(agent) ? 'interactive' : 'watcher'}
                             >
-                              {isInteractiveAgent(agent) ? 'Chat & fix' : 'Watcher'}
+                              {agentRoleTag(agent)}
                             </Badge>
                           </p>
                           <p className="truncate text-xs text-muted" data-sw-overview-kind={agent.kind}>
@@ -495,13 +502,13 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               <span className="truncate text-sm font-semibold text-fg">{agent.name}</span>
               <StateBadge agent={agent} />
               {agent.isDefault ? (
-                <Badge tone="accent" className="px-2 py-0.5 text-[11px]" data-sw-agent-default>
+                <Badge tone="accent" className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-agent-default>
                   <Star size={10} aria-hidden="true" /> Default
                 </Badge>
               ) : null}
               {!splitGroups ? (
-                <Badge tone="neutral" className="px-1.5 py-0.5 text-[10.5px]">
-                  {isInteractiveAgent(agent) ? 'Chat & fix' : 'Watcher'}
+                <Badge tone="neutral" className="px-1.5 py-0.5 text-[10.5px] max-lg:text-xs">
+                  {agentRoleTag(agent)}
                 </Badge>
               ) : null}
             </p>
@@ -623,11 +630,11 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               <p className="flex flex-wrap items-center gap-2">
                 <span className="truncate text-base font-semibold text-fg">{agent.name}</span>
                 <StateBadge agent={agent} />
-                <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
+                <Badge tone="neutral" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                   {isInteractiveAgent(agent) ? 'Interactive agent (chat & fix)' : 'Background watcher'}
                 </Badge>
                 {agent.isDefault ? (
-                  <Badge tone="accent" className="px-2 py-0.5 text-[11px]" data-sw-agent-default>
+                  <Badge tone="accent" className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-agent-default>
                     <Star size={10} aria-hidden="true" /> Default
                   </Badge>
                 ) : null}
@@ -650,7 +657,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                   <Button
                     size="touch"
                     variant="danger"
-                    className="max-lg:border max-lg:border-bad/30 lg:h-8"
+                    className="max-lg:border max-lg:border-line lg:h-8"
                     onClick={() => {
                       revoke.setError(null)
                       setRevoking(agent)
@@ -1103,7 +1110,7 @@ function ConnectAgentBody({ isAdmin = true, inDialog = false }) {
   const origin = serverOrigin()
   const step = 'flex gap-3'
   const number =
-    'mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[11px] font-semibold text-fg'
+    'mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[11px] max-lg:text-xs font-semibold text-fg'
   return (
     <>
       <div className={cn('space-y-2 px-4 py-4 text-sm text-muted sm:px-5', isAdmin && 'border-b border-line')} data-sw-connect-agent-chat>
@@ -1873,7 +1880,7 @@ function AgentSettingsPanel({ agent, canEdit, isConnector, url, onSaved }) {
   // P-07, P-11: the inherited value, or "Custom" with Reset, beside the control (never inside it).
   const fieldBadge = (key) =>
     isOverridden(key) ? (
-      <span className="inline-flex items-center gap-1 text-[11px] text-accent" data-sw-agent-setting-custom={key}>
+      <span className="inline-flex items-center gap-1 text-[11px] max-lg:text-xs text-accent" data-sw-agent-setting-custom={key}>
         <span>Custom</span>
         {canEdit ? (
           <button
@@ -1889,7 +1896,7 @@ function AgentSettingsPanel({ agent, canEdit, isConnector, url, onSaved }) {
         ) : null}
       </span>
     ) : (
-      <span className="text-[11px] text-muted" data-sw-agent-setting-inherited={key}>
+      <span className="text-[11px] max-lg:text-xs text-muted" data-sw-agent-setting-inherited={key}>
         Project default: {valueWords(key, defaults[key])}
       </span>
     )
@@ -2053,7 +2060,7 @@ function AgentSettingsPanel({ agent, canEdit, isConnector, url, onSaved }) {
                       </span>
                     ) : null}
                   </span>
-                  <span className="mt-0.5 text-[11px] text-muted">
+                  <span className="mt-0.5 text-[11px] max-lg:text-xs text-muted">
                     {capped
                       ? 'Not allowed by the project guardrails.'
                       : narrowOnly
@@ -2075,7 +2082,7 @@ function AgentSettingsPanel({ agent, canEdit, isConnector, url, onSaved }) {
         >
           <Gauge size={13} aria-hidden="true" className="shrink-0" />
           <span>Limits for this agent</span>
-          <span className="text-[11px] font-normal text-faint">
+          <span className="text-[11px] max-lg:text-xs font-normal text-faint">
             {numbersInvalid
               ? '(a limit needs fixing)'
               : `(${AGENT_LIMIT_FIELDS.filter(([key]) => shown(key))

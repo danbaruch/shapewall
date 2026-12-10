@@ -65,7 +65,7 @@ export function CopyLine({ text, label, touch }) {
   return (
     <div>
       <div className="flex items-center gap-1 rounded-md border border-line bg-sunken pl-2" data-sw-settings-export={label}>
-        <code ref={line} className="min-w-0 flex-1 overflow-x-auto py-1.5 font-mono text-[11.5px] whitespace-nowrap text-fg">
+        <code ref={line} className="min-w-0 flex-1 overflow-x-auto py-1.5 font-mono text-[11.5px] max-lg:text-xs whitespace-nowrap text-fg">
           {text}
         </code>
         <IconButton

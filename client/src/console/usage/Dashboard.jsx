@@ -234,7 +234,9 @@ function AddPanel({ hidden, onAdd, onAdded }) {
               .filter((group) => hidden.some((type) => WIDGETS[type].group === group))
               .map((group) => (
                 <div key={group} className="pb-1">
-                  <p className="px-2 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">{GROUP_LABEL[group]}</p>
+                  <p className="px-2 pt-1.5 pb-1 text-[11px] max-lg:text-xs font-semibold tracking-wide text-muted uppercase">
+                    {GROUP_LABEL[group]}
+                  </p>
                   <ul>
                     {hidden
                       .filter((type) => WIDGETS[type].group === group)

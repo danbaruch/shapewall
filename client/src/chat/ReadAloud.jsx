@@ -50,7 +50,7 @@ export function ReadAloudSettings({ settings, onChange, voiceUri, onVoice, touch
   return (
     <div className="space-y-2" data-sw-tts-settings="true">
       <div className="flex items-center gap-1.5">
-        <p className="text-[11px] font-medium tracking-wide text-faint uppercase">Read aloud</p>
+        <p className="text-[11px] max-lg:text-xs font-medium tracking-wide text-faint uppercase">Read aloud</p>
         <InfoTip
           side="bottom"
           label="About Read aloud"
@@ -203,7 +203,7 @@ export function NaturalDownloadStrip({ touch = false }) {
         <p className="min-w-0 flex-1 truncate text-xs text-muted" role="status">
           {natural.downloaded ? 'Loading the natural voice on this device' : `${downloadLabel(natural)}, to this device`}
         </p>
-        <Button variant="ghost" size={touch ? 'touch' : 'xs'} onClick={cancelNatural} data-sw-tts-cancel="panel">
+        <Button variant="secondary" size={touch ? 'touch' : 'xs'} onClick={cancelNatural} data-sw-tts-cancel="panel">
           Cancel
         </Button>
       </div>

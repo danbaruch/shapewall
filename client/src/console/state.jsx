@@ -244,7 +244,7 @@ export function ReauthProvider({ children }) {
         footer={
           typed ? (
             <>
-              <Button size="touch" variant="ghost" onClick={cancel} className="lg:h-10">
+              <Button size="touch" variant="secondary" onClick={cancel} className="lg:h-10">
                 Cancel
               </Button>
               <Button
@@ -266,7 +266,7 @@ export function ReauthProvider({ children }) {
             </Button>
           ) : askAdd ? (
             <>
-              <Button size="touch" variant="ghost" onClick={cancel} className="lg:h-10">
+              <Button size="touch" variant="secondary" onClick={cancel} className="lg:h-10">
                 Cancel
               </Button>
               <Button size="touch" variant="default" onClick={addPasskey} data-sw-reauth-add-passkey className="lg:h-10">
@@ -276,7 +276,7 @@ export function ReauthProvider({ children }) {
             </>
           ) : (
             <>
-              <Button size="touch" variant="ghost" onClick={cancel} disabled={busy} className="lg:h-10">
+              <Button size="touch" variant="secondary" onClick={cancel} disabled={busy} className="lg:h-10">
                 Cancel
               </Button>
               <Button size="touch" variant="default" onClick={confirm} disabled={busy} data-sw-reauth className="lg:h-10">

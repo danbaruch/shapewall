@@ -53,7 +53,7 @@ export function AppUpdates({ transport, className, placement = 'menu', ref }) {
           <Button
             variant="ghost"
             size="touch"
-            className="gap-2 rounded-none px-3 text-[10px] font-normal lg:h-6"
+            className="gap-2 rounded-none px-3 text-[10px] font-normal max-lg:text-xs lg:h-6"
             onClick={() => show(trigger.current)}
             aria-label={label}
             data-sw-app-about="footer"

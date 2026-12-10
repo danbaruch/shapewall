@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { LogOut, Monitor, ShieldAlert, Smartphone } from 'lucide-react'
-import { Badge, Button, Tooltip } from '../../../components/ui'
+import { Badge, Button, TapTip, Tooltip } from '../../../components/ui'
 import { Card, CardHeader, ConfirmDialog, LoadError, Loading, Time } from '../../components'
 import { api } from '../../lib/api'
 import { groupSessions, isMobileDevice, sameVia } from '../../lib/account-lists'
@@ -90,37 +90,37 @@ export function Sessions() {
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-sm font-medium break-words text-fg">{deviceName(group)}</p>
                 {group.current ? (
-                  <Badge tone="ok" className="px-2 py-0.5 text-[11px]">
+                  <Badge tone="ok" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                     This device
                   </Badge>
                 ) : null}
                 {group.count > 1 ? (
-                  <Tooltip content="Separate sign-ins from this device and address: each browser or terminal that signed in has its own session.">
-                    <Badge className="px-2 py-0.5 text-[11px]" data-sw-session-group>
+                  <TapTip content="Separate sign-ins from this device and address: each browser or terminal that signed in has its own session.">
+                    <Badge className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-session-group>
                       {group.count} sessions
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : null}
                 {!allVia && group.via === 'tailnet' ? (
-                  <Tooltip content="Signed in by your Tailscale login; works only on your tailnet.">
-                    <Badge className="px-2 py-0.5 text-[11px]" data-sw-session-tailnet>
+                  <TapTip content="Signed in by your Tailscale login; works only on your tailnet.">
+                    <Badge className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-session-tailnet>
                       Signed in by tailnet
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : null}
                 {!allVia && group.via === 'local' ? (
-                  <Tooltip content="Signed in with a one-time link from the terminal that runs the server.">
-                    <Badge className="px-2 py-0.5 text-[11px]" data-sw-session-local>
+                  <TapTip content="Signed in with a one-time link from the terminal that runs the server.">
+                    <Badge className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-session-local>
                       Signed in from the terminal
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : null}
                 {group.via === 'recovery' ? (
-                  <Tooltip content="Signed in using a one-time recovery code.">
-                    <Badge tone="warn" className="px-2 py-0.5 text-[11px]">
+                  <TapTip content="Signed in using a one-time recovery code.">
+                    <Badge tone="warn" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                       <ShieldAlert size={11} aria-hidden="true" /> Recovery code
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : null}
               </div>
               <p className="mt-0.5 text-xs text-muted">

@@ -52,7 +52,7 @@ export function Profile() {
           <div className="mt-4 flex animate-rise-in justify-end gap-2" data-sw-profile-actions>
             <Button
               size="touch"
-              variant="ghost"
+              variant="secondary"
               className="lg:h-9"
               disabled={busy}
               onClick={() => {

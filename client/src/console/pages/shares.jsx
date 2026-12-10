@@ -15,8 +15,9 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
-  ToggleGroup,
+  TapTip,
   Toggle,
+  ToggleGroup,
   Tooltip,
 } from '../../components/ui'
 import {
@@ -40,17 +41,17 @@ import { useWorkspace } from './workspace'
 
 export function ShareModeBadge({ mode }) {
   return mode === 'comment' ? (
-    <Tooltip content="Guests can view boards and post comments marked as a guest, but cannot edit, delete, or trigger agents.">
-      <Badge tone="accent" className="px-2 py-0.5 text-[11px]">
+    <TapTip content="Guests can view boards and post comments marked as a guest, but cannot edit, delete, or trigger agents.">
+      <Badge tone="accent" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
         <MessageSquare size={11} aria-hidden="true" /> Guests comment
       </Badge>
-    </Tooltip>
+    </TapTip>
   ) : (
-    <Tooltip content="Guests can view boards and existing comments, but cannot post or change anything.">
-      <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
+    <TapTip content="Guests can view boards and existing comments, but cannot post or change anything.">
+      <Badge tone="neutral" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
         <Eye size={11} aria-hidden="true" /> View only
       </Badge>
-    </Tooltip>
+    </TapTip>
   )
 }
 
@@ -81,7 +82,7 @@ function GuestList({ share, projectId, onClose }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="truncate text-sm font-medium text-fg">{guest.name}</p>
                     {guest.status !== 'active' ? (
-                      <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
+                      <Badge tone="neutral" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                         {guest.status === 'ended' ? 'Ended' : 'Expired'}
                       </Badge>
                     ) : null}
@@ -144,39 +145,40 @@ export function ShareList({ shares, onChanged, projectId }) {
         {shares.map((share) => (
           <li
             key={share.id}
-            className="grid gap-2 px-4 py-3 sm:px-5 md:grid-cols-[1.6fr_1fr_1fr_auto] md:items-center"
+            // A phone stacks the row; its last line holds the expiry on the left and the buttons on the right.
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5 md:grid-cols-[1.6fr_1fr_1fr_auto]"
             data-sw-share={share.name}
           >
-            <div className="min-w-0">
+            <div className="col-span-2 min-w-0 md:col-span-1">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="truncate text-sm font-medium text-fg">{share.name}</p>
                 <ShareModeBadge mode={share.mode} />
                 {share.includeChecks ? (
-                  <Tooltip content="Guests on this link can view all retained page check reports, metrics, and findings for this project.">
-                    <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
+                  <TapTip content="Guests on this link can view all retained page check reports, metrics, and findings for this project.">
+                    <Badge tone="neutral" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                       Checks included
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : null}
                 {share.passcode ? (
-                  <Tooltip content="Guests must enter the passcode you set before opening this shared board.">
-                    <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
+                  <TapTip content="Guests must enter the passcode you set before opening this shared board.">
+                    <Badge tone="neutral" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                       <Lock size={11} aria-hidden="true" /> Passcode
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : null}
                 {share.status !== 'active' ? (
-                  <Tooltip
+                  <TapTip
                     content={
                       share.status === 'revoked'
                         ? 'Cancelled by an admin; this link and its guest sessions no longer work.'
                         : 'Passed its expiration date and can no longer be opened.'
                     }
                   >
-                    <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
+                    <Badge tone="neutral" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                       {share.status === 'revoked' ? 'Revoked' : 'Expired'}
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : null}
               </div>
               <p className="mt-1 text-xs text-muted">
@@ -184,7 +186,7 @@ export function ShareList({ shares, onChanged, projectId }) {
                 <Time value={share.createdAt} />
               </p>
             </div>
-            <p className="text-xs text-muted" data-sw-share-opens>
+            <p className="col-span-2 text-xs text-muted md:col-span-1" data-sw-share-opens>
               {share.opens ? (
                 <>
                   Opened {share.opens} {share.opens === 1 ? 'time' : 'times'}
@@ -205,7 +207,7 @@ export function ShareList({ shares, onChanged, projectId }) {
                 <Time value={share.expiresAt} prefix={share.status === 'expired' ? 'Expired ' : 'Expires '} />
               )}
             </div>
-            <div className="flex flex-wrap gap-2 max-md:[&>*]:flex-1 md:justify-end" data-sw-share-actions>
+            <div className="flex flex-wrap justify-end gap-2" data-sw-share-actions>
               {guestsOn && (projectId || share.projectId) ? (
                 <Tooltip content="View browsers that opened this link and end individual guest sessions.">
                   <Button
@@ -393,7 +395,7 @@ export function CreateShare({ open, onClose, project, onCreated }) {
           </div>
           <FormError error={error} />
           <div className="sw-dialog-actions flex justify-end gap-2">
-            <Button size="touch" variant="ghost" onClick={onClose} disabled={busy} className="lg:h-10">
+            <Button size="touch" variant="secondary" onClick={onClose} disabled={busy} className="lg:h-10">
               Cancel
             </Button>
             <Tooltip

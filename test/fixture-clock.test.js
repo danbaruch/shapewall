@@ -20,3 +20,18 @@ test('fixture times are shown as if the fixtures were made now', () => {
   assert.equal(shownTime(twoDaysBefore), Date.parse(twoDaysBefore))
   assert.ok(Number.isNaN(shownTime('nope')))
 })
+
+test('formatRelative: one wording, a day may be a word but weeks and months are numbers', () => {
+  setFixtureClock(null)
+  const now = Date.parse('2026-12-09T12:00:00Z')
+  const at = (ms) => new Date(now + ms).toISOString()
+  const DAY = 24 * 3600 * 1000
+  assert.equal(formatRelative(at(-20 * 1000), now), 'just now')
+  assert.equal(formatRelative(at(-DAY), now), 'yesterday')
+  assert.equal(formatRelative(at(DAY), now), 'tomorrow')
+  assert.equal(formatRelative(at(-3 * DAY), now), '3 days ago')
+  // Never "last week" or "next month": they read badly after "Last seen" or "Expires".
+  assert.equal(formatRelative(at(-8 * DAY), now), '1 week ago')
+  assert.equal(formatRelative(at(31 * DAY), now), 'in 1 month')
+  assert.equal(formatRelative(at(-400 * DAY), now), '1 year ago')
+})

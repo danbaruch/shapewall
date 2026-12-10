@@ -377,7 +377,7 @@ export function BatchProgress({
           </p>
           {batch.waiting.card.detail ? (
             <pre
-              className="max-h-32 overflow-auto rounded bg-surface px-2 py-1.5 font-mono text-[11px] whitespace-pre-wrap text-fg"
+              className="max-h-32 overflow-auto rounded bg-surface px-2 py-1.5 font-mono text-[11px] max-lg:text-xs whitespace-pre-wrap text-fg"
               data-sw-batch-waiting-detail="true"
             >
               {batch.waiting.card.detail}

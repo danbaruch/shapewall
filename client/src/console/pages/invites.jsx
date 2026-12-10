@@ -190,7 +190,7 @@ export function InvitesSection() {
                           ) : null}
                         </p>
                       </div>
-                      <Badge tone={invite.status === 'used' ? 'ok' : 'neutral'} className="px-2 py-0.5 text-[11px]">
+                      <Badge tone={invite.status === 'used' ? 'ok' : 'neutral'} className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                         {invite.status === 'used' ? 'Used' : invite.status === 'revoked' ? 'Revoked' : 'Expired'}
                       </Badge>
                     </li>
@@ -411,7 +411,7 @@ export function InviteDialog({ open, onClose, onCreated }) {
           ) : null}
           <FormError error={error} />
           <div className="sw-dialog-actions flex justify-end gap-2">
-            <Button size="touch" variant="ghost" onClick={onClose} disabled={busy} className="lg:h-10">
+            <Button size="touch" variant="secondary" onClick={onClose} disabled={busy} className="lg:h-10">
               Cancel
             </Button>
             <Button type="submit" size="touch" variant="default" disabled={busy} className="lg:h-10" data-sw-invite-create>

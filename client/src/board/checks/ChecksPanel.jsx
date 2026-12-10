@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { edgesWord, useEdgeFade } from '../../lib/edgeFade'
 import { Flag, RefreshCw, X } from 'lucide-react'
 import { PanelHeader } from '../../components/panel-header'
 import {
@@ -35,32 +36,6 @@ const TABS = [
   ['performance', 'Performance'],
   ['history', 'History'],
 ]
-
-// A row that scrolls sideways (the tabs on a narrow phone): which edges
-// have more behind them, for a fade that says "scroll for more".
-function useScrollEdges() {
-  const ref = useRef(null)
-  const [edges, setEdges] = useState({ start: false, end: false })
-  const measure = useCallback(() => {
-    const el = ref.current
-    if (!el) return
-    const start = el.scrollLeft > 1
-    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
-    setEdges((current) => (current.start === start && current.end === end ? current : { start, end }))
-  }, [])
-  useLayoutEffect(() => {
-    measure()
-    if (typeof ResizeObserver === 'undefined' || !ref.current) return undefined
-    const observer = new ResizeObserver(measure)
-    observer.observe(ref.current)
-    return () => observer.disconnect()
-  }, [measure])
-  const mask =
-    edges.start || edges.end
-      ? `linear-gradient(to right, ${edges.start ? 'transparent, #000 2rem' : '#000, #000'}, ${edges.end ? '#000 calc(100% - 2rem), transparent' : '#000'})`
-      : undefined
-  return { ref, edges, measure, style: mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined }
-}
 
 // Checks: a board-level summary, a run button on local installations, and
 // tabs from issues to raw history. Technical detail stays one click away.
@@ -124,7 +99,8 @@ export default function ChecksPanel({
     [views, issues, seoSummary],
   )
   const devices = [...new Set((data?.views || []).map((v) => v.viewport))]
-  const tabRow = useScrollEdges()
+  // On a narrow phone the tabs scroll sideways, faded at an edge with more behind it.
+  const tabRow = useEdgeFade()
   // The chosen tab moves to the middle of a row cut by a narrow screen (the
   // first and last tabs end up against their edge, clear of the fades).
   useEffect(() => {
@@ -236,12 +212,10 @@ export default function ChecksPanel({
             <TabsList
               variant="underline"
               ref={tabRow.ref}
-              onScroll={tabRow.measure}
+              onScroll={tabRow.onScroll}
               style={tabRow.style}
               aria-label="Checks view"
-              data-sw-checks-tabs-more={
-                tabRow.edges.start && tabRow.edges.end ? 'both' : tabRow.edges.end ? 'end' : tabRow.edges.start ? 'start' : 'none'
-              }
+              data-sw-checks-tabs-more={edgesWord(tabRow.edges)}
             >
               {TABS.map(([id, label]) => (
                 <TabsTrigger key={id} value={id} data-sw-checks-tab={id}>

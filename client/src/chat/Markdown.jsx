@@ -11,7 +11,7 @@
 
 import { Fragment, useMemo } from 'react'
 import CodeBlock from './CodeBlock'
-import { useEdgeFade } from './edgeFade'
+import { useEdgeFade } from '../lib/edgeFade'
 import { RefChip, useRefs } from './RefChip'
 import { plainToken, resolveName, resolvePath, resolveToken } from './refs'
 
@@ -327,9 +327,15 @@ export function speakableText(text, { lines = false } = {}) {
 // the edge that has more columns behind it. Each column keeps a readable
 // width (min-w-28 above) instead of squeezing to a word per line on a phone.
 function ScrollBox({ children }) {
-  const [ref, fade] = useEdgeFade()
+  const fade = useEdgeFade()
   return (
-    <div ref={ref} className="overflow-x-auto" style={fade || undefined} data-sw-chat-table-scroll={fade ? 'fade' : 'true'}>
+    <div
+      ref={fade.ref}
+      onScroll={fade.onScroll}
+      className="overflow-x-auto"
+      style={fade.style}
+      data-sw-chat-table-scroll={fade.style ? 'fade' : 'true'}
+    >
       {children}
     </div>
   )

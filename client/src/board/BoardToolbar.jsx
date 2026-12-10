@@ -236,7 +236,10 @@ function PanelSwitch({
             ) : null}
           </span>
           {labels ? 'Comments' : null}
-          <span className="tabular rounded-full bg-fg/[0.07] px-1.5 text-[11px] leading-4 font-semibold text-fg" aria-hidden="true">
+          <span
+            className="tabular rounded-full bg-fg/[0.07] px-1.5 text-[11px] max-lg:text-xs leading-4 font-semibold text-fg"
+            aria-hidden="true"
+          >
             {allOpen}
           </span>
         </Toggle>

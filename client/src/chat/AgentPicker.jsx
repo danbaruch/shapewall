@@ -48,7 +48,7 @@ function Line({ text }) {
     .split(/(`[^`]+`)/)
     .map((part, index) =>
       part.startsWith('`') && part.endsWith('`') ? (
-        <code key={index} className="font-mono text-[10.5px] text-fg">
+        <code key={index} className="font-mono text-[10.5px] max-lg:text-xs text-fg">
           {part.slice(1, -1)}
         </code>
       ) : (
@@ -122,7 +122,7 @@ export function AgentPicker({
                   <span className="truncate font-medium text-fg">{option.label}</span>
                   {option.isDefault ? (
                     <span
-                      className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-4 font-medium text-muted"
+                      className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-4 font-medium text-muted max-lg:text-xs"
                       data-sw-agent-default="true"
                     >
                       Default
@@ -131,7 +131,7 @@ export function AgentPicker({
                 </span>
                 <span
                   className={cn(
-                    'line-clamp-2 text-[11.5px] leading-4 font-normal',
+                    'line-clamp-2 text-[11.5px] max-lg:text-xs leading-4 font-normal',
                     option.state === 'login' ? 'text-fg' : option.state === 'not-responding' ? 'text-bad' : 'text-muted',
                   )}
                 >

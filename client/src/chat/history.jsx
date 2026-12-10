@@ -28,6 +28,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  EmptyState,
   IconButton,
   Input,
   Spinner,
@@ -175,14 +176,18 @@ function ThreadRow({ thread, current, comment, touch, busy, onSelect, onRename, 
             </Badge>
           ) : null}
           {kind === 'board' ? (
-            <span className="inline-flex shrink-0 items-center gap-1" data-sw-chat-history-shared="true">
-              <Users size={11} aria-hidden="true" /> Shared with everyone on this board{thread.count ? ' ·' : ''}
+            // The section above says what the shared chat is; the row only marks it, so its time fits.
+            <span className="inline-flex shrink-0 items-center" data-sw-chat-history-shared="true">
+              <Users size={12} aria-hidden="true" />
+              <span className="sr-only">Shared with everyone on this board</span>
             </span>
           ) : null}
           {thread.count ? (
             <span className="truncate tabular-nums">
               {formatRelative(thread.updatedAt)} · {thread.count} {thread.count === 1 ? 'message' : 'messages'}
             </span>
+          ) : kind === 'board' ? (
+            <span className="truncate">No messages yet</span>
           ) : null}
         </span>
         {thread.match ? (
@@ -346,15 +351,10 @@ function HistoryBody({
           </p>
         ) : null}
         {!loading && !active.length && !archived.length && !(searching && search.loading) ? (
-          <div
-            className="flex flex-col items-center gap-2 px-4 py-8 text-center"
-            data-sw-chat-history-empty={searching ? 'search' : 'none'}
-          >
-            <MessageSquare size={20} className="text-faint" aria-hidden="true" />
-            <p className="text-ui text-muted">
-              {searching ? `No chats match "${query.trim()}".` : 'No private chats yet. Write to the agent to start one.'}
-            </p>
-          </div>
+          // The kit's empty state, the same as the board's and the console's lists.
+          <EmptyState icon={MessageSquare} data-sw-chat-history-empty={searching ? 'search' : 'none'}>
+            {searching ? `No chats match "${query.trim()}".` : 'No private chats yet. Write to the agent to start one.'}
+          </EmptyState>
         ) : null}
         {boardThread && !(loading && !threads) ? (
           <section aria-labelledby="sw-history-shared" data-sw-chat-history-group="shared">

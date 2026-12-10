@@ -26,7 +26,7 @@ import { cn } from '../../lib/utils'
 import { DIMENSION_LABEL, KIND_LABEL, OUTCOME_GROUP_IDS, OUTCOME_GROUP_LABEL, USAGE_KINDS } from '../../../../src/shared/usage-shape.js'
 import { currentPath } from '../lib/router'
 import { useToast } from '../state'
-import { useEdgeFade } from '../components'
+import { useEdgeFade } from '../../lib/edgeFade'
 import { FILTER_KEYS, RANGE_KEYS, VIEW_SKIP, toggled, useViews } from './data'
 import { PRESETS, dateInput, formatCount } from './format'
 
@@ -368,7 +368,8 @@ export function FilterBar({ filter, options, children }) {
     <div className="mb-4 print:hidden" data-sw-usage-filters>
       {/* On a phone the pickers are one row that scrolls sideways; the search and the views sit under it. */}
       <div
-        {...strip}
+        ref={strip.ref}
+        onScroll={strip.onScroll}
         style={phone ? strip.style : undefined}
         className="sw-scroll-x -mx-3 flex items-center gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0"
       >
@@ -578,7 +579,7 @@ export function ViewsMenu({ workspaceId, page, search, onOpen, layout = null }) 
           <Button type="submit" size="md" variant="default" className="h-11 lg:h-9" disabled={!name.trim() || save.isPending}>
             Save
           </Button>
-          <Button size="md" variant="ghost" className="h-11 lg:h-9" onClick={() => setNaming(false)}>
+          <Button size="md" variant="secondary" className="h-11 lg:h-9" onClick={() => setNaming(false)}>
             Cancel
           </Button>
         </form>

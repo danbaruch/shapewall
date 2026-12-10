@@ -11,7 +11,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, ChevronUp, Copy, ListChecks, Terminal } from 'lucide-react'
-import { Badge, Button, InfoTip, ToggleGroup, Tooltip } from '../../components/ui'
+import { Badge, Button, InfoTip, TapTip, ToggleGroup } from '../../components/ui'
 import { cn } from '../../lib/utils'
 import { TIER_DOCS_URL, TIER_WHO as TIER_MEANING } from '../lib/agent-limits'
 import { CommandWords } from '../components'
@@ -29,11 +29,15 @@ const TIER_TIP = TIER_MEANING
 
 export function StateChip({ state, className }) {
   return (
-    <Tooltip content={STATE_TIP[state] || null}>
-      <Badge tone={STATE_TONE[state] || 'neutral'} className={cn('px-2 py-0.5 text-[11px]', className)} data-sw-cap-state={state}>
+    <TapTip content={STATE_TIP[state] || null}>
+      <Badge
+        tone={STATE_TONE[state] || 'neutral'}
+        className={cn('px-2 py-0.5 text-[11px] max-lg:text-xs', className)}
+        data-sw-cap-state={state}
+      >
         {STATE_WORDS[state] || state}
       </Badge>
-    </Tooltip>
+    </TapTip>
   )
 }
 
@@ -62,7 +66,7 @@ function CopyCommand({ command }) {
     <div className="mt-1.5 flex min-w-0 items-stretch gap-1.5">
       <code
         ref={text}
-        className="min-w-0 flex-1 rounded border border-line bg-surface px-2 py-1.5 font-mono text-[11.5px] leading-4 overflow-x-auto break-normal text-fg select-all"
+        className="min-w-0 flex-1 rounded border border-line bg-surface px-2 py-1.5 font-mono text-[11.5px] max-lg:text-xs leading-4 overflow-x-auto break-normal text-fg select-all"
         data-sw-cap-fix
       >
         <CommandWords text={command} />
@@ -112,7 +116,7 @@ function Line({ line, settingsLink }) {
             <button
               type="button"
               onClick={() => setShowFix((open) => !open)}
-              className="inline-flex min-h-11 items-center gap-1 text-[11.5px] font-medium text-accent underline-offset-2 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-accent lg:min-h-6"
+              className="inline-flex min-h-11 items-center gap-1 text-[11.5px] max-lg:text-xs font-medium text-accent underline-offset-2 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-accent lg:min-h-6"
               aria-expanded={showFix}
               data-sw-cap-fix-toggle
             >
@@ -197,7 +201,7 @@ export function CapabilityCard({ card, settingsLink = null, note = null, fixNote
               href={TIER_DOCS_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-11 items-center text-[11px] text-accent underline-offset-2 hover:underline lg:min-h-6"
+              className="inline-flex min-h-11 items-center text-[11px] max-lg:text-xs text-accent underline-offset-2 hover:underline lg:min-h-6"
             >
               What the tiers mean
             </a>
@@ -216,7 +220,7 @@ export function CapabilityCard({ card, settingsLink = null, note = null, fixNote
         </>
       )}
       {hasMachineFixes || note ? (
-        <p className="border-t border-line px-3 py-2 text-[11px] text-muted" data-sw-cap-note>
+        <p className="border-t border-line px-3 py-2 text-[11px] max-lg:text-xs text-muted" data-sw-cap-note>
           {[
             hasMachineFixes ? "Only the agent's machine can grant new powers; the board can only restrict them." : null,
             hasMachineFixes ? fixNote : null,

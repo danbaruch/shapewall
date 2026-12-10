@@ -64,8 +64,14 @@ export function mentionAgents(list) {
     .filter(Boolean)
 }
 
-// Short role badge for an agent ("Chat & fix" vs "Watcher").
-export const agentRoleTag = (agent) => (agent ? (isInteractiveAgent(agent) ? 'Chat & fix' : 'Watcher') : '')
+// How its edits from the board are allowed: 'none' (reads and answers), 'ask' or 'auto'.
+// The board's list has `edits`, the console's `approval`; nothing said means none.
+export const editsModeOf = (agent) => agent?.edits?.mode || agent?.approval?.mode || 'none'
+
+// Short role badge for an agent: "Chat & fix" when it may make edits, "Chat"
+// when it only reads and answers (its mode line says so), "Watcher" otherwise.
+export const agentRoleTag = (agent) =>
+  agent ? (isInteractiveAgent(agent) ? (editsModeOf(agent) === 'none' ? 'Chat' : 'Chat & fix') : 'Watcher') : ''
 
 // The rows of the agent menu on a thread, the default agent first:
 // { id, label, icon, tint, logo, state, mark, role, line, isDefault, disabled,

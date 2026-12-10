@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
+  TapTip,
   Toggle,
   ToggleGroup,
   Tooltip,
@@ -250,11 +251,11 @@ export function ScopeBadges({ scopes }) {
   return (
     <span className="flex flex-wrap gap-1">
       {scopes.map((scope) => (
-        <Tooltip key={scope} content={SCOPE_TIP[scope] || null}>
-          <Badge tone={scope === 'push' ? 'warn' : 'neutral'} className="px-1.5 py-0.5 text-[11px]">
+        <TapTip key={scope} content={SCOPE_TIP[scope] || null}>
+          <Badge tone={scope === 'push' ? 'warn' : 'neutral'} className="px-1.5 py-0.5 text-[11px] max-lg:text-xs">
             {scope}
           </Badge>
-        </Tooltip>
+        </TapTip>
       ))}
     </span>
   )
@@ -282,32 +283,33 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
         {tokens.map((token) => (
           <li
             key={token.id}
-            className="grid gap-2 px-4 py-3 sm:px-5 md:grid-cols-[1.6fr_1fr_1fr_auto] md:items-center"
+            // A phone stacks the row; its last line holds the use and expiry on the left and the buttons on the right.
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5 md:grid-cols-[1.6fr_1fr_1fr_auto]"
             data-sw-token={token.name}
           >
-            <div className="min-w-0">
+            <div className="col-span-2 min-w-0 md:col-span-1">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="truncate text-sm font-medium text-fg">{token.name}</p>
-                <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted">{token.prefix}…</code>
+                <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] max-lg:text-xs text-muted">{token.prefix}…</code>
                 {token.agent ? (
                   // P-18: a connected agent uses this token; it is managed as that agent.
-                  <Badge tone="accent" className="px-2 py-0.5 text-[11px]" data-sw-token-agent={token.agent.name}>
+                  <Badge tone="accent" className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-token-agent={token.agent.name}>
                     <Bot size={10} aria-hidden="true" /> Agent: {token.agent.name}
                   </Badge>
                 ) : token.unlisted ? (
                   // P-30: may take comments, but is not listed as an agent (see the Agents tab).
-                  <Tooltip content="This token may take comments sent to an agent, but is not listed in the Agents tab: an older Shapewall made it, or nothing was heard from it in 90 days.">
-                    <Badge tone="warn" className="px-2 py-0.5 text-[11px]" data-sw-token-unlisted>
+                  <TapTip content="This token may take comments sent to an agent, but is not listed in the Agents tab: an older Shapewall made it, or nothing was heard from it in 90 days.">
+                    <Badge tone="warn" className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-token-unlisted>
                       <Bot size={10} aria-hidden="true" /> Agent access, not listed
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : null}
                 {token.status !== 'active' ? (
-                  <Tooltip content={TOKEN_STATUS_TIP[token.status] || null}>
-                    <Badge tone={STATUS_TONE[token.status]} className="px-2 py-0.5 text-[11px]">
+                  <TapTip content={TOKEN_STATUS_TIP[token.status] || null}>
+                    <Badge tone={STATUS_TONE[token.status]} className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                       {STATUS_LABEL[token.status] || token.status}
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : null}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -315,21 +317,21 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
                 <ScopeBadges scopes={token.scopes} />
               </div>
             </div>
-            <div className="text-xs text-muted max-md:flex max-md:flex-wrap max-md:gap-x-1.5">
+            <div className="col-span-2 text-xs text-muted max-md:flex max-md:flex-wrap max-md:gap-x-1.5 md:col-span-1">
               <p>
                 By {token.createdBy ? token.createdBy.displayName || `@${token.createdBy.handle}` : 'unknown'}{' '}
                 {token.createdBy?.left ? (
-                  <Tooltip content="Tokens stop working when their creator leaves the workspace; revoke and replace it.">
-                    <Badge tone="warn" className="ml-1 px-1.5 py-0.5 text-[10.5px]" data-sw-token-orphan>
+                  <TapTip content="Tokens stop working when their creator leaves the workspace; revoke and replace it.">
+                    <Badge tone="warn" className="ml-1 px-1.5 py-0.5 text-[10.5px] max-lg:text-xs" data-sw-token-orphan>
                       <AlertTriangle size={10} aria-hidden="true" /> Left the workspace
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : token.status === 'inactive' ? (
-                  <Tooltip content="Tokens only work while their creator holds the admin or owner role.">
-                    <Badge tone="warn" className="ml-1 px-1.5 py-0.5 text-[10.5px]" data-sw-token-orphan>
+                  <TapTip content="Tokens only work while their creator holds the admin or owner role.">
+                    <Badge tone="warn" className="ml-1 px-1.5 py-0.5 text-[10.5px] max-lg:text-xs" data-sw-token-orphan>
                       <AlertTriangle size={10} aria-hidden="true" /> No longer an admin
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : null}
               </p>
               <p className="mt-0.5 max-md:mt-0 max-md:before:mr-1.5 max-md:before:content-['·']">
@@ -349,7 +351,7 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
                 )}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2 max-md:[&>*]:flex-1 md:justify-end md:gap-1.5" data-sw-token-actions>
+            <div className="flex flex-wrap justify-end gap-2 md:gap-1.5" data-sw-token-actions>
               {token.agent && (token.status === 'active' || token.status === 'inactive') ? (
                 <Button asChild size="touch" className="lg:h-8">
                   <Link
@@ -380,7 +382,7 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
                     revoke.setError(null)
                     setRevoking(token)
                   }}
-                  className="max-lg:border max-lg:border-bad/30 lg:h-8"
+                  className="max-lg:border max-lg:border-line lg:h-8"
                   data-sw-revoke-token={token.name}
                 >
                   Revoke
@@ -492,6 +494,14 @@ export function CreateToken({ open, onClose, projects, projectId = null, onCreat
   })
   const toggle = (scope) => setScopes((list) => (list.includes(scope) ? list.filter((item) => item !== scope) : [...list, scope]))
   const projectName = useMemo(() => projects.find((item) => item.id === project)?.name, [projects, project])
+  // What still stands between the form and Create, in words; null when it is ready.
+  const notReady = !project
+    ? 'Pick a project first.'
+    : !name.trim()
+      ? 'Enter a name for this token.'
+      : !scopes.length
+        ? 'Select at least one scope.'
+        : null
   const create = (event) => {
     event.preventDefault()
     if (busy || !project || !name.trim() || !scopes.length) return
@@ -616,34 +626,27 @@ export function CreateToken({ open, onClose, projects, projectId = null, onCreat
             )}
           </Field>
           <FormError error={error} />
-          <div className="sw-dialog-actions flex justify-end gap-2">
-            <Button size="touch" variant="ghost" onClick={onClose} disabled={busy} className="lg:h-10">
+          {/* Why Create is not ready yet, as text under it: a tooltip on a disabled button never shows on a phone. */}
+          <div className="sw-dialog-actions flex flex-wrap justify-end gap-2">
+            <Button size="touch" variant="secondary" onClick={onClose} disabled={busy} className="lg:h-10">
               Cancel
             </Button>
-            <Tooltip
-              content={
-                busy
-                  ? null
-                  : !project
-                    ? 'Pick a project first.'
-                    : !name.trim()
-                      ? 'Enter a name for this token.'
-                      : !scopes.length
-                        ? 'Select at least one scope.'
-                        : null
-              }
+            <Button
+              type="submit"
+              size="touch"
+              variant="default"
+              disabled={busy || Boolean(notReady)}
+              className="lg:h-10"
+              aria-describedby={notReady ? 'sw-token-create-why' : undefined}
+              data-sw-token-create
             >
-              <Button
-                type="submit"
-                size="touch"
-                variant="default"
-                disabled={busy || !name.trim() || !scopes.length || !project}
-                className="lg:h-10"
-                data-sw-token-create
-              >
-                {busy ? <Spinner /> : null} Create token
-              </Button>
-            </Tooltip>
+              {busy ? <Spinner /> : null} Create token
+            </Button>
+            {notReady ? (
+              <p id="sw-token-create-why" className="basis-full text-right text-xs text-muted" data-sw-token-create-why>
+                {notReady}
+              </p>
+            ) : null}
           </div>
         </form>
       }

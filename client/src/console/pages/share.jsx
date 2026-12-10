@@ -173,12 +173,12 @@ export function SharePage() {
           <form onSubmit={open} className="space-y-5">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={comment ? 'accent' : 'neutral'} className="px-2 py-0.5 text-[11px]">
+                <Badge tone={comment ? 'accent' : 'neutral'} className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                   {comment ? <MessageSquare size={12} aria-hidden="true" /> : <Eye size={12} aria-hidden="true" />}
                   {comment ? 'View and comment' : 'View only'}
                 </Badge>
                 {preview.needsPasscode ? (
-                  <Badge tone="warn" className="px-2 py-0.5 text-[11px]">
+                  <Badge tone="warn" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                     <Lock size={12} aria-hidden="true" /> Passcode
                   </Badge>
                 ) : null}

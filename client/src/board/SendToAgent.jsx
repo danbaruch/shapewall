@@ -65,20 +65,20 @@ function AgentMenu({ comment, list, onChoose, touch, align = 'end', heading, chi
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className={cn('truncate font-medium', option.disabled ? 'text-muted' : 'text-fg')}>{option.label}</span>
                 {mixedRoles && option.role ? (
-                  <span className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-4 font-medium text-muted">
+                  <span className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-4 font-medium text-muted max-lg:text-xs">
                     {option.role}
                   </span>
                 ) : null}
                 {option.isDefault ? (
                   <span
-                    className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-4 font-medium text-muted"
+                    className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-4 font-medium text-muted max-lg:text-xs"
                     data-sw-agent-default="true"
                   >
                     Default
                   </span>
                 ) : null}
               </span>
-              <span className="line-clamp-3 text-[11.5px] leading-4 font-normal text-muted" data-sw-send-agent-line>
+              <span className="line-clamp-3 text-[11.5px] max-lg:text-xs leading-4 font-normal text-muted" data-sw-send-agent-line>
                 {option.line}
               </span>
             </span>
@@ -95,7 +95,9 @@ function AgentMenu({ comment, list, onChoose, touch, align = 'end', heading, chi
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium text-fg">Any agent</span>
-            <span className="block text-[11.5px] leading-4 font-normal text-muted">The first one that is free takes it.</span>
+            <span className="block text-[11.5px] max-lg:text-xs leading-4 font-normal text-muted">
+              The first one that is free takes it.
+            </span>
           </span>
         </DropdownMenuItem>
       </DropdownMenuContent>

@@ -178,7 +178,7 @@ function Row({ comment, title, selected, unread, mentionsMe = false, touch, onFo
           <span className="mt-1.5 flex min-w-0 items-center gap-2 text-xs text-muted">
             <span
               className={cn(
-                'inline-flex h-5 min-w-0 items-center gap-1 rounded bg-surface-2 px-1.5 text-[11px] text-muted min-[1920px]:text-xs',
+                'inline-flex h-5 min-w-0 items-center gap-1 rounded bg-surface-2 px-1.5 text-[11px] max-lg:text-xs text-muted min-[1920px]:text-xs',
                 touch && 'text-xs',
               )}
               data-sw-comment-page="true"
@@ -363,7 +363,7 @@ export default function CommentsPanel({
                   {myMentionCount > 0 ? (
                     <span
                       className={cn(
-                        'tabular rounded-full px-1.5 text-[11px] leading-4 font-semibold',
+                        'tabular rounded-full px-1.5 text-[11px] max-lg:text-xs leading-4 font-semibold',
                         unreadMentionCount > 0 || filteringMe ? 'bg-accent text-accent-fg' : 'bg-fg/[0.07] text-fg',
                       )}
                       aria-hidden="true"
@@ -512,7 +512,7 @@ export default function CommentsPanel({
                 Select all{candidates.length > batch.max ? ` (first ${batch.max})` : ''}
               </Button>
               <Button
-                variant="ghost"
+                variant="secondary"
                 size={size}
                 className="text-fg"
                 onClick={() => batch.setSelecting(false)}
@@ -592,7 +592,7 @@ export default function CommentsPanel({
               <button
                 type="button"
                 onClick={() => narrow.onMention(myHandle)}
-                className="relative ml-1.5 inline-flex items-center rounded-full bg-accent/15 px-1.5 py-0.5 text-[11px] font-semibold text-accent transition-colors hover:bg-accent/25 focus-visible:outline-2 focus-visible:outline-accent [@media(pointer:coarse)]:text-xs [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-x-1 [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:content-['']"
+                className="relative ml-1.5 inline-flex items-center rounded-full bg-accent/15 px-1.5 py-0.5 text-[11px] max-lg:text-xs font-semibold text-accent transition-colors hover:bg-accent/25 focus-visible:outline-2 focus-visible:outline-accent [@media(pointer:coarse)]:text-xs [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-x-1 [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:content-['']"
                 data-sw-unread-mentions-jump="true"
               >
                 {unreadMentionsShown} @me

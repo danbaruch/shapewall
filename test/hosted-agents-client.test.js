@@ -125,18 +125,24 @@ test("the project in one sentence, and the toolbar's activity with it", () => {
 
 test('agent role helpers distinguish interactive chat & fix agents from background watchers', () => {
   const watcher = agent({ kind: 'watcher' })
-  const interactiveByKind = agent({ kind: 'claude' })
-  const interactiveByLink = agent({ kind: 'watcher', link: { connected: true, chats: true } })
+  const interactiveByKind = agent({ kind: 'claude', edits: { mode: 'ask' } })
+  const interactiveByLink = agent({ kind: 'watcher', link: { connected: true, chats: true }, edits: { mode: 'auto' } })
+  // It chats, but its machine allows no edits: the badge must not promise a fix (its mode line says "No edits").
+  const readsOnly = agent({ kind: 'claude', edits: { mode: 'none' } })
+  const consoleShape = agent({ kind: 'claude', approval: { mode: 'ask' } })
   assert.equal(isInteractiveAgent(watcher), false)
   assert.equal(agentRoleTag(watcher), 'Watcher')
   assert.equal(isInteractiveAgent(interactiveByKind), true)
   assert.equal(agentRoleTag(interactiveByKind), 'Chat & fix')
   assert.equal(isInteractiveAgent(interactiveByLink), true)
   assert.equal(agentRoleTag(interactiveByLink), 'Chat & fix')
+  assert.equal(agentRoleTag(readsOnly), 'Chat')
+  assert.equal(agentRoleTag(agent({ kind: 'claude' })), 'Chat')
+  assert.equal(agentRoleTag(consoleShape), 'Chat & fix')
   assert.equal(agentRoleTag(null), '')
-  const mixed = agentOptions({ agents: [watcher, interactiveByKind] })
+  const mixed = agentOptions({ agents: [watcher, interactiveByKind, readsOnly] })
   assert.deepEqual(
     mixed.map((item) => item.role),
-    ['Watcher', 'Chat & fix'],
+    ['Watcher', 'Chat & fix', 'Chat'],
   )
 })

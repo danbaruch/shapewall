@@ -115,7 +115,7 @@ export function ProjectCrumb({ project }) {
     <Tooltip content={`Back to ${project.name}`} side="bottom" align="start">
       <a
         href={project.url}
-        className="block max-w-full min-w-0 truncate rounded-sm px-2.5 text-[11px] leading-3.5 font-medium text-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+        className="block max-w-full min-w-0 truncate rounded-sm px-2.5 text-[11px] max-lg:text-xs leading-3.5 font-medium text-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
         data-sw-project-crumb
       >
         {project.name}

@@ -306,7 +306,7 @@ function PaletteBody({ groups, journeys, canEditJourneys, comments, actions, tit
       <div ref={listRef} id="sw-palette-list" role="listbox" aria-label="Results" className="min-h-0 flex-1 overflow-y-auto p-1.5">
         {sections.map((section) => (
           <div key={section.id} role="presentation" className="pb-1">
-            <p role="presentation" className="px-2.5 pt-2 pb-1 text-[11px] font-medium tracking-wide text-faint uppercase">
+            <p role="presentation" className="px-2.5 pt-2 pb-1 text-[11px] max-lg:text-xs font-medium tracking-wide text-faint uppercase">
               {section.label}
             </p>
             {section.items.map((entry) => {
@@ -341,7 +341,9 @@ function PaletteBody({ groups, journeys, canEditJourneys, comments, actions, tit
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{entry.title}</span>
                     {entry.detail ? (
-                      <span className={cn('block truncate text-xs text-muted', entry.kind === 'page' && 'font-mono text-[11px]')}>
+                      <span
+                        className={cn('block truncate text-xs text-muted', entry.kind === 'page' && 'font-mono text-[11px] max-lg:text-xs')}
+                      >
                         {entry.detail}
                       </span>
                     ) : null}

@@ -27,7 +27,7 @@ export function tabItemClass(variant, large, state) {
       state === 'on'
         ? 'data-[state=on]:text-fg data-[state=on]:after:bg-accent'
         : 'data-[state=active]:text-fg data-[state=active]:after:bg-accent',
-      large ? 'h-11 min-w-11' : 'h-11 lg:h-8',
+      large ? 'h-11 min-w-11' : 'h-11 max-lg:min-w-11 lg:h-8',
     )
   }
   return cn(

@@ -63,19 +63,21 @@ export function BrokenLinks({ items, open: openProp, onOpenChange }) {
           <ul className="max-h-72 divide-y divide-line overflow-auto">
             {items.slice(0, 100).map((item) => (
               <li key={item.url} className="flex items-start gap-2.5 px-3 py-2" data-sw-broken-link={item.path ?? item.url}>
-                <span className="mt-0.5 inline-flex h-5 shrink-0 items-center rounded bg-bad/10 px-1.5 font-mono text-[11px] font-semibold text-bad tabular">
+                <span className="mt-0.5 inline-flex h-5 shrink-0 items-center rounded bg-bad/10 px-1.5 font-mono text-[11px] max-lg:text-xs font-semibold text-bad tabular">
                   {statusText(item)}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-mono text-xs text-fg">{item.path ?? item.url}</span>
                   {(item.from || []).length ? (
-                    <span className="mt-0.5 block text-[11px] text-muted">Linked from {(item.from || []).join(', ')}</span>
+                    <span className="mt-0.5 block text-[11px] max-lg:text-xs text-muted">Linked from {(item.from || []).join(', ')}</span>
                   ) : null}
                 </span>
               </li>
             ))}
           </ul>
-          {count > 100 ? <p className="border-t border-line px-3 py-2 text-[11px] text-faint">Showing the first 100.</p> : null}
+          {count > 100 ? (
+            <p className="border-t border-line px-3 py-2 text-[11px] max-lg:text-xs text-faint">Showing the first 100.</p>
+          ) : null}
         </PopoverContent>
       </Popover>
     </div>

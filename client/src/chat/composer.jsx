@@ -199,9 +199,14 @@ export function Composer({
               ? 'Listening…'
               : turnRunning
                 ? 'Queue a follow-up'
-                : comment
-                  ? 'Ask about this comment, @ to mention, / for commands'
-                  : 'Ask about this board, @ to mention, / for commands'
+                : // A phone has room for one short line; the @ and / hints are for a keyboard.
+                  touch
+                  ? comment
+                    ? 'Ask about this comment'
+                    : 'Ask about this board'
+                  : comment
+                    ? 'Ask about this comment, @ to mention, / for commands'
+                    : 'Ask about this board, @ to mention, / for commands'
           }
           value={draft}
           onChange={onDraft}

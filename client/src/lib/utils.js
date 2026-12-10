@@ -46,13 +46,19 @@ export function shownTime(value) {
   return fixturesAt !== null && time <= fixturesAt ? time + fixtureShift : time
 }
 
+// One wording for times everywhere (board, chat, console): "just now",
+// "5 minutes ago", "yesterday", "3 days ago", "1 week ago", "in 2 days".
+// Only a day may be a word ("yesterday", "tomorrow"): "last week" or "next
+// month" read badly after the prefixes the app puts in front ("Last seen
+// last week", "Expires next month"), so weeks, months and years stay numbers.
+const WORDS = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+const NUMBERS = new Intl.RelativeTimeFormat(undefined, { numeric: 'always' })
 export function formatRelative(value, now = Date.now()) {
   const time = shownTime(value)
   if (!Number.isFinite(time)) return ''
   const seconds = Math.round((time - now) / 1000)
-  const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
   for (const [unit, size] of UNITS) {
-    if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit)
+    if (Math.abs(seconds) >= size) return (unit === 'day' ? WORDS : NUMBERS).format(Math.round(seconds / size), unit)
   }
   return 'just now'
 }

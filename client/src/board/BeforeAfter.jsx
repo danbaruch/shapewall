@@ -181,7 +181,7 @@ function Shot({ url, native, crop, comment, label, onImageError, shapes = null, 
   const box = crop || { left: 0, top: 0, width: native.width, height: native.height }
   return (
     <figure className="min-w-0 flex-1">
-      <figcaption className="mb-1 text-[11px] font-medium tracking-wide text-faint uppercase">{label}</figcaption>
+      <figcaption className="mb-1 text-[11px] max-lg:text-xs font-medium tracking-wide text-faint uppercase">{label}</figcaption>
       <div
         className={cn(
           'relative w-full overflow-hidden rounded-md border border-line bg-surface-2',
@@ -312,7 +312,7 @@ export default function BeforeAfter({ comment, pair, native, urlFor, touch, onIm
           {...inlineShared}
         />
         <Ring native={native} crop={nearCrop} comment={comment} />
-        <span className="pointer-events-none absolute right-2 bottom-2 z-[3] inline-flex items-center gap-1 rounded-md bg-black/65 px-2 py-0.5 text-[11px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+        <span className="pointer-events-none absolute right-2 bottom-2 z-[3] inline-flex items-center gap-1 rounded-md bg-black/65 px-2 py-0.5 text-[11px] max-lg:text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
           <Maximize2 size={11} aria-hidden="true" /> Compare full size
         </span>
       </button>

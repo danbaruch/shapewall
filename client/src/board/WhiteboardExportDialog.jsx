@@ -347,7 +347,7 @@ export default function WhiteboardExportDialog({
     >
       <div className="space-y-3.5 p-4 sm:p-5" data-sw-whiteboard-dialog="true">
         <div>
-          <p className="mb-1.5 text-[11px] font-medium tracking-wide text-muted uppercase">Format</p>
+          <p className="mb-1.5 text-[11px] max-lg:text-xs font-medium tracking-wide text-muted uppercase">Format</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Export format">
             {FORMATS.map((item) => {
               const Icon = item.icon
@@ -382,9 +382,9 @@ export default function WhiteboardExportDialog({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5 text-sm font-medium text-fg">
                       {item.title}
-                      <span className="font-mono text-[11px] font-normal text-muted">{item.ext}</span>
+                      <span className="font-mono text-[11px] max-lg:text-xs font-normal text-muted">{item.ext}</span>
                     </span>
-                    <span className="mt-0.5 block text-[11.5px] leading-snug text-muted">{item.summary}</span>
+                    <span className="mt-0.5 block text-[11.5px] max-lg:text-xs leading-snug text-muted">{item.summary}</span>
                   </span>
                 </button>
               )
@@ -394,7 +394,7 @@ export default function WhiteboardExportDialog({
 
         <div className={cn('grid gap-3', isMermaid ? 'grid-cols-1' : 'sm:grid-cols-2')}>
           <div>
-            <label htmlFor="sw-wb-scope" className="mb-1 block text-[11px] font-medium tracking-wide text-muted uppercase">
+            <label htmlFor="sw-wb-scope" className="mb-1 block text-[11px] max-lg:text-xs font-medium tracking-wide text-muted uppercase">
               Screens to include
             </label>
             <Select
@@ -420,7 +420,7 @@ export default function WhiteboardExportDialog({
           </div>
           {!isMermaid ? (
             <div>
-              <p className="mb-1 text-[11px] font-medium tracking-wide text-muted uppercase">Screen size</p>
+              <p className="mb-1 text-[11px] max-lg:text-xs font-medium tracking-wide text-muted uppercase">Screen size</p>
               <ToggleGroup label="Screen size" options={viewportOptions} value={viewport} onChange={setViewport} large={touch} />
             </div>
           ) : null}
@@ -458,7 +458,7 @@ export default function WhiteboardExportDialog({
 
         {isMermaid && mermaidText ? (
           <pre
-            className="max-h-36 overflow-auto rounded-lg border border-line bg-surface-2/70 p-2.5 font-mono text-[11.5px] leading-relaxed text-fg"
+            className="max-h-36 overflow-auto rounded-lg border border-line bg-surface-2/70 p-2.5 font-mono text-[11.5px] max-lg:text-xs leading-relaxed text-fg"
             data-sw-whiteboard-mermaid-preview="true"
           >
             {mermaidText}
@@ -482,7 +482,7 @@ export default function WhiteboardExportDialog({
           ) : null}
         </div>
 
-        <p className="flex items-start gap-2 rounded-lg border border-line/70 bg-surface px-3 py-2 text-[11.5px] leading-snug text-muted">
+        <p className="flex items-start gap-2 rounded-lg border border-line/70 bg-surface px-3 py-2 text-[11.5px] max-lg:text-xs leading-snug text-muted">
           <Sparkles size={13} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
           <span>
             Using <strong className="font-medium text-fg">FigJam</strong> or <strong className="font-medium text-fg">Miro</strong> with
