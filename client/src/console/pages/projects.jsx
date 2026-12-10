@@ -1,7 +1,7 @@
 // The workspace's projects: each one's boards come from `shapewall push`.
 
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Bot, FolderKanban, MessageSquare, Plus, Settings2, UserRoundCheck } from 'lucide-react'
+import { ArrowUpRight, Bot, FileText, FolderKanban, Layers, MessageSquare, Plus, Settings2, UserRoundCheck } from 'lucide-react'
 import { Badge, Button, Dialog, EmptyState, Input, Spinner, TapTip } from '../../components/ui'
 import { Card, Field, FormError, PageHeader, Time } from '../components'
 import { api, wsUrl } from '../lib/api'
@@ -129,16 +129,16 @@ function ProjectCard({ project, isAdmin, canManageOwnAgents, workspaceId }) {
   const hasBoard = project.boards.length > 0
   return (
     <Card
-      className="group relative flex flex-col overflow-hidden transition-[box-shadow,border-color,translate] duration-(--motion-fast) ease-standard hover:-translate-y-px hover:border-line-strong hover:shadow-lift focus-within:border-line-strong"
+      className="group relative flex flex-col overflow-hidden transition-[box-shadow,border-color,translate] duration-(--motion-fast) ease-standard hover:-translate-y-px hover:border-line-strong hover:shadow-lift focus-within:border-accent"
       data-sw-project={project.name}
     >
-      <div className="relative h-36 overflow-hidden border-b border-line bg-surface-2" aria-hidden="true">
+      <div className="relative h-36 overflow-hidden sm:h-44 border-b border-line bg-surface-2" aria-hidden="true">
         {cover ? (
           <img
             src={cover}
             alt=""
             loading="lazy"
-            className="absolute inset-x-6 top-5 w-[calc(100%-3rem)] rounded-t-md object-cover object-top shadow-pop transition-transform duration-(--motion-base) ease-standard group-hover:-translate-y-0.5"
+            className="absolute inset-x-4 top-4 h-full w-[calc(100%-2rem)] rounded-t-md object-cover object-top shadow-pop transition-transform duration-(--motion-base) ease-standard group-hover:-translate-y-0.5"
           />
         ) : (
           <div className="sw-project-cover flex h-full items-center justify-center">
@@ -152,47 +152,46 @@ function ProjectCard({ project, isAdmin, canManageOwnAgents, workspaceId }) {
         <div className="min-w-0">
           <a
             href={project.boardUrl}
-            className="flex min-h-11 items-center truncate text-title font-semibold text-fg outline-none lg:min-h-0 after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
+            className="flex min-h-11 items-center truncate text-lg font-semibold text-fg outline-none lg:min-h-0 after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
             data-sw-project-link={project.name}
           >
             {project.name}
           </a>
-          <p className="mt-0.5 text-ui text-muted">
-            {hasBoard ? (
-              <>
-                {project.boards.length} {project.boards.length === 1 ? 'board' : 'boards'}
-                {pages ? ` · ${pages} ${pages === 1 ? 'page' : 'pages'}` : ''}
-                {last ? (
-                  <>
-                    {' · pushed '}
-                    <span className="relative z-10">
-                      <Time value={last} />
-                    </span>
-                  </>
-                ) : null}
-              </>
-            ) : (
-              'Nothing pushed yet'
-            )}
-          </p>
+          {last ? (
+            <p className="mt-1 text-xs text-muted">
+              Last pushed <Time value={last} />
+            </p>
+          ) : !hasBoard ? (
+            <p className="mt-1 text-xs text-muted">Nothing pushed yet</p>
+          ) : null}
         </div>
-        {summaries.length ? (
-          <div className="mt-3 flex flex-wrap gap-1.5" data-sw-project-stats>
-            <Badge tone={open ? 'accent' : 'neutral'} className="gap-1 tabular-nums">
-              <MessageSquare size={12} aria-hidden="true" />
-              {open ? `${open} open ${open === 1 ? 'comment' : 'comments'}` : 'No open comments'}
-            </Badge>
-            {needsPerson ? (
-              <TapTip content="Agent runs paused and waiting for someone to review, approve or reply.">
-                <Badge tone="warn" className="relative z-10 gap-1 tabular-nums">
-                  <UserRoundCheck size={12} aria-hidden="true" />
-                  {needsPerson} {needsPerson === 1 ? 'needs' : 'need'} a person
-                </Badge>
-              </TapTip>
-            ) : null}
-          </div>
-        ) : null}
-        <div className="relative z-10 mt-4 flex flex-wrap gap-2 pt-1">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted tabular-nums" data-sw-project-stats>
+          <span className="inline-flex items-center gap-1.5">
+            <Layers size={14} aria-hidden="true" />
+            {project.boards.length} {project.boards.length === 1 ? 'board' : 'boards'}
+          </span>
+          {summaries.length ? (
+            <>
+              <span className="inline-flex items-center gap-1.5">
+                <FileText size={14} aria-hidden="true" />
+                {pages} {pages === 1 ? 'page' : 'pages'}
+              </span>
+              <Badge tone={open ? 'accent' : 'neutral'} className="gap-1">
+                <MessageSquare size={12} aria-hidden="true" />
+                {open ? `${open} open ${open === 1 ? 'comment' : 'comments'}` : 'No open comments'}
+              </Badge>
+              {needsPerson ? (
+                <TapTip content="Agent runs paused and waiting for someone to review, approve or reply.">
+                  <Badge tone="warn" className="relative z-10 gap-1">
+                    <UserRoundCheck size={12} aria-hidden="true" />
+                    {needsPerson} {needsPerson === 1 ? 'needs' : 'need'} a person
+                  </Badge>
+                </TapTip>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+        <div className="relative z-10 mt-auto flex flex-wrap gap-2 pt-4">
           <Button asChild size="touch" variant="default" className="lg:h-9">
             <a href={project.boardUrl} data-sw-open-board={project.name}>
               Open board <ArrowUpRight size={15} aria-hidden="true" />
