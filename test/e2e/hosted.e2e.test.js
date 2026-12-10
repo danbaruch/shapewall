@@ -108,7 +108,14 @@ async function phoneChecks(page, label) {
   const small = await page.evaluate(() =>
     [...document.querySelectorAll('main button, main a[href], main [role="tab"]')]
       .filter((el) => el.offsetParent !== null && !el.closest('p'))
-      .filter((el) => el.getBoundingClientRect().height < 43.99)
+      // A tap-tip badge stays badge-sized; its tap area is its ::before (44 px on touch).
+      .filter(
+        (el) =>
+          Math.max(
+            el.getBoundingClientRect().height,
+            (el.matches('[data-sw-tap-tip]') && parseFloat(getComputedStyle(el, '::before').height)) || 0,
+          ) < 43.99,
+      )
       .map((el) => el.textContent.trim().slice(0, 30)),
   )
   assert.deepEqual(small, [], `${label}: touch targets under 44 px`)

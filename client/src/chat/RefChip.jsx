@@ -122,7 +122,7 @@ export function RefChip({ item, children, className }) {
         // makes the target 44 x 44 (the same technique as the reaction pills, board/Reactions.jsx).
         // align-middle keeps the line it sits in from growing more than the extra few pixels.
         refs.touch &&
-          'relative h-[26px] align-middle leading-none after:absolute after:-inset-y-[9px] after:left-1/2 after:w-[max(calc(100%+0.5rem),2.75rem)] after:-translate-x-1/2 after:content-[""]',
+          'relative h-[26px] align-middle leading-none after:absolute after:-inset-y-[10px] after:left-1/2 after:w-[max(calc(100%+0.5rem),2.75rem)] after:-translate-x-1/2 after:content-[""]',
         className,
       )}
       aria-label={`${ACTION[item.kind]} ${item.kind === 'comment' ? `#${item.target.id}` : refLabel(item).replace(/^Checks: /, '')}`}
