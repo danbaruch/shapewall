@@ -85,6 +85,10 @@ export function Dialog({
   // The phone thread sheet sets one so it always leaves a strip of board
   // above itself (sheetFit.js).
   maxHeight = null,
+  // The content brings its own title row and close (the Agent sheet's chat
+  // header): the panel keeps only the sheet's drag handle, and the title is
+  // named for assistive tech only.
+  headerless = false,
 }) {
   // Sticky dialogs (shown-once secrets) must never be dismissed by browser Back.
   useOverlayEntry(open && !sticky, onClose)
@@ -110,6 +114,7 @@ export function Dialog({
       size={size}
       className={className}
       maxHeight={maxHeight}
+      headerless={headerless}
       sticky={sticky}
       back={back}
       title={title}
@@ -146,6 +151,7 @@ function DialogPanel({
   size,
   className,
   maxHeight,
+  headerless,
   sticky,
   back,
   title,
@@ -215,9 +221,13 @@ function DialogPanel({
             phone the header is also the sheet's handle: pull it down to close. */}
         <div
           className={cn(
-            'relative flex gap-3 border-b border-line py-3.5 pr-5',
-            back ? 'pl-2' : 'pl-5',
-            wrapDescription ? 'items-start' : 'items-center',
+            headerless
+              ? cn('relative shrink-0', draggable ? 'h-5' : 'h-0')
+              : cn(
+                  'relative flex gap-3 border-b border-line py-3.5 pr-5',
+                  back ? 'pl-2' : 'pl-5',
+                  wrapDescription ? 'items-start' : 'items-center',
+                ),
             draggable && 'touch-none select-none',
           )}
           data-sw-dialog-header="true"
@@ -237,7 +247,8 @@ function DialogPanel({
               data-sw-sheet-handle="true"
             />
           ) : null}
-          {back ? (
+          {headerless ? <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title> : null}
+          {!headerless && back ? (
             <DialogPrimitive.Close
               data-dialog-close
               data-sw-dialog-back="true"
@@ -248,17 +259,19 @@ function DialogPanel({
               {back}
             </DialogPrimitive.Close>
           ) : null}
-          <div className="min-w-0 flex-1">
-            <DialogPrimitive.Title className="text-[15px] font-semibold text-fg">{title}</DialogPrimitive.Title>
-            {description ? (
-              <DialogPrimitive.Description className={cn('mt-0.5 text-xs text-muted', wrapDescription ? 'text-pretty' : 'truncate')}>
-                {description}
-              </DialogPrimitive.Description>
-            ) : null}
-          </div>
+          {headerless ? null : (
+            <div className="min-w-0 flex-1">
+              <DialogPrimitive.Title className="text-[15px] font-semibold text-fg">{title}</DialogPrimitive.Title>
+              {description ? (
+                <DialogPrimitive.Description className={cn('mt-0.5 text-xs text-muted', wrapDescription ? 'text-pretty' : 'truncate')}>
+                  {description}
+                </DialogPrimitive.Description>
+              ) : null}
+            </div>
+          )}
           {/* The way out is named once: a sheet that came from a list says
               where it goes back to, and nothing else needs an X beside it. */}
-          {back ? null : (
+          {back || headerless ? null : (
             <DialogPrimitive.Close
               data-dialog-close
               className="-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
@@ -275,6 +288,16 @@ function DialogPanel({
           className={cn('min-h-0 flex-1 overflow-y-auto', overKeyboard && 'flex flex-col [&>*]:min-h-0')}
           data-sw-keyboard={overKeyboard ? 'true' : undefined}
           onFocus={keyboard ? () => requestAnimationFrame(() => revealFocused(body.current)) : undefined}
+          // A headerless sheet's own title row (marked data-sw-sheet-drag)
+          // pulls the sheet down too, as a header would.
+          onPointerDown={
+            draggable && headerless
+              ? (event) => {
+                  if (event.button !== 0 || event.target.closest?.(NOT_A_HANDLE) || !event.target.closest?.('[data-sw-sheet-drag]')) return
+                  drag.start(event)
+                }
+              : undefined
+          }
         >
           {children}
         </div>

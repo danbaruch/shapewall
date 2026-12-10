@@ -408,7 +408,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           />
         ) : null}
         {message.status === 'stopped' ? (
-          <Badge tone="warn" data-sw-chat-stopped="true">
+          <Badge tone="warn" className="mr-2 align-middle max-lg:text-xs" data-sw-chat-stopped="true">
             Stopped
           </Badge>
         ) : null}

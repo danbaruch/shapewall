@@ -34,9 +34,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Clearer comment filters:** Agent and thread states are grouped, labels match the list's chips, and "@me" is the one word for mentions of you.
 - **Compact reaction pills:** Emoji reactions are small pills (emoji and count) on every screen size instead of large circles on phones; your own reactions have an accent tint and outline. Taps on phones still get a full-size target.
 - **Threads sit beside their card:** An open thread on desktop goes into free canvas beside its page when there is room, shows "N of M" between Previous and Next, and links web addresses in messages.
+- **Agent chat on phones:** The Agent sheet has one header row less: the agent, the chat's **...** menu and the close share a row above your chats, and while you type with the keyboard up that row of chats steps aside so more of the conversation shows. Prompt chips and wide tables in answers fade at an edge with more behind them, and table columns keep a readable width instead of one word per line. In a shared chat the Send to agent button carries its name on phones.
+- **Agents panel on phones:** Each agent's Chat button sits under its name, full width, with Manage beside it, instead of squeezing the description into a narrow column. Small print there and in the chat is 12 px on phones.
 
 ### Fixed
 
+- **Agent chat on a phone on its side:** The Agent sheet fits a landscape phone: its header is one row, the prompt chips give way, and the conversation and the composer (with Send) stay on screen instead of the composer falling off the end.
+- **Chat settings fit the screen:** The chat's **...** menu no longer runs past the bottom of a phone screen; it scrolls inside.
+- **Long permission buttons wrap:** "Allow edits to <file> in this chat" wraps inside its button on phones instead of running past both edges.
 - **Agents know who they are:** An agent is told the name and `@handles` it goes by on the board, so a message that mentions its own handle reads as talking to it.
 - **Mentions that reach nobody say so:** A chat message, comment or reply that mentions an agent handle that gets no answer there shows a short line under it with the handle or button that works. The `@` list and the mention filter show each agent once (with **Chat** or **Watcher** when two share a name) and no longer offer names of plain login tokens.
 - **Usage and model chip:** The usage control is a still pie with its percent, not a spinner-like arc, the model chip no longer cuts off its name, and the token breakdown names cached tokens.

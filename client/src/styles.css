@@ -843,3 +843,26 @@ body {
   :is([data-sw-chat-header], [data-sw-chat-chips]) {
   display: none;
 }
+
+/* Typing in the Agent sheet's composer with the keyboard up: the chat
+   history row steps aside too (the agent, Chat settings and the close stay),
+   so the conversation keeps more than a sliver above the box. */
+[data-sw-keyboard='true'] [data-sw-chat]:has([data-sw-chat-input]:focus) [data-sw-chat-header-thread] {
+  display: none;
+}
+
+/* The chat's small print (times, counts, notes under a rating, the model
+   chip) is 11 px on a desktop; on a phone 12 px, the least that reads there. */
+@media (max-width: 63.98rem) {
+  :is([data-sw-chat], [data-sw-chat-history-sheet]) .text-caption {
+    font-size: 0.75rem;
+  }
+}
+
+/* A phone on its side: the Agent sheet is a few hundred pixels tall, so the
+   prompt chips give their row to the conversation. */
+@media (max-height: 30rem) {
+  [data-sw-agent-sheet] [data-sw-chat-chips] {
+    display: none;
+  }
+}

@@ -448,7 +448,9 @@ export function ChatHistory({ open, onClose, touch, ...props }) {
   if (touch) {
     return (
       <Dialog open={open} onClose={onClose} title="Your chats" size="md">
-        <div className="flex h-[70dvh] min-h-0 flex-col">{open ? <HistoryBody touch {...props} /> : null}</div>
+        <div className="flex h-[70dvh] min-h-0 flex-col" data-sw-chat-history-sheet="true">
+          {open ? <HistoryBody touch {...props} /> : null}
+        </div>
       </Dialog>
     )
   }

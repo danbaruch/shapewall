@@ -256,6 +256,10 @@ export function PermissionCard({ card, onAnswer, live, touch }) {
                   className={cn(
                     !touch && 'min-w-20',
                     touch && ((buttons.length % 2 && item === buttons.at(-1)) || item.key === 'allow-chat') && 'col-span-2',
+                    // A long label (a file name in "Allow edits to ... in
+                    // this chat") wraps inside its button instead of
+                    // running past both edges on a phone.
+                    touch && 'h-auto min-h-11 py-1.5 text-center whitespace-normal',
                   )}
                   disabled={busy}
                   onClick={item.run}
