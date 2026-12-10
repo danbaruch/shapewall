@@ -202,14 +202,20 @@ function PhoneChecks({ close, checks }) {
   const [preview, setPreview] = useState(null)
   const opener = useRef(null)
   const content = useRef(null)
+  const resultsScroll = useRef(0)
   const back = () => setPreview(null)
   useOverlayEntry(Boolean(preview), back)
   useLayoutEffect(() => {
     if (preview) content.current?.closest('[role="dialog"]')?.querySelector('[data-sw-dialog-back]')?.focus({ preventScroll: true })
-    else opener.current?.focus({ preventScroll: true })
+    else if (opener.current) {
+      const body = content.current?.closest('[data-sw-dialog-body]')
+      if (body) body.scrollTop = resultsScroll.current
+      opener.current.focus({ preventScroll: true })
+    }
   }, [preview])
   const view = (pageId, viewport) => {
     opener.current = document.activeElement
+    resultsScroll.current = content.current?.closest('[data-sw-dialog-body]')?.scrollTop || 0
     setPreview({ title: checks.pages.find((page) => page.id === pageId)?.title || pageId, viewport })
     checks.onView(pageId, viewport)
   }
@@ -225,7 +231,7 @@ function PhoneChecks({ close, checks }) {
       className={preview && 'sm:inset-x-0 sm:top-auto sm:bottom-0 sm:left-0 sm:max-w-none sm:translate-x-0 sm:translate-y-0'}
     >
       <div ref={content} hidden={Boolean(preview)}>
-        <div className="flex h-[74dvh] min-h-0 flex-col overflow-y-auto overscroll-contain">
+        <div className="flex min-h-[74dvh] flex-col">
           <PanelBoundary retry={ChecksPanel}>
             <Suspense fallback={<p>Loading checks…</p>}>
               <ChecksPanel {...checks} onView={view} />

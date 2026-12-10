@@ -308,36 +308,38 @@ export function AgentSwitch({ agent, state, picker, touch, className }) {
   const dot = turn ? turn.dot : STATE_DOT[health] || STATE_DOT.ready
   const text = turn ? turn.text : STATE_TEXT[health] || STATE_TEXT.ready
   return (
-    <AgentPicker
-      options={picker.options}
-      value={picker.value}
-      onChoose={picker.onChoose}
-      onConnect={picker.onConnect}
-      settingsHref={picker.settingsHref}
-      disabledReason={picker.disabledReason}
-      heading="Agent for this chat"
-      touch={touch}
-    >
-      <button
-        type="button"
-        className={cn(
-          'inline-flex min-w-0 items-center gap-1.5 rounded-full border border-line bg-surface-2/70 pr-1.5 pl-1.5 text-xs text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent aria-disabled:cursor-default aria-disabled:hover:bg-surface-2/70 data-[state=open]:bg-surface-2',
-          touch ? 'h-11' : 'h-6',
-          className,
-        )}
-        aria-label={`Agent: ${label}, ${text}. Choose the agent for this chat`}
-        data-sw-agent-profile="true"
-        data-sw-chat-label={label}
-        data-sw-chat-agent-state={state}
-        data-sw-agent-health={health}
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <AgentPicker
+        options={picker.options}
+        value={picker.value}
+        onChoose={picker.onChoose}
+        onConnect={picker.onConnect}
+        settingsHref={picker.settingsHref}
+        disabledReason={picker.disabledReason}
+        heading="Agent for this chat"
+        touch={touch}
       >
-        <span className={cn('h-2 w-2 shrink-0 rounded-full', dot)} aria-hidden="true" />
-        <ChipFace agent={current || agent} label={label} />
-        <span className="min-w-0 truncate font-medium">{label}</span>
-        <span className="min-w-0 truncate border-l border-line pl-1.5 text-muted">{text}</span>
-        <ChevronDown size={12} className="shrink-0 text-faint" aria-hidden="true" />
-      </button>
-    </AgentPicker>
+        <button
+          type="button"
+          className={cn(
+            'inline-flex min-w-0 items-center gap-1.5 rounded-full border border-line bg-surface-2/70 pr-1.5 pl-1.5 text-xs text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent aria-disabled:cursor-default aria-disabled:hover:bg-surface-2/70 data-[state=open]:bg-surface-2',
+            touch ? 'h-11' : 'h-6',
+            className,
+          )}
+          aria-label={`Agent: ${label}, ${text}. Choose the agent for this chat`}
+          data-sw-agent-profile="true"
+          data-sw-chat-label={label}
+          data-sw-chat-agent-state={state}
+          data-sw-agent-health={health}
+        >
+          <span className={cn('h-2 w-2 shrink-0 rounded-full', dot)} aria-hidden="true" />
+          <ChipFace agent={current || agent} label={label} />
+          <span className="min-w-0 truncate font-medium">{label}</span>
+          <ChevronDown size={12} className="shrink-0 text-faint" aria-hidden="true" />
+        </button>
+      </AgentPicker>
+      <span className="min-w-0 truncate text-xs text-muted">{text}</span>
+    </span>
   )
 }
 
