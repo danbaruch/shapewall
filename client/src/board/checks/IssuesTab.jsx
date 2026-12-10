@@ -85,6 +85,7 @@ function IssueRow({ issue, title, onView, onDraft, canComment, onSeo }) {
         />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted max-lg:text-xs">
+            <span className={cn('font-semibold', warning ? 'text-warn' : 'text-muted')}>{warning ? 'Needs attention' : 'Note'}</span>
             <span className="font-medium text-fg">{title}</span>
             <span aria-hidden="true">·</span>
             <span>{issue.viewports.map(capitalize).join(', ')}</span>
@@ -94,7 +95,9 @@ function IssueRow({ issue, title, onView, onDraft, canComment, onSeo }) {
           </div>
           <h4 className="text-sm leading-5 font-medium">{finding.title}</h4>
           <p className="text-xs leading-4 text-muted">{finding.observation}</p>
-          <p className="text-xs leading-4">{finding.nextAction}</p>
+          <p className="text-xs leading-4">
+            <span className="font-semibold">Next step</span> {finding.nextAction}
+          </p>
         </div>
       </div>
       <div className="mt-2 flex flex-wrap justify-end gap-1.5">

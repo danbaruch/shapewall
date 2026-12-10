@@ -152,6 +152,7 @@ export default function ChecksPanel({
                 <span className="sr-only">Show all pages</span>
               </Button>
             ) : null}
+            {data?.environment && <span className="text-xs font-medium text-muted">Environment</span>}
             {data?.environments?.length > 1 && onEnvironment ? (
               <Select value={data.environment} onValueChange={onEnvironment}>
                 <SelectTrigger className="h-11 min-w-0 flex-1 lg:h-7" aria-label="Checks environment">
@@ -166,6 +167,11 @@ export default function ChecksPanel({
                   ))}
                 </SelectContent>
               </Select>
+            ) : data?.environment ? (
+              <span className="text-xs font-medium">
+                {data.environment}
+                {data.environments?.find((env) => env.id === data.environment)?.captured ? ' · canvas capture' : ''}
+              </span>
             ) : null}
             {/* Phones: beside the environment, not a row of its own. */}
             <Button
@@ -199,13 +205,13 @@ export default function ChecksPanel({
               Checks are unavailable for this view. Refresh or check access to this board.
             </p>
           ) : null}
-          {data ? <ChecksSummary totals={totals} active={tab === 'seo' ? 'seo' : category} onPick={pick} /> : null}
-          <ChecksRun control={run} pages={pages} pageId={pageId} tab={tab} />
           {data ? (
             <p className="text-xs text-muted" data-sw-checks-coverage="true">
               {data.checked} of {data.total} page/device views checked{notice ? ` · ${notice}` : ''}
             </p>
           ) : null}
+          {data ? <ChecksSummary totals={totals} active={tab === 'seo' ? 'seo' : category} onPick={pick} /> : null}
+          <ChecksRun control={run} pages={pages} pageId={pageId} tab={tab} />
         </div>
         <Tabs value={tab} onValueChange={onTab}>
           <div className="sw-gutter-pad sticky top-0 z-10 border-t border-line bg-surface px-3">

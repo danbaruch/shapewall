@@ -18,11 +18,14 @@ import { STATUS, useChartTheme } from './theme'
 
 // The public demo says once, under a page's title, that what it shows is
 // made up (client/src/demo/usage). Nothing outside the demo build.
-export function DemoNote({ children, testId }) {
+export function DemoNote({ children, testId, compact = false }) {
   if (!DEMO) return null
   return (
     <p
-      className="mb-4 flex items-start gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2.5 text-xs text-muted print:hidden"
+      className={cn(
+        'flex items-start gap-2 text-xs text-muted print:hidden',
+        !compact && 'mb-4 rounded-md border border-line bg-surface-2/60 px-3 py-2.5',
+      )}
       role="note"
       data-sw-demo-numbers={testId}
     >
@@ -76,11 +79,13 @@ export function OutcomeChip({ outcome, className }) {
 export function StatTile({
   label,
   info = null,
+  unit = null,
   value,
   current,
   previous,
   better = null,
   hint = null,
+  coverage = null,
   trend = null,
   loading = false,
   note = null,
@@ -112,6 +117,7 @@ export function StatTile({
         <div className="flex items-center justify-between gap-1" data-sw-tile-head>
           <span className="flex min-w-0 items-center gap-1">
             <p className="truncate text-xs font-medium text-muted">{showLabel ? label : ''}</p>
+            {showLabel && unit ? <span className="text-caption text-muted">{unit}</span> : null}
             {showLabel && info ? <InfoTip label={`About ${label}`} content={info} /> : null}
           </span>
           {menu}
@@ -138,6 +144,11 @@ export function StatTile({
           ) : null}
         </div>
       )}
+      {coverage && !loading ? (
+        <p className="mt-0.5 truncate text-caption text-muted" title={coverage} data-sw-cost-coverage>
+          {coverage}
+        </p>
+      ) : null}
       <p
         className={cn(
           'mt-0.5 flex min-h-4 items-center gap-x-1.5 text-caption text-muted',

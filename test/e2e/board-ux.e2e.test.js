@@ -705,11 +705,17 @@ test('desktop: a thread or composer card is dragged by its header, stays on the 
     await page.waitForSelector(card, { state: 'detached' })
 
     // The new-comment composer moves the same way, by its first line, and typing still works after.
+    // Closing the thread restored the list camera. Bring the new pin target into view.
+    await choose(page, '[data-sw-page-jump]', 'blog')
+    await page.waitForSelector('[data-sw-frame-bar="blog|desktop"]')
+    await settle(page)
     const frame = '[data-sw-frame="blog:desktop"]'
     await page.keyboard.press('c')
     await page.waitForSelector('[data-sw-canvas][data-sw-comment-flow="picking"]')
     const blog = await rect(page, frame)
-    await page.mouse.click(blog.left + blog.width * 0.5, blog.top + blog.height * 0.7)
+    const visibleTop = Math.max(canvas.top, blog.top)
+    const visibleHeight = Math.min(canvas.bottom, blog.bottom) - visibleTop
+    await page.mouse.click(blog.left + blog.width * 0.5, visibleTop + visibleHeight * 0.7)
     const composer = '[data-sw-composer-popover]'
     await page.waitForSelector(`${composer} [data-sw-comment-input]`)
     await page.waitForTimeout(500)
@@ -731,7 +737,7 @@ test('desktop: a thread or composer card is dragged by its header, stays on the 
     )
     assert.ok(Math.abs(after.left - before.left) > 20, 'it moved')
     // Still empty and re-aimed at another spot: back to the normal place at the new pin.
-    await page.mouse.click(blog.left + blog.width * 0.4, blog.top + blog.height * 0.3)
+    await page.mouse.click(blog.left + blog.width * 0.4, visibleTop + visibleHeight * 0.3)
     await page.waitForSelector(`${composer}:not([data-sw-card-moved])`)
     await page.fill('[data-sw-comment-input]', 'Typed after moving')
     assert.equal(await page.inputValue('[data-sw-comment-input]'), 'Typed after moving')

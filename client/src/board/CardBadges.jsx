@@ -1,7 +1,7 @@
 // The small pieces of a card's header: live, changed, steps, agent at work,
 // open comments, checks and history.
 import { useContext } from 'react'
-import { Bot, Diff, History, MessageSquare } from 'lucide-react'
+import { Bot, Diff, Flag, History, MessageSquare } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { badgeVariants } from '../components/ui'
 import { CardTip } from './CardTip'
@@ -145,7 +145,7 @@ export function ChecksBadge({ pageId, title }) {
         }}
         data-sw-checks-badge={pageId}
       >
-        <span className="h-2 w-2 rounded-full bg-warn" aria-hidden="true" /> {count}
+        <Flag size={12} className="shrink-0 text-warn" aria-hidden="true" /> {count}
       </button>
     </CardTip>
   )

@@ -412,6 +412,10 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // The selected card (its frame bar) and selecting text on it belong to one view:
   // switching viewport, compare, a journey or fitting the board clears them.
   const [focusedKey, setFocusedKey] = useState(null)
+  const [checkFrame, setCheckFrame] = useState(null)
+  useEffect(() => {
+    if (!checksOpen) setCheckFrame(null)
+  }, [checksOpen])
   const [selectingKey, setSelectingKey] = useState(null)
   const clearFocus = useCallback(() => {
     setFocusedKey(null)
@@ -583,10 +587,11 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // A thread picked from the phone list returns to the list when it closes,
   // and says so: `threadBack` puts "Comments" in the sheet's title row, so
   // the way back is named rather than an X you have to guess at.
-  const threadFromList = useRef(false)
+  const listOrigin = useRef(null)
+  const returningToList = useRef(null)
   const [threadBack, setThreadBack] = useState(false)
   const cameFromList = useCallback((value) => {
-    threadFromList.current = value
+    if (!value) listOrigin.current = null
     setThreadBack(value)
   }, [])
   const selectComment = useCallback(
@@ -602,12 +607,23 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     },
     [cameFromList, keepDraft, updateParams, wide],
   )
-  const closeThread = useCallback(() => {
-    setThreadSheet(false)
-    updateParams({ c: null })
-    if (threadFromList.current && !wide) setSheetOpen(true)
-    cameFromList(false)
-  }, [cameFromList, updateParams, wide])
+  const closeThread = useCallback(
+    ({ restore = true } = {}) => {
+      const origin = restore && listOrigin.current
+      setThreadSheet(false)
+      setViewNotice(null)
+      if (origin) {
+        returningToList.current = origin.list
+        updateParams({ c: null, ...origin.params })
+        setPendingFocus({ camera: origin.camera, viewKey: origin.viewKey })
+        if (!wide) setSheetOpen(true)
+      } else {
+        updateParams({ c: null })
+      }
+      cameFromList(false)
+    },
+    [cameFromList, updateParams, wide],
+  )
 
   // When an open comment closes on its own. A thread, and the new-comment
   // composer, belong to the spot they point at:
@@ -663,8 +679,17 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // list closes and the comment shows as a card at its pin, which says
   // "Comments" to go back to the list.
   const focusComment = useCallback(
-    (comment) => {
+    (comment, listPosition) => {
       if (keepDraft()) return
+      if (listPosition) {
+        listOrigin.current ||= {
+          camera: flow.getViewport(),
+          params: { vp: was('vp'), changed: was('changed') },
+          viewKey: JSON.stringify([was('vp'), was('changed')]),
+        }
+        listOrigin.current.list = listPosition
+        cameFromList(true)
+      }
       const switching = mode !== 'all' && comment.viewport !== mode && Boolean(viewports[comment.viewport])
       const onVariant = String(comment.pageId).startsWith('variant:')
       const variant = onVariant ? variantsById.get(comment.pageId) : null
@@ -708,7 +733,22 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
         setThreadSheet(true)
       }
     },
-    [changedOnly, compareData, defaultMode, keepDraft, layout.targets, mode, pagesById, was, updateParams, variantsById, viewports, wide],
+    [
+      cameFromList,
+      changedOnly,
+      compareData,
+      defaultMode,
+      flow,
+      keepDraft,
+      layout.targets,
+      mode,
+      pagesById,
+      was,
+      updateParams,
+      variantsById,
+      viewports,
+      wide,
+    ],
   )
   // The note goes after a moment, as a note does. Back puts the view as it was.
   useEffect(() => {
@@ -744,6 +784,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const onFocusLanded = useCallback((comment) => ringLanded.current(comment), [])
   useEffect(() => () => window.clearTimeout(landedTimer.current), [])
   useFlyToPending({
+    viewKey: JSON.stringify([params.get('vp'), params.get('changed')]),
     pendingFocus,
     setPendingFocus,
     targets: layout.targets,
@@ -895,8 +936,11 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // ---- Arrows: links and journey steps ----------------------------------------
   // The selected card's page and viewport (not a variant's).
   const focusedFrame = focusedKey && !focusedKey.startsWith('variant:') ? splitFrameKey(focusedKey) : null
-  const focusedPage = focusedFrame?.targetId || null
-  const activePage = hoverPage || focusedPage
+  const inspectedKey = checksOpen && checkFrame && checkFrame.environment === checksQuery.data?.environment ? checkFrame.key : null
+  const selectedKey = selectedComment ? null : focusedKey || inspectedKey
+  const selectedTarget = selectedComment?.pageId || (selectedKey && splitFrameKey(selectedKey).targetId)
+  const selectedPage = variantsById.get(selectedTarget)?.pageId || selectedTarget
+  const activePage = hoverPage || selectedPage
   const showAllLinks = params.get('la') === '1'
   const { presentPages, shownSteps, hiddenLinkTargets, edges, journeyView } = useArrows({
     targets: layout.targets,
@@ -1011,7 +1055,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     agentFocus,
     agentWorkingPages,
     setLiveReady,
-    focusedKey,
+    focusedKey: selectedKey,
     selectingKey,
     settledZoom,
     selectedComment,
@@ -1449,10 +1493,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     onFilter: (value) => updateParams({ filter: value === 'open' ? null : value }),
     selectedId: selectedCommentId,
     onHover: boardContext.onHoverComment,
-    onFocus: (comment) => {
-      cameFromList(!wide)
-      focusComment(comment)
-    },
+    onFocus: focusComment,
+    returningToList,
     unread,
     onMarkAllRead: () => markAllSeen(comments),
     people,
@@ -1934,9 +1976,16 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     canComment,
     local: !STATIC && hostedOrSolo(info, 'checksRun'),
     onView: (pageId, viewport) => {
-      closeChecks()
-      updateParams({ vp: viewport, page: pageId })
-      setPendingFocus({ pageId, viewport, x: 50, y: 50 })
+      leaveForNavigation()
+      setFocusedKey(null)
+      const environment = checksQuery.data?.environment
+      updateParams({
+        vp: mode === 'all' ? 'all' : viewport,
+        p: pageId,
+        ...(changedOnly && !layout.targets[pageId] ? { changed: '0' } : {}),
+      })
+      setCheckFrame({ environment, key: frameKey(pageId, viewport, compareSide({ pageId, environment }, comparePair, environments)) })
+      setPendingFocus({ pageId, viewport, environment, x: 50, y: 50 })
     },
     onDraft: (view, report, finding) => {
       setCheckDraft(
@@ -2165,7 +2214,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                       groups: groupedPages,
                       journeys,
                       comments,
-                      activePage,
+                      activePage: selectedPage || hoverPage,
                       journeyId: journey?.id || null,
                       onPage: jumpToPage,
                       onJourney: openJourney,
@@ -2708,7 +2757,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
         captureConfirm={captureConfirm}
         setCaptureConfirm={setCaptureConfirm}
         busy={busy}
-        focusedPage={focusedPage}
+        focusedPage={focusedFrame?.targetId || null}
         findPage={findPage}
         startCapture={startCapture}
         whiteboardExportOpen={whiteboardExportOpen}

@@ -193,7 +193,7 @@ export function AccountNotifications() {
       <CardHeader
         icon={Bell}
         title="Notifications"
-        description="Personal alerts just for you across Slack, Discord, Buzz, Telegram, webhooks, or optional email. Shared team channels live in Workspace or Project Notifications."
+        description="Choose which events reach you and how they arrive. Manage team channels in Workspace or Project Notifications."
       />
       {loaded.loading && !loaded.data ? (
         <div className="p-4">
@@ -208,139 +208,146 @@ export function AccountNotifications() {
       {loaded.data && !loaded.error ? (
         <div className="divide-y divide-line">
           <form onSubmit={save} className="space-y-5 px-4 py-4 sm:px-5">
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-fg">Notify me when</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <CheckToggle
-                  checked={triggers.mentions}
-                  onChange={(v) => setTriggers((t) => ({ ...t, mentions: v }))}
-                  data-sw-acct-trigger="mentions"
-                >
-                  Someone @mentions me on a comment
-                </CheckToggle>
-                <CheckToggle
-                  checked={triggers.replies}
-                  onChange={(v) => setTriggers((t) => ({ ...t, replies: v }))}
-                  data-sw-acct-trigger="replies"
-                >
-                  Someone replies in a thread I am in
-                </CheckToggle>
-                <CheckToggle
-                  checked={triggers.agentNeedsOk}
-                  onChange={(v) => setTriggers((t) => ({ ...t, agentNeedsOk: v }))}
-                  data-sw-acct-trigger="agentNeedsOk"
-                >
-                  My agent needs approval or a person
-                </CheckToggle>
-                <CheckToggle
-                  checked={triggers.agentDone}
-                  onChange={(v) => setTriggers((t) => ({ ...t, agentDone: v }))}
-                  data-sw-acct-trigger="agentDone"
-                >
-                  My agent finishes work on a comment
-                </CheckToggle>
-              </div>
-            </fieldset>
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
+              <fieldset className="min-w-0 space-y-2">
+                <legend className="text-sm font-semibold text-fg">Notify me when</legend>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+                  <CheckToggle
+                    checked={triggers.mentions}
+                    onChange={(v) => setTriggers((t) => ({ ...t, mentions: v }))}
+                    data-sw-acct-trigger="mentions"
+                  >
+                    Someone @mentions me on a comment
+                  </CheckToggle>
+                  <CheckToggle
+                    checked={triggers.replies}
+                    onChange={(v) => setTriggers((t) => ({ ...t, replies: v }))}
+                    data-sw-acct-trigger="replies"
+                  >
+                    Someone replies in a thread I am in
+                  </CheckToggle>
+                  <CheckToggle
+                    checked={triggers.agentNeedsOk}
+                    onChange={(v) => setTriggers((t) => ({ ...t, agentNeedsOk: v }))}
+                    data-sw-acct-trigger="agentNeedsOk"
+                  >
+                    My agent needs approval or a person
+                  </CheckToggle>
+                  <CheckToggle
+                    checked={triggers.agentDone}
+                    onChange={(v) => setTriggers((t) => ({ ...t, agentDone: v }))}
+                    data-sw-acct-trigger="agentDone"
+                  >
+                    My agent finishes work on a comment
+                  </CheckToggle>
+                </div>
+              </fieldset>
 
-            <div className="space-y-3 border-t border-line pt-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-medium text-fg">Chat IDs &amp; direct messages</div>
-                  <div className="text-xs text-muted">
-                    Fill in as many platforms as you use. Every connected platform notifies you in parallel when a project has a matching
-                    bot.
+              <section
+                aria-label="Delivery channels"
+                className="min-w-0 space-y-4 border-t border-line pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5"
+              >
+                <h3 className="text-sm font-semibold text-fg">Delivery channels</h3>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-medium text-fg">Chat IDs &amp; direct messages</div>
+                      <div className="text-xs text-muted">
+                        Fill in as many platforms as you use. Every connected platform notifies you in parallel when a project has a
+                        matching bot.
+                      </div>
+                    </div>
+                    <Switch checked={dmEnabled} onChange={setDmEnabled} label="Chat IDs and direct messages" />
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Slack member ID" hint="Profile -> Copy member ID (starts with U).">
+                      {(props) => (
+                        <Input
+                          {...props}
+                          size="touch"
+                          value={handles.slack}
+                          onChange={(e) => setHandles((h) => ({ ...h, slack: e.target.value }))}
+                          placeholder="e.g. U0ABCDEFGHI"
+                          autoComplete="off"
+                          data-1p-ignore
+                          data-sw-acct-handle-slack
+                        />
+                      )}
+                    </Field>
+                    <Field label="Discord user ID" hint="Numeric user ID (Developer Mode -> Copy User ID).">
+                      {(props) => (
+                        <Input
+                          {...props}
+                          size="touch"
+                          value={handles.discord}
+                          onChange={(e) => setHandles((h) => ({ ...h, discord: e.target.value }))}
+                          placeholder="e.g. 111122223333444455"
+                          autoComplete="off"
+                          data-1p-ignore
+                          data-sw-acct-handle-discord
+                        />
+                      )}
+                    </Field>
+                    <Field label="Telegram user ID" hint="Numeric ID from @userinfobot (start your team's bot first).">
+                      {(props) => (
+                        <Input
+                          {...props}
+                          size="touch"
+                          value={handles.telegram}
+                          onChange={(e) => setHandles((h) => ({ ...h, telegram: e.target.value }))}
+                          placeholder="e.g. 111222333"
+                          autoComplete="off"
+                          data-1p-ignore
+                          data-sw-acct-handle-telegram
+                        />
+                      )}
+                    </Field>
+                    <Field label="Buzz handle" hint="Your handle on Buzz.">
+                      {(props) => (
+                        <Input
+                          {...props}
+                          size="touch"
+                          value={handles.buzz}
+                          onChange={(e) => setHandles((h) => ({ ...h, buzz: e.target.value }))}
+                          placeholder="e.g. your-handle"
+                          autoComplete="off"
+                          data-1p-ignore
+                          data-sw-acct-handle-buzz
+                        />
+                      )}
+                    </Field>
                   </div>
                 </div>
-                <Switch checked={dmEnabled} onChange={setDmEnabled} label="Chat IDs and direct messages" />
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Slack member ID" hint="Profile -> Copy member ID (starts with U).">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      size="touch"
-                      value={handles.slack}
-                      onChange={(e) => setHandles((h) => ({ ...h, slack: e.target.value }))}
-                      placeholder="e.g. U0ABCDEFGHI"
-                      autoComplete="off"
-                      data-1p-ignore
-                      data-sw-acct-handle-slack
-                    />
-                  )}
-                </Field>
-                <Field label="Discord user ID" hint="Numeric user ID (Developer Mode -> Copy User ID).">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      size="touch"
-                      value={handles.discord}
-                      onChange={(e) => setHandles((h) => ({ ...h, discord: e.target.value }))}
-                      placeholder="e.g. 111122223333444455"
-                      autoComplete="off"
-                      data-1p-ignore
-                      data-sw-acct-handle-discord
-                    />
-                  )}
-                </Field>
-                <Field label="Telegram user ID" hint="Numeric ID from @userinfobot (start your team's bot first).">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      size="touch"
-                      value={handles.telegram}
-                      onChange={(e) => setHandles((h) => ({ ...h, telegram: e.target.value }))}
-                      placeholder="e.g. 111222333"
-                      autoComplete="off"
-                      data-1p-ignore
-                      data-sw-acct-handle-telegram
-                    />
-                  )}
-                </Field>
-                <Field label="Buzz handle" hint="Your handle on Buzz.">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      size="touch"
-                      value={handles.buzz}
-                      onChange={(e) => setHandles((h) => ({ ...h, buzz: e.target.value }))}
-                      placeholder="e.g. your-handle"
-                      autoComplete="off"
-                      data-1p-ignore
-                      data-sw-acct-handle-buzz
-                    />
-                  )}
-                </Field>
-              </div>
-            </div>
 
-            <div className="space-y-3 border-t border-line pt-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-medium text-fg">Email notifications</div>
-                  <div className="text-xs text-muted">
-                    Off by default. Sent through the project&apos;s email channel, or the server&apos;s own mail settings.
+                <div className="space-y-3 border-t border-line pt-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-medium text-fg">Email notifications</div>
+                      <div className="text-xs text-muted">
+                        Off by default. Sent through the project&apos;s email channel, or the server&apos;s own mail settings.
+                      </div>
+                    </div>
+                    <Switch checked={emailEnabled} onChange={setEmailEnabled} label="Email notifications" />
                   </div>
+                  {emailEnabled ? (
+                    <Field label="Notification email">
+                      {(props) => (
+                        <Input
+                          {...props}
+                          type="email"
+                          size="touch"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="you@example.com"
+                          autoComplete="email"
+                          data-sw-acct-notify-email
+                        />
+                      )}
+                    </Field>
+                  ) : null}
                 </div>
-                <Switch checked={emailEnabled} onChange={setEmailEnabled} label="Email notifications" />
-              </div>
-              {emailEnabled ? (
-                <Field label="Notification email">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      type="email"
-                      size="touch"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      autoComplete="email"
-                      data-sw-acct-notify-email
-                    />
-                  )}
-                </Field>
-              ) : null}
+              </section>
             </div>
-
             <FormError error={saveAction.error || testAction.error} />
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div>

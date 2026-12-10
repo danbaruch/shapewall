@@ -327,7 +327,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   const cards = (message.cards || []).filter((card) => (card.kind || 'tool') !== 'tool' && !isOptionNote(card))
   const optionsLine = pending ? '' : turnOptionsLine(message)
   const signIn = !pending && message.error?.code === 'agent_auth' && message.error.label ? message.error : null
-  const textClass = 'space-y-2 text-ui break-words text-fg'
+  const textClass = 'space-y-2 text-sm leading-relaxed break-words text-fg'
   const pieces = splitAtCards(pending ? hideNextSteps(message.text || '') : message.text || '', cards)
   // Answers the server stored can be rated (not one interrupted on the way).
   const stored = !live && !String(message.id).startsWith('interrupted-')
@@ -354,13 +354,6 @@ export const AssistantMessage = memo(function AssistantMessage({
             startedAt={startedAt ?? (Date.parse(message.createdAt) || null)}
             touch={touch}
           />
-        ) : (
-          <ActivitySummary cards={message.cards} durationMs={message.durationMs} touch={touch} />
-        )}
-        {optionsLine ? (
-          <p className="-mt-1 min-w-0 truncate text-xs text-faint" data-sw-chat-turn-options="true">
-            {optionsLine}
-          </p>
         ) : null}
         <Reasoning text={message.reasoning} />
         {/* Text and cards in the order they happened (src/agent/reply-text.js):
@@ -375,6 +368,12 @@ export const AssistantMessage = memo(function AssistantMessage({
             <Markdown key={'text-' + index} text={piece.text} className={textClass} />
           ),
         )}
+        {!pending ? <ActivitySummary cards={message.cards} durationMs={message.durationMs} touch={touch} /> : null}
+        {optionsLine ? (
+          <p className="min-w-0 truncate text-xs text-muted" data-sw-chat-turn-options="true">
+            {optionsLine}
+          </p>
+        ) : null}
         {!pending && message.limit ? (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted" data-sw-chat-limit={message.limit}>
             <span className="inline-flex items-center gap-1.5">

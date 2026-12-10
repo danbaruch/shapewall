@@ -100,7 +100,9 @@ export function PagesTree({ groups, comments, activePage, onPage, bare = false, 
                           type="button"
                           className={cn(
                             'flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] outline-none focus-visible:outline-2 focus-visible:outline-accent',
-                            current ? 'bg-accent/10 text-fg' : 'text-fg/90 hover:bg-surface-2',
+                            current
+                              ? 'bg-accent/10 font-semibold text-accent shadow-[inset_3px_0_0_var(--accent)]'
+                              : 'text-fg/90 hover:bg-surface-2',
                           )}
                           aria-current={current ? 'true' : undefined}
                           onClick={() => onPage(page.id)}

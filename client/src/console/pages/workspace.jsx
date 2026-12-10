@@ -281,7 +281,7 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
       {/* The workspace's name is in the switcher at the top of the page (shell.jsx); each section brings its own h1. */}
       <SidebarSections sections={sidebarSections} />
       <div>
-        {wide ? null : (
+        {wide || projectId ? null : (
           <nav aria-label="Workspace" className="-mx-3 mb-5">
             <NavPills active={active}>
               {navItems.map((item) => {
