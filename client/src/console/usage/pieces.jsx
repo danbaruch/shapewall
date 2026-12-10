@@ -79,13 +79,11 @@ export function OutcomeChip({ outcome, className }) {
 export function StatTile({
   label,
   info = null,
-  unit = null,
   value,
   current,
   previous,
   better = null,
   hint = null,
-  coverage = null,
   trend = null,
   loading = false,
   note = null,
@@ -117,7 +115,6 @@ export function StatTile({
         <div className="flex items-center justify-between gap-1" data-sw-tile-head>
           <span className="flex min-w-0 items-center gap-1">
             <p className="truncate text-xs font-medium text-muted">{showLabel ? label : ''}</p>
-            {showLabel && unit ? <span className="text-caption text-muted">{unit}</span> : null}
             {showLabel && info ? <InfoTip label={`About ${label}`} content={info} /> : null}
           </span>
           {menu}
@@ -144,11 +141,6 @@ export function StatTile({
           ) : null}
         </div>
       )}
-      {coverage && !loading ? (
-        <p className="mt-0.5 truncate text-caption text-muted" title={coverage} data-sw-cost-coverage>
-          {coverage}
-        </p>
-      ) : null}
       <p
         className={cn(
           'mt-0.5 flex min-h-4 items-center gap-x-1.5 text-caption text-muted',

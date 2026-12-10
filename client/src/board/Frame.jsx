@@ -358,7 +358,7 @@ export function Frame({ targetId, frame, image, kind, version, emptyText, note }
           top: frame.y,
           width: frame.w,
           height: frame.h,
-          ...(drawSurface ? DRAW_OUTLINE : linked ? { outlineWidth: 'calc(2px * min(var(--sw-inv, 1), 12))' } : null),
+          ...(drawSurface ? DRAW_OUTLINE : linked ? LINKED_OUTLINE : null),
         }}
         onClick={onClick}
         tabIndex={commentTarget ? 0 : undefined}
@@ -479,6 +479,8 @@ function FrameLabel({ frame, children }) {
 const isComposing = (state) => Boolean(state.draftSpot)
 // The page being drawn on: a strong frame, the same weight on screen at any zoom.
 const DRAW_OUTLINE = { outlineWidth: 'calc(3px * var(--sw-inv, 1))', outlineOffset: 'calc(2px * var(--sw-inv, 1))' }
+// The selected or open page: 2px on screen, capped so a far zoom-out stays a frame, not a slab.
+const LINKED_OUTLINE = { outlineWidth: 'calc(2px * min(var(--sw-inv, 1), 12))' }
 const toolOn = (value) => Boolean(value?.tool)
 
 // Outlines on a page, all the same weight on screen at any zoom (the stroke
@@ -955,7 +957,7 @@ export function CompareFrame({ pageId, frame }) {
           top: frame.y,
           width: frame.w,
           height: frame.h,
-          ...(drawSurface ? DRAW_OUTLINE : linked ? { outlineWidth: 'calc(2px * min(var(--sw-inv, 1), 12))' } : null),
+          ...(drawSurface ? DRAW_OUTLINE : linked ? LINKED_OUTLINE : null),
         }}
         onClick={board.commentMode ? onClick : undefined}
         tabIndex={commentTarget ? 0 : undefined}

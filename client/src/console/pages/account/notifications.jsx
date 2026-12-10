@@ -208,10 +208,10 @@ export function AccountNotifications() {
       {loaded.data && !loaded.error ? (
         <div className="divide-y divide-line">
           <form onSubmit={save} className="space-y-5 px-4 py-4 sm:px-5">
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
+            <div className="grid gap-5">
               <fieldset className="min-w-0 space-y-2">
                 <legend className="text-sm font-semibold text-fg">Notify me when</legend>
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+                <div className="grid gap-2 sm:grid-cols-2">
                   <CheckToggle
                     checked={triggers.mentions}
                     onChange={(v) => setTriggers((t) => ({ ...t, mentions: v }))}
@@ -243,10 +243,7 @@ export function AccountNotifications() {
                 </div>
               </fieldset>
 
-              <section
-                aria-label="Delivery channels"
-                className="min-w-0 space-y-4 border-t border-line pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5"
-              >
+              <section aria-label="Delivery channels" className="min-w-0 space-y-4 border-t border-line pt-4">
                 <h3 className="text-sm font-semibold text-fg">Delivery channels</h3>
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-3">

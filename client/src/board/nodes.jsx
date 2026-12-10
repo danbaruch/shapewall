@@ -232,7 +232,7 @@ export const GroupFrameNode = memo(function GroupFrameNode({ data, width }) {
   return (
     <div className="pointer-events-none relative h-full w-full rounded-2xl border border-fg/10 bg-fg/[0.025]" data-sw-group={data.group}>
       <p
-        className="@container absolute bottom-full left-0 flex origin-bottom-left items-baseline gap-2 pb-2 pl-1 text-[15px] font-semibold whitespace-nowrap text-fg"
+        className="@container absolute bottom-full left-0 flex origin-bottom-left items-baseline gap-2 pb-2 pl-1 text-title font-semibold whitespace-nowrap text-fg"
         style={{ width: `calc(${width || 600}px / ${scale})`, transform: `scale(${scale})` }}
         data-sw-group-label="true"
       >

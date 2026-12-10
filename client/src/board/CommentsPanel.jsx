@@ -185,8 +185,14 @@ function Row({ comment, title, selected, unread, mentionsMe = false, touch, onFo
             >
               <span className="shrink-0 font-semibold text-fg/70 tabular">#{comment.id}</span>
               <span className="min-w-0 truncate">{title}</span>
-              <ViewportIcon size={11} className="shrink-0 text-faint" aria-label={comment.viewport} role="img" />
-              {comment.viewport && <span className="shrink-0">{viewportLabel(comment.viewport)}</span>}
+              <ViewportIcon
+                size={11}
+                className="shrink-0 text-faint"
+                role="img"
+                aria-label={comment.viewport ? viewportLabel(comment.viewport) : undefined}
+              >
+                {comment.viewport ? <title>{viewportLabel(comment.viewport)}</title> : null}
+              </ViewportIcon>
             </span>
             {replies ? (
               <span
