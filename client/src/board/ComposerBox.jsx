@@ -80,6 +80,7 @@ export function ComposerBox({
 }
 
 // The text area inside the box: no border of its own (the box has it), the
-// same padding left and right as the row's first button, whole lines.
+// same padding left and right as the row's first button, whole lines. On
+// touch it is at least a 44 px target, the height of the row's buttons.
 export const composerFieldClass = (touch) =>
-  cn('resize-none rounded-none border-0 bg-transparent shadow-none', touch ? 'min-h-0 px-3' : 'px-2.5')
+  cn('resize-none rounded-none border-0 bg-transparent shadow-none', touch ? 'min-h-11 px-3' : 'px-2.5')

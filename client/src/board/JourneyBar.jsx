@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react'
 import { ChevronLeft, ChevronRight, GitFork, Pencil, Plus, Route, Trash2, Undo2, X } from 'lucide-react'
 import { Button, IconButton, Input, Kbd, Tooltip } from '../components/ui'
 import { cn } from '../lib/utils'
+import { useEdgeFade } from '../lib/edgeFade'
 
 function StepTip({ label, keyName }) {
   return (
@@ -20,8 +21,13 @@ function StepRail({ route, step, pageTitle, onStep, touch }) {
   // keeps its size); with more steps than fit, the rail scrolls sideways
   // inside the bar rather than shrinking the targets.
   const hit = touch ? 'h-11 min-w-11' : 'h-6 min-w-6'
+  // The rail fades at an edge with more steps past it (lib/edgeFade.js).
+  const rail = useEdgeFade(route.steps.length)
   return (
     <ol
+      ref={rail.ref}
+      onScroll={rail.onScroll}
+      style={rail.style}
       className={cn('flex max-w-full min-w-0 items-center overflow-x-auto py-1', touch ? 'px-0.5' : 'gap-0.5')}
       aria-label="Steps"
       data-sw-journey-rail="true"
