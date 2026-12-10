@@ -29,6 +29,7 @@ import { useAction, useSession, useSignOut, useToast } from './state'
 // Told once on the next passkey sign-in: a recovery code was used on this
 // account (by you, hopefully). Dismissing it marks it seen on the server.
 function SecurityNotice({ notice, onSeen }) {
+  const column = pageColumn(usePath())
   const { run, busy, error } = useAction()
   const toast = useToast()
   useEffect(() => {
@@ -40,7 +41,7 @@ function SecurityNotice({ notice, onSeen }) {
       await onSeen()
     })
   return (
-    <div className="mx-auto max-w-6xl min-[1800px]:ml-10 px-3 pt-4 sm:px-6" data-sw-security-notice>
+    <div className={cn('mx-auto px-3 pt-4 sm:px-6', column)} data-sw-security-notice>
       <Notice
         tone="warn"
         title="Someone signed in to your account with a recovery code"
@@ -65,6 +66,7 @@ function SecurityNotice({ notice, onSeen }) {
 // On every page while it lasts: a passkey added by a tailnet session (the
 // account's first) or by a recovery-code session is on a 24-hour hold.
 function HeldPasskeyNotice({ passkey, onRemoved }) {
+  const column = pageColumn(usePath())
   const { run, busy, error } = useAction()
   const toast = useToast()
   useEffect(() => {
@@ -78,7 +80,7 @@ function HeldPasskeyNotice({ passkey, onRemoved }) {
     })
   const byRecovery = passkey.source === 'recovery'
   return (
-    <div className="mx-auto max-w-6xl min-[1800px]:ml-10 px-3 pt-4 sm:px-6" data-sw-held-passkey={passkey.id}>
+    <div className={cn('mx-auto px-3 pt-4 sm:px-6', column)} data-sw-held-passkey={passkey.id}>
       <Notice
         tone="warn"
         title={byRecovery ? 'A passkey was added with a recovery code' : `A passkey was added from ${passkey.device || 'a tailnet device'}`}
@@ -142,6 +144,12 @@ export function ActiveBoard({ href, label = null }) {
   return null
 }
 
+// The page column, centred on any screen wider than it. Forms and settings read
+// best around 72rem; the pages built on grids and tables (Projects, Usage and
+// activity, People, Audit log) use up to 100rem so a big screen shows more of them.
+const DATA_PAGE = /^\/w\/[^/]+(?:\/(?:usage|audit|members))?\/?$/
+export const pageColumn = (path) => (DATA_PAGE.test(path) ? 'max-w-[100rem]' : 'max-w-6xl')
+
 export function AppShell({ children }) {
   const { me, refresh } = useSession()
   const demo = useDemo()
@@ -151,6 +159,7 @@ export function AppShell({ children }) {
   const home = workspace || (me.workspaces.length === 1 ? me.workspaces[0] : null)
 
   const wide = useMediaQuery(DESKTOP_LAYOUT_QUERY)
+  const column = pageColumn(path)
   const [expanded, toggle] = useSidebarExpanded(wide)
   const [pageSections, setPageSections] = useState(null)
   const [activeBoard, setActiveBoard] = useState(null)
@@ -233,7 +242,7 @@ export function AppShell({ children }) {
           <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
             {/* A phone on its side (a short window): the bar scrolls away with the page instead of keeping a sixth of the screen. */}
             <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur [@media(max-height:500px)]:static">
-              <div className="mx-auto flex h-14 max-w-6xl min-[1800px]:ml-10 items-center gap-2 px-3 sm:px-6">
+              <div className={cn('mx-auto flex h-14 items-center gap-2 px-3 sm:px-6', column)}>
                 {wide ? null : (
                   <>
                     {/* A finger's size (44 px) around the logo, which stays its own size. */}
@@ -288,7 +297,7 @@ export function AppShell({ children }) {
               ? (() => {
                   const recoveryPasskey = (me.heldPasskeys || []).find((key) => key.source === 'recovery')
                   return (
-                    <div className="mx-auto max-w-6xl min-[1800px]:ml-10 px-3 pt-4 sm:px-6" data-sw-recovery-banner>
+                    <div className={cn('mx-auto px-3 pt-4 sm:px-6', column)} data-sw-recovery-banner>
                       <Notice
                         tone="warn"
                         title={
@@ -319,7 +328,7 @@ export function AppShell({ children }) {
                 <HeldPasskeyNotice key={passkey.id} passkey={passkey} onRemoved={refresh} />
               ))}
             {demo?.storageFull ? (
-              <div className="mx-auto max-w-6xl min-[1800px]:ml-10 px-3 pt-4 sm:px-6" data-sw-demo-storage-full>
+              <div className={cn('mx-auto px-3 pt-4 sm:px-6', column)} data-sw-demo-storage-full>
                 <Notice
                   tone="warn"
                   title="The demo ran out of browser storage"
@@ -334,13 +343,13 @@ export function AppShell({ children }) {
               </div>
             ) : null}
             <main
-              className="mx-auto w-full max-w-6xl min-[1800px]:ml-10 flex-1 animate-fade-in px-3 pt-5 pb-10 outline-none sm:px-6 sm:pt-8"
+              className={cn('mx-auto w-full flex-1 animate-fade-in px-3 pt-5 pb-10 outline-none sm:px-6 sm:pt-8', column)}
               id="main"
               tabIndex={-1}
             >
               {children}
             </main>
-            <ConsoleFooter transport={api} />
+            <ConsoleFooter transport={api} className={column} />
           </div>
         </div>
       </ActiveBoardContext.Provider>
