@@ -259,7 +259,7 @@ function AddPasskey({ open, onClose, onAdded }) {
           </Notice>
         ) : null}
         <FormError error={error} />
-        <div className="flex justify-end gap-2">
+        <div className="sw-dialog-actions flex justify-end gap-2">
           <Button size="touch" variant="ghost" onClick={onClose} disabled={busy} className="lg:h-10">
             Cancel
           </Button>
@@ -299,7 +299,7 @@ function RenamePasskey({ passkey, onClose, onSaved }) {
           )}
         </Field>
         <FormError error={error} />
-        <div className="flex justify-end gap-2">
+        <div className="sw-dialog-actions flex justify-end gap-2">
           <Button size="touch" variant="ghost" onClick={onClose} disabled={busy} className="lg:h-10">
             Cancel
           </Button>

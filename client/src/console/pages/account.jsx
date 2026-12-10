@@ -117,7 +117,10 @@ export function AccountPage() {
         }))}
       />
       {wide ? null : (
-        <nav aria-label="Account sections" className="sticky top-14 z-30 -mx-3 mb-5 border-b border-line bg-surface/95 py-2 backdrop-blur">
+        <nav
+          aria-label="Account sections"
+          className="sticky top-14 z-30 [@media(max-height:500px)]:top-0 -mx-3 mb-5 border-b border-line bg-surface/95 py-2 backdrop-blur"
+        >
           <ul ref={pills} className="sw-scroll-x flex gap-1 overflow-x-auto px-3" data-sw-account-pills>
             {visibleSections.map(([id, label, Icon]) => (
               <li key={id} className="shrink-0">

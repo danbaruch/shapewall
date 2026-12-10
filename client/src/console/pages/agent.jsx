@@ -111,17 +111,19 @@ export function AgentPolicySection({ workspaceId, projectId, boards = [] }) {
             </p>
           </div>
         </div>
-        <Button
-          size="touch"
-          variant="secondary"
-          className="lg:h-8"
-          aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
-          data-sw-project-guardrails-toggle
-        >
-          {open ? 'Hide' : 'Configure'}
-          <ChevronDown size={14} aria-hidden="true" className={cn('transition-transform', open && 'rotate-180')} />
-        </Button>
+        <div className="sw-head-actions flex">
+          <Button
+            size="touch"
+            variant="secondary"
+            className="lg:h-8"
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+            data-sw-project-guardrails-toggle
+          >
+            {open ? 'Hide' : 'Configure'}
+            <ChevronDown size={14} aria-hidden="true" className={cn('transition-transform', open && 'rotate-180')} />
+          </Button>
+        </div>
       </div>
       {open ? (
         load.loading ? (

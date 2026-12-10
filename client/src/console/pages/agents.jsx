@@ -295,7 +295,7 @@ export function AgentsOverview() {
         }
         description={
           isAdmin
-            ? 'Agents belong to individual projects. Open a project in the sidebar or click Manage below to edit its agents and policy.'
+            ? 'Agents belong to individual projects. Open a project, or choose Manage below, to edit its agents and policy.'
             : 'Agents you connected from your own machine, grouped across your projects. Open a project to manage its agents; only you can widen who can use them.'
         }
       />
@@ -455,7 +455,10 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
     return (
       <Card className="p-8 text-center">
         <h1 className="text-lg font-semibold text-fg">Project not found</h1>
-        <Link to={`/w/${workspaceId}`} className="mt-3 inline-block text-sm font-medium text-accent underline-offset-2 hover:underline">
+        <Link
+          to={`/w/${workspaceId}`}
+          className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline"
+        >
           Back to projects
         </Link>
       </Card>
@@ -595,7 +598,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
       link?.instructions?.length
         ? ['Instructions', <InstructionsLine key="instructions" list={link.instructions} />, 'instructions']
         : null,
-      link?.version ? ['Shapewall', link.version, 'version'] : null,
+      link?.version ? ['Shapewall version', link.version, 'version'] : null,
       agent.counts.working || agent.counts.queued
         ? [
             'Work',
@@ -647,7 +650,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                   <Button
                     size="touch"
                     variant="danger"
-                    className="lg:h-8"
+                    className="max-lg:border max-lg:border-bad/30 lg:h-8"
                     onClick={() => {
                       revoke.setError(null)
                       setRevoking(agent)
@@ -663,114 +666,123 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
           {isAdmin ? (
             // P-10: an action that applies at once, set apart from the forms that wait for Save.
             <div
-              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-line px-3 py-2 text-xs"
+              className="flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-lg border border-line px-3 py-2.5 text-xs"
               data-sw-agent-default-row={agent.isDefault ? 'yes' : 'no'}
             >
-              <Star size={13} aria-hidden="true" className={agent.isDefault ? 'text-accent' : 'text-muted'} />
-              <span className="min-w-0 flex-1 text-muted">
+              <Star size={13} aria-hidden="true" className={cn('shrink-0', agent.isDefault ? 'text-accent' : 'text-muted')} />
+              <span className="min-w-0 flex-[1_1_0] text-muted">
                 <span className="font-medium text-fg">
                   {agent.isDefault ? 'The default agent of this project.' : 'Not the default agent.'}
                 </span>{' '}
                 The default gets new comments and Send to agent requests. This changes at once.
               </span>
-              {agent.isDefault ? (
-                <Button
-                  size="touch"
-                  className="lg:h-8"
-                  disabled={makeDefault.busy}
-                  onClick={() => setDefault(null, agent)}
-                  data-sw-agent-undefault={agent.name}
-                >
-                  Stop being the default
-                </Button>
-              ) : (
-                <Button
-                  size="touch"
-                  className="lg:h-8"
-                  disabled={makeDefault.busy}
-                  onClick={() => setDefault(agent)}
-                  data-sw-agent-make-default={agent.name}
-                >
-                  <Star size={13} aria-hidden="true" /> Make default
-                </Button>
-              )}
+              <div className="sw-head-actions flex">
+                {agent.isDefault ? (
+                  <Button
+                    size="touch"
+                    className="lg:h-8"
+                    disabled={makeDefault.busy}
+                    onClick={() => setDefault(null, agent)}
+                    data-sw-agent-undefault={agent.name}
+                  >
+                    Stop being the default
+                  </Button>
+                ) : (
+                  <Button
+                    size="touch"
+                    className="lg:h-8"
+                    disabled={makeDefault.busy}
+                    onClick={() => setDefault(agent)}
+                    data-sw-agent-make-default={agent.name}
+                  >
+                    <Star size={13} aria-hidden="true" /> Make default
+                  </Button>
+                )}
+              </div>
             </div>
           ) : null}
-          <dl className="grid gap-3 text-xs sm:grid-cols-2">
-            <div className="rounded-lg border border-line bg-surface-2/50 p-3" data-sw-agent-audience={agent.audience.kind}>
-              <dt className="flex items-center gap-1.5 font-medium text-fg">
-                <Users size={13} aria-hidden="true" /> Who can use this agent
-                <InfoTip
-                  label="About who can use this agent"
-                  className={INFO_TIP_TARGET}
-                  content="Who may send this agent prompts or comments. It can only narrow who this project's guardrails let send work, and only the person who connected it can widen it."
-                />
-              </dt>
-              <dd className="mt-1 text-muted">
-                <span className="text-fg">{agent.audience.text}.</span>{' '}
-                {agent.audience.inherited ? (
-                  <>
-                    This agent was connected on an older version of Shapewall, when {guardrailsLink("the project's guardrails")} alone
-                    decided who could use it. It keeps that setting so nothing changed when you updated. New agents start with only the
-                    person who connected them.
-                  </>
-                ) : agent.audience.kind === 'trusted' ? (
-                  isAdmin ? (
-                    <>Set in {guardrailsLink()}.</>
-                  ) : null
-                ) : (
-                  <>They must also be allowed by {guardrailsLink()}.</>
-                )}
-              </dd>
+          <div
+            className="grid divide-y divide-line rounded-lg border border-line bg-surface-2/50 text-xs sm:grid-cols-2 sm:divide-x sm:divide-y-0"
+            data-sw-agent-access
+          >
+            <div className="flex items-start gap-3 p-3" data-sw-agent-audience={agent.audience.kind}>
+              <dl className="min-w-0 flex-1">
+                <dt className="flex items-center gap-1.5 font-medium text-fg">
+                  <Users size={13} aria-hidden="true" /> Who can use this agent
+                  <InfoTip
+                    label="About who can use this agent"
+                    className={INFO_TIP_TARGET}
+                    content="Who may send this agent prompts or comments. It can only narrow who this project's guardrails let send work, and only the person who connected it can widen it."
+                  />
+                </dt>
+                <dd className="mt-1 text-muted">
+                  <span className="text-fg">{agent.audience.text}.</span>{' '}
+                  {agent.audience.inherited ? (
+                    <>
+                      This agent was connected on an older version of Shapewall, when {guardrailsLink("the project's guardrails")} alone
+                      decided who could use it. It keeps that setting so nothing changed when you updated. New agents start with only the
+                      person who connected them.
+                    </>
+                  ) : agent.audience.kind === 'trusted' ? (
+                    isAdmin ? (
+                      <>Set in {guardrailsLink()}.</>
+                    ) : null
+                  ) : (
+                    <>They must also be allowed by {guardrailsLink()}.</>
+                  )}
+                </dd>
+              </dl>
               {canManageThis ? (
-                <dd className="mt-2">
+                <div className="shrink-0">
                   <Button size="touch" className="lg:h-8" onClick={() => setAudience(agent)} data-sw-agent-audience-edit={agent.name}>
                     Change
                   </Button>
-                </dd>
+                </div>
               ) : null}
             </div>
-            <div className="rounded-lg border border-line bg-surface-2/50 p-3" data-sw-agent-approval={agent.approval.effectiveRule}>
-              <dt className="flex items-center gap-1.5 font-medium text-fg">
-                <ShieldCheck size={13} aria-hidden="true" /> Approvals
-                <InfoTip
-                  label="About agent approvals"
-                  className={INFO_TIP_TARGET}
-                  content="Whether file edits and commands wait for a person to approve them on the board before they run."
-                />
-              </dt>
-              <dd className="mt-1 text-muted" data-sw-agent-mode={agent.link?.connected ? modeOf(agent) : 'watch'}>
-                {!agent.link?.connected ? (
-                  <>
-                    <span className="text-fg">Ask every time.</span> It asks before each command it runs for a comment.{' '}
-                    {ROLE_LABEL[agent.approval.answerRole]}s and up answer; {ROLE_LABEL[agent.approval.changeRole].toLowerCase()}s and up
-                    change this rule.
-                  </>
-                ) : modeOf(agent) === 'none' ? (
-                  <>
-                    <span className="text-fg">{MODE_TITLE.none}.</span> Nothing to approve: its machine takes no edits or commands from the
-                    board. That is switched on on the machine itself.
-                  </>
-                ) : modeOf(agent) === 'auto' ? (
-                  <>
-                    <span className="text-fg">{MODE_TITLE.auto}.</span> Applies to {kindsWords(autoKinds(agent))}. Anything else waits for
-                    an answer on the board.
-                  </>
-                ) : (
-                  <>
-                    <span className="text-fg">{MODE_TITLE.ask}.</span> {answerers(agent)}.
-                  </>
-                )}
-              </dd>
+            <div className="flex items-start gap-3 p-3" data-sw-agent-approval={agent.approval.effectiveRule}>
+              <dl className="min-w-0 flex-1">
+                <dt className="flex items-center gap-1.5 font-medium text-fg">
+                  <ShieldCheck size={13} aria-hidden="true" /> Approvals
+                  <InfoTip
+                    label="About agent approvals"
+                    className={INFO_TIP_TARGET}
+                    content="Whether file edits and commands wait for a person to approve them on the board before they run."
+                  />
+                </dt>
+                <dd className="mt-1 text-muted" data-sw-agent-mode={agent.link?.connected ? modeOf(agent) : 'watch'}>
+                  {!agent.link?.connected ? (
+                    <>
+                      <span className="text-fg">Ask every time.</span> It asks before each command it runs for a comment.{' '}
+                      {ROLE_LABEL[agent.approval.answerRole]}s and up answer; {ROLE_LABEL[agent.approval.changeRole].toLowerCase()}s and up
+                      change this rule.
+                    </>
+                  ) : modeOf(agent) === 'none' ? (
+                    <>
+                      <span className="text-fg">{MODE_TITLE.none}.</span> Nothing to approve: its machine takes no edits or commands from
+                      the board. That is switched on on the machine itself.
+                    </>
+                  ) : modeOf(agent) === 'auto' ? (
+                    <>
+                      <span className="text-fg">{MODE_TITLE.auto}.</span> Applies to {kindsWords(autoKinds(agent))}. Anything else waits for
+                      an answer on the board.
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-fg">{MODE_TITLE.ask}.</span> {answerers(agent)}.
+                    </>
+                  )}
+                </dd>
+              </dl>
               {canManageThis ? (
-                <dd className="mt-2">
+                <div className="shrink-0">
                   <Button size="touch" className="lg:h-8" onClick={() => setApproval(agent)} data-sw-agent-approval-edit={agent.name}>
                     Change
                   </Button>
-                </dd>
+                </div>
               ) : null}
             </div>
-          </dl>
+          </div>
           <AgentSettingsPanel
             key={`${agent.id}:${JSON.stringify(agent.settings || {})}:${JSON.stringify(agent.overrides || {})}`}
             agent={agent}
@@ -811,7 +823,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
   return (
     <>
       {!embedded || agentId ? (
-        <div className={cn('flex flex-wrap items-center gap-3', embedded ? 'mb-1' : 'mb-3')}>
+        <div className={cn('flex flex-wrap items-center gap-3', embedded ? '-mt-2 -mb-3' : 'mb-3')} data-sw-agents-back-row>
           <Link
             to={agentId ? backToList : `/w/${workspaceId}/agents`}
             className="inline-flex h-11 items-center gap-1.5 rounded-md text-sm text-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent lg:h-8"
@@ -858,7 +870,10 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               <Card className="p-8 text-center">
                 <h2 className="text-base font-semibold text-fg">Agent not found</h2>
                 <p className="mt-1 text-sm text-muted">It may have been revoked or belongs to another project.</p>
-                <Link to={backToList} className="mt-3 inline-block text-sm font-medium text-accent underline-offset-2 hover:underline">
+                <Link
+                  to={backToList}
+                  className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline"
+                >
                   Back to {isAdmin ? `agents of ${project.name}` : `my agents in ${project.name}`}
                 </Link>
               </Card>
@@ -891,8 +906,8 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                 title={isAdmin ? 'Connected agents' : 'Your connected agents'}
                 description={
                   isAdmin
-                    ? "The default agent is the one Send to agent names, and where a trusted member's new comment goes. Click Manage on any agent to configure it."
-                    : 'Agents you connected to this project. Click Manage on any agent to configure it.'
+                    ? "The default agent is the one Send to agent names, and where a trusted member's new comment goes. Choose Manage on an agent to configure it."
+                    : 'Agents you connected to this project. Choose Manage on an agent to configure it.'
                 }
                 actions={
                   live.length ? (
@@ -1147,7 +1162,7 @@ function ConnectAgentBody({ isAdmin = true, inDialog = false }) {
           href={DOCS_URL}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 font-medium text-accent underline-offset-2 hover:underline"
+          className="inline-flex min-h-11 items-center gap-1 font-medium text-accent underline-offset-2 hover:underline"
           data-sw-connect-agent-docs
         >
           Agents on a hosted board <ArrowUpRight size={12} aria-hidden="true" />
@@ -1900,7 +1915,7 @@ function AgentSettingsPanel({ agent, canEdit, isConnector, url, onSaved }) {
   return (
     <form
       onSubmit={submit}
-      className="space-y-4 rounded-lg border border-line bg-surface-2/40 p-3.5 sm:p-4"
+      className="space-y-4 border-t border-line pt-4 sm:rounded-lg sm:border sm:bg-surface-2/40 sm:p-4"
       data-sw-agent-settings-panel={agent.name}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">

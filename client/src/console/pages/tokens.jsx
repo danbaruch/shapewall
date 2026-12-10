@@ -315,7 +315,7 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
                 <ScopeBadges scopes={token.scopes} />
               </div>
             </div>
-            <div className="text-xs text-muted">
+            <div className="text-xs text-muted max-md:flex max-md:flex-wrap max-md:gap-x-1.5">
               <p>
                 By {token.createdBy ? token.createdBy.displayName || `@${token.createdBy.handle}` : 'unknown'}{' '}
                 {token.createdBy?.left ? (
@@ -332,15 +332,13 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
                   </Tooltip>
                 ) : null}
               </p>
-              <p className="mt-0.5">
-                Made <Time value={token.createdAt} />
+              <p className="mt-0.5 max-md:mt-0 max-md:before:mr-1.5 max-md:before:content-['·']">
+                <Time value={token.createdAt} prefix="Made " />
               </p>
             </div>
-            <div className="text-xs text-muted">
-              <p>
-                Last used <Time value={token.lastUsedAt} empty="never" />
-              </p>
-              <p className="mt-0.5">
+            <div className="text-xs text-muted max-md:flex max-md:flex-wrap max-md:gap-x-1.5">
+              <p>{token.lastUsedAt ? <Time value={token.lastUsedAt} prefix="Last used " /> : 'Never used'}</p>
+              <p className="mt-0.5 max-md:mt-0 max-md:before:mr-1.5 max-md:before:content-['·']">
                 {/* A revoked token says when it stopped, not when it would have expired. */}
                 {token.status === 'revoked' && token.revokedAt ? (
                   <Time value={token.revokedAt} prefix="Revoked " />
@@ -351,7 +349,7 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
                 )}
               </p>
             </div>
-            <div className="flex flex-wrap gap-1.5 md:justify-end">
+            <div className="flex flex-wrap gap-2 max-md:[&>*]:flex-1 md:justify-end md:gap-1.5" data-sw-token-actions>
               {token.agent && (token.status === 'active' || token.status === 'inactive') ? (
                 <Button asChild size="touch" className="lg:h-8">
                   <Link
@@ -382,7 +380,7 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
                     revoke.setError(null)
                     setRevoking(token)
                   }}
-                  className="lg:h-8"
+                  className="max-lg:border max-lg:border-bad/30 lg:h-8"
                   data-sw-revoke-token={token.name}
                 >
                   Revoke
@@ -618,7 +616,7 @@ export function CreateToken({ open, onClose, projects, projectId = null, onCreat
             )}
           </Field>
           <FormError error={error} />
-          <div className="flex justify-end gap-2">
+          <div className="sw-dialog-actions flex justify-end gap-2">
             <Button size="touch" variant="ghost" onClick={onClose} disabled={busy} className="lg:h-10">
               Cancel
             </Button>

@@ -2,6 +2,8 @@
 // share links and API tokens, and deleting it.
 
 import { useEffect, useState } from 'react'
+import { useMediaQuery } from '../../lib/hooks'
+import { DESKTOP_LAYOUT_QUERY } from '../../lib/layout'
 import {
   ArrowUpRight,
   Bell,
@@ -112,6 +114,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
     navigate(`/w/${workspaceId}/projects/${projectId}?${params.toString()}${currentHash()}`, { replace: true })
   }, [legacyAgents, workspaceId, projectId, initialAgentId]) // eslint-disable-line react-hooks/exhaustive-deps
   const publicAction = useAction()
+  const wide = useMediaQuery(DESKTOP_LAYOUT_QUERY)
   const project = data.projects.find((item) => item.id === projectId)
   const shares = useLoad(isAdmin && project ? wsUrl(workspaceId, `/projects/${projectId}/shares`) : null)
   const tokens = useLoad(isAdmin && project ? wsUrl(workspaceId, `/projects/${projectId}/tokens`) : null)
@@ -156,7 +159,10 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
     return (
       <Card className="p-8 text-center">
         <h1 className="text-lg font-semibold text-fg">Project not found</h1>
-        <Link to={`/w/${workspaceId}`} className="mt-3 inline-block text-sm font-medium text-accent underline-offset-2 hover:underline">
+        <Link
+          to={`/w/${workspaceId}`}
+          className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline"
+        >
           Back to projects
         </Link>
       </Card>
@@ -194,48 +200,70 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
     const suffix = activeTab === 'boards' ? '' : `?tab=${encodeURIComponent(activeTab)}`
     navigateSoon(`/w/${workspaceId}/projects/${nextId}${suffix}`)
   }
+  // The project switcher: in the breadcrumb on a desktop, the page title on a phone.
+  const switcher = (className, iconSize) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger className={className} aria-label={`${project.name}, switch project`} data-sw-project-switcher>
+        <span className="truncate">{project.name}</span>
+        <ChevronsUpDown size={iconSize} aria-hidden="true" className="shrink-0 text-muted" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-56">
+        <DropdownMenuLabel>Switch project</DropdownMenuLabel>
+        {data.projects.map((item) => (
+          <DropdownMenuItem key={item.id} onSelect={() => switchProject(item.id)} data-sw-project-switch-item={item.id}>
+            <span className="min-w-0 flex-1 truncate">{item.name}</span>
+            {item.id === project.id ? <Check size={14} aria-hidden="true" className="shrink-0 text-accent" /> : null}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
   return (
     <>
       <ActiveBoard href={project.boardUrl} label={project.name} />
-      <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-sm text-muted">
-        <Link
-          to={`/w/${workspaceId}`}
-          className="inline-flex h-11 items-center rounded-md outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent lg:h-7"
-        >
-          Projects
-        </Link>
-        <ChevronRight size={14} aria-hidden="true" className="text-faint" />
-        {data.projects.length > 1 ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              className="inline-flex h-11 min-w-0 max-w-full items-center gap-1 rounded-md px-1.5 font-medium text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent lg:h-7"
-              data-sw-project-switcher
-            >
-              <span className="truncate">{project.name}</span>
-              <ChevronsUpDown size={13} aria-hidden="true" className="shrink-0 text-muted" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-56">
-              <DropdownMenuLabel>Switch project</DropdownMenuLabel>
-              {data.projects.map((item) => (
-                <DropdownMenuItem key={item.id} onSelect={() => switchProject(item.id)} data-sw-project-switch-item={item.id}>
-                  <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                  {item.id === project.id ? <Check size={14} aria-hidden="true" className="shrink-0 text-accent" /> : null}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : (
-          <span className="truncate font-medium text-fg">{project.name}</span>
-        )}
-      </nav>
+      {/* On a phone the section pills above already lead back to Projects, and the title switches projects: no
+          breadcrumb, so the page starts higher and the project's name shows once. */}
+      {wide ? (
+        <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-sm text-muted">
+          <Link
+            to={`/w/${workspaceId}`}
+            className="inline-flex h-11 items-center rounded-md outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent lg:h-7"
+          >
+            Projects
+          </Link>
+          <ChevronRight size={14} aria-hidden="true" className="text-faint" />
+          {data.projects.length > 1 ? (
+            switcher(
+              'inline-flex h-11 min-w-0 max-w-full items-center gap-1 rounded-md px-1.5 font-medium text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent lg:h-7',
+              13,
+            )
+          ) : (
+            <span className="truncate font-medium text-fg">{project.name}</span>
+          )}
+        </nav>
+      ) : null}
       <PageHeader
-        title={project.name}
-        badge={
-          <Badge tone="accent">
-            <FolderKanban size={11} aria-hidden="true" /> Project
-          </Badge>
+        title={
+          !wide && data.projects.length > 1
+            ? switcher(
+                'inline-flex min-h-11 max-w-full min-w-0 items-center gap-1.5 rounded-md text-left outline-none focus-visible:outline-2 focus-visible:outline-accent',
+                18,
+              )
+            : project.name
         }
-        description={`Project scope · ${project.boards.length} ${project.boards.length === 1 ? 'board' : 'boards'} · Created ${formatDate(project.createdAt)}`}
+        compact={!wide}
+        badge={
+          // On a phone the Projects pill above already says where you are.
+          wide ? (
+            <Badge tone="accent">
+              <FolderKanban size={11} aria-hidden="true" /> Project
+            </Badge>
+          ) : null
+        }
+        description={`${project.boards.length} ${project.boards.length === 1 ? 'board' : 'boards'}${
+          // On a phone the date waits in Settings: the line stays one line.
+          wide ? ` · Created ${formatDate(project.createdAt)}` : ''
+        }`}
         actions={
           <Button asChild size="touch" variant="default" className="lg:h-9">
             <a href={project.boardUrl}>
@@ -265,34 +293,20 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                 title="Boards"
                 description="Usually one board per app: a visual wall of its screens. Add another board only if you want to split surfaces (like web app vs. marketing site)."
               />
-              {canRemoveBoards && project.boards.length ? (
-                <p className="px-4 pt-1 pb-2 text-xs text-muted sm:px-5">
-                  To remove a board, go to{' '}
-                  <Link
-                    to={`/w/${workspaceId}/projects/${projectId}?tab=settings`}
-                    className="font-medium text-accent underline-offset-2 hover:underline"
-                  >
-                    Settings
-                  </Link>
-                  .
-                </p>
-              ) : null}
               {project.boards.length ? (
                 <ul className="divide-y divide-line">
                   {project.boards.map((board) => (
-                    <li
-                      key={board.id}
-                      className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm sm:px-5"
-                      data-sw-project-board={board.id}
-                    >
-                      <code className="font-mono text-[13px] text-fg">{board.id}</code>
-                      <span className="text-xs text-muted">
-                        {board.pushes} {board.pushes === 1 ? 'push' : 'pushes'} · last <Time value={board.pushedAt} />
+                    <li key={board.id} className="flex items-center gap-3 px-4 py-3 text-sm sm:px-5" data-sw-project-board={board.id}>
+                      {/* The id and its pushes wrap together; Open stays at the right. */}
+                      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                        <code className="font-mono text-[13px] break-all text-fg">{board.id}</code>
+                        <span className="text-xs text-muted">
+                          {board.pushes} {board.pushes === 1 ? 'push' : 'pushes'} · last push <Time value={board.pushedAt} />
+                        </span>
                       </span>
-                      <span className="flex-1" />
                       <a
                         href={withParam(project.boardUrl, 'board', board.id)}
-                        className="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
+                        className="inline-flex h-11 shrink-0 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
                       >
                         Open <ArrowUpRight size={14} aria-hidden="true" />
                       </a>
@@ -306,6 +320,18 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                     : 'An admin pushes captures to this project to create its board.'}
                 </EmptyState>
               )}
+              {canRemoveBoards && project.boards.length ? (
+                <p className="border-t border-line px-4 py-3 text-xs text-muted sm:px-5" data-sw-remove-board-hint>
+                  To remove a board, go to{' '}
+                  <Link
+                    to={`/w/${workspaceId}/projects/${projectId}?tab=settings`}
+                    className="font-medium text-accent underline-offset-2 hover:underline"
+                  >
+                    Settings
+                  </Link>
+                  .
+                </p>
+              ) : null}
             </Card>
 
             {isAdmin ? (
@@ -446,7 +472,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                 description="Identifiers used by the CLI, CI scripts, and remote API."
               />
               <dl className="divide-y divide-line text-sm">
-                <div className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:items-center sm:px-5">
+                <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:px-5">
                   <dt className="text-muted">Project name</dt>
                   <dd className="flex flex-wrap items-center gap-2">
                     <span className="min-w-0 font-medium text-fg" data-sw-project-name>
@@ -466,7 +492,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                   </dd>
                 </div>
                 {project.slug ? (
-                  <div className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:items-center sm:px-5">
+                  <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:px-5">
                     <dt className="text-muted">Slug</dt>
                     <dd>
                       <code className="font-mono text-[13px] text-fg">{project.slug}</code>
@@ -479,7 +505,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                     <CopyField value={project.id} testId="project-id" />
                   </dd>
                 </div>
-                <div className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:items-center sm:px-5">
+                <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:px-5">
                   <dt className="text-muted">Created</dt>
                   <dd className="text-fg">{formatDate(project.createdAt)}</dd>
                 </div>

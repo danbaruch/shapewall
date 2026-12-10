@@ -168,7 +168,7 @@ export function WidgetOptions({ item, options, onChange, title, className }) {
         <IconButton
           label={`Options for ${title}`}
           size="icon-xs"
-          className={cn('print:hidden', className)}
+          className={cn('print:hidden max-lg:-my-2 max-lg:-mr-2 max-lg:h-11 max-lg:w-11', className)}
           data-sw-widget-options={item.id}
         >
           <MoreHorizontal size={15} aria-hidden="true" />
@@ -558,7 +558,7 @@ function TopWidget({ item, options, ctx, menu }) {
                 type="button"
                 onClick={row.onClick || undefined}
                 disabled={!row.onClick}
-                className="flex w-full items-center gap-2.5 px-4 py-1 text-left outline-none enabled:hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                className="flex w-full items-center gap-2.5 px-4 py-1 text-left outline-none enabled:hover:bg-surface-2 max-lg:min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
               >
                 <span className="tabular w-4 shrink-0 text-xs text-faint">{index + 1}</span>
                 <span className="min-w-0 flex-1">

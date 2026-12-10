@@ -145,7 +145,11 @@ export function CapabilityCard({ card, settingsLink = null, note = null, fixNote
   const tier = tiers.find((item) => item.tier === tierId) || tiers[0] || null
   const hasMachineFixes = (tier?.lines || []).some((line) => Boolean(line.fix))
   return (
-    <section id={id} className="rounded-lg border border-line bg-surface-2/50" data-sw-capability-card={testId || true}>
+    <section
+      id={id}
+      className="rounded-lg border border-line bg-surface-2/50 max-sm:-mx-3 max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:bg-transparent"
+      data-sw-capability-card={testId || true}
+    >
       <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
         <h3 className="flex flex-1 items-center gap-1.5 text-xs font-semibold text-fg">
           <ListChecks size={13} aria-hidden="true" /> What it can do

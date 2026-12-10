@@ -231,7 +231,8 @@ export function AppShell({ children }) {
             />
           ) : null}
           <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
-            <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
+            {/* A phone on its side (a short window): the bar scrolls away with the page instead of keeping a sixth of the screen. */}
+            <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur [@media(max-height:500px)]:static">
               <div className="mx-auto flex h-14 max-w-6xl min-[1800px]:ml-10 items-center gap-2 px-3 sm:px-6">
                 {wide ? null : (
                   <>
@@ -351,7 +352,10 @@ export function AppShell({ children }) {
 export function AuthLayout({ children, wide = false }) {
   return (
     <div className="flex min-h-dvh flex-col items-center px-4 pt-10 sm:pt-20">
-      <Link to="/" className="mb-6 flex items-center gap-2 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-accent">
+      <Link
+        to="/"
+        className="mb-4 flex min-h-11 items-center gap-2 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-accent"
+      >
         <Logo className="h-8 w-8" />
         <span className="text-lg font-semibold text-fg">Shapewall</span>
       </Link>

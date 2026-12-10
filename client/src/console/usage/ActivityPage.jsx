@@ -605,7 +605,7 @@ export function PersonPage({ userId }) {
             <Fact label="Comments">
               {formatCount(person.counts.comments.count)}
               {person.counts.comments.lastAt ? (
-                <span className="text-muted"> · last {formatDate(person.counts.comments.lastAt)}</span>
+                <span className="text-muted"> · last comment {formatDate(person.counts.comments.lastAt)}</span>
               ) : null}
             </Fact>
             <Fact label="Chat messages">{formatCount(person.counts.chatMessages.count)}</Fact>

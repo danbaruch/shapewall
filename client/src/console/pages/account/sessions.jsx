@@ -129,7 +129,7 @@ export function Sessions() {
                 {group.ip ? ` · ${group.ip}` : ''}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="sw-head-actions flex flex-wrap gap-2">
               {group.current ? (
                 <Button
                   size="touch"

@@ -26,6 +26,7 @@ import { cn } from '../../lib/utils'
 import { DIMENSION_LABEL, KIND_LABEL, OUTCOME_GROUP_IDS, OUTCOME_GROUP_LABEL, USAGE_KINDS } from '../../../../src/shared/usage-shape.js'
 import { currentPath } from '../lib/router'
 import { useToast } from '../state'
+import { useEdgeFade } from '../components'
 import { FILTER_KEYS, RANGE_KEYS, VIEW_SKIP, toggled, useViews } from './data'
 import { PRESETS, dateInput, formatCount } from './format'
 
@@ -344,6 +345,8 @@ export function FilterBar({ filter, options, children }) {
   const { period, get, list, set, active } = filter
   const lists = useFilterOptions(options)
   const phone = useMediaQuery('(max-width: 639px)')
+  // On a phone the pickers scroll sideways: a fade says there are more.
+  const strip = useEdgeFade(phone)
   const labelOf = (dimension, key) =>
     lists[dimension].find((option) => option.key === fromParam(key))?.label || (key === '~' ? 'None' : key)
   const chips = []
@@ -364,7 +367,11 @@ export function FilterBar({ filter, options, children }) {
   return (
     <div className="mb-4 print:hidden" data-sw-usage-filters>
       {/* On a phone the pickers are one row that scrolls sideways; the search and the views sit under it. */}
-      <div className="sw-scroll-x -mx-3 flex items-center gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0">
+      <div
+        {...strip}
+        style={phone ? strip.style : undefined}
+        className="sw-scroll-x -mx-3 flex items-center gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0"
+      >
         <PeriodPicker period={period} onChange={(changes) => set(changes, { push: true })} />
         {FILTER_KEYS.map((dimension) => (
           <MultiFilter
