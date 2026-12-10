@@ -166,10 +166,12 @@ function ProjectCard({ project, isAdmin, canManageOwnAgents, workspaceId }) {
           ) : null}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted tabular-nums" data-sw-project-stats>
-          <span className="inline-flex items-center gap-1.5">
-            <Layers size={14} aria-hidden="true" />
-            {project.boards.length} {project.boards.length === 1 ? 'board' : 'boards'}
-          </span>
+          {hasBoard ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Layers size={14} aria-hidden="true" />
+              {project.boards.length} {project.boards.length === 1 ? 'board' : 'boards'}
+            </span>
+          ) : null}
           {summaries.length ? (
             <>
               <span className="inline-flex items-center gap-1.5">

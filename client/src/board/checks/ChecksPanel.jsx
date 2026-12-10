@@ -168,10 +168,7 @@ export default function ChecksPanel({
                 </SelectContent>
               </Select>
             ) : data?.environment ? (
-              <span className="text-xs font-medium">
-                {data.environment}
-                {data.environments?.find((env) => env.id === data.environment)?.captured ? ' · canvas capture' : ''}
-              </span>
+              <span className="text-xs font-medium">{data.environment}</span>
             ) : null}
             {/* Phones: beside the environment, not a row of its own. */}
             <Button
