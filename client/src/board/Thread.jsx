@@ -423,6 +423,7 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
       {media?.attachNote ? (
         <p className="w-full px-1 text-caption text-faint" data-sw-attach-note="true">
           {media.attachNote}
+          {canDraw && (!touch || page) && media.drawNote ? ` ` : ''}
         </p>
       ) : null}
       {canDraw && touch && page ? (

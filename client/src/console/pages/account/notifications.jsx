@@ -354,7 +354,7 @@ export function AccountNotifications() {
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {dirty ? (
-                  <Button type="button" size="touch" variant="ghost" className="lg:h-9" disabled={saveAction.busy} onClick={reset}>
+                  <Button type="button" size="touch" variant="secondary" className="lg:h-9" disabled={saveAction.busy} onClick={reset}>
                     Reset
                   </Button>
                 ) : null}

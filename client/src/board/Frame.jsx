@@ -534,6 +534,7 @@ function ElementOutline({ box, tone, large = false, ...data }) {
 // Above the element when there is room on the page (and on screen), else
 // below it, else just inside its top; never past the page's edges. The
 // same size on screen at any zoom.
+const labelMax = (frame, zoom) => Math.max(80, Math.min(280, frame.w * (zoom || 1) - 8))
 function TargetLabel({ box, frame, kind, name, ...data }) {
   const ref = useRef(null)
   const zoom = useStore((state) => state.transform[2])
@@ -574,12 +575,24 @@ function TargetLabel({ box, frame, kind, name, ...data }) {
     node.style.transform = `translate(${x}px, ${y}px) scale(${inv})`
     node.style.visibility = 'visible'
     node.dataset.swLabelPlace = place
+    // The comment being written has its pin on the element's corner: the tab
+    // stops short of it (its name truncates) rather than run under it.
+    node.style.maxWidth = `${labelMax(frame, zoom)}px`
+    const pin = node.parentElement?.parentElement?.querySelector(':scope > [data-sw-draft-pin]')
+    if (pin) {
+      const tab = node.getBoundingClientRect()
+      const spot = pin.getBoundingClientRect()
+      if (spot.top < tab.bottom && spot.bottom > tab.top && spot.left < tab.right && spot.right > tab.left) {
+        const room = spot.left - tab.left - 4
+        if (room >= 60) node.style.maxWidth = `${room}px`
+      }
+    }
   })
   return (
     <span
       ref={ref}
       className="pointer-events-none invisible absolute top-0 left-0 z-[6] block h-5 origin-top-left truncate rounded-[5px] bg-accent px-1.5 text-[11px] leading-5 whitespace-nowrap text-accent-fg shadow-card"
-      style={{ maxWidth: Math.max(80, Math.min(280, frame.w * (zoom || 1) - 8)) }}
+      style={{ maxWidth: labelMax(frame, zoom) }}
       {...data}
     >
       <span className="font-semibold">{kind}</span>

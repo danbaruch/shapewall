@@ -219,6 +219,7 @@ export function CommentComposer({
       {media?.attachNote ? (
         <p className="text-caption text-faint" data-sw-attach-note="true">
           {media.attachNote}
+          {canDraw && (!touch || media.page) && media.drawNote ? ` ` : ''}
         </p>
       ) : null}
       {touch && canDraw && media.page ? (

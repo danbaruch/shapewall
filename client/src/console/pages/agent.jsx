@@ -23,7 +23,7 @@ import {
 import { TIER_ALLOWS, TIER_DOCS_URL, TIER_IDS, TIER_NAME, TIER_PICKER_INFO } from '../lib/agent-limits'
 import { ROLE_LABEL } from '../lib/format'
 import { api, wsUrl } from '../lib/api'
-import { currentHash } from '../lib/router'
+import { currentHash, useLeaveGuard } from '../lib/router'
 import { useAction, useLoad, useToast } from '../state'
 import { useWorkspace } from './workspace'
 
@@ -205,6 +205,8 @@ function PolicyForm({ policy, members, boards, url, onSaved }) {
     if (!currentPayload) return true
     return JSON.stringify(currentPayload) !== JSON.stringify(initial)
   }, [currentPayload, initial])
+  // Leaving for another tab or page with edits not saved asks first, as the notification settings do.
+  useLeaveGuard(dirty, 'Your guardrail changes are not saved. Leave without saving them?')
 
   const memberHandles = useMemo(() => new Set(members.map((m) => m.handle.toLowerCase())), [members])
   const uncoveredMembers = useMemo(
@@ -329,7 +331,7 @@ function PolicyForm({ policy, members, boards, url, onSaved }) {
                       onClick={() => toggleHandle(lower)}
                       data-sw-policy-member={lower}
                       className={cn(
-                        'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors duration-(--motion-fast) ease-standard outline-none focus-visible:outline-2 focus-visible:outline-accent',
+                        'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-medium lg:min-h-9 transition-colors duration-(--motion-fast) ease-standard outline-none focus-visible:outline-2 focus-visible:outline-accent',
                         explicit
                           ? 'border-accent/50 bg-accent/10 text-fg'
                           : 'border-line bg-surface text-fg hover:border-line-strong hover:bg-surface-2/50',
@@ -572,9 +574,10 @@ function PolicyForm({ policy, members, boards, url, onSaved }) {
                 <span className="text-xs text-muted">All changes saved</span>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            {/* ml-auto: wrapped under the status on a phone, the buttons still sit on the right like every form's. */}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
               {dirty ? (
-                <Button type="button" size="touch" variant="ghost" className="lg:h-9" disabled={action.busy} onClick={reset}>
+                <Button type="button" size="touch" variant="secondary" className="lg:h-9" disabled={action.busy} onClick={reset}>
                   Reset
                 </Button>
               ) : null}

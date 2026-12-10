@@ -40,7 +40,8 @@ export function Attachments({ boardId, items, pages }) {
             className="group relative block overflow-hidden rounded-md border border-line bg-surface"
             data-sw-chat-attachment={item.source?.kind || 'file'}
           >
-            <img src={src} alt={item.name} className="h-16 max-w-28 object-cover" />
+            {/* A fixed box: a full-page phone capture is so tall that its own shape left a sliver. */}
+            <img src={src} alt={item.name} className="h-16 w-28 object-cover object-top" />
             {page ? (
               <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1 text-[9.5px] text-white max-lg:text-xs">
                 {item.source.kind === 'element' ? 'Element · ' : ''}

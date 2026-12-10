@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Tooltip } from '../components/ui'
 import { cn } from '../lib/utils'
 import { ANY_AGENT } from './followAgent'
-import { isInteractiveAgent } from './hostedAgents'
+import { editsModeOf, isInteractiveAgent } from './hostedAgents'
 import { viewportLabel } from './viewports'
 
 // Follow an agent (hooks/useFollowAgent.js), over the canvas at the top left.
@@ -79,7 +79,7 @@ export function FollowBar({ following, candidates, touch, titleOf, belowPresence
           const interactive = hosted && isInteractiveAgent(agent)
           const roleShort = hosted ? (interactive ? 'Chat' : 'Watcher') : ''
           const tip = hosted
-            ? `Follow ${agent.name} (${interactive ? 'interactive chat & fix agent' : 'background watcher'}). Automatically pans the canvas to follow where it is working and shows before-and-after changes.`
+            ? `Follow ${agent.name} (${interactive ? (editsModeOf(agent) === 'none' ? 'chats and answers, no edits' : 'interactive chat & fix agent') : 'background watcher'}). Automatically pans the canvas to follow where it is working and shows before-and-after changes.`
             : 'Automatically pans the canvas to follow where the agent is working and shows before-and-after changes.'
           return (
             <Tooltip key={agent.id} content={tip}>

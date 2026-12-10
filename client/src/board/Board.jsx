@@ -1099,8 +1099,9 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     () => ({
       attach: canComment && !STATIC && !info?.guest,
       draw: canComment && !STATIC,
-      attachNote:
-        canComment && !STATIC && info?.guest ? 'Guests on a share link cannot attach images. You can still draw on the page.' : null,
+      attachNote: canComment && !STATIC && info?.guest ? 'Guests on a share link cannot attach images.' : null,
+      // Said only where a draw button is actually offered (a phone needs the page's screenshot for it).
+      drawNote: 'You can still draw on the page.',
     }),
     [canComment, info?.guest],
   )
