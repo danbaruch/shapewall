@@ -808,6 +808,32 @@ test('a compare link with a camera keeps that camera once the changed pages arri
   }
 })
 
+test('returning to Comments restores the camera, scroll and keyboard focus', async () => {
+  const { context, page, errors } = await open({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+  try {
+    await openBoard(page, `${base}?v=40,72,0.469`)
+    await page.click('[data-sw-panel-toggle]')
+    const list = page.locator('[data-sw-comment-list]')
+    const row = list.locator('[data-sw-comment]').nth(4)
+    await row.scrollIntoViewIfNeeded()
+    await row.focus()
+    const id = await row.getAttribute('data-sw-comment')
+    const scrollTop = await list.evaluate((element) => element.scrollTop)
+    const camera = await cameraAt(page)
+    await page.keyboard.press('Enter')
+    await page.waitForSelector(`[data-sw-thread-sheet="${id}"]`)
+    await page.waitForSelector('[data-sw-frame-selected]')
+    await page.waitForFunction((previous) => document.querySelector('.react-flow__viewport')?.style.transform !== previous, camera)
+    await page.click('[data-sw-dialog-back]')
+    await page.waitForFunction((id) => document.activeElement?.getAttribute('data-sw-comment') === id, id)
+    assert.equal(await cameraAt(page), camera)
+    assert.equal(await list.evaluate((element) => element.scrollTop), scrollTop)
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
+
 test('comparing, desktop 1440: every comment in the rail takes you to its pin, variants included', async () => {
   const { context, page, errors } = await open()
   try {

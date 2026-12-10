@@ -232,12 +232,12 @@ export const GroupFrameNode = memo(function GroupFrameNode({ data, width }) {
   return (
     <div className="pointer-events-none relative h-full w-full rounded-2xl border border-fg/10 bg-fg/[0.025]" data-sw-group={data.group}>
       <p
-        className="@container absolute bottom-full left-0 flex origin-bottom-left items-baseline gap-1.5 pb-1.5 pl-1 text-ui font-semibold whitespace-nowrap text-fg"
+        className="@container absolute bottom-full left-0 flex origin-bottom-left items-baseline gap-2 pb-2 pl-1 text-[15px] font-semibold whitespace-nowrap text-fg"
         style={{ width: `calc(${width || 600}px / ${scale})`, transform: `scale(${scale})` }}
         data-sw-group-label="true"
       >
         <span className="truncate">{data.group}</span>
-        <span className="tabular hidden shrink-0 text-xs font-medium text-muted @min-[120px]:inline">
+        <span className="tabular hidden shrink-0 rounded-md border border-line bg-surface px-1.5 text-xs font-medium text-muted @min-[120px]:inline">
           {data.count} page{data.count === 1 ? '' : 's'}
         </span>
       </p>

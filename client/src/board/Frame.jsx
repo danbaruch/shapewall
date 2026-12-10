@@ -145,6 +145,7 @@ export function Frame({ targetId, frame, image, kind, version, emptyText, note }
     return () => window.removeEventListener('keydown', onKey)
   }, [reading, onReading])
   const focused = useBoardView((state) => state.focusedKey === liveKey)
+  const linked = Boolean(focused || openHere)
   // An element map, or (local board, older capture) the frame's own DOM.
   const mapFile = image?.elements || null
   const opaque = Boolean(mapFile) || !board.domFallback
@@ -345,7 +346,7 @@ export function Frame({ targetId, frame, image, kind, version, emptyText, note }
           picking && (board.touch ? 'cursor-crosshair' : 'nodrag nopan cursor-crosshair'),
           selectable && !reading && 'cursor-text',
           live && 'border-accent/60',
-          focused && !drawSurface && 'outline-2 outline-offset-2 outline-accent',
+          (focused || openHere) && !drawSurface && 'outline-solid outline-offset-2 outline-accent',
           // The keyboard is on the page (Enter pins): a heavier frame.
           commentTarget && 'focus-visible:outline-4',
           // The page being drawn on: a strong frame, the same weight on
@@ -357,7 +358,7 @@ export function Frame({ targetId, frame, image, kind, version, emptyText, note }
           top: frame.y,
           width: frame.w,
           height: frame.h,
-          ...(drawSurface ? DRAW_OUTLINE : null),
+          ...(drawSurface ? DRAW_OUTLINE : linked ? { outlineWidth: 'calc(2px * min(var(--sw-inv, 1), 12))' } : null),
         }}
         onClick={onClick}
         tabIndex={commentTarget ? 0 : undefined}
@@ -373,6 +374,7 @@ export function Frame({ targetId, frame, image, kind, version, emptyText, note }
         onMouseLeave={canHover ? onMouseLeave : undefined}
         {...pressEvents}
         onPointerDownCapture={wantShotMap}
+        data-sw-frame-selected={linked || undefined}
         data-sw-frame={`${targetId}:${frame.viewport}`}
         data-sw-image={src ? (full ? 'full' : 'thumb') : 'none'}
         data-sw-live={live ? (ready ? 'ready' : 'loading') : 'off'}
@@ -829,6 +831,8 @@ export function CompareFrame({ pageId, frame }) {
   const native = frame.native || board.viewports[viewport]
   const key = frameKey(pageId, viewport, env)
   const { pins, openHere, selectedCommentId } = useFramePins(board, pageId, viewport, true, env)
+  const focused = useBoardView((state) => state.focusedKey === key)
+  const linked = Boolean(focused || openHere)
   const draft = useBoardView((state) => {
     const spot = state.draftSpot
     return spot && spot.pageId === pageId && spot.viewport === viewport && spot.environment === env ? spot : null
@@ -942,6 +946,7 @@ export function CompareFrame({ pageId, frame }) {
         className={cn(
           'absolute rounded-sm border border-line bg-surface-2',
           picking && (board.touch ? 'cursor-crosshair' : 'nodrag nopan cursor-crosshair'),
+          linked && !drawSurface && 'outline-solid outline-offset-2 outline-accent',
           commentTarget && 'focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-accent',
           drawSurface && 'outline-solid outline-accent',
         )}
@@ -950,7 +955,7 @@ export function CompareFrame({ pageId, frame }) {
           top: frame.y,
           width: frame.w,
           height: frame.h,
-          ...(drawSurface ? DRAW_OUTLINE : null),
+          ...(drawSurface ? DRAW_OUTLINE : linked ? { outlineWidth: 'calc(2px * min(var(--sw-inv, 1), 12))' } : null),
         }}
         onClick={board.commentMode ? onClick : undefined}
         tabIndex={commentTarget ? 0 : undefined}
@@ -965,6 +970,7 @@ export function CompareFrame({ pageId, frame }) {
         {...pressEvents}
         onMouseMove={canHover ? onMouseMove : undefined}
         onMouseLeave={canHover ? onMouseLeave : undefined}
+        data-sw-frame-selected={linked || undefined}
         data-sw-frame={`${pageId}:${viewport}:${env}`}
         data-sw-image={src ? (full ? 'full' : 'thumb') : 'none'}
         data-sw-draw-surface={drawSurface ? 'true' : undefined}

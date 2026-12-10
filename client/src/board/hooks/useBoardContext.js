@@ -68,7 +68,7 @@ export function useBoardContext(input) {
       onFocusFrame: (targetId, viewport) => {
         const { selectedCommentId, closeThread, builder, addBuilderStep, layout, flow, setSettledZoom, canvasRef, setFocusedKey } = now()
         // A click elsewhere on the canvas closes the open thread.
-        if (selectedCommentId) closeThread()
+        if (selectedCommentId) closeThread({ restore: false })
         if (builder) {
           if (!targetId.startsWith('variant:')) addBuilderStep(targetId)
           return
@@ -101,7 +101,7 @@ export function useBoardContext(input) {
         // The composer nudges (keepDraft), so the click is not just swallowed.
         // An empty draft moves to the new spot.
         if (state.keepDraft()) return
-        if (state.selectedCommentId) state.closeThread()
+        if (state.selectedCommentId) state.closeThread({ restore: false })
         // Phone: a tap on a page drawn small zooms to it first, so the page
         // can go live and the next tap pins to the element under the finger.
         const card = layout.targets[target.pageId]

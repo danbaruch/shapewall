@@ -5,7 +5,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, LayoutMotion, listItem, m, usePresenceProps } from '../lib/animate'
 import { useBoardView, useBoardViewStore } from './boardView'
-import { viewportIcon } from './viewports'
+import { viewportIcon, viewportLabel } from './viewports'
 import {
   Brush,
   Check,
@@ -186,6 +186,7 @@ function Row({ comment, title, selected, unread, mentionsMe = false, touch, onFo
               <span className="shrink-0 font-semibold text-fg/70 tabular">#{comment.id}</span>
               <span className="min-w-0 truncate">{title}</span>
               <ViewportIcon size={11} className="shrink-0 text-faint" aria-label={comment.viewport} role="img" />
+              {comment.viewport && <span className="shrink-0">{viewportLabel(comment.viewport)}</span>}
             </span>
             {replies ? (
               <span
@@ -237,6 +238,7 @@ export default function CommentsPanel({
   onFilter,
   selectedId = null,
   onFocus,
+  returningToList = null,
   onHover = null,
   unread = new Set(),
   onMarkAllRead = null,
@@ -296,6 +298,24 @@ export default function CommentsPanel({
   const chosen = selecting ? batch.selected.filter((id) => candidates.some((comment) => comment.id === id)) : []
   const size = touch ? 'touch' : 'xs'
   const listKey = [filter, narrow?.query || '', narrow?.state || '', narrow?.mention || '', journeyFilter?.on ? 'journey' : ''].join('|')
+  useEffect(() => {
+    const origin = returningToList?.current
+    if (selectedId != null || !origin || !commentsLoaded) return undefined
+    const frame = requestAnimationFrame(() => {
+      returningToList.current = null
+      if (origin.key !== listKey || !listRef.current) return
+      const list = listRef.current
+      list.querySelector(`[data-sw-comment="${origin.id}"]`)?.focus({ preventScroll: true })
+      list.scrollTop = origin.top
+      const body = list.closest('[data-sw-dialog-body]')
+      if (body) body.scrollTop = origin.sheetTop
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [commentsLoaded, listKey, returningToList, selectedId])
+  const openRow = (comment) => {
+    const list = listRef.current
+    onFocus(comment, { id: comment.id, key: listKey, top: list.scrollTop, sheetTop: list.closest('[data-sw-dialog-body]')?.scrollTop || 0 })
+  }
   const order = comments.map((comment) => comment.id).join(',')
   return (
     <>
@@ -631,7 +651,7 @@ export default function CommentsPanel({
                 unread={unread.has(comment.id)}
                 mentionsMe={Boolean(myHandle) && commentMentionsPerson(comment, myHandle, people)}
                 touch={touch}
-                onFocus={onFocus}
+                onFocus={openRow}
                 onHover={onHover}
                 pick={
                   selecting && comment.status === 'open'

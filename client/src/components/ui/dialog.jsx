@@ -74,6 +74,7 @@ export function Dialog({
   size = 'sm',
   className,
   onCloseAutoFocus,
+  overlayClassName,
   // A dialog showing something that cannot be shown again (a new token, a
   // share link) closes only from its own buttons, never a stray click or Escape.
   sticky = false,
@@ -130,7 +131,7 @@ export function Dialog({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => (next ? null : onClose())}>
       <DialogPrimitive.Portal>
-        <MotionOverlay />
+        <MotionOverlay className={overlayClassName} />
         {/* A phone sheet can be pulled down to close: drag is in the larger
             animation chunk (lib/animate.jsx). Always wrapped, so the tree
             never changes shape: a form turning dirty (sticky) or a resize
@@ -286,6 +287,7 @@ function DialogPanel({
             scrolling box gives way) rather than scrolled past the keyboard. */}
         <div
           ref={body}
+          data-sw-dialog-body="true"
           className={cn('min-h-0 flex-1 overflow-y-auto', overKeyboard && 'flex flex-col [&>*]:min-h-0')}
           data-sw-keyboard={overKeyboard ? 'true' : undefined}
           onFocus={keyboard ? () => requestAnimationFrame(() => revealFocused(body.current)) : undefined}
