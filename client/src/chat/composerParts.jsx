@@ -420,7 +420,12 @@ export function AgentOptions({ options, loading, layout, onChoose, disabled, tou
   if (layout === 'combined') {
     const label = compactOptionsLabel({ model, effort }) || currentLabel(options[0])
     return (
-      <span className="flex min-w-0 items-center" data-sw-chat-options={categories}>
+      <span
+        role="group"
+        aria-label="Agent options"
+        className="flex min-w-0 items-center rounded-md border border-line bg-surface-2/60"
+        data-sw-chat-options={categories}
+      >
         <OptionMenu
           hook="all"
           label={label}
@@ -433,7 +438,12 @@ export function AgentOptions({ options, loading, layout, onChoose, disabled, tou
     )
   }
   return (
-    <span className="flex min-w-0 items-center gap-0.5" data-sw-chat-options={categories}>
+    <span
+      role="group"
+      aria-label="Agent options"
+      className="flex min-w-0 items-center divide-x divide-line rounded-md border border-line bg-surface-2/60"
+      data-sw-chat-options={categories}
+    >
       {[model, effort].filter(Boolean).map((option) => (
         <OptionMenu
           key={option.id}

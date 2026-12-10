@@ -334,12 +334,7 @@ export function AgentSwitch({ agent, state, picker, touch, className }) {
         <span className={cn('h-2 w-2 shrink-0 rounded-full', dot)} aria-hidden="true" />
         <ChipFace agent={current || agent} label={label} />
         <span className="min-w-0 truncate font-medium">{label}</span>
-        {agent?.demo ? (
-          <span className="shrink-0 text-faint" aria-hidden="true">
-            {' '}
-            demo
-          </span>
-        ) : null}
+        <span className="min-w-0 truncate border-l border-line pl-1.5 text-muted">{text}</span>
         <ChevronDown size={12} className="shrink-0 text-faint" aria-hidden="true" />
       </button>
     </AgentPicker>
@@ -347,9 +342,15 @@ export function AgentSwitch({ agent, state, picker, touch, className }) {
 }
 
 export function AgentChip({ agent, state, className }) {
-  // Its connection test runs: said in words, like the picker's chip.
-  const testing = agent?.state === 'testing' && (!state || state === 'ready')
-  const info = testing ? { dot: STATE_DOT.testing, text: STATE_TEXT.testing } : AGENT_STATES[state] || AGENT_STATES.ready
+  // Active turns take precedence over connection health, as in the picker.
+  const health = agent?.state
+  const info =
+    state === 'working' || state === 'waiting'
+      ? AGENT_STATES[state]
+      : {
+          dot: STATE_DOT[health] || STATE_DOT.ready,
+          text: STATE_TEXT[health] || STATE_TEXT.ready,
+        }
   const label = agent?.label || 'Agent'
   return (
     <Tooltip content={agentTip(agent)}>
@@ -367,7 +368,7 @@ export function AgentChip({ agent, state, className }) {
         <span className={cn('h-2 w-2 shrink-0 rounded-full', info.dot)} aria-hidden="true" />
         <ChipFace agent={agent} label={label} />
         <span className="min-w-0 truncate font-medium">{label}</span>
-        {agent?.demo ? <span className="shrink-0 text-faint">demo</span> : null}
+        <span className="min-w-0 truncate border-l border-line pl-1.5 text-muted">{info.text}</span>
       </span>
     </Tooltip>
   )
@@ -529,7 +530,11 @@ export function ChatHeader({
         <span className="min-w-0 flex-1" />
         {settings}
       </Row>
-      {configured ? <div className="flex items-center gap-1.5 px-3 pt-1 pb-2">{thread}</div> : null}
+      {configured ? (
+        <div className="flex items-center gap-1.5 px-3 pb-2" data-sw-chat-header-thread="true">
+          {thread}
+        </div>
+      ) : null}
     </header>
   )
 }
