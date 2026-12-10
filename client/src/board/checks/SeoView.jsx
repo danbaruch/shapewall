@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Bot, CircleCheck, CircleX, EyeOff, ImageOff, Lightbulb, MessageSquarePlus, SearchCheck, TriangleAlert } from 'lucide-react'
 import { Badge, Button, Tabs, TabsContent, TabsList, TabsTrigger, ToggleGroup, Tooltip } from '../../components/ui'
-import { cn } from '../../lib/utils'
+import { cn, formatRelative } from '../../lib/utils'
 import { SEO_LIMITS, analyzeSeo, searchBreadcrumb, truncateForSearch } from '../../../../src/checks/seo-analysis.js'
 
 // The SEO tab of Checks: how each page shows in Google and in link previews,
@@ -9,13 +9,9 @@ import { SEO_LIMITS, analyzeSeo, searchBreadcrumb, truncateForSearch } from '../
 // reports run with SEO on, plus the local search previews when this is the
 // installation that ran them.
 
+// When a report was made, in the app's one wording for times (lib/utils.js).
 export function ago(iso, now = Date.now()) {
-  const seconds = Math.max(0, (now - Date.parse(iso)) / 1000)
-  if (!Number.isFinite(seconds)) return ''
-  if (seconds < 60) return 'just now'
-  if (seconds < 3600) return `${Math.round(seconds / 60)} min ago`
-  if (seconds < 86400) return `${Math.round(seconds / 3600)} h ago`
-  return new Date(iso).toLocaleDateString()
+  return formatRelative(iso, now)
 }
 
 const LEVELS = {
