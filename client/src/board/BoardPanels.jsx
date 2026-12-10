@@ -11,6 +11,7 @@ import { publishSidePanelWidth } from './sidePanelWidth'
 import { SIDE_PANEL } from './toolbarFit'
 import { CommentComposer } from './CommentComposer'
 import { ThreadView } from './Thread'
+import { viewportIcon } from './viewports'
 // Each loads on its own; one that fails shows a retry in its place (PanelBoundary).
 const ChecksPanel = lazyPanel(() => import('./ChecksPanel'))
 const BoardChat = lazyPanel(() => import('../chat/BoardChat'))
@@ -68,6 +69,14 @@ const RAIL_WIDTH_KEY = 'side'
 
 const railMax = () => Math.max(RAIL_MIN, Math.min(RAIL_MAX, Math.floor(window.innerWidth * RAIL_MAX_SHARE)))
 
+// The width a panel opens at when nobody resized it: 384 px up to a 1920 px
+// window, then a fifth of every pixel past that, up to 512 (2560 px wide), so
+// on an ultrawide the list is not a strip at the edge.
+export function railDefault(windowWidth = window.innerWidth) {
+  return Math.round(Math.min(RAIL_WIDE_MAX, RAIL_DEFAULT + Math.max(0, windowWidth - 1920) * 0.2))
+}
+const RAIL_WIDE_MAX = 512
+
 // Also on load: a wider width remembered by an earlier version comes back
 // inside the limit.
 function clampRail(width) {
@@ -77,7 +86,8 @@ function clampRail(width) {
 // A side panel with a drag handle on its left edge. Drag (or arrow keys on
 // the focused handle) to resize, double-click to go back to the default.
 // The width is shared by every panel and remembered in this browser.
-function Rail({ panel, defaultWidth = RAIL_DEFAULT, className, children, ...props }) {
+function Rail({ panel, defaultWidth: fixedDefault = null, className, children, ...props }) {
+  const defaultWidth = fixedDefault ?? railDefault()
   const [width, setWidth] = useState(() => clampRail(railWidthSaved(RAIL_WIDTH_KEY) ?? defaultWidth))
   const [dragging, setDragging] = useState(false)
   const drag = useRef(null)
@@ -88,10 +98,11 @@ function Rail({ panel, defaultWidth = RAIL_DEFAULT, className, children, ...prop
   useLayoutEffect(() => () => publishSidePanelWidth(null), [])
 
   useEffect(() => {
-    const fit = () => setWidth((current) => clampRail(current))
+    // Not resized by hand: the panel follows the window's default width.
+    const fit = () => setWidth((current) => clampRail(railWidthSaved(RAIL_WIDTH_KEY) === null ? (fixedDefault ?? railDefault()) : current))
     window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
-  }, [])
+  }, [fixedDefault])
 
   const commit = (next) => {
     const clamped = clampRail(next)
@@ -164,6 +175,28 @@ function Rail({ panel, defaultWidth = RAIL_DEFAULT, className, children, ...prop
   )
 }
 
+// The thread sheet's title on one line: the comment, its page and an icon
+// for the capture it is on (the words are there for screen readers). A
+// second line under it only pushed the comment further down the sheet.
+function ThreadSheetTitle({ comment, title }) {
+  const Icon = viewportIcon(comment.viewport, null)
+  return (
+    <span className="flex min-w-0 items-center gap-1.5" data-sw-thread-sheet-title="true">
+      <span className="min-w-0 truncate">
+        #{comment.id} · {title}
+      </span>
+      {Icon ? (
+        <>
+          <Icon size={14} className="shrink-0 text-faint" aria-hidden="true" />
+          <span className="sr-only">, {comment.viewport} capture</span>
+        </>
+      ) : (
+        <span className="shrink-0 text-xs font-normal text-faint">{comment.viewport}</span>
+      )}
+    </span>
+  )
+}
+
 // The same on a phone, as sheets: checks, the agent chat, the comments, the
 // open thread and the comment being written.
 export function PhoneSheets({
@@ -205,6 +238,9 @@ export function PhoneSheets({
   // and the stylesheet's own share stands.
   sheetContentMax = null,
   sheetPanelMax = null,
+  // The on-screen keyboard is up: the thread gives its share cap up and
+  // takes what the sheet has above the keyboard (lib/keyboard.js).
+  keyboardUp = false,
 }) {
   return (
     <>
@@ -220,11 +256,23 @@ export function PhoneSheets({
         </Dialog>
       ) : null}
       {chatAvailable ? (
-        <Dialog open={Boolean(chatThread)} onClose={() => updateParams({ chat: null })} title="Agent" size="md">
-          <div className="flex h-[78dvh] flex-col">
+        // The chat's own header is the sheet's title row (the agent, Chat
+        // settings and the close), so the sheet keeps only its handle: one
+        // row less before the conversation. A set height, so on a short
+        // screen (a phone on its side) the conversation and the composer
+        // share what there is instead of the composer falling off the end.
+        <Dialog
+          open={Boolean(chatThread)}
+          onClose={() => updateParams({ chat: null })}
+          title="Agent"
+          size="md"
+          headerless
+          className="h-[88dvh] sm:h-[min(calc(100dvh-3rem),52rem)]"
+        >
+          <div className="flex h-full min-h-0 flex-col" data-sw-agent-sheet="true">
             <PanelBoundary retry={BoardChat}>
               <Suspense fallback={<ChatSkeleton heading={false} />}>
-                <BoardChat {...chatProps} heading={false} />
+                <BoardChat {...chatProps} heading={false} onClose={() => updateParams({ chat: null })} />
               </Suspense>
             </PanelBoundary>
           </div>
@@ -239,15 +287,15 @@ export function PhoneSheets({
         </Dialog>
       ) : null}
       <Dialog open={sheetOpen && !checksOpen} onClose={() => setSheetOpen(false)} title="Comments" size="md">
-        <div className="flex max-h-[70dvh] flex-col">
+        {/* A phone on its side: the filters scroll away with the list, one scroll for the whole sheet, or they leave the list no room at all. */}
+        <div className="flex max-h-[70dvh] flex-col [@media(max-height:500px)]:max-h-none">
           <CommentsPanel {...panelProps} heading={false} />
         </div>
       </Dialog>
       <Dialog
         open={threadSheet && Boolean(threadProps) && !checksOpen}
         onClose={closeThread}
-        title={selectedComment ? `#${selectedComment.id} · ${targetTitle(selectedComment.pageId)}` : 'Comment'}
-        description={selectedComment ? `${selectedComment.viewport} capture` : undefined}
+        title={selectedComment ? <ThreadSheetTitle comment={selectedComment} title={targetTitle(selectedComment.pageId)} /> : 'Comment'}
         size="md"
         back={threadFromList ? 'Comments' : null}
         maxHeight={sheetPanelMax}
@@ -262,8 +310,8 @@ export function PhoneSheets({
           // (compare mode's is 145 px at 390) comes off the sheet rather than
           // off the strip of board the pin lands on (sheetFit.js).
           <div
-            className="relative flex max-h-[62dvh] flex-col outline-none"
-            style={sheetContentMax ? { maxHeight: sheetContentMax } : undefined}
+            className="relative flex max-h-[62dvh] flex-col outline-none sm:[@media(max-height:500px)]:max-h-[calc(100dvh-4.5rem)]"
+            style={keyboardUp ? { maxHeight: 'none' } : sheetContentMax ? { maxHeight: sheetContentMax } : undefined}
             tabIndex={-1}
             data-autofocus
             data-sw-thread-sheet={selectedComment.id}

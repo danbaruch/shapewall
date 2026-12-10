@@ -1,4 +1,4 @@
-// Fictional fixtures only. These values never describe a real audit.
+// Sample data only. These values never describe a real audit.
 import { findingSeverity } from '../../../src/checks/seo-analysis.js'
 import * as BRACKWELL from './fixtures-brackwell.js'
 import { DEMO_WORLDS, boardApp } from './world.js'
@@ -73,9 +73,9 @@ const seoFinding = (id) => ({
   category: 'seo',
   severity: 'advisory',
   title: 'Search presentation observation',
-  observation: 'Observed in the fictional demo fixture.',
+  observation: 'Found in the sample data for this page.',
   impact: 'This is a basic search presentation observation. It does not establish indexing or rank.',
-  nextAction: 'Check the metadata of this fictional page.',
+  nextAction: "Check this page's title, description and share image.",
 })
 function seoFindings(page, app) {
   if (demoPrivatePage(page, app)) return [{ ...seoFinding('seo-private-expected'), title: 'Search checks are not applicable' }]
@@ -101,7 +101,7 @@ export function demoSeo(view, checks) {
     if (!run || !page || demoPrivatePage(page, app) || snapshots[run.report.id]) continue
     const f = seoPages(app)[page.id] || {
       title: `${page.title} -- ${BRAND(app)}`,
-      description: `${page.title} in ${BRAND(app)}: a fictional page used by the Shapewall demo to show search and share previews.`,
+      description: `${page.title} in ${BRAND(app)}: one of the screens in the sample app.`,
       image: null,
     }
     const url = `${SITE(app)}${page.path || '/'}`
@@ -194,7 +194,7 @@ export function demoChecks(view, { environment = null, now = Date.now() } = {}) 
                   : 'navigation-through-configured-actions',
             network: 'observed',
             serviceWorker: false,
-            limitations: ['Fictional demo fixture. No live audit was run.', 'Separately sampled from the screenshot.'],
+            limitations: ['Sample data: no audit was run.', 'Separately sampled from the screenshot.'],
           },
           metrics:
             runner === 'lighthouse'
@@ -233,7 +233,7 @@ export function demoChecks(view, { environment = null, now = Date.now() } = {}) 
               category: 'performance',
               severity: 'warning',
               title: 'LCP exceeds the recorded budget',
-              observation: 'The earlier fictional lab sample exceeded its configured budget.',
+              observation: 'The earlier lab sample exceeded its configured budget.',
               impact: 'The main content may appear slowly.',
               nextAction: 'Check the original app and verify a fix with another audit.',
             })
@@ -245,7 +245,7 @@ export function demoChecks(view, { environment = null, now = Date.now() } = {}) 
             category: 'accessibility',
             severity: 'warning',
             title: 'Button needs an accessible name',
-            observation: 'One button in the fictional fixture has no accessible name.',
+            observation: 'One button on this page has no accessible name.',
             impact: 'Assistive technology may not identify the button.',
             nextAction: 'Give the button a meaningful accessible name and verify the result.',
           })

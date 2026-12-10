@@ -15,7 +15,7 @@ import { STATE_DOT, STATE_TEXT } from './profiles'
 import { AgentPicker } from './AgentPicker'
 import { AgentFace, faceOf } from './agentIcons'
 import { DOCS_URL, HARDENING_URL, QuickConnect } from './QuickConnect'
-import { localPermissionLine } from './composerModel.js'
+import { hostedAgentLines, localPermissionLine } from './composerModel.js'
 import { SettingsHint } from '../settings/SettingsHint'
 
 // ---- Not connected -------------------------------------------------------------
@@ -29,14 +29,14 @@ export function FilesSetup({ agent }) {
         <code className="font-mono">shapewall.config.json</code>, with the key in an environment variable, then restart{' '}
         <code className="font-mono">shapewall serve</code>.
       </p>
-      <pre className="mt-3 overflow-x-auto rounded-md border border-line bg-sunken p-2 text-left font-mono text-[11px] leading-4 text-fg">
+      <pre className="mt-3 overflow-x-auto rounded-md border border-line bg-sunken p-2 text-left font-mono text-[11px] max-lg:text-xs leading-4 text-fg">
         {'"agent": {\n  "baseUrl": "https://api.deepseek.com",\n  "model": "deepseek-chat",\n  "apiKeyEnv": "DEEPSEEK_API_KEY"\n}'}
       </pre>
       <p className="mt-3">
         Or chat with an agent CLI on your machine (Claude Code, Codex, goose, Gemini CLI) over ACP, with its own login:
       </p>
       <pre
-        className="mt-2 overflow-x-auto rounded-md border border-line bg-sunken p-2 text-left font-mono text-[11px] leading-4 text-fg"
+        className="mt-2 overflow-x-auto rounded-md border border-line bg-sunken p-2 text-left font-mono text-[11px] max-lg:text-xs leading-4 text-fg"
         data-sw-chat-acp-example="true"
       >
         {'npm install -g @agentclientprotocol/claude-agent-acp\nshapewall serve --agent-acp "claude-agent-acp"'}
@@ -120,7 +120,7 @@ export function AgentDestination({ agent, className }) {
     return (
       <p className={cn('text-xs text-muted', className)} data-sw-chat-host="connected">
         <span className="text-fg">{agent.label}</span> runs on its own computer{agent.machine ? ` (${agent.machine})` : ''}, where the
-        project's code is. It reads the project and answers. It does not change files or run commands from here.
+        project's code is. {hostedAgentLines(agent).chat} {hostedAgentLines(agent).fix}
       </p>
     )
   }
@@ -174,53 +174,13 @@ export function ChatSettings({
           </Button>
         </PopoverTrigger>
       </Tooltip>
-      <PopoverContent align="end" className="max-h-[80vh] w-80 space-y-3 overflow-y-auto p-3">
-        <div className="space-y-2" data-sw-chat-settings-agent="true">
-          <p className="text-[11px] font-medium tracking-wide text-faint uppercase">Agent</p>
-          <AgentDestination agent={agent} />
-          {onOpenSettings ? (
-            <Button
-              variant="secondary"
-              size={touch ? 'touch' : 'sm'}
-              className="w-full justify-start"
-              onClick={() => {
-                setOpen(false)
-                onOpenSettings()
-              }}
-              data-sw-settings-open="chat"
-            >
-              <Settings2 size={13} aria-hidden="true" /> Agent settings
-            </Button>
-          ) : agentSettingsHref ? (
-            <Button asChild variant="secondary" size={touch ? 'touch' : 'sm'} className="w-full justify-start">
-              <a href={agentSettingsHref} onClick={() => setOpen(false)} data-sw-chat-agent-settings="true">
-                <Settings2 size={13} aria-hidden="true" /> Agent settings
-              </a>
-            </Button>
-          ) : settingsHint ? (
-            <p className="text-xs text-muted" data-sw-settings-hint="chat">
-              <SettingsHint />
-            </p>
-          ) : null}
-        </div>
-        {children}
-        <div className="space-y-2 border-t border-line pt-3" data-sw-chat-settings-voice="true">
-          <ReadAloudSettings settings={readAloud} onChange={onReadAloud} voiceUri={voiceUri} onVoice={onVoice} touch={touch} />
-          <div className="space-y-1 text-[11px] leading-4 text-muted" data-sw-chat-voice-privacy="true">
-            <p>
-              Dictation uses your browser’s speech service, which may send audio to its provider. Only text you send goes to the agent.
-              System voices may use their provider; downloaded natural voices run on this device.
-            </p>
-            {unavailable ? <p>{unavailable}</p> : null}
-          </div>
-        </div>
-        {agent?.demo ? null : (
-          <div className="border-t border-line pt-3">
-            <McpSetup open touch={touch} />
-          </div>
-        )}
-        <div className="space-y-2 border-t border-line pt-3" data-sw-chat-settings-thread="true">
-          <p className="text-[11px] font-medium tracking-wide text-faint uppercase">This chat</p>
+      <PopoverContent
+        align="end"
+        className="max-h-[min(80dvh,var(--radix-popover-content-available-height))] w-80 space-y-3 overflow-y-auto p-3"
+      >
+        {/* This chat first: what the menu is for. Agent-wide and setup items sit behind Agent settings. */}
+        <div className="space-y-2" data-sw-chat-settings-thread="true">
+          <p className="text-[11px] max-lg:text-xs font-medium tracking-wide text-faint uppercase">This chat</p>
           {onExport ? (
             <div className="grid grid-cols-2 gap-2" data-sw-chat-export="true">
               <Button
@@ -263,6 +223,47 @@ export function ChatSettings({
             <Trash2 size={13} aria-hidden="true" /> Clear this chat
           </Button>
         </div>
+        {children}
+        <div className="space-y-2 border-t border-line pt-3" data-sw-chat-settings-voice="true">
+          <ReadAloudSettings settings={readAloud} onChange={onReadAloud} voiceUri={voiceUri} onVoice={onVoice} touch={touch} />
+          <div className="space-y-1 text-[11px] max-lg:text-xs leading-4 text-muted" data-sw-chat-voice-privacy="true">
+            <p>
+              Dictation uses your browser’s speech service, which may send audio to its provider. Only text you send goes to the agent.
+              System voices may use their provider; downloaded natural voices run on this device.
+            </p>
+            {unavailable ? <p>{unavailable}</p> : null}
+          </div>
+        </div>
+        <div className="space-y-2 border-t border-line pt-3" data-sw-chat-settings-agent="true">
+          <p className="text-[11px] max-lg:text-xs font-medium tracking-wide text-faint uppercase">Agent</p>
+          <AgentDestination agent={agent} />
+          {onOpenSettings ? (
+            <Button
+              variant="secondary"
+              size={touch ? 'touch' : 'sm'}
+              className="w-full justify-start"
+              onClick={() => {
+                setOpen(false)
+                onOpenSettings()
+              }}
+              data-sw-settings-open="chat"
+            >
+              <Settings2 size={13} aria-hidden="true" /> Agent settings
+            </Button>
+          ) : agentSettingsHref ? (
+            <Button asChild variant="secondary" size={touch ? 'touch' : 'sm'} className="w-full justify-start">
+              <a href={agentSettingsHref} onClick={() => setOpen(false)} data-sw-chat-agent-settings="true">
+                <Settings2 size={13} aria-hidden="true" /> Agent settings
+              </a>
+            </Button>
+          ) : settingsHint ? (
+            <p className="text-xs text-muted" data-sw-settings-hint="chat">
+              <SettingsHint />
+            </p>
+          ) : null}
+          {/* Setting up Claude Code or Codex in a project folder: only where that folder is this board's (not a demo, not a hosted board). */}
+          {agent?.demo || agent?.hosted ? null : <McpSetup touch={touch} className="mt-0" />}
+        </div>
       </PopoverContent>
     </Popover>
   )
@@ -279,7 +280,11 @@ const AGENT_STATES = {
 function agentTip(agent) {
   if (agent?.demo) return 'Scripted answers that run in this browser. Nothing is sent anywhere and nothing is changed.'
   if (agent?.hosted)
-    return `Runs on its own computer${agent.machine ? ` (${agent.machine})` : ''}. Reads the project and answers; no edits, no commands.`
+    return [
+      `Runs on its own computer${agent.machine ? ` (${agent.machine})` : ''}.`,
+      hostedAgentLines(agent).chat,
+      hostedAgentLines(agent).fix,
+    ].join(' ')
   if (agent?.local) return 'Runs on the server’s computer, with its own login and its own permission settings.'
   if (agent?.host) return `Messages go to ${agent.host}${agent.sendsKey ? ", with the server's API key" : ''}.`
   return null
@@ -417,6 +422,104 @@ export function ChatHeader({
   // More Chat settings from the panel (the composer's "Allow for this chat" list).
   settingsExtra = null,
 }) {
+  const settings = configured ? (
+    <ChatSettings
+      agent={agent}
+      voiceUri={voiceUri}
+      onVoice={onVoice}
+      readAloud={readAloud}
+      onReadAloud={onReadAloud}
+      onClear={onClear}
+      canClear={canClear}
+      onOpenSettings={onOpenSettings}
+      agentSettingsHref={agentSettingsHref}
+      settingsHint={settingsHint}
+      onExport={onExport}
+      touch={touch}
+    >
+      {settingsExtra}
+    </ChatSettings>
+  ) : null
+  const thread = configured ? (
+    <>
+      {/* The thread on screen; opens chat history (history.jsx). */}
+      <Tooltip content="Open chat history to switch, search, rename, or archive chats.">
+        <Button
+          variant="secondary"
+          size={touch ? 'touch' : 'sm'}
+          className="min-w-0 flex-1 justify-start"
+          onClick={onOpenHistory}
+          aria-label={`Chat history. Current: ${threadTitle}${threadBadge === 'Shared' ? ', shared with everyone on this board' : ''}`}
+          aria-haspopup="dialog"
+          data-sw-chat-thread={threadId}
+          data-sw-chat-history-open="true"
+        >
+          <History size={14} className="shrink-0 text-muted" aria-hidden="true" />
+          {threadBadge ? (
+            <Badge tone="accent" className="shrink-0 tabular-nums max-lg:text-xs">
+              {threadBadge}
+            </Badge>
+          ) : null}
+          <span className="min-w-0 truncate" data-sw-chat-title="true">
+            {threadTitle}
+          </span>
+          <ChevronDown size={13} className="ml-auto shrink-0 text-faint" aria-hidden="true" />
+        </Button>
+      </Tooltip>
+      <IconButton
+        size={touch ? 'icon' : 'icon-sm'}
+        variant="secondary"
+        label="New chat"
+        tooltip={
+          onNewChat ? "New chat: starts fresh, without this chat's context" : 'Wait for or stop the current answer to start a new chat'
+        }
+        onClick={onNewChat}
+        disabled={!onNewChat}
+        data-sw-chat-new="header"
+      >
+        <SquarePen size={14} aria-hidden="true" />
+      </IconButton>
+    </>
+  ) : null
+  if (!heading) {
+    // In a sheet (the phone's Agent sheet, whose own title row this is): the
+    // agent, Chat settings and the close on one line, the chat history under
+    // them, or all on one line where the sheet is wide (a phone on its side).
+    return (
+      <header className="@container relative z-10 shrink-0 border-b border-line bg-surface" data-sw-chat-header="true">
+        <div
+          className={cn('flex flex-wrap items-center gap-x-1.5 gap-y-1.5 px-3 pt-1 pb-2', onClose && 'touch-none select-none')}
+          data-sw-chat-header-row="true"
+          data-sw-sheet-drag={onClose ? 'true' : undefined}
+        >
+          {configured ? (
+            <AgentSwitch agent={agent} state={agentState} picker={picker} touch={touch} className="max-w-[65%] @min-[34rem]:max-w-56" />
+          ) : null}
+          {configured ? (
+            <div
+              className="order-last flex min-w-0 basis-full items-center gap-1.5 @min-[34rem]:order-none @min-[34rem]:flex-1 @min-[34rem]:basis-0"
+              data-sw-chat-header-thread="true"
+            >
+              {thread}
+            </div>
+          ) : null}
+          <span className="min-w-0 flex-1 @min-[34rem]:hidden" />
+          {settings}
+          {onClose ? (
+            <IconButton
+              size={touch ? 'icon' : 'icon-sm'}
+              label="Close chat"
+              onClick={onClose}
+              // Its right edge 12 px in from the sheet's, where every other sheet's close sits.
+              data-sw-chat-close="true"
+            >
+              <X size={18} aria-hidden="true" />
+            </IconButton>
+          ) : null}
+        </div>
+      </header>
+    )
+  }
   return (
     <header className="relative z-10 shrink-0 border-b border-line bg-surface" data-sw-chat-header="true">
       <Row heading={heading} onClose={onClose} touch={touch}>
@@ -424,66 +527,9 @@ export function ChatHeader({
           <AgentSwitch agent={agent} state={agentState} picker={picker} touch={touch} className={heading ? 'ml-1' : ''} />
         ) : null}
         <span className="min-w-0 flex-1" />
-        {configured ? (
-          <ChatSettings
-            agent={agent}
-            voiceUri={voiceUri}
-            onVoice={onVoice}
-            readAloud={readAloud}
-            onReadAloud={onReadAloud}
-            onClear={onClear}
-            canClear={canClear}
-            onOpenSettings={onOpenSettings}
-            agentSettingsHref={agentSettingsHref}
-            settingsHint={settingsHint}
-            onExport={onExport}
-            touch={touch}
-          >
-            {settingsExtra}
-          </ChatSettings>
-        ) : null}
+        {settings}
       </Row>
-      {configured ? (
-        <div className="flex items-center gap-1.5 px-3 pt-1 pb-2">
-          {/* The thread on screen; opens chat history (history.jsx). */}
-          <Tooltip content="Open chat history to switch, search, rename, or archive chats.">
-            <Button
-              variant="secondary"
-              size={touch ? 'touch' : 'sm'}
-              className="min-w-0 flex-1 justify-start"
-              onClick={onOpenHistory}
-              aria-label={`Chat history. Current: ${threadTitle}`}
-              aria-haspopup="dialog"
-              data-sw-chat-thread={threadId}
-              data-sw-chat-history-open="true"
-            >
-              <History size={14} className="shrink-0 text-muted" aria-hidden="true" />
-              {threadBadge ? (
-                <Badge tone="accent" className="shrink-0 tabular-nums">
-                  {threadBadge}
-                </Badge>
-              ) : null}
-              <span className="min-w-0 truncate" data-sw-chat-title="true">
-                {threadTitle}
-              </span>
-              <ChevronDown size={13} className="ml-auto shrink-0 text-faint" aria-hidden="true" />
-            </Button>
-          </Tooltip>
-          <IconButton
-            size={touch ? 'icon' : 'icon-sm'}
-            variant="secondary"
-            label="New chat"
-            tooltip={
-              onNewChat ? "New chat: starts fresh, without this chat's context" : 'Wait for or stop the current answer to start a new chat'
-            }
-            onClick={onNewChat}
-            disabled={!onNewChat}
-            data-sw-chat-new="header"
-          >
-            <SquarePen size={14} aria-hidden="true" />
-          </IconButton>
-        </div>
-      ) : null}
+      {configured ? <div className="flex items-center gap-1.5 px-3 pt-1 pb-2">{thread}</div> : null}
     </header>
   )
 }

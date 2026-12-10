@@ -76,7 +76,8 @@ export function revealNotice(notice, label = (name) => name, { compact = false }
     }
   }
   const said = heads.map((head, index) => (index === 0 ? head : lower(head))).join(', ')
-  if (compact) return { text: `${said} for comment #${notice.id}.`, back: 'Back' }
+  // The button names where it goes: a bare "Back" sat beside the sheet's own Back (B-24).
+  if (compact) return { text: `${said} for comment #${notice.id}.`, back: `Back to ${sentenceList(backs)}` }
   return {
     text: `${said}: comment #${notice.id} is on ${spots.join(', and on ')}.`,
     back: `Back to ${sentenceList(backs)}`,

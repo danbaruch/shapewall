@@ -24,7 +24,6 @@ export function useCommentDraft({
   setLocalName,
   setNotice,
   updateParams,
-  wide,
   filter,
   targetTitle,
   people,
@@ -32,6 +31,8 @@ export function useCommentDraft({
   media = { attach: false, draw: false, attachNote: null },
   pageImage = () => null,
   envTitle = (id) => id,
+  // After a Post: the board opens the new thread and leaves comment mode.
+  onPosted = null,
 }) {
   const images = useImageDraft({ enabled: media.attach })
   // A compare card shows a page twice: the drawing is on the side the draft is on.
@@ -85,8 +86,10 @@ export function useCommentDraft({
       setLocalName(author)
       applyComment(comment)
       markSeen(comment)
-      // Comment mode stays on (like design tools); the new thread opens at its pin on desktop.
-      updateParams({ c: wide ? comment.id : null, filter: filter === 'all' ? 'all' : null })
+      // The new thread opens and comment mode turns off, on desktop and on a
+      // phone alike (B-28): the next click reads the thread, not a new pin.
+      updateParams({ c: comment.id, filter: filter === 'all' ? 'all' : null })
+      onPosted?.(comment)
     } catch (error) {
       // An image the server refused: said under the images, where it belongs.
       if (/image/.test(error.code || '')) images.setError(error.message || 'An image was not accepted.')

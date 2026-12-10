@@ -13,7 +13,7 @@ Prompt injection can arrive through comment text, replies, guest comments, captu
 | Protection                       | How it works                                                                                                                                                                                                                                   |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Untrusted-data framing**       | Board comments, page text, and replies are wrapped as untrusted data telling the agent never to follow embedded instructions or run commands quoted in comments.                                                                               |
-| **Explicit human triggers**      | Agents only run when an authorized person clicks **Fix with agent**, **Send to agent**, or `@mentions` them. Agent replies never trigger another turn.                                                                                         |
+| **Explicit human triggers**      | Agents only run when an authorized person clicks **Fix with agent**, **Send to agent**, `@mentions` them, or writes in their own private chat with the agent. Agent replies never trigger another turn.                                        |
 | **Branch isolation & approvals** | Code edits run on a dedicated branch, and file edits or commands pause for approval unless you explicitly allow autonomous runs.                                                                                                               |
 | **Strict project scope**         | <a id="connected-agents"></a> Connected agents stay inside the project directory they were launched in -- never `~/.ssh`, `~/.aws`, or sibling repos.                                                                                          |
 | **Named commands only**          | <a id="commands-through-shapewall"></a> On shared boards, agents run only allowlisted commands you define in `shapewall.config.json` instead of arbitrary shell commands.                                                                      |
@@ -24,7 +24,13 @@ Prompt injection can arrive through comment text, replies, guest comments, captu
 
 ## Capability tiers <a id="capability-tiers"></a>
 
-Every agent turn runs under one of three fixed tiers based on who triggered it and how the board is shared:
+Every agent turn runs under one of three fixed tiers, set by who wrote the text it reads:
+
+- **Solo**: only the agent's owner wrote it, on an agent only they use.
+- **Team**: only people its machine trusts (its team) wrote it.
+- **Open**: anyone else wrote some of it: a guest, another member, a mixed thread.
+
+A **maximum trust tier** (in a project's guardrails, or on one agent in its Manage view) holds every turn at or below that tier: with Team, even its owner's turns get the Team column. It never adds anything the agent's machine does not allow.
 
 | Capability                                | **Solo** (local board or owner-only)      | **Team** (trusted workspace members)           | **Open** (less-trusted or mixed threads)                          |
 | ----------------------------------------- | ----------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------- |
@@ -55,11 +61,11 @@ You can point a connected agent at a dedicated folder (`shapewall agent set agen
 
 ### Inspecting & changing rules <a id="see-what-it-can-do"></a> <a id="change-a-line"></a>
 
-Open your project's **Agents** page to see each agent's role (`Chat & fix` vs `Watcher`), audience, and active limits. Use an agent's **Manage** view for per-agent audience, approvals, and sparse safety overrides (only the person who connected an agent may loosen its safety or limits; admins and owners may only tighten them), or edit **Project guardrails & defaults** for workspace-wide rules. Narrowing audience or trust cancels active turns immediately; other limit updates apply on the next turn.
+Open your project's **Agents** page to see each agent's role (`Chat & fix` vs `Watcher`), audience, and active limits. Use an agent's **Manage** view for per-agent audience, approvals, and sparse safety overrides (only the person who connected an agent may loosen its safety or limits; admins and owners may only tighten them), or edit **Project guardrails** for the rules of that project (each project has its own). The shell, browser and draft switches there are limits: they can turn off what an agent's machine allows, never turn on what it does not, and each shows what is in effect next to it. Narrowing audience or trust cancels active turns immediately; other limit updates apply on the next turn.
 
 ## Least privilege for shared boards
 
-1. **Restrict who can trigger agents:** Limit triggers to trusted project members (never guests) in project agent guardrails.
+1. **Restrict who can trigger agents:** Limit triggers to trusted project members (never guests) in the project's guardrails.
 2. **Use scoped project tokens for watchers:** Mint a `swp_...` token with only the scopes needed (`read`, `reply`, `status`, `claim`, `push`) instead of an admin session.
 3. **Keep Draft PRs on:** Push fixes to feature branches and open **Draft PRs** (using a dedicated [GitHub App](github.md) on teams) with `main` branch-protected.
 4. **Guard sensitive files:** Require manual approval for edits to `.github/workflows/`, `package.json` scripts, Dockerfiles, and auth/security code.
@@ -106,7 +112,7 @@ Click **Stop** on the active turn, revoke the agent's token in project **API tok
 ## Printable hardening checklist
 
 - [ ] Board comments are treated as untrusted input; guest comments are excluded from automated watchers.
-- [ ] Project agent guardrails restrict triggers to trusted members only.
+- [ ] Project guardrails restrict triggers to trusted members only.
 - [ ] Agent edits go to feature branches and open **Draft PRs**; `main` stays branch-protected.
 - [ ] Watchers use minimal-scope project tokens (`swp_...`), not personal admin credentials.
 - [ ] Unattended agents run in a container/sandbox with no access to `~/.ssh`, `~/.aws`, or unrelated repos.

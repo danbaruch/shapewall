@@ -135,12 +135,26 @@ export function fitWholeViewport(nodes, box, { padding = FIT_OPTIONS.padding, to
   const above = top > 0 ? START_TOP_BASE + top : LABEL_ROOM
   const availH = Math.max(1, box.height - above)
   const heightSpan = bounds.height * (1 + (top > 0 ? padding : 2 * padding))
-  const zoom = Math.max(MIN_ZOOM, Math.min(maxZoom, box.width / (bounds.width * (1 + 2 * padding)), availH / heightSpan))
+  let fit = Math.min(box.width / (bounds.width * (1 + 2 * padding)), availH / heightSpan)
+  // A big canvas (ultrawide, 4K): padding as a share of the board leaves
+  // hundreds of empty pixels around it. There the margins are fixed: enough
+  // for the tools at the bottom and a gap at the sides, and the board takes
+  // the rest.
+  if (box.width >= WIDE_CANVAS) {
+    const byPixels = Math.min((box.width - 2 * WIDE_SIDE) / bounds.width, (availH - WIDE_BOTTOM) / bounds.height)
+    fit = Math.max(fit, byPixels)
+  }
+  const zoom = Math.max(MIN_ZOOM, Math.min(maxZoom, fit))
   const x = (box.width - bounds.width * zoom) / 2 - bounds.x * zoom
   const centred = above + Math.max(0, availH - bounds.height * zoom) / 2 - bounds.y * zoom
   const fromTop = START_TOP_BASE + top - bounds.y * zoom
   return { x, y: Math.min(centred, fromTop), zoom }
 }
+
+// From this canvas width up, Fit keeps fixed margins (see fitWholeViewport).
+export const WIDE_CANVAS = 1800
+const WIDE_SIDE = 56
+const WIDE_BOTTOM = 84
 
 function boundsOf(nodes) {
   let minX = Infinity

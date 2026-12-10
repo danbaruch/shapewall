@@ -48,7 +48,7 @@ const AGENT_KIND = {
 // Who may use a new agent. The first is the default: least privilege.
 const AGENT_AUDIENCE = [
   ['owner', 'Only me', 'You can share it later, on the Agents page.'],
-  ['trusted', "Everyone this project's agent policy trusts", 'The team case: whoever may send work to an agent here may use this one.'],
+  ['trusted', "Everyone this project's guardrails trust", 'The team case: whoever may send work to an agent here may use this one.'],
 ]
 
 // How long ago the terminal started the login ("just now", "3 minutes ago").

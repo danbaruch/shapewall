@@ -18,7 +18,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  Tooltip,
+  TapTip,
 } from '../../components/ui'
 import { cn } from '../../lib/utils'
 import { Avatar, Card, CardHeader, Field, LoadError, Loading, Notice, PageHeader, RoleBadge, Time } from '../components'
@@ -40,23 +40,60 @@ const ACCESS_TIP = {
 
 function AccessBadge({ level }) {
   return (
-    <Tooltip content={ACCESS_TIP[level]}>
-      <Badge tone={ACCESS_TONE[level]} className="px-2 py-0.5 text-[11px]" data-sw-access={level}>
+    <TapTip content={ACCESS_TIP[level]}>
+      <Badge tone={ACCESS_TONE[level]} className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-access={level}>
         {ACCESS_LABEL[level]}
       </Badge>
-    </Tooltip>
+    </TapTip>
+  )
+}
+
+// What each row is: a person, an API token or a share link. The icon says it, its tooltip and the legend
+// in words.
+const KIND = {
+  person: { icon: Users, label: 'Person' },
+  token: { icon: KeyRound, label: 'API token' },
+  share: { icon: Link2, label: 'Share link' },
+}
+function KindIcon({ kind, className }) {
+  const Icon = KIND[kind].icon
+  return (
+    <TapTip content={KIND[kind].label}>
+      <span className={cn('inline-flex shrink-0 text-faint', className)}>
+        <Icon size={15} aria-hidden="true" />
+        <span className="sr-only">{KIND[kind].label}:</span>
+      </span>
+    </TapTip>
+  )
+}
+function AccessLegend() {
+  return (
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted" data-sw-access-legend>
+      {Object.entries(KIND).map(([kind, item]) => {
+        const Icon = item.icon
+        return (
+          <span key={kind} className="inline-flex items-center gap-1.5">
+            <Icon size={13} className="text-faint" aria-hidden="true" /> {item.label}
+          </span>
+        )
+      })}
+      <span>
+        A token&apos;s chips are what it may do; <span className="font-medium text-warn">push</span> can upload captures, so it is marked.
+        Point at a chip to see what it allows.
+      </span>
+    </p>
   )
 }
 
 // A short dash as tall as the pills beside it, from the same left edge, so
 // it sits on their line.
 const NoAccess = () => (
-  <Tooltip content="No access to this project">
+  <TapTip content="No access to this project">
     <span className="inline-flex h-[22px] items-center align-middle text-faint">
       <span className="h-[1.5px] w-2.5 rounded-full bg-current" aria-hidden="true" />
       <span className="sr-only">No access</span>
     </span>
-  </Tooltip>
+  </TapTip>
 )
 
 export function AccessSection() {
@@ -113,6 +150,7 @@ export function AccessSection() {
 function ByProject({ data }) {
   const { workspaceId } = useWorkspace()
   const [picked, setPicked] = useState(data.projects[0]?.id || '')
+  const projectName = (projectId) => data.projects.find((item) => item.id === projectId)?.name || 'a deleted project'
   if (!data.projects.length) {
     return (
       <Card>
@@ -136,7 +174,15 @@ function ByProject({ data }) {
       key: token.id,
       kind: 'token',
       label: token.name,
-      sub: `${token.prefix}…${token.createdBy?.left ? ' · maker left' : ''}`,
+      // Two tokens may share a name: the prefix, the project and when each was last used tell them apart.
+      sub: [
+        `${token.prefix}…`,
+        projectName(token.projectId),
+        token.lastUsedAt ? `used ${formatDate(token.lastUsedAt)}` : 'never used',
+        token.createdBy?.left ? 'maker left' : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
       warn: token.createdBy?.left,
       reaches: (projectId) => projectId === token.projectId,
       cell: (projectId) => (projectId === token.projectId ? <ScopeBadges scopes={token.scopes} /> : <NoAccess />),
@@ -151,7 +197,6 @@ function ByProject({ data }) {
       cell: (projectId) => (projectId === share.projectId ? <ShareModeBadge mode={share.mode} /> : <NoAccess />),
     })),
   ]
-  const KIND_ICON = { person: Users, token: KeyRound, share: Link2 }
   const project = data.projects.find((item) => item.id === picked) || data.projects[0]
   const pendingCount = Object.values(data.pendingInvites).reduce((sum, n) => sum + n, 0)
   return (
@@ -176,6 +221,7 @@ function ByProject({ data }) {
         </Notice>
       ) : null}
       {!data.shareLinksOn ? <p className="text-xs text-muted">Share links are off in this workspace.</p> : null}
+      <AccessLegend />
 
       {/* Wide screens: the matrix. */}
       <Card className="hidden overflow-x-auto md:block" data-sw-access-matrix>
@@ -195,22 +241,21 @@ function ByProject({ data }) {
           </thead>
           <tbody className="divide-y divide-line">
             {rows.map((row) => {
-              const Icon = KIND_ICON[row.kind]
               return (
                 <tr key={row.key} data-sw-access-row={row.kind}>
                   <th scope="row" className="sticky left-0 bg-surface px-5 py-2.5 text-left font-normal">
                     <div className="flex items-center gap-2.5">
-                      <Icon size={15} className="shrink-0 text-faint" aria-hidden="true" />
+                      <KindIcon kind={row.kind} />
                       <div className="min-w-0">
                         <p className="flex items-center gap-1.5 truncate font-medium text-fg">
                           {row.label}
                           {row.lock ? (
-                            <Tooltip content="Requires a passcode to open">
+                            <TapTip content="Requires a passcode to open">
                               <span className="inline-flex items-center">
                                 <Lock size={12} className="text-muted" aria-hidden="true" />
                                 <span className="sr-only">(passcode)</span>
                               </span>
-                            </Tooltip>
+                            </TapTip>
                           ) : null}
                         </p>
                         <p className={cn('truncate text-xs', row.warn ? 'text-warn' : 'text-muted')}>{row.sub}</p>
@@ -253,15 +298,16 @@ function ByProject({ data }) {
             {rows
               .filter((row) => row.reaches(project.id))
               .map((row) => {
-                const Icon = KIND_ICON[row.kind]
                 return (
-                  <li key={row.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-                    <Icon size={15} className="shrink-0 text-faint" aria-hidden="true" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-fg">{row.label}</p>
-                      <p className={cn('truncate text-xs', row.warn ? 'text-warn' : 'text-muted')}>{row.sub}</p>
+                  <li key={row.key} className="flex items-start gap-3 px-4 py-3" data-sw-access-item={row.kind}>
+                    <KindIcon kind={row.kind} className="mt-0.5" />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div>
+                        <p className="text-sm font-medium break-words text-fg">{row.label}</p>
+                        <p className={cn('text-xs break-words', row.warn ? 'text-warn' : 'text-muted')}>{row.sub}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-1">{row.cell(project.id)}</div>
                     </div>
-                    <div className="flex flex-wrap gap-1">{row.cell(project.id)}</div>
                   </li>
                 )
               })}
@@ -394,7 +440,8 @@ function ByPerson({ data }) {
           <div className="space-y-2 px-4 py-4 text-sm sm:px-5">
             <ScopeBadges scopes={token.scopes} />
             <p className="text-muted">
-              Made by {token.createdBy?.displayName || 'unknown'} · last used <Time value={token.lastUsedAt} empty="never" /> ·{' '}
+              Made by {token.createdBy?.displayName || 'unknown'} ·{' '}
+              {token.lastUsedAt ? <Time value={token.lastUsedAt} prefix="last used " /> : 'never used'} ·{' '}
               {token.expiresAt ? <Time value={token.expiresAt} prefix="expires " /> : 'no expiry'}
             </p>
             {token.createdBy?.left ? (
@@ -410,15 +457,16 @@ function ByPerson({ data }) {
             <div className="flex flex-wrap gap-2">
               <ShareModeBadge mode={share.mode} />
               {share.passcode ? (
-                <Tooltip content="Guests must enter the passcode to open this link.">
-                  <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
+                <TapTip content="Guests must enter the passcode to open this link.">
+                  <Badge tone="neutral" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                     <Lock size={11} aria-hidden="true" /> Passcode
                   </Badge>
-                </Tooltip>
+                </TapTip>
               ) : null}
             </div>
             <p className="text-muted">
-              Opened {share.opens} {share.opens === 1 ? 'time' : 'times'} · last <Time value={share.lastUsedAt} empty="never" /> ·{' '}
+              Opened {share.opens} {share.opens === 1 ? 'time' : 'times'}
+              {share.lastUsedAt ? <Time value={share.lastUsedAt} prefix=", last opened " /> : null} ·{' '}
               <Time value={share.expiresAt} prefix="expires " />
             </p>
             <p className="text-muted">
@@ -456,7 +504,7 @@ export function RolesTable() {
         <table className="w-full min-w-[36rem] border-collapse text-sm">
           <thead>
             <tr className="border-b border-line">
-              <th scope="col" className="px-5 py-2.5 text-left text-[11px] font-medium tracking-wide text-faint uppercase">
+              <th scope="col" className="px-5 py-2.5 text-left text-[11px] max-lg:text-xs font-medium tracking-wide text-faint uppercase">
                 Can
               </th>
               {[...ROLES, 'guest'].map((role) => (

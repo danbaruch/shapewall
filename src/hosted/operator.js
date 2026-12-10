@@ -28,6 +28,7 @@ import { readPublic } from './public.js'
 import { createProjectStore } from './projects.js'
 import { ZIP_MAX_BYTES } from './zip.js'
 import { accounts, allWorkspaces, audit, auditAccount, findShareById, tenant } from './tenancy.js'
+import { endSessionsAsOperator } from './session-ends.js'
 import { setUsageRetention } from './usage.js'
 import { cleanTailnetLogin } from '../tailnet-proof.js'
 
@@ -153,7 +154,7 @@ export function removePasskeyOf(db, { handle, login, id, operator, now = new Dat
     const key = passkeyRows(db, user.id, now).find((row) => row.id === String(id || ''))
     if (!key) throw new OperatorError('that account has no passkey with that id (see: shapewall hosted admin passkeys list)')
     q.run('DELETE FROM passkeys WHERE id = :id AND user_id = :user', { id: key.id, user: user.id })
-    const ended = q.run('DELETE FROM sessions WHERE user_id = :user AND tailnet_login IS NULL', { user: user.id }).changes
+    const ended = endSessionsAsOperator(db, 'user_id = :user AND tailnet_login IS NULL', { user: user.id }, at)
     const left = passkeyRows(db, user.id, now).length
     const detail = {
       handle: user.handle,

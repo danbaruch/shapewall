@@ -234,6 +234,15 @@ export function agentRouter({
   // The open GET /events responses, ended on close.
   const eventStreams = new Set()
   let eventsClosed = false
+  // The name on a thread's "Fix with <agent>" button, for the notes on its comment.
+  const threadAgentName = (boardId, threadId) => {
+    if (!threadId) return null
+    try {
+      return settings(readThread(config, boardId, threadId).profileId || 'default').label || null
+    } catch {
+      return null
+    }
+  }
   const settings = (profileId = null) => {
     const current = agentSettings(config, env, { acp, profileId })
     if (shared && !allowRemoteAgent && current.backend === 'acp' && current.configured) {
@@ -1373,6 +1382,7 @@ export function agentRouter({
               signal: controller.signal,
               previousStatus,
               claim: fixClaim,
+              agentName: current.label || null,
               log,
             })
           }
@@ -2377,6 +2387,7 @@ export function agentRouter({
               capture,
               signal: null,
               claim: moved.claim,
+              agentName: threadAgentName(board.id, meta.threadId),
               log,
             })
           } else if (moved.changed)

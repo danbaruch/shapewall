@@ -210,7 +210,7 @@ test('zero-dependency SMTP client sends multipart mail with AUTH PLAIN, neutrali
 test('migration 27 rollback removes notification tables cleanly and re-applies idempotently', async () => {
   const file = path.join(tempDir('migration-27'), 'shapewall.db')
   let db = await openDatabase(file)
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 29)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 30)
   db.exec(ROLLBACK_27)
   assert.equal(db.prepare('PRAGMA user_version').get().user_version, 26)
   const gone = db
@@ -220,7 +220,7 @@ test('migration 27 rollback removes notification tables cleanly and re-applies i
   db.close()
 
   db = await openDatabase(file)
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 29)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 30)
   const back = db
     .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('project_notification_channels','user_notification_prefs')")
     .all()

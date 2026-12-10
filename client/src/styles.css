@@ -215,7 +215,7 @@
 
   /* Type scale: four steps for UI text (11 / 13 / 15 / 20 px) plus a display
      size for page titles. Body copy stays text-sm (14 px). */
-  --text-caption: 0.6875rem;
+  --text-caption: var(--sw-caption-size);
   --text-caption--line-height: 1rem;
   --text-caption--letter-spacing: 0.01em;
   --text-ui: 0.8125rem;
@@ -583,6 +583,14 @@ body {
   z-index: 4;
 }
 
+/* A card reached with the keyboard: a clear 2 px ring on screen at any zoom
+   (--sw-inv is 1 / zoom), not the faint default outline (B-34). */
+.react-flow__node:focus-visible {
+  outline: calc(2px * var(--sw-inv, 1)) solid var(--accent);
+  outline-offset: calc(3px * var(--sw-inv, 1));
+  border-radius: calc(6px * var(--sw-inv, 1));
+}
+
 /* Comment mode, picking a target: a crosshair over the whole canvas. */
 .sw-commenting .react-flow__pane,
 .sw-commenting .react-flow__node {
@@ -817,5 +825,62 @@ body {
 @keyframes sw-caret {
   50% {
     opacity: 0;
+  }
+}
+
+/* A field brought into view in a phone sheet with the keyboard up comes with
+   a little room around it and its buttons (lib/keyboard.js: revealFocused). */
+[data-sw-sheet] :is(form, [data-sw-field-group]) {
+  scroll-margin-block: 0.5rem;
+}
+
+/* Typing a rating's note or an edit inside the Agent sheet with the keyboard
+   up leaves the conversation a sliver between the chat's own header and the
+   composer. The header and the prompt chips step aside until the keyboard
+   goes, so the field and its Cancel / Save fit in the conversation. */
+[data-sw-keyboard='true']
+  [data-sw-chat]:has(:is([data-sw-chat-feedback-note], [data-sw-chat-edit-input]):focus)
+  :is([data-sw-chat-header], [data-sw-chat-chips]) {
+  display: none;
+}
+
+/* Typing in the Agent sheet's composer with the keyboard up: the chat
+   history row steps aside too (the agent, Chat settings and the close stay),
+   so the conversation keeps more than a sliver above the box. */
+[data-sw-keyboard='true'] [data-sw-chat]:has([data-sw-chat-input]:focus) [data-sw-chat-header-thread] {
+  display: none;
+}
+
+/* Small print (text-caption: times, counts, badge captions) is 11 px on a
+   desktop and 12 px on a phone, the least that reads there. The phone is the
+   max-lg variant's query. The canvas keeps 11 px: it is zoomed anyway, and
+   its card headers are laid out for it. Fixed small sizes elsewhere
+   (text-[11px] and friends) carry max-lg:text-xs for the same floor. */
+:root {
+  --sw-caption-size: 0.6875rem;
+}
+@media not ((min-width: 1024px) or ((min-width: 700px) and (hover: hover) and (pointer: fine))) {
+  :root {
+    --sw-caption-size: 0.75rem;
+  }
+  .react-flow__viewport {
+    --sw-caption-size: 0.6875rem;
+  }
+}
+
+/* Fields on a phone are 16 px everywhere (board, chat, console), so iOS does not zoom in on focus. */
+@media not ((min-width: 1024px) or ((min-width: 700px) and (hover: hover) and (pointer: fine))) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+/* A phone on its side: the Agent sheet is a few hundred pixels tall, so the
+   prompt chips give their row to the conversation. */
+@media (max-height: 30rem) {
+  [data-sw-agent-sheet] [data-sw-chat-chips] {
+    display: none;
   }
 }

@@ -10,6 +10,11 @@ import { runCapture } from '../../src/capture/capture.js'
 import { createApp } from '../../src/server/app.js'
 import { boardStartView, demoSetup, listen, ROOT_DIR } from '../e2e/helpers.js'
 
+// Console errors that are not the app's: a missing favicon, and Safari's note that it ignores
+// interactive-widget in the viewport meta (that hint is for Chrome and Firefox on Android;
+// Safari gets the visualViewport fallback in client/src/lib/keyboard.js).
+const BENIGN = /favicon|Viewport argument key "interactive-widget" not recognized/
+
 let setup
 let server
 let baseUrl
@@ -35,7 +40,7 @@ test('WebKit desktop 1440: board loads captures, pins a comment, and opens white
   const page = await context.newPage()
   const errors = []
   page.on('console', (msg) => {
-    if (msg.type() === 'error' && !/favicon/.test(msg.text())) errors.push(msg.text())
+    if (msg.type() === 'error' && !BENIGN.test(msg.text())) errors.push(msg.text())
   })
   page.on('pageerror', (err) => errors.push(err.message || String(err)))
   try {
@@ -71,7 +76,7 @@ test('WebKit phone 390: board and export dialog fit cleanly with zero horizontal
   const page = await context.newPage()
   const errors = []
   page.on('console', (msg) => {
-    if (msg.type() === 'error' && !/favicon/.test(msg.text())) errors.push(msg.text())
+    if (msg.type() === 'error' && !BENIGN.test(msg.text())) errors.push(msg.text())
   })
   page.on('pageerror', (err) => errors.push(err.message || String(err)))
   try {

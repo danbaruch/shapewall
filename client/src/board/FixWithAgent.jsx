@@ -33,7 +33,10 @@ export function useAgentWork(comment) {
   return null
 }
 
-export default function FixWithAgent({ comment, onFix, onOpenChat = null, busy, touch, className }) {
+// `compact`: the phone's thread sheet, where the button shares the thread's
+// header row with previous / next, resolve and more: it reads "Fix", and
+// its accessible name (and the caret's picker) still name the agent.
+export default function FixWithAgent({ comment, onFix, onOpenChat = null, busy, touch, compact = false, className }) {
   const liveWork = useAgentWork(comment)
   const focus = useCommentAgentFocus(comment.id)
   const boardId = useContext(BoardContext)?.boardId || null
@@ -169,6 +172,7 @@ export default function FixWithAgent({ comment, onFix, onOpenChat = null, busy, 
         className={cn(split ? 'rounded-l-full rounded-r-none pr-2.5 pl-2.5' : 'rounded-full pr-3 pl-2.5', !split && className)}
         disabled={busy || preparing}
         onClick={() => run('default')}
+        aria-label={compact ? fixLabel({ name }) : undefined}
         data-sw-fix-agent={comment.id}
         data-sw-fix-agent-name={name || undefined}
       >
@@ -177,7 +181,7 @@ export default function FixWithAgent({ comment, onFix, onOpenChat = null, busy, 
         ) : (
           <Sparkles size={13} aria-hidden="true" />
         )}{' '}
-        {fixLabel({ again, name })}
+        {compact ? 'Fix' : fixLabel({ name })}
       </Button>
     </Tooltip>
   )

@@ -376,8 +376,12 @@ test('the scripted agent streams with its steps, asks before it edits, and stops
   const { context, page, errors } = await open()
   try {
     await openBoard(page)
+    // The Agent tab reopens the visitor's latest private chat (the demo has
+    // fictional past ones); New chat starts a fresh one.
     await page.click('[data-sw-chat-toggle]')
-    await page.waitForSelector('[data-sw-chat="board"]')
+    await page.waitForSelector('[data-sw-chat^="chat-"]')
+    await page.click('[data-sw-chat-new="header"]')
+    await page.waitForSelector('[data-sw-chat^="chat-"] [data-sw-chat-empty="thread"]')
     await page.waitForSelector('[data-sw-chat-label="Demo agent"][data-sw-chat-agent-state="ready"]')
     // Starter prompts until something is sent in the thread.
     assert.equal(await page.locator('[data-sw-chat-suggestion]').count(), 3)
@@ -438,7 +442,7 @@ test('the scripted agent streams with its steps, asks before it edits, and stops
     // The thread is kept in this browser.
     await page.reload()
     await page.waitForSelector('[data-sw-node="home"]')
-    await page.waitForSelector('[data-sw-chat="board"] [data-sw-chat-message="assistant"][data-status="stopped"]')
+    await page.waitForSelector('[data-sw-chat^="chat-"] [data-sw-chat-message="assistant"][data-status="stopped"]')
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
@@ -460,8 +464,21 @@ test('Fix with agent: the open thread offers it, the agent works on the comment,
     await page.waitForSelector('[data-sw-comment="17"] [data-sw-agent-status="done"]')
     await page.click('[data-sw-comment="17"]')
     await page.waitForSelector('[data-sw-thread="17"] [data-sw-reply] [data-sw-author="agent"]')
-    await page.waitForSelector('[data-sw-fix-agent="17"]:has-text("Fix again")')
+    await page.waitForSelector('[data-sw-fix-agent="17"]:has-text("Fix with")')
     await shot(page, 'fix-with-agent-done')
+    // The agent's reply names the button that works, as the button reads; a
+    // "not yet" reply and Fix with <agent> run the fix on what it says (B-08).
+    const agentReply = await page.locator('[data-sw-thread="17"] [data-sw-reply]:has([data-sw-author="agent"])').last().textContent()
+    const button = (await page.locator('[data-sw-fix-agent="17"]').first().textContent()).trim()
+    assert.match(button, /^Fix with /)
+    assert.ok(agentReply.includes(`choose ${button} again`), `${agentReply} names ${button}`)
+    assert.doesNotMatch(agentReply, /reply "not yet"/)
+    await page.fill('[data-sw-thread="17"] [data-sw-reply-form] textarea', 'not yet, make it bigger')
+    await page.click('[data-sw-thread="17"] [data-sw-reply-send]')
+    await page.waitForSelector('[data-sw-thread="17"] [data-sw-reply]:has-text("not yet, make it bigger")')
+    await page.click('[data-sw-fix-agent="17"]')
+    await page.waitForSelector('[data-sw-chat-permission] [data-sw-chat-permission-option="allow"]', { timeout: 20000 })
+    await page.waitForSelector('[data-sw-chat="comment-17"] :text("You replied: \\"not yet, make it bigger\\"")')
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
@@ -599,9 +616,9 @@ test('the demo console has the real hosted Agents page: every agent, its role, d
     assert.match(await page.locator('[data-sw-overview-agent="Demo agent"]').textContent(), /Default/)
     assert.equal((await page.locator('h1').first().textContent()).trim(), 'Agents')
     assert.match(await page.title(), /^Agents · /)
-    assert.equal(await page.locator('[data-sw-nav="agents"]').count(), 0, 'Agents is per-project, not Workspace-wide')
-    assert.equal(await page.locator('[data-sw-nav="tokens"]').count(), 0, 'API tokens is per-project, not Workspace-wide')
-    assert.equal((await page.locator('[data-sw-nav="projects"][aria-current="page"]').count()) > 0, true)
+    // Agents across projects has its own rail entry, and it is the current one here (W-08).
+    assert.equal((await page.locator('[data-sw-nav="all-agents"][aria-current="page"]').count()) > 0, true)
+    assert.equal((await page.locator('[data-sw-nav="all-tokens"]').count()) > 0, true)
     // Settings keeps the general workspace settings only.
     await page.locator('[data-sw-nav="settings"]').first().click()
     await page.waitForSelector('[data-sw-settings-name]')
@@ -979,6 +996,140 @@ test('phone 390: the board and console fit, the profile menu opens', async () =>
     await page.tap('[data-sw-demo-reset-cancel]')
     await page.waitForSelector('[data-sw-demo-reset-confirm]', { state: 'detached' })
     await page.waitForSelector('[data-sw-members]')
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
+
+// An on-screen keyboard laid over the page, the way Safari on iOS opens it
+// (it ignores interactive-widget=resizes-content): the window keeps its
+// height and only the visual viewport shrinks. Headless Chromium has no
+// keyboard, so the visual viewport is told it is `px` shorter, and a grey
+// box (which takes no taps) stands in for the keyboard on screenshots.
+async function layKeyboard(page, px) {
+  await page.evaluate((px) => {
+    const viewport = window.visualViewport
+    const height = window.innerHeight
+    document.querySelector('[data-test-keyboard]')?.remove()
+    if (px) {
+      Object.defineProperty(viewport, 'height', { configurable: true, get: () => height - px })
+      const box = document.createElement('div')
+      box.dataset.testKeyboard = 'true'
+      box.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${px}px;background:#888;opacity:.9;z-index:2147483647;pointer-events:none`
+      document.body.append(box)
+    } else delete viewport.height
+    viewport.dispatchEvent(new Event('resize'))
+  }, px)
+  // The sheet settles and the focused field is brought into view on the next frame.
+  await page.waitForTimeout(400)
+}
+
+// Whether `selector` is on screen above the keyboard: inside the visible
+// height, and the thing drawn at its middle (not covered or scrolled away;
+// a disabled button takes no hits, so a hit on what holds it counts).
+async function aboveKeyboard(page, selector, visible) {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((element, visible) => {
+      const box = element.getBoundingClientRect()
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      return {
+        top: Math.round(box.top),
+        bottom: Math.round(box.bottom),
+        drawn: Boolean(hit && (element.contains(hit) || hit.contains(element))),
+        fits: box.top >= 0 && box.bottom <= visible + 0.5,
+      }
+    }, visible)
+}
+
+// Where a sheet's bottom edge comes to rest, once its spring has finished.
+async function sheetBottom(sheet) {
+  let last = null
+  for (let tries = 0; tries < 40; tries++) {
+    const box = await sheet.boundingBox()
+    const bottom = box ? Math.round(box.y + box.height) : null
+    if (bottom !== null && bottom === last) return bottom
+    last = bottom
+    await sheet.page().waitForTimeout(100)
+  }
+  return last
+}
+
+test('phone 412: with the keyboard over the page, the thread and Agent sheets stand on it with their buttons in view', async () => {
+  const WIDTH = 412
+  const HEIGHT = 915
+  const KEYBOARD = 400
+  const VISIBLE = HEIGHT - KEYBOARD
+  const { context, page, errors } = await open({ viewport: { width: WIDTH, height: HEIGHT }, isMobile: true, hasTouch: true })
+  try {
+    await openBoard(page)
+    assert.match(await page.locator('meta[name="viewport"]').getAttribute('content'), /interactive-widget=resizes-content/)
+
+    // The thread sheet: the reply composer's whole row (image, Draw, mic, send).
+    await page.tap('[data-sw-panel-toggle]')
+    await page.locator('[role="dialog"] [data-sw-comment]').first().tap()
+    await page.waitForSelector('[data-sw-thread-sheet]')
+    const sheet = page.locator('[data-sw-thread-sheet]').locator('xpath=ancestor::*[@role="dialog"][1]')
+    assert.equal(await sheetBottom(sheet), HEIGHT, 'no keyboard: the sheet sits on the bottom edge')
+    const reply = page.locator('[data-sw-thread-sheet] textarea').first()
+    await reply.tap()
+    await reply.fill('test')
+    await layKeyboard(page, KEYBOARD)
+    await shot(page, '10-phone-thread-keyboard')
+    assert.equal(await sheetBottom(sheet), VISIBLE, 'the sheet stands on the keyboard')
+    const lifted = await sheet.boundingBox()
+    assert.ok(lifted.y >= 0, `the sheet's top is on screen: ${lifted.y}`)
+    const row = await page
+      .locator('[data-sw-thread-sheet] form')
+      .last()
+      .evaluate((form) => [...form.querySelectorAll('button')].map((button) => button.getBoundingClientRect().bottom))
+    assert.ok(row.length && row.every((bottom) => bottom <= VISIBLE + 0.5), `the composer's buttons clear the keyboard: ${row}`)
+    await layKeyboard(page, 0)
+    assert.equal(await sheetBottom(sheet), HEIGHT, 'keyboard gone: the sheet is back on the bottom edge')
+    await page.locator('[data-sw-dialog-back], [role="dialog"] [data-dialog-close]').first().tap()
+    await page.waitForSelector('[data-sw-thread-sheet]', { state: 'detached' })
+    if (await page.locator('[role="dialog"]').count()) {
+      await page.locator('[role="dialog"] [data-dialog-close]').first().tap()
+      await page.waitForSelector('[role="dialog"]', { state: 'detached' })
+    }
+
+    // The Agent sheet: a rating's note with its Cancel / Save rating, then the
+    // main composer with its whole button row.
+    await page.tap('[data-sw-menu]')
+    await page.tap('[data-sw-chat-toggle]')
+    await page.waitForSelector('[data-sw-chat-composer], [data-sw-chat-send]')
+    // It reopens the visitor's latest private chat (its answer is rated up): wait for it.
+    await page.locator('[data-sw-chat-rate]').first().waitFor()
+    if (!(await page.locator('[data-sw-chat-feedback-add-note]').count())) await page.locator('[data-sw-chat-rate="down"]').first().tap()
+    if (await page.locator('[data-sw-chat-feedback-add-note]').count()) await page.locator('[data-sw-chat-feedback-add-note]').first().tap()
+    const note = page.locator('[data-sw-chat-feedback-note]')
+    await note.waitFor()
+    await note.focus()
+    await layKeyboard(page, KEYBOARD)
+    await shot(page, '11-phone-agent-rating-keyboard')
+    for (const part of [
+      '[data-sw-chat-feedback-note]',
+      '[data-sw-chat-feedback-cancel]',
+      '[data-sw-chat-feedback-send]',
+      '[data-sw-chat-send]',
+    ]) {
+      const at = await aboveKeyboard(page, part, VISIBLE)
+      assert.ok(at.fits && at.drawn, `${part} is in view above the keyboard: ${JSON.stringify(at)}`)
+    }
+    await layKeyboard(page, 0)
+    await page.tap('[data-sw-chat-feedback-cancel]')
+    const ask = page.locator('[data-sw-chat] form textarea').last()
+    await ask.tap()
+    await ask.fill('hello')
+    await layKeyboard(page, KEYBOARD)
+    await shot(page, '12-phone-agent-composer-keyboard')
+    for (const part of ['[data-sw-chat-attach]', '[data-sw-chat-mic]', '[data-sw-chat-send]']) {
+      const at = await aboveKeyboard(page, part, VISIBLE)
+      assert.ok(at.fits && at.drawn, `${part} is in view above the keyboard: ${JSON.stringify(at)}`)
+    }
+    await layKeyboard(page, 0)
     assert.deepEqual(errors, [])
   } finally {
     await context.close()

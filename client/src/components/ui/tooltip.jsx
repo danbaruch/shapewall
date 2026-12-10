@@ -149,16 +149,13 @@ export function Tooltip({ content, side = 'top', align, children, ...props }) {
 const INFOTIP_OPEN_MS = 180
 const INFOTIP_CLOSE_MS = 120
 
-// A subtle ? help trigger paired with a setting title or technical label.
-// Uses PopoverPrimitive so programmatic auto-focus inside newly opened popovers
-// or dialogs never auto-opens it, and mobile taps keep the bubble open until
-// dismissed. Desktop mouse users still get hover open/close.
-export function InfoTip({ content, label = 'More info', side = 'top', align, className }) {
+// Hover opens after a short wait and closes after a short grace (mouse only);
+// a click or tap pins it open until the next tap, Esc or a tap outside.
+function useTapTip() {
   const [open, setOpen] = useState(false)
   const pinned = useRef(false)
   const timer = useRef(0)
   useEffect(() => () => window.clearTimeout(timer.current), [])
-  if (!content) return null
   const clear = () => {
     window.clearTimeout(timer.current)
     timer.current = 0
@@ -183,26 +180,58 @@ export function InfoTip({ content, label = 'More info', side = 'top', align, cla
     if (!next) pinned.current = false
     setOpen(next)
   }
+  const onClick = (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    clear()
+    if (open && pinned.current) {
+      pinned.current = false
+      setOpen(false)
+    } else {
+      pinned.current = true
+      setOpen(true)
+    }
+  }
+  return { open, onOpenChange, onHoverStart, onHoverEnd, onClick }
+}
+
+function TipBubble({ tip, side, align, children }) {
   return (
-    <PopoverPrimitive.Root open={open} onOpenChange={onOpenChange} modal={false}>
+    <PopoverPrimitive.Portal>
+      <PopoverPrimitive.Content
+        role="tooltip"
+        side={side}
+        align={align}
+        sideOffset={6}
+        collisionPadding={8}
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        onPointerEnter={tip.onHoverStart}
+        onPointerLeave={tip.onHoverEnd}
+        className="z-[70] max-w-64 animate-fade-in data-[state=closed]:animate-fade-out rounded-md bg-fg px-2 py-1 text-xs font-medium text-surface shadow-pop select-none outline-none"
+      >
+        {children}
+      </PopoverPrimitive.Content>
+    </PopoverPrimitive.Portal>
+  )
+}
+
+// A subtle ? help trigger paired with a setting title or technical label.
+// Uses PopoverPrimitive so programmatic auto-focus inside newly opened popovers
+// or dialogs never auto-opens it, and mobile taps keep the bubble open until
+// dismissed. Desktop mouse users still get hover open/close.
+export function InfoTip({ content, label = 'More info', side = 'top', align, className }) {
+  const tip = useTapTip()
+  if (!content) return null
+  return (
+    <PopoverPrimitive.Root open={tip.open} onOpenChange={tip.onOpenChange} modal={false}>
       <PopoverPrimitive.Trigger asChild>
         <button
           type="button"
           aria-label={label}
-          onPointerEnter={onHoverStart}
-          onPointerLeave={onHoverEnd}
-          onClick={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            clear()
-            if (open && pinned.current) {
-              pinned.current = false
-              setOpen(false)
-            } else {
-              pinned.current = true
-              setOpen(true)
-            }
-          }}
+          onPointerEnter={tip.onHoverStart}
+          onPointerLeave={tip.onHoverEnd}
+          onClick={tip.onClick}
           className={cn(
             'inline-flex -mx-2.5 -my-3.5 h-11 w-11 shrink-0 items-center justify-center rounded-full text-faint transition-colors hover:text-muted focus-visible:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:m-0 lg:h-4 lg:w-4',
             className,
@@ -212,22 +241,42 @@ export function InfoTip({ content, label = 'More info', side = 'top', align, cla
           <HelpCircle size={13} aria-hidden="true" />
         </button>
       </PopoverPrimitive.Trigger>
-      <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Content
-          role="tooltip"
-          side={side}
-          align={align}
-          sideOffset={6}
-          collisionPadding={8}
-          onOpenAutoFocus={(event) => event.preventDefault()}
-          onCloseAutoFocus={(event) => event.preventDefault()}
-          onPointerEnter={onHoverStart}
-          onPointerLeave={onHoverEnd}
-          className="z-[70] max-w-64 animate-fade-in data-[state=closed]:animate-fade-out rounded-md bg-fg px-2 py-1 text-xs font-medium text-surface shadow-pop select-none outline-none"
+      <TipBubble tip={tip} side={side} align={align}>
+        {content}
+      </TipBubble>
+    </PopoverPrimitive.Root>
+  )
+}
+
+// A badge or label whose meaning is in a tip: <TapTip content="..."><Badge>Revoked</Badge></TapTip>.
+// A plain Tooltip never opens on touch, so the badge becomes a quiet button
+// that opens the same bubble on a tap (and on hover and keyboard, like InfoTip).
+// On touch an invisible area stretches the target to 44 px tall without
+// moving anything. No content, just the child.
+export function TapTip({ content, side = 'top', align, className, children }) {
+  const tip = useTapTip()
+  if (!content) return children
+  return (
+    <PopoverPrimitive.Root open={tip.open} onOpenChange={tip.onOpenChange} modal={false}>
+      <PopoverPrimitive.Trigger asChild>
+        <button
+          type="button"
+          onPointerEnter={tip.onHoverStart}
+          onPointerLeave={tip.onHoverEnd}
+          onClick={tip.onClick}
+          className={cn(
+            'relative inline-flex max-w-full shrink-0 cursor-help items-center rounded-full text-left align-middle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+            '[@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:top-1/2 [@media(pointer:coarse)]:before:left-1/2 [@media(pointer:coarse)]:before:h-11 [@media(pointer:coarse)]:before:w-full [@media(pointer:coarse)]:before:min-w-11 [@media(pointer:coarse)]:before:-translate-1/2 [@media(pointer:coarse)]:before:content-[""]',
+            className,
+          )}
+          data-sw-tap-tip="true"
         >
-          {content}
-        </PopoverPrimitive.Content>
-      </PopoverPrimitive.Portal>
+          {children}
+        </button>
+      </PopoverPrimitive.Trigger>
+      <TipBubble tip={tip} side={side} align={align}>
+        {content}
+      </TipBubble>
     </PopoverPrimitive.Root>
   )
 }

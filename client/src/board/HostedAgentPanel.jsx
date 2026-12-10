@@ -51,7 +51,7 @@ function Chips({ label, ids, nameOf, onOpen, hook, tone }) {
   if (!ids.length) return null
   return (
     <div className="flex flex-wrap items-center gap-1" data-sw-hosted-agent-comments={hook}>
-      <span className="text-[11px] text-muted">{label}</span>
+      <span className="text-xs lg:text-[11px] text-muted">{label}</span>
       {ids.map((id) => (
         <button
           key={id}
@@ -101,7 +101,7 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null, showRole =
           </span>
           {showRole ? (
             <span
-              className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-4 font-medium text-muted"
+              className="shrink-0 rounded-full border border-line px-1.5 text-xs leading-4 lg:text-[10px] font-medium text-muted"
               data-sw-agent-role-badge={interactive ? 'chat' : 'watcher'}
             >
               {agentRoleTag(agent)}
@@ -109,7 +109,7 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null, showRole =
           ) : null}
           {agent.isDefault ? (
             <span
-              className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-4 font-medium text-muted"
+              className="shrink-0 rounded-full border border-line px-1.5 text-xs leading-4 lg:text-[10px] font-medium text-muted"
               data-sw-agent-default="true"
             >
               Default
@@ -147,7 +147,10 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null, showRole =
       data-sw-hosted-agent-name={agent.name}
       data-sw-agent-state={agent.state}
     >
-      <div className="flex min-w-0 items-start gap-2.5">
+      {/* Below lg (the phone's sheet) a Chat button beside the name squeezed
+          what the agent does into a narrow column: it goes under it instead,
+          full width, with Manage beside it. */}
+      <div className={cn('flex min-w-0 items-start gap-2.5', chats && 'flex-wrap lg:flex-nowrap')}>
         {manageHref ? (
           <a
             href={manageHref}
@@ -159,7 +162,7 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null, showRole =
         ) : (
           <div className="flex min-w-0 flex-1 items-start gap-2.5">{identityContent}</div>
         )}
-        <div className="flex shrink-0 items-center gap-1">
+        <div className={cn('flex shrink-0 items-center gap-1', chats && 'w-full flex-row-reverse lg:w-auto lg:flex-row')}>
           {manageHref ? (
             <Tooltip content={`Manage ${agent.name} in the Workspace Console.`}>
               <a
@@ -183,7 +186,7 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null, showRole =
               <Button
                 size="sm"
                 variant={agent.chat?.ok ? 'default' : 'secondary'}
-                className="min-h-11 shrink-0 lg:min-h-8"
+                className="min-h-11 flex-1 lg:min-h-8 lg:flex-none"
                 disabled={!agent.chat?.ok || opening}
                 onClick={async () => {
                   setOpening(true)
@@ -204,7 +207,7 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null, showRole =
       </div>
       {/* Keep the panel minimal: only surface a chat note when chat is blocked or offline for someone who can send work. */}
       {chats && !agent.chat?.ok && agent.canSend ? (
-        <p className="text-[11px] text-muted" data-sw-hosted-agent-chat-note={agent.chat?.code || 'no'}>
+        <p className="text-xs lg:text-[11px] text-muted" data-sw-hosted-agent-chat-note={agent.chat?.code || 'no'}>
           {agent.chat?.code === 'agent_offline'
             ? `${agent.name} is offline: chat needs it online. A comment sent to it waits.`
             : agent.chat?.reason}
@@ -227,19 +230,28 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null, showRole =
         tone={waiting ? 'border-warn/50 bg-warn/10 text-fg' : 'border-line bg-surface text-fg'}
       />
       {elsewhere ? (
-        <p className="text-[11px] text-muted">
+        <p className="text-xs lg:text-[11px] text-muted">
           {elsewhere === 1 ? '1 more comment' : `${elsewhere} more comments`} on other boards of this project.
         </p>
       ) : null}
-      <p className="text-[11px] text-muted" data-sw-hosted-agent-audience={agent.audience.kind}>
+      <p className="text-xs lg:text-[11px] text-muted" data-sw-hosted-agent-audience={agent.audience.kind}>
         {agent.canSend
-          ? `Takes work from: ${lowerFirst(agent.audience.text)}.`
+          ? `Who can use it: ${lowerFirst(agent.audience.text)}.`
           : chats
             ? String(agent.reason || '').replace('can send work to', 'can use')
             : agent.reason}
       </p>
     </li>
   )
+}
+// The console's address for a project's agents, or one agent's Manage page: ?tab=agents&agent=.
+// `manageUrl` is the project's Agents tab (railLinks.js projectAgentsUrlFor); an
+// older /w/:ws/agents/:pid still works (the console redirects), but this skips the hop.
+const agentsHref = (manageUrl, agentId = null) => {
+  const legacy = /^(.*)\/w\/([^/]+)\/agents\/([^/?#]+)\/?$/.exec(manageUrl || '')
+  const base = legacy ? `${legacy[1]}/w/${legacy[2]}/projects/${legacy[3]}?tab=agents` : manageUrl
+  if (!agentId || !base) return base
+  return `${base}${base.includes('?') ? '&' : '?'}agent=${encodeURIComponent(agentId)}`
 }
 const lowerFirst = (text) => (/^(Only|Everyone)/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text)
 
@@ -295,7 +307,7 @@ export function HostedAgentPanel({
               </h3>
               {manageUrl ? (
                 <a
-                  href={manageUrl}
+                  href={agentsHref(manageUrl)}
                   className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-accent underline-offset-2 hover:underline lg:min-h-0"
                   data-sw-hosted-agent-manage="true"
                 >
@@ -315,7 +327,7 @@ export function HostedAgentPanel({
                   nameOf={nameOf}
                   onOpen={onOpenComment}
                   onChat={onChat}
-                  manageHref={manageUrl && (admin || agent.mine) ? `${manageUrl}/${agent.id}` : null}
+                  manageHref={manageUrl && (admin || agent.mine) ? agentsHref(manageUrl, agent.id) : null}
                   showRole={!split}
                 />
               )
@@ -324,7 +336,7 @@ export function HostedAgentPanel({
                   <div className="space-y-3" data-sw-hosted-agent-rows>
                     <div className="space-y-1.5" data-sw-hosted-agent-group="interactive">
                       <div className="flex items-center gap-1">
-                        <p className="text-[11px] font-semibold text-muted">Interactive (chat &amp; fixes)</p>
+                        <p className="text-xs lg:text-[11px] font-semibold text-muted">Interactive (chat &amp; fixes)</p>
                         <InfoTip
                           label="About interactive agents"
                           content="Agents connected for live chat and interactive fixes from the board."
@@ -334,7 +346,7 @@ export function HostedAgentPanel({
                     </div>
                     <div className="space-y-1.5" data-sw-hosted-agent-group="watchers">
                       <div className="flex items-center gap-1">
-                        <p className="text-[11px] font-semibold text-muted">Background watchers (queued comments)</p>
+                        <p className="text-xs lg:text-[11px] font-semibold text-muted">Background watchers (queued comments)</p>
                         <InfoTip
                           label="About background watchers"
                           content="Agents watching in the background that pick up comments sent to them."
@@ -417,7 +429,7 @@ export function HostedAgentPanel({
                   </a>
                   {manageUrl ? (
                     <a
-                      href={manageUrl}
+                      href={agentsHref(manageUrl)}
                       className="inline-flex min-h-11 items-center text-xs font-medium text-accent underline-offset-2 hover:underline lg:min-h-0"
                       data-sw-hosted-agent-manage="true"
                     >
@@ -461,7 +473,8 @@ export function HostedAgentPanel({
         )}
         {!activity.waiting.length && !activity.working.length && !busy ? (
           <p className="text-xs text-muted" data-sw-hosted-agent-idle="true">
-            Nothing is running, and nothing waits for you. To hand a comment to an agent, open it and choose Send to agent.
+            Nothing is running, and nothing waits for you. Open a comment and choose Fix with to get it fixed, or Send to agent to ask about
+            it.
           </p>
         ) : null}
       </div>

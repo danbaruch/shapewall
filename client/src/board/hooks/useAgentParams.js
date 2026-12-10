@@ -1,7 +1,11 @@
-import { useCallback, useEffect } from 'react'
-import { STATIC } from '../../lib/api'
+import { useCallback, useEffect, useRef } from 'react'
+import { STATIC, api } from '../../lib/api'
 import { DEMO } from '../../lib/demo'
-import { chatParamFor, lastChatParam, rememberChatParam, threadForChatParam } from '../../chat/threads'
+import { chatParamFor, defaultChatThread, lastChatParam, newChatId, rememberChatParam, threadForChatParam } from '../../chat/threads'
+
+// Where the page is now: a reopen that resolves after the person moved on
+// (another board, another panel, another chat) changes nothing.
+const here = () => (typeof window === 'undefined' ? '' : `${window.location.pathname}${window.location.search}`)
 
 // The agent chat and the settings dialogs: whether this board offers them,
 // and which one the URL opens (`chat`, `settings`).
@@ -19,13 +23,39 @@ export function useAgentParams({ boardId, info, params, updateParams }) {
   const settingsOpen = settingsAvailable && params.get('settings') === 'agent'
   const openSettings = useCallback(() => updateParams({ settings: 'agent' }), [updateParams])
   // Reopening the chat (the Agent toggle, the phone menu, the palette) goes
-  // back to the thread that was open last on this board, not always Board chat.
+  // back to the thread that was open last on this board in this tab. With
+  // none, it opens the person's own private chat (their most recent one, else
+  // a new one that the server keeps only once they write in it): the shared
+  // Board chat is one pick away in chat history. The thread list is read
+  // first; whatever the person does meanwhile (another chat, another panel,
+  // another board) wins over the answer (`opened`, the page address).
   useEffect(() => {
     if (chatThread) rememberChatParam(boardId, chatParamFor(chatThread))
   }, [boardId, chatThread])
-  const reopenChat = useCallback(() => updateParams({ chat: lastChatParam(boardId), checks: null, cv: null }), [boardId, updateParams])
+  const opened = useRef(0)
+  useEffect(() => {
+    opened.current += 1
+  }, [boardId])
+  const reopenChat = useCallback(async () => {
+    const remembered = lastChatParam(boardId)
+    opened.current += 1
+    if (remembered) return updateParams({ chat: remembered, checks: null, cv: null })
+    const ticket = opened.current
+    const at = here()
+    let threadId
+    try {
+      const data = await api.get(`/api/agent/boards/${encodeURIComponent(boardId)}/threads`)
+      threadId = defaultChatThread(data?.threads)
+    } catch {
+      // The list could not be read: a new chat still opens.
+      threadId = newChatId()
+    }
+    if (ticket !== opened.current || at !== here()) return undefined
+    return updateParams({ chat: chatParamFor(threadId), checks: null, cv: null })
+  }, [boardId, updateParams])
   const openChat = useCallback(
     (threadId) => {
+      opened.current += 1
       updateParams({ chat: chatParamFor(threadId), checks: null, cv: null })
     },
     [updateParams],

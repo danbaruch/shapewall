@@ -4,7 +4,7 @@ import { Button, Input, Kbd, Tooltip } from '../components/ui'
 import { MentionTextarea } from './Mentions'
 import { cn } from '../lib/utils'
 import { COMMENT_MAX, sendsOnEnter } from './commentInput'
-import { AttachButton, ComposerImages, DrawSheet, DrawTools, imageDropProps } from './CommentMedia'
+import { AttachButton, ComposerImages, DrawSheet, DrawTools, ShapeCount, imageDropProps } from './CommentMedia'
 import { useDrawing } from './drawing'
 import { DictationButton, DictationStatus, dictationPlaceholder } from './DictationButton'
 import { ComposerBox, composerFieldClass } from './ComposerBox'
@@ -56,6 +56,10 @@ export function CommentComposer({
   // so Cancel moves under the box. The composer holds a session from the
   // start, so the session alone does not count.
   const drawingOn = useDrawing((value) => value?.owner === 'composer' && Boolean(value.tool || value.shapes.length))
+  // Desktop with drawing: the tools take the first line and the buttons the
+  // second from the start, so drawing never moves Post or Cancel (B-27).
+  const stacked = Boolean(media?.draw) && !touch
+  const cancelBelow = drawingOn && !stacked
   const images = media?.images
   const canAttach = Boolean(media?.attach && images)
   const canDraw = Boolean(media?.draw)
@@ -84,7 +88,7 @@ export function CommentComposer({
   const cancel = (
     <Button
       size={touch ? 'touch' : 'xs'}
-      variant="ghost"
+      variant="secondary"
       onClick={() => {
         dictation.cancel()
         onCancel()
@@ -132,6 +136,7 @@ export function CommentComposer({
       <ComposerBox
         touch={touch}
         listening={dictation.active}
+        stacked={stacked}
         toolsProps={{ 'data-sw-composer-media': 'true' }}
         tools={
           <>
@@ -140,6 +145,8 @@ export function CommentComposer({
                 owner="composer"
                 touch={false}
                 compact
+                // The count sits with the buttons below: here it pushed the tools onto two lines (B-27).
+                showCount={false}
                 className="flex-1"
                 leading={canAttach ? <AttachButton draft={images} touch={false} disabled={busy} /> : null}
               />
@@ -162,8 +169,9 @@ export function CommentComposer({
         }
         actions={
           <>
+            {stacked && shapes ? <ShapeCount count={shapes} className="pr-1" /> : null}
             <DictationButton dictation={dictation} touch={touch} disabled={busy} bubbleSide="top" />
-            {touch || discard || drawingOn ? null : cancel}
+            {touch || discard || cancelBelow ? null : cancel}
             {touch ? (
               postButton
             ) : (
@@ -211,6 +219,7 @@ export function CommentComposer({
       {media?.attachNote ? (
         <p className="text-caption text-faint" data-sw-attach-note="true">
           {media.attachNote}
+          {canDraw && (!touch || media.page) && media.drawNote ? ` ` : ''}
         </p>
       ) : null}
       {touch && canDraw && media.page ? (
@@ -260,13 +269,13 @@ export function CommentComposer({
           <p className="min-w-0 flex-1 truncate text-xs text-faint">{note}</p>
           {cancel}
         </div>
-      ) : drawingOn ? (
+      ) : cancelBelow ? (
         <div className="flex items-center gap-2 pl-1" data-sw-composer-footer="true">
-          <p className="min-w-0 flex-1 truncate text-[11px] leading-4 text-faint">{note}</p>
+          <p className="min-w-0 flex-1 truncate text-[11px] max-lg:text-xs leading-4 text-faint">{note}</p>
           {cancel}
         </div>
       ) : note ? (
-        <p className="flex px-1 text-[11px] leading-4 text-faint" data-sw-composer-footer="true">
+        <p className="flex px-1 text-[11px] max-lg:text-xs leading-4 text-faint" data-sw-composer-footer="true">
           {note}
         </p>
       ) : null}

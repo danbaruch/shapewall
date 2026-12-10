@@ -168,7 +168,7 @@ export function WidgetOptions({ item, options, onChange, title, className }) {
         <IconButton
           label={`Options for ${title}`}
           size="icon-xs"
-          className={cn('print:hidden', className)}
+          className={cn('print:hidden max-lg:-my-2 max-lg:-mr-2 max-lg:h-11 max-lg:w-11', className)}
           data-sw-widget-options={item.id}
         >
           <MoreHorizontal size={15} aria-hidden="true" />
@@ -558,7 +558,7 @@ function TopWidget({ item, options, ctx, menu }) {
                 type="button"
                 onClick={row.onClick || undefined}
                 disabled={!row.onClick}
-                className="flex w-full items-center gap-2.5 px-4 py-1 text-left outline-none enabled:hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                className="flex w-full items-center gap-2.5 px-4 py-1 text-left outline-none enabled:hover:bg-surface-2 max-lg:min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
               >
                 <span className="tabular w-4 shrink-0 text-xs text-faint">{index + 1}</span>
                 <span className="min-w-0 flex-1">
@@ -596,14 +596,14 @@ function BudgetsWidget({ ctx }) {
             <h2 className="text-title font-semibold text-fg">Budgets today</h2>
             <InfoTip
               label="About Budgets today"
-              content="Daily UTC limits configured in each project's Agent policy. Forecasts appear once enough of the UTC day has elapsed."
+              content="Daily UTC limits set in each project's guardrails. Forecasts appear once enough of the UTC day has elapsed."
             />
           </div>
           <p
             className="mt-0.5 truncate text-ui text-muted"
-            title="Each project's agent policy caps chat turns and fixes per day (the day is UTC). A forecast shows once enough of the day has passed."
+            title="Each project's guardrails cap chat turns and fixes per day (the day is UTC). A forecast shows once enough of the day has passed."
           >
-            Each project&apos;s agent policy caps chat turns and fixes per day (the day is UTC). A forecast shows once enough of the day has
+            Each project&apos;s guardrails cap chat turns and fixes per day (the day is UTC). A forecast shows once enough of the day has
             passed.
           </p>
         </div>
@@ -668,7 +668,7 @@ function BudgetsWidget({ ctx }) {
         </ul>
       ) : (
         <p className="px-4 py-6 text-center text-xs text-muted" data-sw-fit data-sw-fit-end>
-          No project has an agent policy with a budget yet.
+          No project has a daily limit in its guardrails yet.
         </p>
       )}
     </Card>

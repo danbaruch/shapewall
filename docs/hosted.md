@@ -57,12 +57,12 @@ shapewall serve --team    # expose the same board over Tailscale to invited team
 
 ## Accounts, workspaces and roles
 
-| Role       | What they can do                                                                                                                          |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| **Owner**  | Everything, including deleting the workspace, managing admins and other owners, enabling public projects, and security rules.             |
-| **Admin**  | Invite members, manage roles, projects, API tokens, share links, and agent policies.                                                      |
-| **Member** | Comment, reply, resolve/reopen, trigger agents (if project policy allows), and connect personal interactive agents (if workspace allows). |
-| **Viewer** | Read boards and comments only.                                                                                                            |
+| Role       | What they can do                                                                                                                             |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Owner**  | Everything, including deleting the workspace, managing admins and other owners, enabling public projects, and security rules.                |
+| **Admin**  | Invite members, manage roles, projects, API tokens, share links, and project guardrails.                                                     |
+| **Member** | Comment, reply, resolve/reopen, trigger agents (if project guardrails allow), and connect personal interactive agents (if workspace allows). |
+| **Viewer** | Read boards and comments only.                                                                                                               |
 
 **Invites:** Create single-use invite links from your workspace's **People** page in Console. If you set `RESEND_API_KEY` and `SHAPEWALL_EMAIL_FROM`, Shapewall can email invites directly; otherwise copy and send the link yourself.
 
@@ -100,7 +100,7 @@ shapewall agent connect --remote https://wall.example.com --name "Claude (workst
 ```
 
 - **Two clear roles:** Interactive agents (`Chat & fix`) answer board chat and run **Fix with agent** on a branch. Background watchers (`Watcher`, via `shapewall watch --remote`) pick up queued comments automatically.
-- **Who can trigger an agent:** <a id="edits-from-the-board-the-trust-decision"></a> Each agent's **Manage** view sets its audience (`owner`, named `members`, or `trusted`). Project-wide **Project guardrails & defaults** (`#agent-policy` on the project's **Agents** page) selects trusted roles (`owner`, `admin`, `member`), extra trusted people, and safety/volume caps. Narrowing audience or removing a user immediately cancels any active turn for askers who lost access.
+- **Who can trigger an agent:** <a id="edits-from-the-board-the-trust-decision"></a> Each agent's **Manage** view sets its audience (`owner`, named `members`, or `trusted`). Each project's **Project guardrails** (`#agent-policy` on the project's **Agents** page) selects trusted roles (`owner`, `admin`, `member`), extra trusted people, and safety/volume caps. Narrowing audience or removing a user immediately cancels any active turn for askers who lost access.
 - **What a connected agent can reach:** <a id="what-a-connected-agent-can-reach"></a> Only the project folder where `agent connect` was started. Connected agents start read-and-answer only (`--approvals none`); when file edits are enabled on the agent's machine (`--approvals owner` or `--approvals admins`), edits run on a separate git branch in a clean copy and ask the configured approver before touching files (unless auto-approval is explicitly enabled on both machine and console).
 - **Scoped tokens:** <a id="scoped-hosted-agents"></a> For background watchers and CI bots, create a dedicated project token with minimal scopes (`read`, `reply`, `status`, `claim`, `push`) instead of a personal session.
 - **Safety for executable files:** <a id="files-that-run-something"></a> Connected agents never run arbitrary scripts from comment text and require approval before editing build scripts, hooks, or workflow files. See [Agent security and sandbox](agent-security.md).

@@ -13,7 +13,18 @@ test('idle: nothing running, nothing waiting; done, queued and resolved comments
   const idle = summary({
     comments: [comment(1, 'home'), comment(2, 'home', 'done'), comment(3, 'home', 'queued'), comment(4, 'home', 'working', 'resolved')],
   })
-  assert.deepEqual(idle, { state: 'idle', listening: null, working: [], waiting: [], count: 0, text: '', target: null })
+  assert.deepEqual(idle, {
+    state: 'idle',
+    review: false,
+    listening: null,
+    working: [],
+    waiting: [],
+    count: 0,
+    text: '',
+    lines: [],
+    work: [],
+    target: null,
+  })
   assert.equal(summary({}).state, 'idle')
 })
 
@@ -76,7 +87,8 @@ test('a comment that waits on a person shows once nothing is running; one of the
   })
   assert.equal(many.count, 5)
   assert.equal(many.target, null)
-  assert.equal(many.text, '5 comments wait for you: #1 Home, #2 Home, #3 Home and 2 more')
+  assert.equal(many.text, '5 comments wait for you to review: #1 Home, #2 Home, #3 Home and 2 more')
+  assert.equal(many.review, true, 'only review: the toolbar draws it quietly')
 })
 
 test('hosted: the words say whether an agent is listening, also when nothing is going on', () => {

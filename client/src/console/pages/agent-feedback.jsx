@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
+  TapTip,
   ToggleGroup,
   Tooltip,
 } from '../../components/ui'
@@ -255,20 +256,20 @@ function CountTable({ title, rows }) {
               {title === 'Per day' ? 'Day' : 'Agent'}
             </th>
             <th scope="col" className="px-2 py-2 text-right font-medium">
-              <Tooltip content="Thumbs up">
+              <TapTip content="Thumbs up">
                 <span className="inline-flex align-middle">
                   <ThumbsUp size={13} aria-hidden="true" />
                   <span className="sr-only">Thumbs up</span>
                 </span>
-              </Tooltip>
+              </TapTip>
             </th>
             <th scope="col" className="px-4 py-2 text-right font-medium sm:px-5">
-              <Tooltip content="Thumbs down">
+              <TapTip content="Thumbs down">
                 <span className="inline-flex align-middle">
                   <ThumbsDown size={13} aria-hidden="true" />
                   <span className="sr-only">Thumbs down</span>
                 </span>
-              </Tooltip>
+              </TapTip>
             </th>
           </tr>
         </thead>

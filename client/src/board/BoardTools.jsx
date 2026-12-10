@@ -19,7 +19,7 @@
 // comment hint, "Commenting on ...", the drawing bar)
 // and the tools last. toolDock.js keeps the tools clear of the zoom controls
 // and the minimap.
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { Brush, Hand, MessageSquarePlus, MousePointer2 } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { Button, Tooltip } from '../components/ui'
@@ -28,10 +28,11 @@ import { POINTER_TOOLS, hasDivider } from './tools'
 import { LayoutMotion, SPRING, m, rise } from '../lib/animate'
 import { useBoardView } from './boardView'
 import { useTouchInput } from '../lib/layout'
+import { useKeyboard } from '../lib/keyboard'
 
 export const TOOLS = {
   select: { label: 'Select', tip: 'Select: click a page or a pin', keys: ['V'], shortcut: 'V', icon: MousePointer2 },
-  hand: { label: 'Hand', tip: 'Hand: drag anywhere to move, opens nothing', keys: ['H'], shortcut: 'H', icon: Hand },
+  hand: { label: 'Hand', tip: 'Hand: drag to move around the board', keys: ['H'], shortcut: 'H', icon: Hand },
   comment: { label: 'Comment', tip: 'Comment: click a page to pin a note', keys: ['C'], shortcut: 'C', icon: MessageSquarePlus },
   draw: { label: 'Draw', tip: 'Draw on a page: box, arrow or pen', keys: [], icon: Brush },
 }
@@ -314,20 +315,8 @@ export function useCanvasRoom(canvasRef, enabled) {
   return room
 }
 
-// A phone's on-screen keyboard is up: the page's visible height is well short
-// of the window's. The tools step aside for it.
+// A phone's on-screen keyboard is up, whether it was laid over the page or
+// the page was resized for it. The tools step aside for it (lib/keyboard.js).
 export function useKeyboardUp(enabled) {
-  const [up, setUp] = useState(false)
-  useEffect(() => {
-    const viewport = typeof window === 'undefined' ? null : window.visualViewport
-    if (!enabled || !viewport) {
-      setUp(false)
-      return undefined
-    }
-    const read = () => setUp(window.innerHeight - viewport.height > 120)
-    read()
-    viewport.addEventListener('resize', read)
-    return () => viewport.removeEventListener('resize', read)
-  }, [enabled])
-  return up
+  return Boolean(useKeyboard(enabled))
 }

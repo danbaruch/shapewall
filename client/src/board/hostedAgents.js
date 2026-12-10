@@ -35,8 +35,43 @@ const byId = (agents, id) => (id ? (agents || []).find((agent) => agent.id === i
 // background watchers (`shapewall watch --remote`) only pick up queued comments.
 export const isInteractiveAgent = (agent) => Boolean(agent?.link?.chats || (agent?.kind && agent.kind !== 'watcher'))
 
-// Short role badge for an agent ("Chat & fix" vs "Watcher").
-export const agentRoleTag = (agent) => (agent ? (isInteractiveAgent(agent) ? 'Chat & fix' : 'Watcher') : '')
+// The project's agents for the @ list and the mention filter (src/mentions.js
+// boardPeople `agents`): each once, under the handle that wakes it. Two agents
+// that go by the same name ("Harry" and "Harry (ibuypower)": one person's
+// agent connected to chat and also watching) say which is which: "Chat" or
+// "Watcher". null without a list (not a hosted board, or not loaded yet).
+export function mentionAgents(list) {
+  if (!list || !Array.isArray(list.agents)) return null
+  const base = (name) =>
+    String(name || '')
+      .replace(/\s*\([^)]*\)\s*/g, ' ')
+      .trim()
+      .toLowerCase()
+  const counts = new Map()
+  for (const agent of list.agents) counts.set(base(agent.name), (counts.get(base(agent.name)) || 0) + 1)
+  return list.agents
+    .map((agent) => {
+      const handles = (Array.isArray(agent.handles) ? agent.handles : []).filter((handle) => handle && handle !== 'agent')
+      if (!handles.length) return null
+      return {
+        handle: handles[0],
+        aliases: handles.slice(1),
+        name: agent.name,
+        role: counts.get(base(agent.name)) > 1 ? (isInteractiveAgent(agent) ? 'Chat' : 'Watcher') : null,
+        id: agent.id,
+      }
+    })
+    .filter(Boolean)
+}
+
+// How its edits from the board are allowed: 'none' (reads and answers), 'ask' or 'auto'.
+// The board's list has `edits`, the console's `approval`; nothing said means none.
+export const editsModeOf = (agent) => agent?.edits?.mode || agent?.approval?.mode || 'none'
+
+// Short role badge for an agent: "Chat & fix" when it may make edits, "Chat"
+// when it only reads and answers (its mode line says so), "Watcher" otherwise.
+export const agentRoleTag = (agent) =>
+  agent ? (isInteractiveAgent(agent) ? (editsModeOf(agent) === 'none' ? 'Chat' : 'Chat & fix') : 'Watcher') : ''
 
 // The rows of the agent menu on a thread, the default agent first:
 // { id, label, icon, tint, logo, state, mark, role, line, isDefault, disabled,

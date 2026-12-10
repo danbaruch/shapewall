@@ -40,8 +40,14 @@ export function useTryThis(enabled) {
   return [enabled && open, close]
 }
 
+// The folded chip on a phone when it shares the tools' row (Board.jsx
+// reserves this much on the right of the tools, toolDock.js placeTools).
+export const TRY_CHIP_TOUCH = 76
+
 // `chip`: shown folded whatever was chosen (a tool's note needs the room).
-export function TryThis({ touch, chip = false, done, onOverview, onJourney, onComment, onAgent, onUsage, onClose }) {
+// `inRow`: on a phone the folded chip sits in the tools' row, at the right,
+// instead of a row of its own above the Fit button.
+export function TryThis({ touch, chip = false, inRow = false, done, onOverview, onJourney, onComment, onAgent, onUsage, onClose }) {
   const [folded, setFolded] = useState(true)
   const steps = [
     onOverview && {
@@ -66,7 +72,13 @@ export function TryThis({ touch, chip = false, done, onOverview, onJourney, onCo
       run: onComment,
     },
     onAgent
-      ? { id: 'agent', icon: Bot, label: 'Ask the agent', hint: touch ? 'In the ... menu' : 'It reads the open comments', run: onAgent }
+      ? {
+          id: 'agent',
+          icon: Bot,
+          label: 'Chat with the agent',
+          hint: touch ? 'In the ... menu' : 'It reads the open comments',
+          run: onAgent,
+        }
       : null,
   ].filter(Boolean)
   // Not a step to tick off: it leaves the board for the console.
@@ -76,6 +88,24 @@ export function TryThis({ touch, chip = false, done, onOverview, onJourney, onCo
   const finished = steps.filter((step) => done.has(step.id)).length
   // Above the zoom controls (desktop) or the Fit button (phone), left of the board's tools.
   const place = touch ? 'bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-2' : 'bottom-16 left-3'
+  if ((folded || chip) && touch && inRow) {
+    return (
+      <button
+        type="button"
+        className="pointer-events-auto absolute right-2 bottom-[calc(0.5rem+env(safe-area-inset-bottom,0px))] z-30 inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-surface/95 text-[13px] font-medium text-fg shadow-pop backdrop-blur outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent"
+        style={{ width: TRY_CHIP_TOUCH }}
+        onClick={() => setFolded(false)}
+        aria-expanded="false"
+        aria-label={`Try this: ${finished} of ${steps.length} done. Show the tips`}
+        data-sw-try-this="folded"
+      >
+        <Sparkles size={15} className="text-accent" aria-hidden="true" />
+        <span className="tabular text-xs text-muted">
+          {finished}/{steps.length}
+        </span>
+      </button>
+    )
+  }
   if (folded || chip) {
     return (
       <button
@@ -138,7 +168,7 @@ export function TryThis({ touch, chip = false, done, onOverview, onJourney, onCo
               <Button
                 size={touch ? 'touch' : 'sm'}
                 variant="ghost"
-                className="h-auto w-full justify-start py-1.5 text-left"
+                className="h-auto w-full justify-start py-1.5 text-left whitespace-normal"
                 onClick={() => {
                   // Out of the way of what the step shows (the whole board, a journey).
                   setFolded(true)
@@ -156,7 +186,7 @@ export function TryThis({ touch, chip = false, done, onOverview, onJourney, onCo
                 >
                   <Icon size={13} />
                 </span>
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className={cn('block text-[13px] font-medium text-fg', isDone && 'text-muted line-through decoration-faint')}>
                     {step.label}
                   </span>

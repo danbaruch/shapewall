@@ -63,6 +63,12 @@ function useCanvasAnchor(selector, point, avoid, place) {
       const [tx, ty, zoom] = transform
       return inCanvas(new DOMRect(box.left + at.x * zoom + tx, box.top + at.y * zoom + ty, 0, 0), box)
     }
+    // The page card the pin is on (B-17: the popover goes beside it when there is room).
+    const cardRect = () => {
+      const { selector: wanted } = latest.current
+      const element = wanted ? store.getState().domNode?.querySelector(wanted)?.closest('[data-sw-node]') : null
+      return element ? element.getBoundingClientRect() : null
+    }
     const targetRect = () => {
       const { avoid: wanted } = latest.current
       const element = wanted ? store.getState().domNode?.querySelector(wanted) : null
@@ -72,6 +78,7 @@ function useCanvasAnchor(selector, point, avoid, place) {
       canvasBox,
       pinRect,
       targetRect,
+      cardRect,
       getBoundingClientRect() {
         const { on, side, width, height, moved, padding = PLACE_PADDING } = place.current
         const box = canvasBox()
@@ -80,6 +87,10 @@ function useCanvasAnchor(selector, point, avoid, place) {
           return new DOMRect(at.x, at.y, 0, 0)
         }
         const pin = pinRect()
+        if (on === 'card') {
+          const card = cardRect()
+          if (card) return new DOMRect(side === 'left' ? card.left : card.right, pin.top, 0, pin.height)
+        }
         const target = on === 'target' ? targetRect() : null
         let left = pin.left
         // Above or below, the card starts at the pin's left edge: held in, so
@@ -105,7 +116,7 @@ function useCanvasAnchor(selector, point, avoid, place) {
 // above it), never spilling over the side panel. Rechecked as the camera
 // moves, the canvas resizes or the popover grows. A card that was dragged
 // keeps the place it was given until it closes (`moved`).
-function usePlacement(open, anchor, content, place, moved) {
+function usePlacement(open, anchor, content, place, moved, besideCard = false) {
   const store = useStoreApi()
   const [side, setSide] = useState('right')
   const [padding, setPadding] = useState(PLACE_PADDING)
@@ -126,6 +137,7 @@ function usePlacement(open, anchor, content, place, moved) {
       const next = placePopover({
         pin: anchor.current.pinRect(),
         target: anchor.current.targetRect(),
+        card: besideCard ? anchor.current.cardRect() : null,
         box,
         width,
         height,
@@ -149,7 +161,7 @@ function usePlacement(open, anchor, content, place, moved) {
       observer.disconnect()
       window.clearInterval(timer)
     }
-  }, [open, store, anchor, content, place, moved])
+  }, [open, store, anchor, content, place, moved, besideCard])
   return { side, padding }
 }
 
@@ -220,6 +232,9 @@ function CanvasPopover({
   focusContent,
   stowed,
   className,
+  // An open thread goes beside its page card when there is room (B-17); the
+  // composer stays at its pin, by the element being written about.
+  besideCard = false,
   ...props
 }) {
   const store = useStoreApi()
@@ -227,7 +242,7 @@ function CanvasPopover({
   const anchor = useCanvasAnchor(selector, point, avoid, place)
   const content = useRef(null)
   const drag = useCardDrag(content, anchor, resetKey)
-  const { side, padding } = usePlacement(open, anchor, content, place, drag.moved)
+  const { side, padding } = usePlacement(open, anchor, content, place, drag.moved, besideCard)
   const moved = Boolean(drag.moved)
   return (
     <Popover open={open} onOpenChange={(next) => (next ? null : onClose())}>
@@ -370,6 +385,7 @@ export function ThreadPopover({ comment, point, onClose, onPrev, onNext, editing
       onClose={onClose}
       selector={`[data-sw-pin="${comment.id}"]`}
       avoid={`[data-sw-thread-target="${comment.id}"]`}
+      besideCard
       resetKey={comment.id}
       point={point}
       label={`Comment ${comment.id}`}

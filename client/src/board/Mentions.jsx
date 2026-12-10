@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Bot } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { splitLinks } from './commentLinks.js'
 import { useAutoGrow } from '../lib/useAutoGrow'
 import { Avatar, Popover, PopoverAnchor, PopoverContent, Textarea } from '../components/ui'
 import { personColorKey } from './commentParts'
@@ -32,22 +33,33 @@ export function splitInlineCode(text) {
   return out
 }
 
+// The system's own name on replies it writes (src/watch.js): never someone to mention.
+const SYSTEM_HANDLES = new Set(['shapewall'])
+
 // Comment text with each @mention as a chip and inline `code` as monospace:
 // people in the accent colour, agents with a robot. A handle nobody on the
 // board goes by ("@ag", a typo) stays plain text, and so do mentions a share
 // link guest wrote: a guest cannot reach anyone, so "@agent" from one is just text.
-export function MentionText({ text, className, plain = false }) {
+// `links`: web addresses become links (a thread's messages; not where the
+// text sits inside a button, as in the list rows and pin previews).
+export function MentionText({ text, className, plain = false, links = false }) {
   const people = useContext(BoardPeople)
   const viewerHandle = useContext(BoardViewer)
   const segments = useMemo(() => {
     const out = []
     for (const chunk of splitInlineCode(text)) {
-      if (chunk.code) out.push(chunk)
-      else if (plain) out.push({ text: chunk.text })
-      else out.push(...splitMentions(chunk.text))
+      if (chunk.code) {
+        out.push(chunk)
+        continue
+      }
+      for (const piece of links ? splitLinks(chunk.text) : [{ text: chunk.text }]) {
+        if (piece.href) out.push(piece)
+        else if (plain) out.push({ text: piece.text })
+        else out.push(...splitMentions(piece.text))
+      }
     }
     return out
-  }, [text, plain])
+  }, [text, plain, links])
   return (
     <span className={className}>
       {segments.map((part, index) => {
@@ -56,6 +68,20 @@ export function MentionText({ text, className, plain = false }) {
             <code key={index} className="rounded bg-surface-2 px-1 py-0.5 font-mono text-[0.9em] text-fg" data-sw-inline-code="true">
               {part.text}
             </code>
+          )
+        }
+        if (part.href) {
+          return (
+            <a
+              key={index}
+              href={part.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="break-all text-accent underline underline-offset-2 hover:no-underline"
+              data-sw-comment-link="true"
+            >
+              {part.text}
+            </a>
           )
         }
         const isAgent = Boolean(part.handle) && isAgentHandle(part.handle)
@@ -122,6 +148,7 @@ export function MentionTextarea({ value, onChange, people, className, onKeyDown,
     element.setSelectionRange(at, at)
   }, [value])
   const listId = useId()
+  const viewerHandle = useContext(BoardViewer)
   const [typed, setTyped] = useState(null)
   const [active, setActive] = useState(0)
   // One row per person (boardPeople folds a name-made alias like
@@ -132,11 +159,13 @@ export function MentionTextarea({ value, onChange, people, className, onKeyDown,
     const handles = (person) => [person.handle, ...(person.aliases || [])]
     const found = people
       .filter((person) => person.known !== false)
+      // Never the system's own name, never yourself (B-30).
+      .filter((person) => !SYSTEM_HANDLES.has(person.handle) && !(viewerHandle && handles(person).includes(viewerHandle)))
       .filter((person) => handles(person).some((handle) => handle.startsWith(query)) || person.name.toLowerCase().includes(query))
       .map((person) => ({ ...person, exact: Boolean(query) && handles(person).includes(query) }))
     // The exact handle first, so Enter on a finished "@robin" posts.
     return [...found.filter((person) => person.exact), ...found.filter((person) => !person.exact)].slice(0, 6)
-  }, [people, typed])
+  }, [people, typed, viewerHandle])
   const open = matches.length > 0
 
   const refresh = (element) => {
@@ -250,7 +279,9 @@ export function MentionTextarea({ value, onChange, people, className, onKeyDown,
               />
               <span className="min-w-0 truncate font-medium text-fg">{person.agent ? '@' + person.handle : person.name}</span>
               <span className="min-w-0 shrink truncate text-xs text-faint">
-                {person.agent ? (person.name !== person.handle ? person.name : 'agent') : '@' + person.handle}
+                {person.agent
+                  ? [person.name !== person.handle ? person.name : 'agent', person.role].filter(Boolean).join(' · ')
+                  : '@' + person.handle}
               </span>
             </button>
           </div>

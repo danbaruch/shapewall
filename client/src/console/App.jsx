@@ -56,7 +56,7 @@ function Routes() {
       '/signup': 'Create your account',
       '/invite': 'Invite',
       '/share': 'Shared board',
-      '/account': 'Account',
+      '/account': 'Account and security',
       '/device': 'Sign in a terminal',
       '/rebind': 'Move your sign-in',
       '/moving': 'This server is moving',

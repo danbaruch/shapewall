@@ -103,6 +103,21 @@ __DATA_RULES__`
     .replace('__REFS__', REFS_RULE)
     .replace('__DATA_RULES__', REMOTE_DATA_RULES)
 
+// Who the agent is on this board, with each message it answers: the name
+// people see on its replies and the @handles that address it. Without this
+// an agent named "Harry" asked "@harry u there?" answered that it was not
+// Harry. The name is the owner's text, so it goes as quoted data; the
+// sentence around it is Shapewall's own.
+export function identityBlock({ name, handles = [], board = null }) {
+  const list = [...new Set((Array.isArray(handles) ? handles : []).map((handle) => '@' + String(handle).replace(/^@/, '')))]
+  const data = quoteData('agent-identity', board ? { board } : {}, { name, handles: list })
+  return (
+    'You are the agent shown on this board under the name below, and people address you with these @handles. ' +
+    'A message that mentions one of them is talking to you, not about someone else: answer as that agent, under that name.\n' +
+    data
+  )
+}
+
 // What the chat says when images were dropped before they reached the agent.
 export const NO_IMAGES_NOTE = 'Images were not sent: this model does not take images (Settings > Agent).'
 

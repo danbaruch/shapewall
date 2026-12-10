@@ -141,6 +141,7 @@ export const effectiveRespond = (respond, machine = 'thread') =>
 // One line for the composer and the docs: when this thread's agent answers.
 export function respondLine({ threadId, respond = 'mention', machine = 'thread', name = 'The agent' }) {
   if (isPrivateThread(threadId)) return `${name} answers every message in this chat.`
-  if (effectiveRespond(respond, machine) === 'always') return `${name} answers every message in this thread.`
-  return `${name} answers when you @mention it or press Send to agent.`
+  if (effectiveRespond(respond, machine) === 'always')
+    return `Shared with everyone on this board. ${name} answers every message in this thread.`
+  return `Shared with everyone on this board. ${name} answers when you @mention it or press Send to agent.`
 }

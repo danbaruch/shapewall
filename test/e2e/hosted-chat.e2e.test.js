@@ -246,11 +246,14 @@ test('connect: the command shows a code, an admin names the agent and approves i
   await page.waitForSelector('[data-sw-agent-row="Builder"] [data-sw-agent-link="open"]')
   const row = await page.textContent('[data-sw-agent-row="Builder"]')
   assert.match(row, /Claude Code/)
-  assert.match(row, /Chats on the board, reads and answers only/)
-  assert.match(row, /connected since/)
   assert.match(
-    await page.textContent('[data-sw-agent-row="Builder"] [data-sw-agent-instructions]'),
-    /Instructions: CLAUDE\.md \(project, \d+ bytes, [a-f0-9]{12}\), CLAUDE\.md \(agent config, \d+ bytes, [a-f0-9]{12}\)/,
+    await page.textContent('[data-sw-agent-row="Builder"] [data-sw-agent-fact="mode"]'),
+    /Chats on the board\. Reads and answers\./,
+  )
+  assert.match(await page.textContent('[data-sw-agent-row="Builder"] [data-sw-agent-fact="status"]'), /Connected/)
+  assert.match(
+    await page.textContent('[data-sw-agent-row="Builder"] [data-sw-agent-fact="instructions"]'),
+    /Instructions\s*CLAUDE\.md \(project, \d+ bytes, [a-f0-9]{12}\), CLAUDE\.md \(agent config, \d+ bytes, [a-f0-9]{12}\)/,
   )
   await shot(page, 'console-agents-connected-1440-light')
   await page.goto(`${hosted.origin}/w/${ws}/agents`)
@@ -595,7 +598,7 @@ test("triggers: a shared thread keeps a plain message and answers an @mention or
   const users = () => page.locator('[data-sw-chat-message="user"]').count()
   const start = [await users(), await answers()]
   assert.match(await page.textContent('[data-sw-chat-respond-line]'), /answers when you @mention it or press Send to agent/)
-  assert.equal(await page.getAttribute('[data-sw-chat-send]', 'aria-label'), 'Send to the thread')
+  assert.equal(await page.getAttribute('[data-sw-chat-send]', 'aria-label'), 'Post without asking the agent')
   // A plain message is posted for the people here: no turn, no answer.
   await page.fill('[data-sw-chat-input]', 'hello team, nothing for the agent yet')
   await page.click('[data-sw-chat-send]')

@@ -134,9 +134,12 @@ test('desktop 1440: pins, hover preview, list sync, unread, thread popover, reac
     await page.waitForSelector(pin)
     await page.waitForSelector(`[data-sw-pin="${second.id}"]`)
     await settle(page, pin)
-    // An avatar bubble with initials, a count badge for the reply, and an unread dot.
+    // An avatar bubble with initials, the comment's #id (never the message
+    // count), the reply count in its label, and an unread dot.
     assert.match(await page.textContent(pin), /J/)
     assert.equal(await page.getAttribute(pin, 'data-sw-pin-count'), '2')
+    assert.equal((await page.textContent(`${pin} [data-sw-pin-id-badge]`)).trim(), `#${first.id}`)
+    assert.match(await page.getAttribute(pin, 'aria-label'), new RegExp(`^Comment ${first.id} by .*1 reply`))
     assert.equal(await page.getAttribute(pin, 'data-sw-pin-unread'), 'true')
     assert.equal(await page.locator(`[data-sw-comment="${first.id}"] [data-sw-unread-dot]`).count(), 1)
 
@@ -340,14 +343,12 @@ test('desktop 1440: C and the inline composer (Enter, Shift+Enter, Esc, @mention
     assert.ok(made, 'stored')
     assert.equal(made.body, 'Bigger CTA @robin \nSecond line')
     assert.deepEqual(made.mentions, ['robin'])
-    // The new thread opens at its pin; comment mode stays on for the next one.
+    // B-28: the new thread opens at its pin and comment mode turns off.
     await page.waitForSelector(`[data-sw-thread-popover="${made.id}"]`)
-    await page.waitForSelector('[data-sw-comment-mode][aria-pressed="true"]')
+    await page.waitForSelector('[data-sw-comment-mode][aria-pressed="false"]')
     await page.locator(`[data-sw-thread-popover="${made.id}"]`).focus()
     await page.keyboard.press('Escape')
     await page.waitForSelector('[data-sw-thread-popover]', { state: 'detached' })
-    await page.keyboard.press('c')
-    await page.waitForSelector('[data-sw-comment-mode][aria-pressed="false"]')
     assert.deepEqual(errors, [])
   } catch (error) {
     await failShot(page, 'composer')
@@ -373,10 +374,16 @@ async function sizesIn(page, selector) {
   return page.$$eval(`${selector} button:not([data-sw-reaction-add][class*="opacity-0"])`, (nodes) =>
     nodes
       .filter((node) => node.getClientRects().length)
-      .map((node) => ({
-        hook: [...node.attributes].find((a) => a.name.startsWith('data-sw'))?.name,
-        height: node.getBoundingClientRect().height,
-      })),
+      .map((node) => {
+        // A reaction pill stays small and takes taps on an invisible ::before
+        // around it (placed from inside its border): count that hit area.
+        const hit = getComputedStyle(node, '::before')
+        const pad = hit.position === 'absolute' ? node.clientHeight - parseFloat(hit.top) - parseFloat(hit.bottom) : 0
+        return {
+          hook: [...node.attributes].find((a) => a.name.startsWith('data-sw'))?.name,
+          height: Math.max(node.getBoundingClientRect().height, pad),
+        }
+      }),
   )
 }
 
@@ -428,6 +435,23 @@ test('phone 390: tap a pin for the thread sheet, react and reply, 44 px targets,
     await page.goBack()
     await page.waitForSelector('[data-sw-composer]', { state: 'detached' })
     assert.equal(listComments(setup.config, 'demo').length, count)
+    assert.equal(await page.locator('[data-sw-board="demo"]').count(), 1)
+
+    // B-28: Post on a phone opens the new thread's sheet and leaves comment mode, as on desktop.
+    if (!(await page.locator('[data-sw-comment-mode][aria-pressed="true"]').count())) await page.tap('[data-sw-comment-mode]')
+    await page.touchscreen.tap(frame.x + frame.width / 2, frame.y + Math.min(frame.height / 2, 200))
+    await page.waitForSelector('[role="dialog"] [data-sw-composer] [data-sw-comment-input]')
+    await page.fill('[data-sw-comment-input]', 'Posted from a phone')
+    await page.tap('[data-sw-save-comment]')
+    await page.waitForSelector('[data-sw-composer]', { state: 'detached' })
+    const posted = listComments(setup.config, 'demo').find((item) => item.body === 'Posted from a phone')
+    assert.ok(posted, 'stored')
+    await page.waitForSelector(`[data-sw-thread-sheet="${posted.id}"]`)
+    // Back closes the new thread and stays on the board, out of comment mode
+    // (the tools hide under a sheet).
+    await page.goBack()
+    await page.waitForSelector('[data-sw-comment-mode][aria-pressed="false"]')
+    await page.waitForSelector(`[data-sw-thread-sheet="${posted.id}"]`, { state: 'detached' })
     assert.equal(await page.locator('[data-sw-board="demo"]').count(), 1)
     assert.deepEqual(errors, [])
   } finally {

@@ -50,7 +50,8 @@ export function Home() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-title font-semibold text-fg">{item.name}</p>
                   <div className="mt-1">
-                    <RoleBadge role={item.role} />
+                    {/* Inside the card's link: no tap tip of its own. */}
+                    <RoleBadge role={item.role} showTooltip={false} />
                   </div>
                 </div>
                 <ArrowRight size={16} className="mt-1 text-faint transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
@@ -111,8 +112,8 @@ function NewWorkspace({ open, onClose, onCreated }) {
           )}
         </Field>
         <FormError error={error} />
-        <div className="flex justify-end gap-2">
-          <Button size="touch" variant="ghost" onClick={onClose} disabled={busy} className="lg:h-10">
+        <div className="sw-dialog-actions flex justify-end gap-2">
+          <Button size="touch" variant="secondary" onClick={onClose} disabled={busy} className="lg:h-10">
             Cancel
           </Button>
           <Button type="submit" size="touch" variant="default" disabled={busy || !name.trim()} className="lg:h-10">

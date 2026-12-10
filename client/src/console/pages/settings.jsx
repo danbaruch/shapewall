@@ -85,18 +85,33 @@ export function SettingsSection() {
     })
   }
 
+  // What this page holds for this person on this server, and nothing it does not show.
+  const settingsDescription = (() => {
+    const parts = ['The workspace name']
+    if (isAdmin) parts.push('sharing and member-connected agents')
+    parts.push(me?.passkeysOff ? 'how changes are confirmed' : 'when a passkey is asked for again')
+    if (isAdmin) parts.push('export')
+    const last = isOwner && deletable ? 'leaving or deleting the workspace' : 'leaving the workspace'
+    return `${parts.join(', ')}, and ${last}.`
+  })()
+
   return (
     <>
-      <PageHeader
-        title="Workspace settings"
-        badge={<WorkspaceBadge />}
-        description="Workspace name, workspace-wide sharing and agent policies, passkey confirmations, export, and leaving or deleting it."
-      />
+      <PageHeader title="Workspace settings" badge={<WorkspaceBadge />} description={settingsDescription} />
+      {isAdmin ? (
+        <p className="-mt-2 mb-4 text-xs text-muted" data-sw-settings-save-note>
+          Switches save as soon as you change them, and turning one off asks first. The name saves with its Save button.
+        </p>
+      ) : null}
       <div className="grid gap-5">
         <Card>
           <CardHeader icon={PencilLine} title="Name" description="Shown to members, in invites and to guests of share links." />
           <form onSubmit={save} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-end sm:px-5">
-            <Field label="Workspace name" className="flex-1">
+            <Field
+              label="Workspace name"
+              className="flex-1"
+              hint={isAdmin ? undefined : 'Only admins and owners can rename the workspace.'}
+            >
               {(props) => (
                 <Input
                   {...props}
@@ -195,7 +210,7 @@ export function SettingsSection() {
             icon={Bot}
             title="Member-connected agents"
             info="Allows regular members to connect their own machine's coding agent; turning this off immediately pauses all member-connected agents."
-            description="Let workspace members connect their own machine's coding agent. Each agent starts locked to its connector and obeys every project's agent policy."
+            description="Let workspace members connect their own machine's coding agent. Each agent starts locked to its connector and obeys every project's guardrails."
             actions={
               isOwner ? (
                 <Tooltip content={DEMO ? 'Not available in the demo; requires a real Shapewall server.' : null}>
@@ -217,7 +232,7 @@ export function SettingsSection() {
           <div className="space-y-2 px-4 py-4 text-sm text-muted sm:px-5">
             <p>
               {memberAgentsOn
-                ? 'On. Members can run shapewall agent connect and manage only their own agents. Only the connector can widen who may use their agent; admins and owners can always narrow or revoke it.'
+                ? 'On. Members can connect an agent from their own machine and manage only their own agents. Only the person who connected an agent can widen who may use it; admins and owners can always narrow or revoke it.'
                 : isOwner
                   ? 'Off. Only admins and owners can connect agents in this workspace.'
                   : 'Off. Only admins and owners can connect agents in this workspace. An owner can turn this on.'}

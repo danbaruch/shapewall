@@ -150,7 +150,7 @@ export function HostedApprovals({ boardId, onRows = null, onOpenThread = null, o
       {budget?.exhausted ? (
         <p role="status" className="pb-2">
           The agent hit today’s limit: {budget.claims}/{budget.dailyLimit} runs, {budget.open}/{budget.openLimit} in progress. Change limits
-          in Agent policy in the console.
+          in the project&apos;s guardrails in the console.
         </p>
       ) : null}
       {listed.length ? (

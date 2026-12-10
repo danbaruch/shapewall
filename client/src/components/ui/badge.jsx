@@ -14,11 +14,11 @@ export const badgeVariants = cva('inline-flex shrink-0 items-center gap-1 font-m
     },
     shape: {
       // An outlined chip on a line of text (agent status, reopened).
-      chip: 'rounded-full border px-1.5 text-[10.5px] leading-4',
+      chip: 'rounded-full border px-1.5 text-[10.5px] max-lg:text-xs leading-4 min-[1920px]:text-xs',
       // A filled counter (comment counts, change percent on cards).
-      count: 'h-5 rounded-full border-0 px-1.5 text-[10px] font-semibold',
+      count: 'h-5 rounded-full border-0 px-1.5 text-[10px] font-semibold max-lg:text-xs',
       // A tiny square tag (group name, "agent").
-      tag: 'rounded border-0 px-1 text-[10px] uppercase',
+      tag: 'rounded border-0 px-1 text-[10px] uppercase max-lg:text-xs min-[1920px]:text-xs',
     },
   },
   defaultVariants: { tone: 'neutral', shape: 'chip' },

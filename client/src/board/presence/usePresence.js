@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useOnViewportChange } from '@xyflow/react'
+import { viewers } from './viewers.js'
 
 // A board mode: a viewport name (any configured one, such as "phone-landscape") or 'all'.
 const MODES = { includes: (mode) => typeof mode === 'string' && (mode === 'all' || /^[a-z][a-z0-9-]{0,31}$/.test(mode)) }
@@ -14,6 +15,7 @@ export function usePresence({ enabled, boardId, canvasRef, flow, selection, mode
   const [count, setCount] = useState(0)
   const [status, setStatus] = useState('offline')
   const [following, setFollowing] = useState(null)
+  const [me, setMe] = useState(null)
   const latest = useRef({ cursor: null })
   latest.current = { ...latest.current, selection, mode, modes, onMode, onInvalidate }
   const sendRef = useRef(null)
@@ -34,7 +36,7 @@ export function usePresence({ enabled, boardId, canvasRef, flow, selection, mode
     import('./runtime.js')
       .then(({ connectPresence }) => {
         if (ended) return
-        dispose = connectPresence({ boardId, canvasRef, flow, latest, sendRef, setPeers, setCount, setFollowing, setStatus })
+        dispose = connectPresence({ boardId, canvasRef, flow, latest, sendRef, setPeers, setCount, setFollowing, setStatus, setMe })
       })
       .catch(() => {
         if (!ended) setStatus('offline')
@@ -71,5 +73,5 @@ export function usePresence({ enabled, boardId, canvasRef, flow, selection, mode
     })
     return () => window.cancelAnimationFrame(frame)
   }, [following, peers, flow])
-  return { peers, count, status, following, follow: setFollowing, stopFollowing }
+  return { peers, count, status, following, follow: setFollowing, stopFollowing, ...viewers(peers, count, me) }
 }

@@ -16,7 +16,7 @@ export function Recovery() {
   const { run, busy, error, setError } = useAction()
   const left = me.recoveryCodesLeft
   return (
-    <Card id="account-recovery" className="scroll-mt-20" data-sw-recovery>
+    <Card id="account-recovery" className="scroll-mt-36 lg:scroll-mt-20" data-sw-recovery>
       <CardHeader
         icon={LifeBuoy}
         title="Recovery codes"

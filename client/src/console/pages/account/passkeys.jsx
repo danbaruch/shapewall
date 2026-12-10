@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Cloud, KeyRound, Pencil, Plus, Smartphone, Trash2 } from 'lucide-react'
-import { Badge, Button, Dialog, Input, Spinner, Tooltip } from '../../../components/ui'
+import { Badge, Button, Dialog, Input, Spinner, TapTip, Tooltip } from '../../../components/ui'
 import { Card, CardHeader, ConfirmDialog, Field, FormError, Notice, Time, demoNote } from '../../components'
 import { DEMO } from '../../../lib/demo'
 import { api } from '../../lib/api'
@@ -44,7 +44,7 @@ export function Passkeys() {
   }, [])
 
   return (
-    <Card id="account-passkeys" className="scroll-mt-20" data-sw-passkeys>
+    <Card id="account-passkeys" className="scroll-mt-36 lg:scroll-mt-20" data-sw-passkeys>
       <CardHeader
         icon={KeyRound}
         title="Passkeys"
@@ -66,30 +66,34 @@ export function Passkeys() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="truncate text-sm font-medium text-fg">{key.nickname || 'Passkey'}</p>
-                <Tooltip
+                <TapTip
                   content={
                     key.synced
                       ? 'Synced across your devices via your password manager or cloud account.'
                       : 'Stored only on this physical device.'
                   }
                 >
-                  <Badge tone={key.synced ? 'accent' : 'neutral'} className="px-2 py-0.5 text-[11px]" data-sw-passkey-storage={key.storage}>
+                  <Badge
+                    tone={key.synced ? 'accent' : 'neutral'}
+                    className="px-2 py-0.5 text-[11px] max-lg:text-xs"
+                    data-sw-passkey-storage={key.storage}
+                  >
                     {passkeyStorage(key)}
                   </Badge>
-                </Tooltip>
+                </TapTip>
                 {key.onHoldUntil ? (
-                  <Tooltip content="Can sign in right away, but waits 24 hours before confirming sensitive changes.">
-                    <Badge tone="warn" className="px-2 py-0.5 text-[11px]">
+                  <TapTip content="Can sign in right away, but waits 24 hours before confirming sensitive changes.">
+                    <Badge tone="warn" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                       On hold until {formatDateTime(key.onHoldUntil)}
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : null}
                 {oldKey(key) ? (
-                  <Tooltip content="Belongs to the previous server address and stops working after the move ends.">
-                    <Badge tone="warn" className="px-2 py-0.5 text-[11px]" data-sw-passkey-old>
+                  <TapTip content="Belongs to the previous server address and stops working after the move ends.">
+                    <Badge tone="warn" className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-passkey-old>
                       For {key.rpId}
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : null}
               </div>
               <p className="mt-0.5 text-xs text-muted">
@@ -259,8 +263,8 @@ function AddPasskey({ open, onClose, onAdded }) {
           </Notice>
         ) : null}
         <FormError error={error} />
-        <div className="flex justify-end gap-2">
-          <Button size="touch" variant="ghost" onClick={onClose} disabled={busy} className="lg:h-10">
+        <div className="sw-dialog-actions flex justify-end gap-2">
+          <Button size="touch" variant="secondary" onClick={onClose} disabled={busy} className="lg:h-10">
             Cancel
           </Button>
           <Button type="submit" size="touch" variant="default" disabled={busy} className="lg:h-10" data-sw-passkey-create>
@@ -299,8 +303,8 @@ function RenamePasskey({ passkey, onClose, onSaved }) {
           )}
         </Field>
         <FormError error={error} />
-        <div className="flex justify-end gap-2">
-          <Button size="touch" variant="ghost" onClick={onClose} disabled={busy} className="lg:h-10">
+        <div className="sw-dialog-actions flex justify-end gap-2">
+          <Button size="touch" variant="secondary" onClick={onClose} disabled={busy} className="lg:h-10">
             Cancel
           </Button>
           <Button type="submit" size="touch" variant="default" disabled={busy} className="lg:h-10">

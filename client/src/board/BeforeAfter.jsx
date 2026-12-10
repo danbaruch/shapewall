@@ -159,7 +159,8 @@ function Frame({ url, native, crop, label, comment, onImageError, shapes = null 
   )
 }
 
-// A ring where the comment was.
+// A ring around where the comment was: wide and hollow, so the change it
+// points at shows inside it rather than under its line (B-10).
 function Ring({ native, crop, comment }) {
   if (!crop) return null
   const ringX = ((native.width * comment.x) / 100 - crop.left) / crop.width
@@ -167,7 +168,8 @@ function Ring({ native, crop, comment }) {
   if (ringX < 0 || ringX > 1 || ringY < 0 || ringY > 1) return null
   return (
     <span
-      className="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-accent shadow-pop"
+      className="pointer-events-none absolute h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-dashed border-accent"
+      data-sw-before-after-ring="true"
       style={{ left: `${ringX * 100}%`, top: `${ringY * 100}%` }}
       aria-hidden="true"
     />
@@ -179,7 +181,7 @@ function Shot({ url, native, crop, comment, label, onImageError, shapes = null, 
   const box = crop || { left: 0, top: 0, width: native.width, height: native.height }
   return (
     <figure className="min-w-0 flex-1">
-      <figcaption className="mb-1 text-[11px] font-medium tracking-wide text-faint uppercase">{label}</figcaption>
+      <figcaption className="mb-1 text-[11px] max-lg:text-xs font-medium tracking-wide text-faint uppercase">{label}</figcaption>
       <div
         className={cn(
           'relative w-full overflow-hidden rounded-md border border-line bg-surface-2',
@@ -279,7 +281,8 @@ export default function BeforeAfter({ comment, pair, native, urlFor, touch, onIm
   // Near the drawing, when there is one on "before" (it may be far from the pin).
   const bounds = drawn ? drawingBounds({ shapes: drawn }) : null
   const center = bounds ? [(bounds.x + bounds.width / 2) * 100, (bounds.y + bounds.height / 2) * 100] : [comment.x, comment.y]
-  const nearCrop = cropAround(native, center[0], center[1])
+  // A wider crop than the default, so a heading over the pin is not cut at both edges (B-10).
+  const nearCrop = cropAround(native, center[0], center[1], { share: 0.6 })
   const dialogCrop = view === 'near' ? nearCrop : null
   const dialogBox = dialogCrop || { left: 0, top: 0, width: native.width, height: native.height }
   const inlineShared = { native, crop: nearCrop, comment, onImageError }
@@ -309,7 +312,7 @@ export default function BeforeAfter({ comment, pair, native, urlFor, touch, onIm
           {...inlineShared}
         />
         <Ring native={native} crop={nearCrop} comment={comment} />
-        <span className="pointer-events-none absolute right-2 bottom-2 z-[3] inline-flex items-center gap-1 rounded-md bg-black/65 px-2 py-0.5 text-[11px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+        <span className="pointer-events-none absolute right-2 bottom-2 z-[3] inline-flex items-center gap-1 rounded-md bg-black/65 px-2 py-0.5 text-[11px] max-lg:text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
           <Maximize2 size={11} aria-hidden="true" /> Compare full size
         </span>
       </button>

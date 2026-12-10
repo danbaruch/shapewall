@@ -162,6 +162,8 @@ export function HistoryBadge({ pageId }) {
         type="button"
         className={cn(
           'tabular nodrag nopan pointer-events-auto relative inline-flex h-5 items-center gap-1 rounded-full px-1 text-[11px] font-semibold text-muted hover:bg-surface-2 hover:text-fg',
+          // 20 px drawn, 24 px to hit (B-33).
+          "before:absolute before:inset-x-0 before:-inset-y-0.5 before:content-['']",
           COARSE_HIT,
         )}
         tabIndex={-1}

@@ -306,7 +306,7 @@ export default function FrameBar({
           </span>
           <span
             className={cn(
-              'shrink-0 rounded bg-surface-2 px-1.5 text-[10.5px] leading-[18px] font-medium text-muted',
+              'shrink-0 rounded bg-surface-2 px-1.5 text-[10.5px] max-lg:text-xs leading-[18px] font-medium text-muted',
               !fit.chip && 'sr-only',
             )}
           >

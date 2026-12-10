@@ -128,12 +128,19 @@ export function createTailnetAccounts({ db, iso, now }) {
     })
   }
 
-  // Unlinks, and ends the sessions that came in by that identity.
-  function unlink(userId) {
+  // Unlinks, and ends the sessions that came in by that identity. `ended` (optional array) gets their token
+  // hashes, for the account event (src/hosted/session-ends.js).
+  function unlink(userId, ended = null) {
     return transaction(db, () => {
       const user = q.get('SELECT tailnet_login FROM users WHERE id = :id', { id: userId })
       if (!user?.tailnet_login) return null
       q.run('UPDATE users SET tailnet_login = NULL, tailnet_linked_at = NULL, tailnet_user_id = NULL WHERE id = :id', { id: userId })
+      if (ended)
+        ended.push(
+          ...q
+            .all('SELECT token_hash FROM sessions WHERE user_id = :user AND tailnet_login IS NOT NULL', { user: userId })
+            .map((row) => row.token_hash),
+        )
       q.run('DELETE FROM sessions WHERE user_id = :user AND tailnet_login IS NOT NULL', { user: userId })
       return user.tailnet_login
     })

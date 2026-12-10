@@ -8,13 +8,16 @@ import { createDemoBackend } from '../client/src/demo/backend.js'
 import { NOTES_PROJECT, seedState } from '../client/src/demo/fixtures.js'
 import {
   chatParamFor,
+  defaultChatThread,
   fallbackTitle,
   groupThreads,
   isChatThread,
   lastChatParam,
+  latestOwnChat,
   markdownFileName,
   newChatId,
   rememberChatParam,
+  shownTitle,
   threadForChatParam,
   threadMarkdown,
 } from '../client/src/chat/threads.js'
@@ -31,15 +34,44 @@ test('chat ids and the chat= URL value round-trip; anything else is refused', ()
 })
 
 test('reopening the chat goes back to the thread open last on that board', () => {
-  assert.equal(lastChatParam('qa-board'), 'board', 'nothing yet: Board chat')
+  assert.equal(lastChatParam('qa-board'), null, 'nothing yet: the Agent tab picks the default (defaultChatThread)')
   const id = newChatId()
   rememberChatParam('qa-board', id)
   assert.equal(lastChatParam('qa-board'), id)
   rememberChatParam('qa-board', 'c12')
   assert.equal(lastChatParam('qa-board'), 'c12')
-  assert.equal(lastChatParam('other-board'), 'board', 'per board')
+  assert.equal(lastChatParam('other-board'), null, 'per board')
   rememberChatParam('qa-board', '../evil')
   assert.equal(lastChatParam('qa-board'), 'c12', 'only real chat= values are kept')
+})
+
+test("the Agent tab opens the person's own private chat, never the shared board thread", () => {
+  const at = (day) => `2026-12-0` + day + `T10:00:00.000Z`
+  const threads = [
+    { id: 'board', kind: 'board', updatedAt: at(9), shared: true },
+    { id: 'comment-4', kind: 'comment', commentId: 4, updatedAt: at(8), shared: true },
+    { id: 'chat-aaaaaaaaaaaaaaaa', kind: 'chat', updatedAt: at(3), agentId: 'ag_one' },
+    { id: 'chat-bbbbbbbbbbbbbbbb', kind: 'chat', updatedAt: at(5), agentId: 'ag_two' },
+    { id: 'chat-cccccccccccccccc', kind: 'chat', updatedAt: at(7), archived: true, agentId: 'ag_one' },
+  ]
+  // No thread yet: a fresh id (nothing is stored until the first message).
+  assert.equal(latestOwnChat([]), null)
+  assert.match(defaultChatThread([]), /^chat-[a-z0-9]{16}$/)
+  assert.match(defaultChatThread(null), /^chat-[a-z0-9]{16}$/)
+  // Only shared threads: still a fresh private chat, not Board chat or a comment's.
+  assert.match(defaultChatThread(threads.slice(0, 2)), /^chat-[a-z0-9]{16}$/)
+  // The most recent private chat that is not archived.
+  assert.equal(defaultChatThread(threads), 'chat-bbbbbbbbbbbbbbbb')
+  // With one agent: that agent's most recent chat, else none.
+  assert.equal(latestOwnChat(threads, { agentId: 'ag_one' }), 'chat-aaaaaaaaaaaaaaaa')
+  assert.equal(latestOwnChat(threads, { agentId: 'ag_three' }), null)
+  // Local and demo lists name the agent by profile.
+  assert.equal(
+    latestOwnChat([{ id: 'chat-dddddddddddddddd', updatedAt: at(1), profileId: 'p1' }], { agentId: 'p1' }),
+    'chat-dddddddddddddddd',
+  )
+  // Junk in the list is skipped.
+  assert.match(defaultChatThread([null, { id: '../x', updatedAt: at(9) }]), /^chat-[a-z0-9]{16}$/)
 })
 
 test('search snippets are plain words: no reference tokens or Markdown marks', () => {
@@ -193,4 +225,12 @@ test('demo history: a demo saved before history gets the sample chats once', asy
   })
   assert.ok((await list(old.call)).some((item) => item.id === 'chat-seedalttextaudt1'))
   assert.ok(old.state.threadMeta)
+})
+
+test('a stored chat title is shown without one trailing period; an ellipsis and other titles stay', () => {
+  assert.equal(shownTitle('Fix the header.'), 'Fix the header')
+  assert.equal(shownTitle('Fix the header'), 'Fix the header')
+  assert.equal(shownTitle('Wait...'), 'Wait...')
+  assert.equal(shownTitle('Why?'), 'Why?')
+  assert.equal(shownTitle(null), '')
 })

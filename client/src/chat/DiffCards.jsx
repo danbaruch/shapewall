@@ -39,7 +39,7 @@ export function DiffView({ diff }) {
   const lines = text ? text.split('\n') : []
   return (
     <div className="mt-1.5 space-y-1" data-sw-chat-diff={diff.path || 'diff'}>
-      <p className="flex items-center gap-1.5 text-[11px] text-muted">
+      <p className="flex items-center gap-1.5 text-[11px] max-lg:text-xs text-muted">
         <Tooltip content={diff.path || null}>
           <span className={cn('min-w-0 font-mono', diff.outside ? 'break-all' : 'truncate')}>{diff.path || 'Changes'}</span>
         </Tooltip>
@@ -48,14 +48,14 @@ export function DiffView({ diff }) {
         {diff.created ? <span className="shrink-0">(new file)</span> : null}
       </p>
       {diff.outside ? (
-        <p className="flex items-center gap-1.5 text-[11px] text-warn" data-sw-chat-diff-outside="true">
+        <p className="flex items-center gap-1.5 text-[11px] max-lg:text-xs text-warn" data-sw-chat-diff-outside="true">
           <AlertTriangle size={12} className="shrink-0" aria-hidden="true" />
           Outside the project: check the whole path above.
         </p>
       ) : null}
       {lines.length ? (
         <pre
-          className="max-h-72 overflow-auto rounded-md border border-line bg-sunken py-1 font-mono text-[11px] leading-4"
+          className="max-h-72 overflow-auto rounded-md border border-line bg-sunken py-1 font-mono text-[11px] max-lg:text-xs leading-4"
           data-sw-chat-diff-lines={lines.length}
         >
           {lines.map((line, index) => {
@@ -69,7 +69,7 @@ export function DiffView({ diff }) {
           })}
         </pre>
       ) : (
-        <p className="text-[11px] text-faint">No change to the text.</p>
+        <p className="text-[11px] max-lg:text-xs text-faint">No change to the text.</p>
       )}
       {diff.full ? (
         <Button
@@ -83,7 +83,9 @@ export function DiffView({ diff }) {
           {expanded ? 'Show less' : 'Show the whole diff'}
         </Button>
       ) : null}
-      {expanded && diff.truncated ? <p className="text-[11px] text-faint">The diff is cut here: it is too long to show in full.</p> : null}
+      {expanded && diff.truncated ? (
+        <p className="text-[11px] max-lg:text-xs text-faint">The diff is cut here: it is too long to show in full.</p>
+      ) : null}
     </div>
   )
 }

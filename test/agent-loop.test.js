@@ -6,7 +6,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createApp, stopChildren } from '../src/server/app.js'
 import { createMcpServer } from '../src/mcp.js'
-import { projectChanged, projectSnapshot, finishFix, stopReason } from '../src/agent/feedback-loop.js'
+import { projectChanged, projectSnapshot, finishFix, stopReason, notRightYet } from '../src/agent/feedback-loop.js'
 import { toolSpecs, runTool } from '../src/agent/tools.js'
 import { createComment, getComment, setAgentStatus } from '../src/store.js'
 import { SAMPLE, sampleConfig, tempDir, request } from './helpers.js'
@@ -152,6 +152,13 @@ test('failed and unchanged fixes never become done or recapture', async () => {
     assert.equal(captures, 0)
     assert.equal(getComment(config, board.id, comment.id).agentStatus, 'needs-human')
   }
+})
+
+test('a verified fix says what to do when it is not right: a reply plus Fix with <agent>, not a bare "not yet"', () => {
+  assert.equal(notRightYet('Codex'), 'If it is not right yet, reply with what is still wrong and choose Fix with Codex again.')
+  assert.equal(notRightYet(null), 'If it is not right yet, reply with what is still wrong and choose Fix with agent again.')
+  assert.equal(notRightYet('  '), 'If it is not right yet, reply with what is still wrong and choose Fix with agent again.')
+  assert.doesNotMatch(notRightYet('Codex'), /not yet”|"not yet"/)
 })
 
 test('a stopped fix says why in one plain sentence; a fix that never started leaves the comment as it was', async () => {

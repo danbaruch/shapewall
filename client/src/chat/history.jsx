@@ -28,6 +28,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  EmptyState,
   IconButton,
   Input,
   Spinner,
@@ -35,7 +36,7 @@ import {
 } from '../components/ui'
 import { api } from '../lib/api'
 import { cn, formatRelative, shownTime } from '../lib/utils'
-import { fallbackTitle, groupThreads, markdownFileName, threadKind, threadMarkdown } from './threads'
+import { fallbackTitle, groupThreads, markdownFileName, shownTitle, threadKind, threadMarkdown } from './threads'
 import { previewText, readableText } from './refs'
 // A chat name's limit, as the server keeps it.
 import { TITLE_MAX as NAME_MAX } from '../../../src/agent/thread-history.js'
@@ -96,10 +97,13 @@ function useSearch(boardId, query, refresh = 0) {
   return state
 }
 
+// The Board chat before anyone wrote in it: listed all the same.
+const EMPTY_BOARD_THREAD = { id: 'board', kind: 'board', title: null, count: 0, updatedAt: null, archived: false, shared: true }
+
 function ThreadRow({ thread, current, comment, touch, busy, onSelect, onRename, onArchive, onExport, onDelete }) {
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState('')
-  const title = thread.title || fallbackTitle(thread.id, comment)
+  const title = shownTitle(thread.title) || fallbackTitle(thread.id, comment)
   const kind = threadKind(thread.id)
   const save = async () => {
     if (await onRename(thread, name)) setRenaming(false)
@@ -172,13 +176,19 @@ function ThreadRow({ thread, current, comment, touch, busy, onSelect, onRename, 
             </Badge>
           ) : null}
           {kind === 'board' ? (
-            <span className="inline-flex shrink-0 items-center gap-1" data-sw-chat-history-shared="true">
-              <Users size={11} aria-hidden="true" /> Shared ·
+            // The section above says what the shared chat is; the row only marks it, so its time fits.
+            <span className="inline-flex shrink-0 items-center" data-sw-chat-history-shared="true">
+              <Users size={12} aria-hidden="true" />
+              <span className="sr-only">Shared with everyone on this board</span>
             </span>
           ) : null}
-          <span className="truncate tabular-nums">
-            {formatRelative(thread.updatedAt)} · {thread.count} {thread.count === 1 ? 'message' : 'messages'}
-          </span>
+          {thread.count ? (
+            <span className="truncate tabular-nums">
+              {formatRelative(thread.updatedAt)} · {thread.count} {thread.count === 1 ? 'message' : 'messages'}
+            </span>
+          ) : kind === 'board' ? (
+            <span className="truncate">No messages yet</span>
+          ) : null}
         </span>
         {thread.match ? (
           <span className="line-clamp-2 w-full text-caption text-faint" data-sw-chat-history-match="true">
@@ -186,50 +196,52 @@ function ThreadRow({ thread, current, comment, touch, busy, onSelect, onRename, 
           </span>
         ) : null}
       </button>
-      <DropdownMenu>
-        <Tooltip content="Chat actions">
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size={touch ? 'icon' : 'icon-sm'}
-              className={cn(
-                'mr-1 shrink-0',
-                !touch && !current && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
-              )}
-              aria-label={`Actions for ${title}`}
-              data-sw-chat-history-menu={thread.id}
+      {thread.count ? (
+        <DropdownMenu>
+          <Tooltip content="Chat actions">
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size={touch ? 'icon' : 'icon-sm'}
+                className={cn(
+                  'mr-1 shrink-0',
+                  !touch && !current && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
+                )}
+                aria-label={`Actions for ${title}`}
+                data-sw-chat-history-menu={thread.id}
+              >
+                <MoreHorizontal size={15} aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+          </Tooltip>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              onSelect={() => {
+                setName(thread.title || '')
+                setRenaming(true)
+              }}
+              data-sw-chat-history-action="rename"
             >
-              <MoreHorizontal size={15} aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-        </Tooltip>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            onSelect={() => {
-              setName(thread.title || '')
-              setRenaming(true)
-            }}
-            data-sw-chat-history-action="rename"
-          >
-            <Pencil size={14} aria-hidden="true" /> Rename
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onArchive(thread, !thread.archived)} data-sw-chat-history-action="archive">
-            {thread.archived ? <ArchiveRestore size={14} aria-hidden="true" /> : <Archive size={14} aria-hidden="true" />}
-            {thread.archived ? 'Unarchive' : 'Archive'}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => onExport(thread, 'copy')} data-sw-chat-history-action="copy">
-            <Copy size={14} aria-hidden="true" /> Copy as Markdown
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onExport(thread, 'download')} data-sw-chat-history-action="download">
-            <Download size={14} aria-hidden="true" /> Download .md
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem tone="danger" onSelect={() => onDelete(thread)} data-sw-chat-history-action="delete">
-            <Trash2 size={14} aria-hidden="true" /> {kind === 'chat' ? 'Delete' : 'Clear chat'}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+              <Pencil size={14} aria-hidden="true" /> Rename
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onArchive(thread, !thread.archived)} data-sw-chat-history-action="archive">
+              {thread.archived ? <ArchiveRestore size={14} aria-hidden="true" /> : <Archive size={14} aria-hidden="true" />}
+              {thread.archived ? 'Unarchive' : 'Archive'}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => onExport(thread, 'copy')} data-sw-chat-history-action="copy">
+              <Copy size={14} aria-hidden="true" /> Copy as Markdown
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onExport(thread, 'download')} data-sw-chat-history-action="download">
+              <Download size={14} aria-hidden="true" /> Download .md
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem tone="danger" onSelect={() => onDelete(thread)} data-sw-chat-history-action="delete">
+              <Trash2 size={14} aria-hidden="true" /> {kind === 'chat' ? 'Delete' : 'Clear chat'}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
     </li>
   )
 }
@@ -258,8 +270,11 @@ function HistoryBody({
   const commentOf = (thread) => (thread.commentId ? comments.find((item) => item.id === thread.commentId) || null : null)
   const searching = Boolean(query.trim())
   const list = searching ? search.threads || [] : threads || []
-  const active = list.filter((thread) => !thread.archived)
-  const archived = list.filter((thread) => thread.archived)
+  // The shared Board chat has a place of its own above the person's chats,
+  // always there to switch to, even before anyone wrote in it.
+  const boardThread = searching ? null : (threads || []).find((thread) => thread.id === 'board') || EMPTY_BOARD_THREAD
+  const active = list.filter((thread) => !thread.archived && (searching || thread.id !== 'board'))
+  const archived = list.filter((thread) => thread.archived && (searching || thread.id !== 'board'))
   const groups = groupThreads(active, { timeOf: shownTime })
 
   const act = async (work, done) => {
@@ -336,15 +351,18 @@ function HistoryBody({
           </p>
         ) : null}
         {!loading && !active.length && !archived.length && !(searching && search.loading) ? (
-          <div
-            className="flex flex-col items-center gap-2 px-4 py-8 text-center"
-            data-sw-chat-history-empty={searching ? 'search' : 'none'}
-          >
-            <MessageSquare size={20} className="text-faint" aria-hidden="true" />
-            <p className="text-ui text-muted">
-              {searching ? `No chats match "${query.trim()}".` : 'No chats yet. Ask the agent something to start one.'}
-            </p>
-          </div>
+          // The kit's empty state, the same as the board's and the console's lists.
+          <EmptyState icon={MessageSquare} data-sw-chat-history-empty={searching ? 'search' : 'none'}>
+            {searching ? `No chats match "${query.trim()}".` : 'No private chats yet. Write to the agent to start one.'}
+          </EmptyState>
+        ) : null}
+        {boardThread && !(loading && !threads) ? (
+          <section aria-labelledby="sw-history-shared" data-sw-chat-history-group="shared">
+            <h3 id="sw-history-shared" className="px-2.5 pt-3 pb-1 text-caption font-medium text-faint">
+              Shared: the agent answers here when @mentioned
+            </h3>
+            <ul className="space-y-0.5">{row(boardThread)}</ul>
+          </section>
         ) : null}
         {groups.map((group) => (
           <section key={group.id} aria-labelledby={`sw-history-${group.id}`} data-sw-chat-history-group={group.id}>
@@ -403,7 +421,7 @@ function HistoryBody({
       >
         <p className="px-5 py-4 text-sm text-muted">
           {confirm && threadKind(confirm.id) === 'chat'
-            ? `"${confirm.title || 'This chat'}" and its earlier versions are removed for good. Download it first to keep a copy.`
+            ? `"${shownTitle(confirm.title) || 'This chat'}" and its earlier versions are removed for good. Download it first to keep a copy.`
             : 'Everyone who can chat on this board shares this chat. Clearing removes its messages for all of them, and the agent forgets it.'}
         </p>
       </Dialog>
@@ -430,7 +448,9 @@ export function ChatHistory({ open, onClose, touch, ...props }) {
   if (touch) {
     return (
       <Dialog open={open} onClose={onClose} title="Your chats" size="md">
-        <div className="flex h-[70dvh] min-h-0 flex-col">{open ? <HistoryBody touch {...props} /> : null}</div>
+        <div className="flex h-[70dvh] min-h-0 flex-col" data-sw-chat-history-sheet="true">
+          {open ? <HistoryBody touch {...props} /> : null}
+        </div>
       </Dialog>
     )
   }

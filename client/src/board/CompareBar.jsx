@@ -134,8 +134,8 @@ export default function CompareBar({
   const swap = (
     <IconButton
       size={touch ? 'icon' : 'icon-sm'}
-      // Phones: full height to tap, narrower so the two names fit.
-      className={cn(touch && 'w-8 shrink-0')}
+      // Phones: a whole 44 px square to tap; the two names give up the room.
+      className={cn(touch && 'shrink-0')}
       onClick={() => onPair([b, a])}
       label={`Swap: compare ${titleOf(b)} with ${titleOf(a)}`}
       data-sw-compare-swap="true"

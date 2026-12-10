@@ -207,6 +207,51 @@ export function onResolve(comment, { requested, now = new Date() } = {}) {
   }
 }
 
+// ---- A thread's state, as the board shows it ----------------------------------
+//
+// Two stored fields make it: `status` (open | resolved, with reopenCount and
+// reopenedAt) and `agentStatus` (with agentStatusAt). Every writer goes
+// through onResolve / onReopen / checkAgentTransition, so the table holds
+// for the local store, the hosted one and the demo's in-browser ones.
+//
+//   from                  event                    to
+//   open                  Fix with agent           queued
+//   queued                agent claims it          working
+//   working               agent finishes           agent done
+//   working               agent asks               needs human
+//   needs human, done     Fix with agent again     queued
+//   any open state        Resolve                  resolved (queued/working -> done,
+//                                                  needs-human cleared, done and
+//                                                  branch-ready kept)
+//   resolved              Reopen                   reopened (agent status cleared,
+//                                                  branch-ready kept: it still waits)
+//   resolved              Fix with agent again     reopened + queued (one write)
+//   reopened              agent sets a status      that status (the reopen is history)
+//
+// Older or imported rows can carry a reopen and an agent status written
+// before it. shownThreadState() reads both by time so the board never shows
+// "Reopened" and "Agent done" as two current states.
+//
+// { agentStatus: the status to show or null, reopened: 'current' | 'past' | null }
+export function shownThreadState(comment) {
+  const status = STORED_AGENT_STATUSES.includes(comment?.agentStatus) ? comment.agentStatus : null
+  const reopens = Number(comment?.reopenCount) > 0 && comment?.status === 'open'
+  if (!reopens) return { agentStatus: status, reopened: null }
+  if (!status) return { agentStatus: null, reopened: 'current' }
+  const at = (value) => {
+    const time = Date.parse(value || '')
+    return Number.isFinite(time) ? time : null
+  }
+  const reopenedAt = at(comment.reopenedAt)
+  const statusAt = at(comment.agentStatusAt)
+  // The agent status was set after (or with) the reopen: it is the state,
+  // the reopen is history. A branch still waiting outlives the reopen too.
+  if (status === BRANCH_READY || reopenedAt === null || (statusAt !== null && statusAt >= reopenedAt))
+    return { agentStatus: status, reopened: 'past' }
+  // Left over from before the reopen: the reopen is the state.
+  return { agentStatus: null, reopened: 'current' }
+}
+
 // The fields a reopen changes, or null when the comment is open already.
 // A reopened comment is new work: the agent status clears (nobody holds it),
 // except a fix waiting on its branch, which still waits. It counts the

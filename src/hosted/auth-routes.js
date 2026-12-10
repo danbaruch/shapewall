@@ -17,6 +17,7 @@ import { moveInfo } from './rebind.js'
 import { SOLO_BOUND_DELETE_MESSAGE, deletesSoloBinding } from './solo/binding.js'
 import { consumeSetupCode, removeSetupLink, userCount } from './setup-link.js'
 import { mountTailnetAuth } from './tailnet-routes.js'
+import { noteEnded, publicDetail } from './session-ends.js'
 import {
   accountEvents,
   auditAccount,
@@ -263,7 +264,7 @@ export function mountAuthRoutes(authRouter, deps) {
       // every other session of the account ends: if a device was stolen, its
       // session goes with it.
       const sessionHash = startSession(req, res, user.id, { via: 'recovery' })
-      auth.deleteOtherSessions(user.id, sessionHash)
+      const ended = auth.deleteOtherSessions(user.id, sessionHash)
       auditAccount(db, {
         userId: user.id,
         action: 'signed_in',
@@ -275,6 +276,7 @@ export function mountAuthRoutes(authRouter, deps) {
           otherSessionsEnded: true,
           device: deviceLabel(req.headers['user-agent']),
           ...(seenDevice(db, user.id, deviceLabel(req.headers['user-agent'])) ? {} : { newDevice: true }),
+          ...noteEnded(db, 'signed_in', ended, iso()),
         },
       })
       res.json({ user: publicUser(user), recoveryCodesLeft: auth.recoveryRemaining(user.id) })
@@ -313,6 +315,8 @@ export function mountAuthRoutes(authRouter, deps) {
       sessionOf(req)
         ? next()
         : res.json({
+            // The cookie's session ended (src/hosted/session-ends.js): why, once, for the sign-in page.
+            ...endedNotice(req, res),
             user: null,
             signup,
             rpId: siteOf(req).auth.rpId,
@@ -351,6 +355,19 @@ export function mountAuthRoutes(authRouter, deps) {
       })
     }),
   )
+
+  // A browser whose session cookie names a session that ended: { sessionEnded: { reason, at } }, and the
+  // cookie goes (it can never count again), so this is said once. Nothing when the cookie is still a live
+  // session that does not count on this request (another tailnet identity, passkeys switched off).
+  function endedNotice(req, res) {
+    const token = parseCookies(req.headers.cookie)[SESSION_COOKIE]
+    if (!token) return {}
+    const found = auth.endedReason(token)
+    if (found.live) return {}
+    // Found or not, the cookie is no session any more: cleared, so the next visit does not look again.
+    setCookie(res, SESSION_COOKIE, '', 0)
+    return found.ended ? { sessionEnded: found.ended } : {}
+  }
 
   // A recovery code was used on this account since its owner last looked:
   // told once, on a passkey sign-in (the recovery session has its own banner).
@@ -398,7 +415,7 @@ export function mountAuthRoutes(authRouter, deps) {
           } catch {
             detail = {}
           }
-          return { id: row.id, action: row.action, at: row.at, ip: row.ip, detail }
+          return { id: row.id, action: row.action, at: row.at, ip: row.ip, detail: publicDetail(detail) }
         }),
         next: rows.length > 50 ? page[page.length - 1].id : null,
       })
@@ -638,7 +655,7 @@ export function mountAuthRoutes(authRouter, deps) {
       // tailnet session added and that is still on hold (guards.js).
       if (!auth.isFresh(req.auth.session) && removesHeldPasskey(req, req.params.id)) {
         const key = auth.removeHeldPasskey(req.user.id, req.params.id, passkeys.holdsAt?.() || null)
-        auth.deleteOtherSessions(req.user.id, req.auth.session.hash)
+        const ended = auth.deleteOtherSessions(req.user.id, req.auth.session.hash)
         auditAccount(db, {
           userId: req.user.id,
           action: 'passkey_removed',
@@ -651,6 +668,7 @@ export function mountAuthRoutes(authRouter, deps) {
             device: deviceLabel(req.headers['user-agent']),
             addedFrom: key.tailnet_added_from,
             addedAt: key.created_at,
+            ...noteEnded(db, 'passkey_removed', ended, iso()),
           },
         })
         return res.json({
@@ -660,13 +678,13 @@ export function mountAuthRoutes(authRouter, deps) {
       }
       auth.removePasskey(req.user.id, req.params.id)
       // A session signed in with that passkey must not outlive it.
-      auth.deleteOtherSessions(req.user.id, req.auth.session.hash)
+      const ended = auth.deleteOtherSessions(req.user.id, req.auth.session.hash)
       auditAccount(db, {
         userId: req.user.id,
         action: 'passkey_removed',
         ip: clientIp(req),
         at: iso(),
-        detail: { otherSessionsEnded: true },
+        detail: { otherSessionsEnded: true, ...noteEnded(db, 'passkey_removed', ended, iso()) },
       })
       res.json({ passkeys: auth.listPasskeys(req.user.id) })
     }),
@@ -686,8 +704,14 @@ export function mountAuthRoutes(authRouter, deps) {
     needSession,
     needPasskeyBacked,
     handle(async (req, res) => {
-      auth.deleteOtherSessions(req.user.id, req.auth.session.hash)
-      auditAccount(db, { userId: req.user.id, action: 'sessions_revoked', ip: clientIp(req), at: iso(), detail: {} })
+      const ended = auth.deleteOtherSessions(req.user.id, req.auth.session.hash)
+      auditAccount(db, {
+        userId: req.user.id,
+        action: 'sessions_revoked',
+        ip: clientIp(req),
+        at: iso(),
+        detail: noteEnded(db, 'sessions_revoked', ended, iso()),
+      })
       res.json({ ok: true, sessions: auth.listSessions(req.user.id, req.auth.session.hash) })
     }),
   )
@@ -706,8 +730,15 @@ export function mountAuthRoutes(authRouter, deps) {
     handle(async (req, res) => {
       const id = String(req.params.id)
       if (!SESSION_ID_RE.test(id)) throw new AuthError(404, 'unknown_session', 'No such session.')
-      auth.deleteSessionById(req.user.id, id, req.auth.session.hash)
-      auditAccount(db, { userId: req.user.id, action: 'session_revoked', target: id, ip: clientIp(req), at: iso(), detail: {} })
+      const ended = auth.deleteSessionById(req.user.id, id, req.auth.session.hash)
+      auditAccount(db, {
+        userId: req.user.id,
+        action: 'session_revoked',
+        target: id,
+        ip: clientIp(req),
+        at: iso(),
+        detail: noteEnded(db, 'session_revoked', ended, iso()),
+      })
       res.json({ sessions: auth.listSessions(req.user.id, req.auth.session.hash) })
     }),
   )

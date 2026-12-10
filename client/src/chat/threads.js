@@ -28,7 +28,9 @@ export function threadForChatParam(value) {
 }
 
 // The thread open last on each board, for reopening the chat where it was
-// (this tab only; sessionStorage when it works, memory otherwise).
+// (this tab only; sessionStorage when it works, memory otherwise). null when
+// this tab has not opened one on the board: the Agent tab then opens the
+// person's own chat (defaultChatThread).
 const lastChats = new Map()
 const lastChatKey = (boardId) => `shapewall.lastChat.${boardId || ''}`
 export function rememberChatParam(boardId, param) {
@@ -49,8 +51,25 @@ export function lastChatParam(boardId) {
       stored = ''
     }
   }
-  return threadForChatParam(stored) ? stored : 'board'
+  return threadForChatParam(stored) ? stored : null
 }
+
+// The thread the Agent tab opens when this tab has none to go back to: the
+// person's own private chat, never the shared board thread. Their most recent
+// private chat (with `agentId` when given: hosted `agentId`, local and demo
+// `profileId`), else a fresh chat id. A fresh id is only a name: the server
+// keeps nothing until its first message, so opening the tab makes no chat.
+// `threads`: the board's thread list as the server gives it to this person
+// (others' private chats are never in it). Archived chats are not reopened.
+export function latestOwnChat(threads, { agentId = null } = {}) {
+  const agentOf = (thread) => thread.agentId ?? thread.profileId ?? null
+  const mine = (Array.isArray(threads) ? threads : []).filter(
+    (thread) => thread && isChatThread(thread.id) && !thread.archived && (!agentId || agentOf(thread) === agentId),
+  )
+  const newest = [...mine].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0]
+  return newest ? newest.id : null
+}
+export const defaultChatThread = (threads, options) => latestOwnChat(threads, options) || newChatId()
 
 // ---- History: groups and export (pure, tested in test/chat-history-client.test.js) ----
 
@@ -76,6 +95,13 @@ export function groupThreads(threads, { now = Date.now(), timeOf = (value) => ne
     groups[group].items.push(thread)
   }
   return groups.filter((group) => group.items.length)
+}
+
+// A stored title as shown: one trailing period dropped (titles saved before
+// the agent stopped adding them read "Fix the header."). An ellipsis stays.
+export function shownTitle(title) {
+  const text = String(title || '')
+  return /[^.]\.$/.test(text) ? text.slice(0, -1) : text
 }
 
 // The name a thread goes by when it has no title yet.

@@ -10,6 +10,7 @@ import { api, ApiError, saveBlob } from '../lib/api'
 import { ROLE_LABEL, formatDateTime } from '../lib/format'
 import { useFragmentSecret } from '../lib/fragment'
 import { Link, navigate, safeNext } from '../lib/router'
+import { hasNext } from '../lib/next'
 import { createPasskey, errorMessage, getPasskey, supportsAutofill, supportsPasskeys } from '../lib/webauthn'
 import { TurnstileWidget } from '../lib/turnstile'
 import { useSession } from '../state'
@@ -28,9 +29,38 @@ export const hostOf = (origin) => {
   }
 }
 
+// Why this browser's session ended (GET /auth/me sessionEnded.reason; src/hosted/session-ends.js), in one line.
+export const SESSION_ENDED = {
+  replaced: 'You were signed out: a newer sign-in to your account replaced this older session.',
+  expired: 'You were signed out because your session expired.',
+  operator: 'You were signed out by whoever runs this server.',
+  elsewhere: 'You were signed out from another device.',
+  passkey_removed: 'You were signed out because a passkey was removed from your account.',
+  recovery: 'You were signed out because a recovery code was used on your account.',
+  unlinked: 'You were signed out because your tailnet login was unlinked from your account.',
+}
+
 export function SignIn() {
-  const { me, anon: session, refresh } = useSession()
+  const { me, anon: session, loading, refresh, error: sessionError } = useSession()
+  // GET /auth/me failed (offline for a moment, a restart): asked once more, since passkey autofill starts
+  // only once the server has said passkeys are on here. Still unknown after that, the passkey button stays.
+  const retriedMe = useRef(false)
+  useEffect(() => {
+    if (loading || me || session || !sessionError || retriedMe.current) return undefined
+    const timer = window.setTimeout(() => {
+      retriedMe.current = true
+      refresh()
+    }, 1500)
+    return () => window.clearTimeout(timer)
+  }, [loading, me, session, sessionError, refresh])
   const [next] = useState(() => safeNext(new URLSearchParams(window.location.search).get('next')))
+  // Signed in already (the tailnet signed this browser in on the way here) and sent here with a place to
+  // go: go there. The page is never a dead end when it was given a target.
+  const [goOn] = useState(() => hasNext(window.location.search))
+  useEffect(() => {
+    if (me && goOn && !me.moving) window.location.replace(next)
+  }, [me, goOn, next])
+  const ended = !me && session?.sessionEnded ? SESSION_ENDED[session.sessionEnded.reason] || SESSION_ENDED.elsewhere : null
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [recovery, setRecovery] = useState(false)
@@ -40,6 +70,7 @@ export function SignIn() {
   const can = supportsPasskeys()
   // Tailscale is the only sign-in on this server (no passkey form, no autofill).
   const passkeysOff = Boolean(session?.passkeysOff)
+  const known = Boolean(session)
   // The pending autofill request: aborted before a modal prompt (the browser
   // allows one WebAuthn request at a time) and started again after it.
   const pending = useRef(null)
@@ -65,9 +96,10 @@ export function SignIn() {
     pending.current = null
   }
 
-  // Passkey autofill: the handle field offers this site's passkeys.
+  // Passkey autofill: the handle field offers this site's passkeys. Not before the server said how this
+  // server signs in (a tailnet-only server refuses every passkey request), and not once signed in.
   useEffect(() => {
-    if (!can || recovery || me || passkeysOff) return undefined
+    if (!can || recovery || me || loading || !known || passkeysOff) return undefined
     let stopped = false
     let timer = null
     let retryTimer = null
@@ -107,7 +139,7 @@ export function SignIn() {
       window.clearTimeout(retryTimer)
       stopAutofill()
     }
-  }, [can, recovery, me, restart, finish, passkeysOff])
+  }, [can, recovery, me, loading, known, restart, finish, passkeysOff])
 
   const signIn = async ({ related = false } = {}) => {
     manual.current = true
@@ -159,6 +191,11 @@ export function SignIn() {
             This board runs on your machine. Sign in from the terminal that runs it: <code>shapewall serve --open</code> opens it signed in.
             The link works once, for a minute, in a browser on this machine. There is no password and no passkey.
           </p>
+          {ended ? (
+            <Notice tone="warn" className="mt-4" data-sw-session-ended>
+              {ended}
+            </Notice>
+          ) : null}
           {me ? (
             <Notice tone="info" className="mt-4">
               You are signed in as @{me.user.handle}.{' '}
@@ -181,6 +218,11 @@ export function SignIn() {
             Your Tailscale account is the sign-in on this server: open it from any of your tailnet devices. There is no password and no
             passkey.
           </p>
+          {ended ? (
+            <Notice tone="warn" className="mt-4" data-sw-session-ended>
+              {ended}
+            </Notice>
+          ) : null}
           {me ? (
             <Notice tone="info" className="mt-4">
               You are signed in as @{me.user.handle}.{' '}
@@ -211,6 +253,11 @@ export function SignIn() {
               ? 'On this server your tailnet login is the sign-in. A passkey works too, if you made one.'
               : 'Use the passkey you made for Shapewall: on this device, in a password manager or on your phone.'}
         </p>
+        {ended ? (
+          <Notice tone="warn" className="mt-4" data-sw-session-ended>
+            {ended}
+          </Notice>
+        ) : null}
         {moving ? (
           <Notice tone="info" className="mt-4" title={`This server is moving to ${hostOf(moving.to)}`} data-sw-moving-notice>
             Sign in here with your passkey to move your sign-in to the new address (until {formatDateTime(moving.endsAt)}), or{' '}

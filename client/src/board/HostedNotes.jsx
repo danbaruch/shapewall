@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { Eye, Link2Off, Lock } from 'lucide-react'
 import { ACCESS_LOST_EVENT } from '../lib/api'
-import { Tooltip } from '../components/ui'
+import { Popover, PopoverContent, PopoverTrigger, Tooltip } from '../components/ui'
 import { cn } from '../lib/utils'
 
 const LOST_TEXT = {
@@ -68,7 +68,28 @@ export function AccessLostBanner() {
 // name), so it never wraps over the canvas.
 export const VIEWER_TEXT = "You're a viewer. Ask an admin for member access to comment."
 
+// On a phone (`compact`) the chip is the eye alone, so the board's name
+// keeps its room in the top bar, and a tap shows the sentence: a tooltip
+// never opens on a touch screen.
 export function ViewerNote({ compact = false }) {
+  if (compact)
+    return (
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label={VIEWER_TEXT}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent"
+            data-sw-viewer-note
+          >
+            <Eye size={18} aria-hidden="true" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-64 p-3 text-sm text-fg" data-sw-viewer-note-text>
+          {VIEWER_TEXT}
+        </PopoverContent>
+      </Popover>
+    )
   return (
     <Tooltip content={VIEWER_TEXT} side="bottom">
       <span
@@ -94,7 +115,7 @@ export function ProjectCrumb({ project }) {
     <Tooltip content={`Back to ${project.name}`} side="bottom" align="start">
       <a
         href={project.url}
-        className="block max-w-full min-w-0 truncate rounded-sm px-2.5 text-[11px] leading-3.5 font-medium text-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+        className="block max-w-full min-w-0 truncate rounded-sm px-2.5 text-[11px] max-lg:text-xs leading-3.5 font-medium text-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
         data-sw-project-crumb
       >
         {project.name}

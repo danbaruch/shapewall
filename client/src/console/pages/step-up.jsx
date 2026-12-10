@@ -92,8 +92,7 @@ export function StepUpCard() {
           </p>
           <p>
             The tailnet is the boundary: anything running as you on one of your tailnet devices can act as you here. Whoever runs the server
-            can also allow passkeys (shapewall hosted admin passkeys on); then an account that adds one confirms with it, and the switches
-            for asking again appear here.
+            can also turn passkeys on; then an account that adds one confirms with it, and the switches for asking again appear here.
           </p>
           {notAsked.length ? (
             <Notice tone="warn" title="Switched on here, and not asked while this server has passkeys off" data-sw-step-up-not-asked>

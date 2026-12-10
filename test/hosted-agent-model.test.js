@@ -248,7 +248,7 @@ test('audience at send time: an agent that is not yours to use is refused with t
   // A viewer and a member the agent policy does not trust are told why.
   assert.equal((await boardAgents(di)).agents[0].reason, 'Viewers cannot send work to an agent.')
   assert.equal((await boardAgents(di)).canSend, false)
-  assert.match((await boardAgents(cy)).agents[0].reason, /agent policy does not let you send work/)
+  assert.match((await boardAgents(cy)).agents[0].reason, /guardrails do not let you send work/)
   const own = await comment(cy, 'Member asks')
   assert.equal((await send(cy, own.id, { agentId: board.agents[0].id })).status, 403, 'not trusted: no vouch at all')
 })
@@ -1201,6 +1201,18 @@ test('an older watcher nobody used in 90 days is hidden, not deleted; the Tokens
   assert.equal(hidden.length, 1, 'one audit line, however often it is listed')
   assert.deepEqual([hidden[0].name, hidden[0].reason, hidden[0].days], ['Dusty', 'inactive', 90])
   assert.ok((await consoleAgents()).claimTokens >= 1)
+  // P-30: the notice names the tokens, and the Tokens tab marks them.
+  assert.ok((await consoleAgents()).claimTokenList.some((token) => token.id === dusty.id && token.name === 'Dusty'))
+  const projectTokens = (await api(ada, 'GET', consoleUrl('/tokens'))).json.tokens
+  assert.deepEqual((({ unlisted, agent }) => ({ unlisted, agent }))(projectTokens.find((token) => token.id === dusty.id)), {
+    unlisted: true,
+    agent: null,
+  })
+  // P-18: a listed agent's token names its agent.
+  const listedToken = projectTokens.find((token) => token.agent)
+  assert.ok(listedToken, 'a token of a listed agent')
+  assert.equal(listedToken.unlisted, false)
+  assert.ok((await consoleAgents()).agents.some((agent) => agent.id === listedToken.agent.id && agent.name === listedToken.agent.name))
   assert.ok((await claimTokens()).some((token) => token.id === dusty.id && token.hidden && token.agentId === row.id))
   const everywhere = (await api(ada, 'GET', `/api/workspaces/${ws}/claim-tokens`)).json.tokens
   assert.ok(everywhere.some((token) => token.id === dusty.id && token.projectName === 'Site'))
@@ -1420,7 +1432,7 @@ test('migration 12: the claim tokens of a 0.3.4 database become watcher agents t
   let db = await openDatabase(file)
   // Migrations 13 (connected agents) and 14 (approvals from the board) were applied before and stay;
   // 15 (usage and activity) adds its columns to the usage records again.
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 29)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 30)
   // Migration 21: the legacy "comment" scope became what it always meant.
   assert.deepEqual(JSON.parse(db.prepare("SELECT scopes FROM api_tokens WHERE name = 'Old comment token'").get().scopes), [
     'read',
@@ -1475,7 +1487,7 @@ test('migration 12: the claim tokens of a 0.3.4 database become watcher agents t
     const store = upgraded.app.locals.agentsFor(t2)
     const [view] = store.consoleList(site.id)
     assert.deepEqual([view.name, view.kind, view.audience.kind, view.audience.inherited], ['Old watcher', 'watcher', 'trusted', true])
-    assert.equal(view.audience.text, "Everyone this project's agent policy trusts")
+    assert.equal(view.audience.text, "Everyone this project's guardrails trust")
     assert.equal(view.state, 'busy', 'heard from, and holding a comment')
 
     // A claim token made by an older build after the migration ran (a

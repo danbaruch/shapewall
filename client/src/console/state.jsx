@@ -27,7 +27,10 @@ export function SessionProvider({ children }) {
       if (mine !== ticket.current) return null
       // A tailnet login linked to an account: GET /auth/me never signs in, so the console asks for the
       // session with a POST, once. If that fails, the sign-in page shows "Continue as ...".
-      if (!me.user && me.tailnet?.state === 'linked') {
+      // Not when this browser's session just ended (replaced by a newer sign-in, expired, ended elsewhere): the
+      // sign-in page says why, and "Continue as ..." is the person's choice. Signing straight back in would
+      // only push out another session.
+      if (!me.user && me.tailnet?.state === 'linked' && !me.sessionEnded) {
         const signedIn = await api.post('/auth/tailnet/sign-in', {}).catch(() => null)
         if (mine !== ticket.current) return null
         if (signedIn?.user) me = await api.get('/auth/me')
@@ -241,7 +244,7 @@ export function ReauthProvider({ children }) {
         footer={
           typed ? (
             <>
-              <Button size="touch" variant="ghost" onClick={cancel} className="lg:h-10">
+              <Button size="touch" variant="secondary" onClick={cancel} className="lg:h-10">
                 Cancel
               </Button>
               <Button
@@ -263,7 +266,7 @@ export function ReauthProvider({ children }) {
             </Button>
           ) : askAdd ? (
             <>
-              <Button size="touch" variant="ghost" onClick={cancel} className="lg:h-10">
+              <Button size="touch" variant="secondary" onClick={cancel} className="lg:h-10">
                 Cancel
               </Button>
               <Button size="touch" variant="default" onClick={addPasskey} data-sw-reauth-add-passkey className="lg:h-10">
@@ -273,7 +276,7 @@ export function ReauthProvider({ children }) {
             </>
           ) : (
             <>
-              <Button size="touch" variant="ghost" onClick={cancel} disabled={busy} className="lg:h-10">
+              <Button size="touch" variant="secondary" onClick={cancel} disabled={busy} className="lg:h-10">
                 Cancel
               </Button>
               <Button size="touch" variant="default" onClick={confirm} disabled={busy} data-sw-reauth className="lg:h-10">

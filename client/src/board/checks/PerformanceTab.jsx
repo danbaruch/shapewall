@@ -93,7 +93,7 @@ export default function PerformanceTab({ views, pages }) {
               <dl className="grid grid-cols-3 gap-2">
                 {METRICS.map(([key, label, good, poor, info]) => (
                   <div key={key} className="rounded-md bg-surface-2 px-2 py-1.5">
-                    <dt className="flex items-center gap-1 text-[11px] text-muted">
+                    <dt className="flex items-center gap-1 text-[11px] max-lg:text-xs text-muted">
                       <span>{label}</span>
                       <InfoTip label={`About ${label}`} content={info} />
                     </dt>

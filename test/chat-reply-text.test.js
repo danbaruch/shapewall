@@ -90,7 +90,7 @@ test('the demo agent: an approval comes after its intro, and the reply after it 
   )
   const at = pieces.findIndex((piece) => piece.card === permission)
   assert.ok(at > 0 && pieces[at - 1].text, 'text before the approval')
-  assert.doesNotMatch(result.text, /\.\s?[A-Z][a-z]+\. In a real run/, 'no run-together sentences across the approval')
+  assert.doesNotMatch(result.text, /\.\s?[A-Z][a-z]+\. This is the demo/, 'no run-together sentences across the approval')
   assert.match(result.text, /\n\n/)
 })
 

@@ -99,7 +99,9 @@ export function InvitesSection() {
                 <ul className="divide-y divide-line" data-sw-pending-invites>
                   {pending.map((invite) => (
                     <li key={invite.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5" data-sw-invite={invite.id}>
-                      <RoleBadge role={invite.role} />
+                      <span className="flex w-[4.25rem] shrink-0">
+                        <RoleBadge role={invite.role} />
+                      </span>
                       <div className="min-w-0 flex-1 text-xs text-muted">
                         <p className="text-sm text-fg">
                           {invite.note ? (
@@ -156,7 +158,9 @@ export function InvitesSection() {
                       className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5"
                       data-sw-invite-status={invite.status}
                     >
-                      <RoleBadge role={invite.role} />
+                      <span className="flex w-[4.25rem] shrink-0">
+                        <RoleBadge role={invite.role} />
+                      </span>
                       <div className="min-w-0 flex-1 text-xs text-muted">
                         <p className="text-sm text-fg">
                           {invite.status === 'used'
@@ -186,7 +190,7 @@ export function InvitesSection() {
                           ) : null}
                         </p>
                       </div>
-                      <Badge tone={invite.status === 'used' ? 'ok' : 'neutral'} className="px-2 py-0.5 text-[11px]">
+                      <Badge tone={invite.status === 'used' ? 'ok' : 'neutral'} className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                         {invite.status === 'used' ? 'Used' : invite.status === 'revoked' ? 'Revoked' : 'Expired'}
                       </Badge>
                     </li>
@@ -349,7 +353,7 @@ export function InviteDialog({ open, onClose, onCreated }) {
             </Field>
           </div>
           <p className="-mt-1 text-xs text-muted">{ROLE_SUMMARY[role]}</p>
-          <Field label="Who it is for (optional)" hint="A note for the pending list, like Ada (design). Only admins see it.">
+          <Field label="Who it is for (optional)" hint="A note for the pending list. Only admins see it.">
             {(props) => (
               <Input
                 {...props}
@@ -358,7 +362,7 @@ export function InviteDialog({ open, onClose, onCreated }) {
                 onChange={(event) => setNote(event.target.value)}
                 maxLength={80}
                 autoComplete="off"
-                placeholder="Ada (design)"
+                placeholder="e.g. Ada (design)"
                 data-sw-invite-note-input
               />
             )}
@@ -406,8 +410,8 @@ export function InviteDialog({ open, onClose, onCreated }) {
             <Notice tone="warn">An owner can change or remove anyone, you included. Inviting one always asks you to confirm.</Notice>
           ) : null}
           <FormError error={error} />
-          <div className="flex justify-end gap-2">
-            <Button size="touch" variant="ghost" onClick={onClose} disabled={busy} className="lg:h-10">
+          <div className="sw-dialog-actions flex justify-end gap-2">
+            <Button size="touch" variant="secondary" onClick={onClose} disabled={busy} className="lg:h-10">
               Cancel
             </Button>
             <Button type="submit" size="touch" variant="default" disabled={busy} className="lg:h-10" data-sw-invite-create>

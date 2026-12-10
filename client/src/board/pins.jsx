@@ -1,6 +1,8 @@
 // Comment pins on a frame, design-tool style: a round avatar bubble in the
-// author's colour with one pointed corner on the spot it is about, a count of
-// messages, a dot for unread news and a border for the thread's state.
+// author's colour with one pointed corner on the spot it is about, the
+// comment's #id (the number the list, the thread header and search use; the
+// reply count is in the label and the hover preview), a dot for unread news
+// and a border for the thread's state.
 // Hovering shows a preview; pins that would overlap on screen when zoomed out
 // merge into one numbered cluster that zooms in when clicked.
 import { Bot, Check } from 'lucide-react'
@@ -9,7 +11,7 @@ import { cn, formatRelative } from '../lib/utils'
 import { pinSpot } from './layout'
 import { MentionText } from './Mentions'
 import { AuthorAvatar, AuthorLabel, commentAuthor, isAgentAuthor, repliesLabel } from './commentParts'
-import { commentText } from '../../../src/comment-fields.js'
+import { commentText, shownThreadState } from '../../../src/comment-fields.js'
 import { DURATION, EASE, SPRING, m } from '../lib/animate'
 
 // The pin's pointed corner is on its spot (pinSpot).
@@ -42,7 +44,9 @@ export function pinLookAt(zoom, frameWidth, touch, max, drafting = false) {
 }
 
 export function pinState(comment) {
-  return comment.status === 'resolved' ? 'resolved' : comment.agentStatus || (comment.reopenCount ? 'reopened' : 'open')
+  if (comment.status === 'resolved') return 'resolved'
+  const shown = shownThreadState(comment)
+  return shown.agentStatus || (shown.reopened ? 'reopened' : 'open')
 }
 
 const BORDER = {
@@ -72,7 +76,9 @@ function PinPreview({ comment, moved }) {
       <div className="flex min-w-0 items-center gap-2 text-[13px]">
         <AuthorAvatar {...author} size="sm" />
         <AuthorLabel {...author} />
-        <span className="ml-auto shrink-0 text-xs text-faint">{formatRelative(comment.createdAt)}</span>
+        <span className="ml-auto shrink-0 text-xs text-faint tabular">
+          #{comment.id} · {formatRelative(comment.createdAt)}
+        </span>
       </div>
       <MentionText
         text={firstLine(commentText(comment))}
@@ -114,6 +120,8 @@ function PinDot({ comment, spot, scale, selected, unread, working, onSelect, onH
       tabIndex={-1}
       className={cn(
         'nodrag nopan absolute z-10 h-2.5 w-2.5 rounded-full border border-white shadow-card',
+        // A 10 px dot, a 24 px target (B-33).
+        "before:absolute before:-inset-[7px] before:rounded-full before:content-['']",
         touch && 'pointer-events-none',
         comment.status === 'resolved' && !selected && 'opacity-60',
         selected ? 'z-20 ring-2 ring-accent' : unread ? 'ring-2 ring-accent/70' : null,
@@ -221,29 +229,18 @@ export function Pin({
     >
       {working ? <WorkingRing /> : null}
       {agent ? <Bot size={14} aria-hidden="true" /> : <span aria-hidden="true">{initials(author.name)}</span>}
-      {resolved ? (
-        <span
-          className={cn(
-            'absolute flex h-4 w-4 items-center justify-center rounded-full border border-white bg-ok text-ok-fg',
-            badgeSide,
-            badgeEdge,
-          )}
-          aria-hidden="true"
-        >
-          <Check size={10} strokeWidth={3} />
-        </span>
-      ) : messages > 1 ? (
-        <span
-          className={cn(
-            'absolute flex h-4 min-w-4 items-center justify-center rounded-full border border-white bg-fg px-1 text-[9px] font-bold text-surface tabular',
-            badgeSide,
-            badgeEdge,
-          )}
-          aria-hidden="true"
-        >
-          {messages}
-        </span>
-      ) : null}
+      <span
+        className={cn(
+          'absolute flex h-4 min-w-4 items-center justify-center gap-px rounded-full border border-white px-1 text-[9px] font-bold tabular',
+          resolved ? 'bg-ok text-ok-fg' : 'bg-fg text-surface',
+          badgeSide,
+          badgeEdge,
+        )}
+        aria-hidden="true"
+        data-sw-pin-id-badge={comment.id}
+      >
+        {resolved ? <Check size={9} strokeWidth={3} /> : null}#{comment.id}
+      </span>
       {unread ? (
         <span
           className={cn(

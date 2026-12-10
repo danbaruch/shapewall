@@ -5,10 +5,22 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Bell, MessageSquare, Plus, Send, Trash2, Webhook } from 'lucide-react'
-import { Badge, Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner } from '../../../components/ui'
+import {
+  Badge,
+  Button,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Spinner,
+  Tooltip,
+} from '../../../components/ui'
 import { AnimatePresence, m, rise } from '../../../lib/animate'
-import { Card, CardHeader, CheckToggle, Field, FormError, LoadError, Loading, Switch } from '../../components'
+import { Card, CardHeader, CheckToggle, ConfirmDialog, Field, FormError, LoadError, Loading, Switch } from '../../components'
 import { api } from '../../lib/api'
+import { useLeaveGuard } from '../../lib/router'
 import { useAction, useLoad, useToast } from '../../state'
 
 const ENDPOINT_KINDS = {
@@ -53,6 +65,9 @@ export function AccountNotifications() {
   const [handles, setHandles] = useState({ slack: '', discord: '', telegram: '', buzz: '' })
   const [endpoints, setEndpoints] = useState([])
   const hydratedRef = useRef(false)
+  // What the server has: the form is "changed" while it differs (the badge, the leave warning, Send test).
+  const [saved, setSaved] = useState(null)
+  const [removing, setRemoving] = useState(null)
 
   const [addingEndpoint, setAddingEndpoint] = useState(false)
   const [newKind, setNewKind] = useState('buzz')
@@ -61,6 +76,7 @@ export function AccountNotifications() {
   const [newSecret, setNewSecret] = useState('')
 
   const hydratePrefs = (n) => {
+    setSaved(prefsOf(n))
     setEmail(n.email || '')
     setEmailEnabled(Boolean(n.emailEnabled))
     setSavedEmailEnabled(Boolean(n.emailEnabled))
@@ -90,6 +106,16 @@ export function AccountNotifications() {
   }, [loaded.data])
 
   const newMeta = ENDPOINT_KINDS[newKind] || ENDPOINT_KINDS.webhook
+  const dirty = Boolean(saved) && !samePrefs(saved, { email, emailEnabled, dmEnabled, triggers, handles })
+  useLeaveGuard(dirty, 'Your notification preferences have unsaved changes. Leave without saving them?')
+  const reset = () => {
+    if (!saved) return
+    setEmail(saved.email)
+    setEmailEnabled(saved.emailEnabled)
+    setDmEnabled(saved.dmEnabled)
+    setTriggers(saved.triggers)
+    setHandles(saved.handles)
+  }
 
   const save = (event) => {
     event.preventDefault()
@@ -107,6 +133,7 @@ export function AccountNotifications() {
         setEndpoints(res.notifications.personalEndpoints || [])
       } else {
         setSavedEmailEnabled(emailEnabled)
+        setSaved({ email, emailEnabled, dmEnabled, triggers, handles })
       }
       toast('Notification preferences saved')
     })
@@ -134,16 +161,26 @@ export function AccountNotifications() {
     })
   }
 
+  const removeAction = useAction()
   const removeEndpoint = (ep) => {
-    if (endpointAction.busy) return
-    endpointAction.run(async () => {
+    if (removeAction.busy) return
+    removeAction.run(async () => {
       const res = await api.patch('/api/account/notifications', { removePersonalEndpointId: ep.id })
       if (res?.notifications) setEndpoints(res.notifications.personalEndpoints || [])
       else await loaded.reload()
+      setRemoving(null)
       toast(`Removed ${ep.label || ENDPOINT_KINDS[ep.kind]?.label || 'destination'}`)
     })
   }
 
+  // A test goes to what is saved: with unsaved changes on screen it waits for Save.
+  const nowhere = !endpoints.length && !savedEmailEnabled
+  const testBlocked = dirty || nowhere
+  const testHint = dirty
+    ? 'Save your changes first: a test goes to your saved preferences.'
+    : nowhere
+      ? 'Turn on email or add a personal destination first.'
+      : 'Sends a test to your saved destinations and email.'
   const sendTest = () =>
     testAction.run(async () => {
       const res = await api.post('/api/account/notifications/test', {})
@@ -152,7 +189,7 @@ export function AccountNotifications() {
     })
 
   return (
-    <Card id="account-notifications" className="scroll-mt-20" data-sw-account-notifications>
+    <Card id="account-notifications" className="scroll-mt-36 lg:scroll-mt-20" data-sw-account-notifications>
       <CardHeader
         icon={Bell}
         title="Notifications"
@@ -214,7 +251,7 @@ export function AccountNotifications() {
                     bot.
                   </div>
                 </div>
-                <Switch checked={dmEnabled} onChange={setDmEnabled} label="Direct messages" />
+                <Switch checked={dmEnabled} onChange={setDmEnabled} label="Chat IDs and direct messages" />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Slack member ID" hint="Profile -> Copy member ID (starts with U).">
@@ -224,7 +261,7 @@ export function AccountNotifications() {
                       size="touch"
                       value={handles.slack}
                       onChange={(e) => setHandles((h) => ({ ...h, slack: e.target.value }))}
-                      placeholder="U0123456789"
+                      placeholder="e.g. U0ABCDEFGHI"
                       autoComplete="off"
                       data-1p-ignore
                       data-sw-acct-handle-slack
@@ -238,7 +275,7 @@ export function AccountNotifications() {
                       size="touch"
                       value={handles.discord}
                       onChange={(e) => setHandles((h) => ({ ...h, discord: e.target.value }))}
-                      placeholder="123456789012345678"
+                      placeholder="e.g. 111122223333444455"
                       autoComplete="off"
                       data-1p-ignore
                       data-sw-acct-handle-discord
@@ -252,7 +289,7 @@ export function AccountNotifications() {
                       size="touch"
                       value={handles.telegram}
                       onChange={(e) => setHandles((h) => ({ ...h, telegram: e.target.value }))}
-                      placeholder="123456789"
+                      placeholder="e.g. 111222333"
                       autoComplete="off"
                       data-1p-ignore
                       data-sw-acct-handle-telegram
@@ -266,7 +303,7 @@ export function AccountNotifications() {
                       size="touch"
                       value={handles.buzz}
                       onChange={(e) => setHandles((h) => ({ ...h, buzz: e.target.value }))}
-                      placeholder="dan"
+                      placeholder="e.g. your-handle"
                       autoComplete="off"
                       data-1p-ignore
                       data-sw-acct-handle-buzz
@@ -281,7 +318,7 @@ export function AccountNotifications() {
                 <div>
                   <div className="text-sm font-medium text-fg">Email notifications</div>
                   <div className="text-xs text-muted">
-                    Off by default. Uses the project&apos;s email channel (BYO SMTP or Resend) or the server&apos;s mail config.
+                    Off by default. Sent through the project&apos;s email channel, or the server&apos;s own mail settings.
                   </div>
                 </div>
                 <Switch checked={emailEnabled} onChange={setEmailEnabled} label="Email notifications" />
@@ -305,22 +342,58 @@ export function AccountNotifications() {
             </div>
 
             <FormError error={saveAction.error || testAction.error} />
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-              <Button
-                type="button"
-                size="touch"
-                variant="secondary"
-                className="lg:h-9"
-                disabled={testAction.busy || saveAction.busy || (!endpoints.length && !savedEmailEnabled)}
-                onClick={sendTest}
-                data-sw-acct-notify-test
-              >
-                {testAction.busy ? <Spinner /> : <Send size={14} aria-hidden="true" />} Send test
-              </Button>
-              <Button type="submit" size="touch" variant="default" className="lg:h-9" disabled={saveAction.busy} data-sw-acct-notify-save>
-                {saveAction.busy ? <Spinner /> : null} Save preferences
-              </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div>
+                {dirty ? (
+                  <Badge tone="warn" data-sw-acct-notify-dirty>
+                    Unsaved changes
+                  </Badge>
+                ) : (
+                  <span className="text-xs text-muted">All changes saved</span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {dirty ? (
+                  <Button type="button" size="touch" variant="secondary" className="lg:h-9" disabled={saveAction.busy} onClick={reset}>
+                    Reset
+                  </Button>
+                ) : null}
+                <Tooltip content={testHint}>
+                  <span
+                    className="inline-flex"
+                    tabIndex={testBlocked ? 0 : undefined}
+                    data-sw-acct-notify-test-hint={testBlocked ? '' : undefined}
+                  >
+                    <Button
+                      type="button"
+                      size="touch"
+                      variant="secondary"
+                      className="lg:h-9"
+                      disabled={testBlocked || testAction.busy || saveAction.busy}
+                      onClick={sendTest}
+                      data-sw-acct-notify-test
+                    >
+                      {testAction.busy ? <Spinner /> : <Send size={14} aria-hidden="true" />} Send test
+                    </Button>
+                  </span>
+                </Tooltip>
+                <Button
+                  type="submit"
+                  size="touch"
+                  variant="default"
+                  className="lg:h-9"
+                  disabled={saveAction.busy || !dirty}
+                  data-sw-acct-notify-save
+                >
+                  {saveAction.busy ? <Spinner /> : null} Save preferences
+                </Button>
+              </div>
             </div>
+            {testBlocked ? (
+              <p className="text-right text-xs text-muted" data-sw-acct-notify-test-why>
+                {testHint}
+              </p>
+            ) : null}
           </form>
 
           <div className="space-y-3 px-4 py-4 sm:px-5">
@@ -372,8 +445,11 @@ export function AccountNotifications() {
                         size="touch"
                         variant="ghost"
                         className="text-bad hover:text-bad lg:h-8"
-                        disabled={endpointAction.busy}
-                        onClick={() => removeEndpoint(ep)}
+                        disabled={removeAction.busy}
+                        onClick={() => {
+                          removeAction.setError(null)
+                          setRemoving(ep)
+                        }}
                         aria-label={`Remove ${ep.label || meta.label}`}
                         data-sw-acct-endpoint-remove={ep.id}
                       >
@@ -499,6 +575,42 @@ export function AccountNotifications() {
           </div>
         </div>
       ) : null}
+      <ConfirmDialog
+        open={Boolean(removing)}
+        onClose={() => setRemoving(null)}
+        title={`Remove ${removing?.label || ENDPOINT_KINDS[removing?.kind]?.label || 'this destination'}?`}
+        confirmLabel="Remove"
+        tone="danger"
+        busy={removeAction.busy}
+        error={removeAction.error}
+        onConfirm={() => removeEndpoint(removing)}
+      >
+        <p>
+          Your notifications stop going there. To get them there again, add it again{removing?.hasSigningSecret ? ' with its secret' : ''}.
+        </p>
+      </ConfirmDialog>
     </Card>
+  )
+}
+
+const TRIGGERS = ['mentions', 'replies', 'agentNeedsOk', 'agentDone']
+const HANDLES = ['slack', 'discord', 'telegram', 'buzz']
+// The saved preferences in the form's own shape.
+function prefsOf(n) {
+  return {
+    email: n.email || '',
+    emailEnabled: Boolean(n.emailEnabled),
+    dmEnabled: Boolean(n.dmEnabled),
+    triggers: Object.fromEntries(TRIGGERS.map((key) => [key, Boolean(n.triggers?.[key])])),
+    handles: Object.fromEntries(HANDLES.map((key) => [key, n.handles?.[key] || ''])),
+  }
+}
+function samePrefs(a, b) {
+  return (
+    a.email.trim() === b.email.trim() &&
+    a.emailEnabled === b.emailEnabled &&
+    a.dmEnabled === b.dmEnabled &&
+    TRIGGERS.every((key) => a.triggers[key] === b.triggers[key]) &&
+    HANDLES.every((key) => a.handles[key].trim() === String(b.handles[key] || '').trim())
   )
 }

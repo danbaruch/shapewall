@@ -20,6 +20,7 @@ import CodeBlock from './CodeBlock'
 import { isOptionNote, turnOptionsLine } from './composerModel.js'
 import { isSetupError } from './profiles'
 import { AgentFace, faceOf } from './agentIcons'
+import { MentionDelivery } from './MentionDelivery'
 import { hideNextSteps } from '../../../src/agent/next-steps.js'
 import { splitAtCards } from '../../../src/agent/reply-text.js'
 
@@ -39,9 +40,10 @@ export function Attachments({ boardId, items, pages }) {
             className="group relative block overflow-hidden rounded-md border border-line bg-surface"
             data-sw-chat-attachment={item.source?.kind || 'file'}
           >
-            <img src={src} alt={item.name} className="h-16 max-w-28 object-cover" />
+            {/* A fixed box: a full-page phone capture is so tall that its own shape left a sliver. */}
+            <img src={src} alt={item.name} className="h-16 w-28 object-cover object-top" />
             {page ? (
-              <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1 text-[9.5px] text-white">
+              <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1 text-[9.5px] text-white max-lg:text-xs">
                 {item.source.kind === 'element' ? 'Element · ' : ''}
                 {page.title}
               </span>
@@ -74,6 +76,8 @@ export const UserMessage = memo(function UserMessage({
   version = null,
   onVersion,
   editDisabled = false,
+  // A line under it when it mentions an agent handle that gets no answer here (delivery.js).
+  delivery = null,
 }) {
   const [editing, setEditing] = useState(null)
   if (isFixPrompt(message.text)) {
@@ -106,6 +110,7 @@ export const UserMessage = memo(function UserMessage({
       <Attachments boardId={boardId} items={message.attachments} pages={pages} />
       <MentionChips items={message.mentions} className="mt-1.5 max-w-[88%] justify-end" />
       <FileChips items={message.files} className="mt-1.5 max-w-[88%] justify-end" />
+      <MentionDelivery line={delivery} className="mt-1 max-w-[88%] justify-end text-right" />
       {editing === null && (onEdit || version) ? (
         <MessageVersions
           version={version}
@@ -132,7 +137,7 @@ function EditMessage({ message, touch, onCancel, onSave }) {
     if (sent) onCancel()
   }
   return (
-    <div className="w-full max-w-[88%] space-y-1.5" data-sw-chat-editing={message.id}>
+    <div className="w-full max-w-[88%] space-y-1.5" data-sw-chat-editing={message.id} data-sw-field-group="true">
       <Textarea
         size={touch ? 'touch' : 'md'}
         value={text}
@@ -156,7 +161,7 @@ function EditMessage({ message, touch, onCancel, onSave }) {
       />
       <p className="text-caption text-muted">Sending reruns from here. The current answer stays as an earlier version.</p>
       <div className="flex justify-end gap-1.5">
-        <Button variant="ghost" size={touch ? 'touch' : 'sm'} onClick={onCancel} data-sw-chat-edit-cancel="true">
+        <Button variant="secondary" size={touch ? 'touch' : 'sm'} onClick={onCancel} data-sw-chat-edit-cancel="true">
           Cancel
         </Button>
         <Button size={touch ? 'touch' : 'sm'} onClick={save} disabled={!text.trim() || saving} data-sw-chat-edit-send="true">
@@ -404,7 +409,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           />
         ) : null}
         {message.status === 'stopped' ? (
-          <Badge tone="warn" data-sw-chat-stopped="true">
+          <Badge tone="warn" className="mr-2 align-middle max-lg:text-xs" data-sw-chat-stopped="true">
             Stopped
           </Badge>
         ) : null}
@@ -580,6 +585,8 @@ export function MessageList({
   otherAgent = null,
   onTryOther = null,
   onCheckAgain = null,
+  // (message) -> the line under a person's message about where its @mentions went, or null.
+  deliveryFor = null,
 }) {
   const announcement = useReplyAnnouncement(shown, liveRun)
   // The answering agent's icon beside its answers (one object while it stays
@@ -688,6 +695,7 @@ export function MessageList({
                 version={versions?.[message.id] || null}
                 onVersion={call.onVersion}
                 editDisabled={editDisabled}
+                delivery={deliveryFor ? deliveryFor(message) : null}
               />
             ) : (
               <AssistantMessage

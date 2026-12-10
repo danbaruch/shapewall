@@ -1,11 +1,17 @@
-// Account: signed-in devices (sign out one, or all others).
+// Account: signed-in devices. Sessions of the same device and address are one
+// row (lib/account-lists.js); this browser's row signs this browser out, any
+// other row signs its sessions out, and the header signs out every other device.
 
 import { useEffect, useRef, useState } from 'react'
 import { LogOut, Monitor, ShieldAlert, Smartphone } from 'lucide-react'
-import { Badge, Button, Tooltip } from '../../../components/ui'
+import { Badge, Button, TapTip, Tooltip } from '../../../components/ui'
 import { Card, CardHeader, ConfirmDialog, LoadError, Loading, Time } from '../../components'
 import { api } from '../../lib/api'
+import { groupSessions, isMobileDevice, sameVia } from '../../lib/account-lists'
 import { useAction, useLoad, useSession, useSignOut, useToast } from '../../state'
+
+const VIA_WORDS = { tailnet: 'Signed in by tailnet', local: 'Signed in from the terminal' }
+const deviceName = (group) => group?.device || 'Unknown device'
 
 export function Sessions() {
   const toast = useToast()
@@ -22,39 +28,45 @@ export function Sessions() {
   }, [passkeyCount, reloadSessions])
   const [ending, setEnding] = useState(null)
   const [allOthers, setAllOthers] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const endOne = useAction()
   const endOthers = useAction()
+  const leave = useAction()
   const list = sessions.data?.sessions || []
   const others = list.filter((item) => !item.current)
+  const groups = groupSessions(list)
+  // Every session came in the same way (a tailnet-only server): said once in the description, not on each row.
+  const allVia = sameVia(list)
   const signOut = useSignOut()
+  const description = [
+    'Sessions last 30 days from last use (90 at most).',
+    allVia && VIA_WORDS[allVia] ? `All ${VIA_WORDS[allVia].charAt(0).toLowerCase()}${VIA_WORDS[allVia].slice(1)}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
   return (
-    <Card id="account-devices" className="scroll-mt-20" data-sw-sessions>
+    <Card id="account-devices" className="scroll-mt-36 lg:scroll-mt-20" data-sw-sessions>
       <CardHeader
         icon={Monitor}
         title="Signed-in devices"
-        description="Sessions last 30 days from last use (90 at most)."
+        description={description}
         actions={
-          <>
-            {others.length ? (
-              <Tooltip content="End every active session except this browser.">
-                <Button
-                  size="touch"
-                  variant="secondary"
-                  onClick={() => {
-                    endOthers.setError(null)
-                    setAllOthers(true)
-                  }}
-                  className="lg:h-9"
-                  data-sw-signout-others
-                >
-                  Sign out other devices
-                </Button>
-              </Tooltip>
-            ) : null}
-            <Button size="touch" variant="ghost" onClick={signOut} className="lg:h-9" data-sw-signout>
-              <LogOut size={15} aria-hidden="true" /> Sign out
-            </Button>
-          </>
+          others.length ? (
+            <Tooltip content="End every session except this browser's.">
+              <Button
+                size="touch"
+                variant="secondary"
+                onClick={() => {
+                  endOthers.setError(null)
+                  setAllOthers(true)
+                }}
+                className="lg:h-9"
+                data-sw-signout-others
+              >
+                Sign out other devices
+              </Button>
+            </Tooltip>
+          ) : null
         }
       />
       {sessions.loading ? <Loading /> : null}
@@ -64,91 +76,128 @@ export function Sessions() {
         </div>
       ) : null}
       <ul className="divide-y divide-line">
-        {list.map((item) => (
+        {groups.map((group) => (
           <li
-            key={item.id}
+            key={group.key}
             className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5"
-            data-sw-session={item.current ? 'current' : 'other'}
+            data-sw-session={group.current ? 'current' : 'other'}
+            data-sw-session-count={group.count}
           >
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted">
-              {/iOS|Android/.test(item.device || '') ? (
-                <Smartphone size={16} aria-hidden="true" />
-              ) : (
-                <Monitor size={16} aria-hidden="true" />
-              )}
+              {isMobileDevice(group.device) ? <Smartphone size={16} aria-hidden="true" /> : <Monitor size={16} aria-hidden="true" />}
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-medium text-fg">{item.device || 'Unknown device'}</p>
-                {item.current ? (
-                  <Badge tone="ok" className="px-2 py-0.5 text-[11px]">
+                <p className="text-sm font-medium break-words text-fg">{deviceName(group)}</p>
+                {group.current ? (
+                  <Badge tone="ok" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                     This device
                   </Badge>
                 ) : null}
-                {item.via === 'tailnet' ? (
-                  <Tooltip content="Authenticated through your Tailscale device login; only works on your tailnet.">
-                    <Badge className="px-2 py-0.5 text-[11px]" data-sw-session-tailnet>
+                {group.count > 1 ? (
+                  <TapTip content="Separate sign-ins from this device and address: each browser or terminal that signed in has its own session.">
+                    <Badge className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-session-group>
+                      {group.count} sessions
+                    </Badge>
+                  </TapTip>
+                ) : null}
+                {!allVia && group.via === 'tailnet' ? (
+                  <TapTip content="Signed in by your Tailscale login; works only on your tailnet.">
+                    <Badge className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-session-tailnet>
                       Signed in by tailnet
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : null}
-                {item.via === 'local' ? (
-                  <Tooltip content="Approved from a local CLI login on the server.">
-                    <Badge className="px-2 py-0.5 text-[11px]" data-sw-session-local>
+                {!allVia && group.via === 'local' ? (
+                  <TapTip content="Signed in with a one-time link from the terminal that runs the server.">
+                    <Badge className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-session-local>
                       Signed in from the terminal
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : null}
-                {item.via === 'recovery' ? (
-                  <Tooltip content="Signed in using a one-time recovery code.">
-                    <Badge tone="warn" className="px-2 py-0.5 text-[11px]">
+                {group.via === 'recovery' ? (
+                  <TapTip content="Signed in using a one-time recovery code.">
+                    <Badge tone="warn" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                       <ShieldAlert size={11} aria-hidden="true" /> Recovery code
                     </Badge>
-                  </Tooltip>
+                  </TapTip>
                 ) : null}
               </div>
               <p className="mt-0.5 text-xs text-muted">
-                Signed in <Time value={item.createdAt} /> · Active <Time value={item.lastSeenAt} />
-                {item.ip ? ` · ${item.ip}` : ''}
+                {group.count > 1 ? 'First signed in' : 'Signed in'} <Time value={group.createdAt} /> · Active{' '}
+                <Time value={group.lastSeenAt} />
+                {group.ip ? ` · ${group.ip}` : ''}
               </p>
             </div>
-            {item.current ? null : (
-              <Tooltip content="End this device's session immediately.">
+            <div className="sw-head-actions flex flex-wrap gap-2">
+              {group.current ? (
+                <Button
+                  size="touch"
+                  variant="secondary"
+                  onClick={() => {
+                    leave.setError(null)
+                    setLeaving(true)
+                  }}
+                  className="lg:h-8"
+                  data-sw-signout
+                >
+                  <LogOut size={15} aria-hidden="true" /> Sign out of this browser
+                </Button>
+              ) : null}
+              {group.others.length ? (
                 <Button
                   size="touch"
                   variant="danger"
                   onClick={() => {
                     endOne.setError(null)
-                    setEnding(item)
+                    setEnding(group)
                   }}
                   className="lg:h-8"
                   data-sw-end-session
                 >
-                  Sign out
+                  {group.current ? `Sign out the other ${group.others.length}` : 'Sign out'}
                 </Button>
-              </Tooltip>
-            )}
+              ) : null}
+            </div>
           </li>
         ))}
       </ul>
       <ConfirmDialog
         open={Boolean(ending)}
         onClose={() => setEnding(null)}
-        title={`Sign out ${ending?.device || 'this device'}?`}
-        confirmLabel="Sign it out"
+        title={
+          ending?.others.length > 1
+            ? `Sign out ${ending.others.length} sessions of ${deviceName(ending)}?`
+            : `Sign out ${deviceName(ending)}?`
+        }
+        confirmLabel={ending?.others.length > 1 ? 'Sign them out' : 'Sign it out'}
         tone="danger"
         busy={endOne.busy}
         error={endOne.error}
         onConfirm={() =>
           endOne.run(async () => {
-            const result = await api.delete(`/auth/sessions/${ending.id}`)
-            sessions.setData(result)
+            // One by one; a session already gone (it expired, or was signed out elsewhere) counts as done, and
+            // the rest still go. Whatever really failed is said at the end.
+            let failed = null
+            for (const item of ending.others) {
+              try {
+                await api.delete(`/auth/sessions/${item.id}`)
+              } catch (error) {
+                if (error?.status !== 404) failed = failed || error
+              }
+            }
+            await sessions.reload()
+            if (failed) throw failed
             setEnding(null)
-            toast('Signed out that device')
+            toast(ending.others.length > 1 ? 'Signed out those sessions' : 'Signed out that device')
           })
         }
       >
-        <p>That browser has to sign in again.</p>
+        <p>
+          {ending?.ip ? <>{ending.ip}, last active </> : 'Last active '}
+          {ending ? <Time value={ending.lastSeenAt} /> : null}.{' '}
+          {ending?.others.length > 1 ? 'Each of those browsers has to sign in again.' : 'That browser has to sign in again.'}
+        </p>
       </ConfirmDialog>
       <ConfirmDialog
         open={allOthers}
@@ -168,6 +217,21 @@ export function Sessions() {
         }
       >
         <p>Only this browser stays signed in.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={leaving}
+        onClose={() => setLeaving(false)}
+        title="Sign out of this browser?"
+        confirmLabel="Sign out"
+        busy={leave.busy}
+        error={leave.error}
+        onConfirm={() => leave.run(signOut)}
+      >
+        <p>
+          {me.via === 'tailnet'
+            ? 'This browser stays signed out until you choose to continue with your tailnet login. Your other devices stay signed in.'
+            : 'You need to sign in again here. Your other devices stay signed in.'}
+        </p>
       </ConfirmDialog>
     </Card>
   )

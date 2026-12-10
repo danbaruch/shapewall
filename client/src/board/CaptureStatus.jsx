@@ -6,8 +6,17 @@ import { boardJobLabel } from '../lib/boardJob'
 // time in its tooltip ("Pages captured 3 hours ago"), progress while
 // capturing, a short chip when the last one failed. Checks or an agent Apply
 // holding the board show as what they are ("Checks running").
+// Captures older than this are not "fresh": the dot goes from green to a
+// hollow grey ring, so green never stands for pages a month old (B-31).
+export const FRESH_DAYS = 7
+export const isFresh = (at, now = Date.now()) => {
+  const time = Date.parse(at)
+  return Number.isFinite(time) && now - time <= FRESH_DAYS * 86400000
+}
+
 export function CaptureStatus({ data, capture }) {
   const capturedAt = data?.manifest?.capturedAt
+  const fresh = capturedAt ? isFresh(capturedAt) : false
   const job = boardJobLabel(capture)
   const failed = !capture?.running && capture?.state === 'failed' && capture.error
   const text = capture?.running
@@ -46,7 +55,11 @@ export function CaptureStatus({ data, capture }) {
             aria-label={text}
             className="inline-flex h-6 w-4 items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-accent"
           >
-            <span className={cn('h-2 w-2 rounded-full', capturedAt ? 'bg-ok' : 'bg-faint')} aria-hidden="true" />
+            <span
+              className={cn('h-2 w-2 rounded-full', fresh ? 'bg-ok' : capturedAt ? 'border-[1.5px] border-muted' : 'bg-faint')}
+              data-sw-captured-fresh={capturedAt ? String(fresh) : undefined}
+              aria-hidden="true"
+            />
           </span>
         </Tooltip>
       )}

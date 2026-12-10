@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { BRANCH_READY, agentTransitionError, checkAgentTransition, onReopen, onResolve } from '../src/comment-fields.js'
+import { BRANCH_READY, agentTransitionError, checkAgentTransition, onReopen, onResolve, shownThreadState } from '../src/comment-fields.js'
 import { addReply, commentsFile, createComment, getComment, setAgentStatus, sweepAbandonedClaims, updateComment } from '../src/store.js'
 import { finishFix } from '../src/agent/feedback-loop.js'
 import { STARTER_RUN_STALE_MS, appendAssistantMessage, readThread, sweepInterruptedStarterRuns } from '../src/agent/threads.js'
@@ -275,4 +275,35 @@ test('F7: a starter run whose process died is marked interrupted; a live one sta
   assert.equal(states.msg_old.starter.state, 'interrupted')
   assert.equal(states.msg_new.starter.state, 'running')
   assert.equal(await sweepInterruptedStarterRuns(config, 'sample', { now }), 0)
+})
+
+test('B-06: a reopen clears the agent status in the store, and the board never shows reopened and an agent status as two current states', async () => {
+  const config = sampleConfig('lifecycle-b06')
+  const made = await createComment(config, config.boards[0], valid)
+  await setAgentStatus(config, 'sample', made.id, 'done', { log: quiet })
+  await updateComment(config, 'sample', made.id, { status: 'resolved' })
+  const reopened = await updateComment(config, 'sample', made.id, { status: 'open' })
+  assert.equal(reopened.agentStatus, null)
+  assert.equal(reopened.reopenCount, 1)
+  assert.deepEqual(shownThreadState(reopened), { agentStatus: null, reopened: 'current' })
+
+  // The agent works on it again: its new status is the state, the reopen is history.
+  await setAgentStatus(config, 'sample', made.id, 'done', { now: new Date(Date.now() + 1000), log: quiet })
+  const later = getComment(config, 'sample', made.id)
+  assert.deepEqual(shownThreadState(later), { agentStatus: 'done', reopened: 'past' })
+
+  // An older or imported row carrying both, the agent status from before the reopen.
+  const legacy = {
+    status: 'open',
+    reopenCount: 2,
+    reopenedAt: '2026-12-01T10:00:00Z',
+    agentStatus: 'done',
+    agentStatusAt: '2026-11-30T10:00:00Z',
+  }
+  assert.deepEqual(shownThreadState(legacy), { agentStatus: null, reopened: 'current' })
+  assert.deepEqual(shownThreadState({ ...legacy, agentStatusAt: null }), { agentStatus: null, reopened: 'current' })
+  // A branch still waiting outlives the reopen; a resolved thread shows no reopen.
+  assert.deepEqual(shownThreadState({ ...legacy, agentStatus: BRANCH_READY }), { agentStatus: BRANCH_READY, reopened: 'past' })
+  assert.deepEqual(shownThreadState({ ...legacy, status: 'resolved' }), { agentStatus: 'done', reopened: null })
+  assert.deepEqual(shownThreadState({ status: 'open', agentStatus: 'working' }), { agentStatus: 'working', reopened: null })
 })

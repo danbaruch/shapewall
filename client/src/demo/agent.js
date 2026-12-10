@@ -7,6 +7,8 @@
 import { replyText, settleCardPositions } from '../../../src/agent/reply-text.js'
 import { demoUsedOptions } from './backend/composer.js'
 import { commentText } from '../../../src/comment-fields.js'
+import { NAME_SEPARATOR, anchorName } from '../../../src/capture/element-name.js'
+import { fixLabel } from '../chat/profiles.js'
 
 const sleep = (ms, signal) =>
   new Promise((resolve) => {
@@ -72,6 +74,27 @@ export function matchComment(text, open, context) {
   return best
 }
 
+// Words that ask about the board as a whole, never a page of that name.
+const GENERIC = new Set(['status', 'open', 'left', 'summary', 'still', 'what', 'all'])
+
+// The page a question names by its whole title ("the pricing page", "Work
+// orders"): the longest title whose words are all in the question.
+export function namedPage(text, context) {
+  const asked = new Set(wordsOf(text))
+  if (!asked.size) return null
+  let best = null
+  for (const page of context.pages || []) {
+    const words = wordsOf(page.title)
+    if (!words.length || !words.every((word) => asked.has(word))) continue
+    if (words.every((word) => GENERIC.has(word))) continue
+    if (!best || words.length > wordsOf(best.title).length) best = page
+  }
+  return best
+}
+
+// "Fix the next one", "fix an @agent comment": any comment will do.
+const ANY_COMMENT = /\bnext\b|@agent|\bany\b|\bone of\b|\ba comment\b/
+
 // What to answer: a script of steps.
 export function pickScript(text, context) {
   const lower = String(text || '').toLowerCase()
@@ -94,11 +117,64 @@ export function pickScript(text, context) {
   if (/\b(long|full) (report|review|answer)\b/.test(lower)) return longScript(context)
   if (comment && !/summar|open|what.s left/.test(lower)) return fixScript(context, comment)
   if (/fix|change|edit|update|make it|can you/.test(lower)) {
-    const target = matchComment(text, open, context) || open.find(waitingForAgent) || open[0]
+    const target = matchComment(text, open, context) || (ANY_COMMENT.test(lower) ? open.find(waitingForAgent) || open[0] : null)
     if (target) return fixScript(context, target)
+    return whichScript(context, open)
   }
-  if (/summar|open|left|status|what/.test(lower) || !lower) return summaryScript(context, open)
+  // A question about one page: that page's open comments.
+  const page = namedPage(text, context)
+  if (page) return pageScript(context, page, open)
+  if (/summar|\bopen\b|\bleft\b|status|to ?do/.test(lower) || !lower) return summaryScript(context, open)
   return helpScript(context)
+}
+
+// How a comment's agent work stands, in a few words for a list.
+const AGENT_STATES = {
+  queued: 'waiting for the agent',
+  working: 'the agent is on it',
+  'needs-human': 'waiting for a person',
+  done: 'agent done, waiting for a check',
+  'branch-ready': 'fix waiting on a branch',
+}
+const commentLine = (item) => {
+  const said = commentText(item).replace(/\s+/g, ' ').trim()
+  const short = said.length > 90 ? `${said.slice(0, 90).replace(/\s+\S*$/, '')}...` : said
+  const state = AGENT_STATES[item.agentStatus]
+  return `- [[comment:${item.id}]] ${short}${state ? ` (${state})` : ''}`
+}
+
+// A question about one page: its open comments, from the board's own data.
+function pageScript(context, page, open) {
+  const here = open.filter((item) => item.pageId === page.id)
+  const waiting = here.filter((item) => item.agentStatus === 'needs-human').length
+  const shown = here.slice(0, 6)
+  const more = here.length - shown.length
+  const next = here.find(waitingForAgent) || here[0]
+  return [
+    { tool: { id: 'list', name: 'list_comments', label: `Read the comments on ${page.title}` }, detail: `${here.length} open` },
+    {
+      say: here.length
+        ? `${page.title} has **${here.length} open comment${here.length === 1 ? '' : 's'}**:\n\n${shown.map(commentLine).join('\n')}${
+            more ? `\n\n...and ${more} more.` : ''
+          }\n\n${waiting ? `${waiting} ${waiting === 1 ? 'is' : 'are'} waiting for a person to decide. ` : ''}Open one and choose **${fixLabel({ name: context.agentName })}**, or ask me to fix one by its number.`
+        : `Nothing is open on ${page.title}. Every comment there has been resolved.`,
+    },
+    { suggest: next ? [`Fix comment #${next.id}`, "What's still open?"] : ["What's still open?"] },
+  ]
+}
+
+// A "fix ..." that names no comment the demo can find: ask which one
+// rather than fix another.
+function whichScript(context, open) {
+  return [
+    { tool: { id: 'list', name: 'list_comments', label: 'Read the open comments' }, detail: `${open.length} open` },
+    {
+      say: open.length
+        ? `I could not tell which comment you mean. Name it by its number (for example **Fix comment #${open[0].id}**) or by its page, or open the comment and choose **${fixLabel({ name: context.agentName })}**.`
+        : 'Nothing is open on this board, so there is nothing to fix.',
+    },
+    { suggest: open.length ? ['Fix the next @agent comment', "What's still open?"] : [] },
+  ]
 }
 
 function summaryScript(context, open) {
@@ -112,16 +188,16 @@ function summaryScript(context, open) {
     { tool: { id: 'list', name: 'list_comments', label: 'Read the open comments' }, detail: `${open.length} open on ${byPage.size} pages` },
     {
       say: open.length
-        ? `There are **${open.length} open comments** on ${context.board.title}. The busiest pages:\n\n${lines}\n\n${
+        ? `There ${open.length === 1 ? 'is' : 'are'} **${open.length} open comment${open.length === 1 ? '' : 's'}** on ${context.board.title}. The busiest pages:\n\n${lines}\n\n${
             waiting ? `${waiting} ${waiting === 1 ? 'is' : 'are'} waiting for a person to decide. ` : ''
-          }Open a comment and choose **Ask agent** to work on one, or ask me to fix one.`
+          }Open a comment and choose **Fix with** to get it fixed, or **Send to agent** to ask me about it.`
         : 'Nothing is open on this board. Everything has been resolved.',
     },
     {
       suggest: open.length
         ? [
             open.some(waitingForAgent) ? 'Fix the next @agent comment' : null,
-            top[0] ? `Go through the open comments on ${pageTitle(context, top[0][0])}` : null,
+            top[0] && !String(top[0][0]).startsWith('variant:') ? `What is open on ${pageTitle(context, top[0][0])}?` : null,
           ].filter(Boolean)
         : [],
     },
@@ -131,70 +207,169 @@ function summaryScript(context, open) {
 // An open comment that asks the agent and that it has not done yet.
 const waitingForAgent = (item) => item.status === 'open' && /@agent/.test(item.body) && item.agentStatus !== 'done'
 
-function fixScript(context, comment) {
+// What the person asked for last on a comment: a person's reply after the
+// agent's last one (the "not yet, ..." before Fix with <agent> again), else the comment.
+function latestAsk(comment) {
+  const replies = comment.replies || []
+  const lastAgent = replies.findLastIndex((item) => item.agent === true)
+  const after = replies.slice(lastAgent + 1).filter((item) => item.agent !== true && String(item.body || '').trim())
+  return after.length && lastAgent >= 0
+    ? { text: String(after.at(-1).body), followUp: true }
+    : { text: commentText(comment), followUp: false }
+}
+
+// The kinds of change the scripted agent tells apart in a request, each with
+// what it says it did and the pretend change to the element's stylesheet
+// rule. The first that matches wins; anything else is "as the comment asks".
+const CHANGES = [
+  { test: /\b(bigger|larger|enlarge|increase|grow)\b/, did: 'made {el} bigger', css: ['font-size: 1.25rem;', 'font-size: 1.75rem;'] },
+  { test: /\b(smaller|shrink|reduce)\b/, did: 'made {el} smaller', css: ['font-size: 1.75rem;', 'font-size: 1.25rem;'] },
+  {
+    test: /\b(colou?r|contrast|darker|lighter|stand out|highlight|primary|bold)\b/,
+    did: 'made {el} stand out more',
+    css: ['color: var(--muted);', 'color: var(--text); font-weight: 600;'],
+  },
+  {
+    test: /\b(spac\w*|padding|margin|gap|room|crowded|cramped|tight)\b/,
+    did: 'gave {el} more room',
+    css: ['padding: 0.5rem;', 'padding: 1rem;'],
+  },
+  {
+    test: /\b(align\w*|center|centre|move)\b/,
+    did: 'moved {el} where the comment asks',
+    css: ['justify-self: start;', 'justify-self: center;'],
+  },
+  { test: /\b(hide|remove|delete|drop)\b/, did: 'took {el} out', css: ['display: block;', 'display: none;'] },
+]
+
+// What a fix of `comment` changes, from its pinned element, its page and
+// what was asked: the chat, the run summary and the reply on the comment say
+// the same thing.
+export function describeFix(context, comment) {
   const page = pageTitle(context, comment.pageId)
+  const variant = String(comment.pageId).startsWith('variant:')
+  // A variant's own page file (it lives on its branch), never "variant:<id>".
+  const fileId = variant ? String(comment.pageId).slice(8) : comment.pageId
+  // The element as the thread's "Pinned to" names it ("Heading · Plans").
+  const pinned = comment.anchor ? anchorName(comment.anchor) : null
+  const [kind, name] = pinned ? pinned.split(NAME_SEPARATOR) : [null, null]
+  // The element's own words in full, for the pretend diff (the name is cut short).
+  const words = name
+    ? String(comment.anchor.text || '')
+        .replace(/\s+/g, ' ')
+        .trim() || name
+    : null
+  const el = kind ? `the ${kind.toLowerCase()}${name ? ` "${name}"` : ''}` : 'the part of the page you pinned'
+  // The element's last selector step, as a stylesheet rule and a tag.
+  const step =
+    String(comment.anchor?.selector || '')
+      .split(' > ')
+      .pop() || ''
+  const tag = /^[a-z][a-z0-9-]*/.exec(step)?.[0] || null
+  const rule = step.replace(/:nth-of-type\(\d+\)$/, '') || 'main'
+  const ask = latestAsk(comment)
+  const lower = ask.text.toLowerCase()
+  // New words in quotes: a copy change to exactly those words.
+  const quoted = /["“]([^"”]{1,60})["”]/.exec(ask.text)?.[1]
+  const change = CHANGES.find((item) => item.test.test(lower))
+  const html = (before, after) => [`-  <${tag || 'p'}>${before}</${tag || 'p'}>`, `+  <${tag || 'p'}>${after}</${tag || 'p'}>`]
+  let fix
+  if (quoted && /\b(say|says|read|reads|label|text|copy|word|words|wording|rename|call|title)\b/.test(lower))
+    fix = { did: `changed the words of ${el} to "${quoted}"`, file: `src/pages/${fileId}.html`, lines: html(words || '...', quoted) }
+  else if (change)
+    fix = {
+      did: change.did.replace('{el}', el),
+      file: `src/pages/${fileId}.css`,
+      lines: [` ${rule} {`, `-  ${change.css[0]}`, `+  ${change.css[1]}`, ' }'],
+    }
+  else
+    fix = {
+      did: `changed ${el} as the comment asks`,
+      file: `src/pages/${fileId}.html`,
+      lines: [
+        `-  <${tag || 'div'}>${words || '...'}</${tag || 'div'}>`,
+        `+  <${tag || 'div'} class="updated">${words || '...'}</${tag || 'div'}>`,
+      ],
+    }
+  // The new version of the lines, for the chat's code block.
+  const snippet = fix.lines.filter((line) => !line.startsWith('-')).map((line) => line.slice(1))
+  return { page, variant, el, ask, snippet, ...fix }
+}
+
+// The reply the demo leaves on a comment after an approved fix: what changed
+// and the next step that works (Fix with <agent> again, or the branch's Apply).
+export function fixReplyText(fix, { branch = false, agentName = null } = {}) {
+  const did = fix.did.charAt(0).toUpperCase() + fix.did.slice(1)
+  return branch
+    ? `${did} on its own branch. Apply the branch or discard it from the thread. (Demo: no file changed and the page was not recaptured.)`
+    : `${did}. Check it, then resolve this. If it is not right yet, reply with what is still wrong and choose ${fixLabel({ name: agentName })} again. (Demo: no file changed and the page was not recaptured.)`
+}
+
+function fixScript(context, comment) {
+  const fix = describeFix(context, comment)
+  const { page, file } = fix
   // "Fix the next @agent comment" only while there is another one.
   const more = context.comments.some((item) => item.id !== comment.id && waitingForAgent(item))
-  // A variant's own page file (it lives on its branch), never "variant:<id>".
-  const fileId = String(comment.pageId).startsWith('variant:') ? String(comment.pageId).slice(8) : comment.pageId
-  const file = `src/pages/${fileId}.html`
+  // Fix with agent in the comment's own thread: the backend replies on the
+  // comment (backend/chat.js). Anywhere else the comment stays as it is.
+  const replies = Boolean(context.fix) && context.threadId === `comment-${comment.id}`
   // A comment that is only a drawing or an image is quoted as "(drawing)".
-  const said = commentText(comment)
+  const said = fix.ask.text
+  const lang = file.endsWith('.css') ? 'css' : 'html'
+  const where = fix.variant ? 'the variant' : `[[page:${comment.pageId}]]`
+  const next = replies
+    ? context.branch
+      ? "The change waits on its own branch: apply it or discard it from the comment's thread."
+      : `I replied on the comment: check it, then resolve it, or reply with what is still wrong and choose **${fixLabel({ name: context.agentName })}** again.`
+    : `Open the comment and choose **${fixLabel({ name: context.agentName })}** to see the whole loop, with a reply on the comment.`
   return [
     { status: 'Reading the comment' },
     { tool: { id: 'read', name: 'get_comment', label: `Read comment #${comment.id}` }, detail: `${page}, ${comment.viewport}` },
     { tool: { id: 'look', name: 'view_capture', label: `Look at ${page} (${comment.viewport})` }, detail: 'Capture and pinned element' },
     {
       plan: [
-        { content: `Change ${page} as the comment asks`, status: 'in_progress' },
-        { content: 'Recapture the page', status: 'pending' },
-        { content: 'Reply on the comment', status: 'pending' },
+        { content: `Change ${fix.el} on ${page}`, status: 'in_progress' },
+        ...(replies ? [{ content: 'Reply on the comment', status: 'pending' }] : []),
       ],
     },
-    { say: `"${said.slice(0, 140)}${said.length > 140 ? '...' : ''}"\n\nI can make that change in \`${file}\`. ` },
+    {
+      say: `${fix.ask.followUp ? 'You replied: ' : ''}"${said.slice(0, 140)}${said.length > 140 ? '...' : ''}"\n\nI can change ${fix.el} on ${page} in \`${file}\`. `,
+    },
     {
       ask: {
         id: 'edit',
         kind: 'edit',
         title: `Edit ${file}`,
-        detail: `Build the change on ${page}, then recapture it. (Demo: no files change.)`,
+        detail: `Change ${fix.el} on ${page}. (Demo: no files change.)`,
         // After an Allow: the answer and its run summary (a pretend edit).
-        done: `Done. I made the button stand out in \`${file}\` for [[comment:${comment.id}]]:\n\n\`\`\`html\n<a class="button button-primary" href="/signup">Get started</a>\n\`\`\`\n\nIn a real run I would recapture ${String(comment.pageId).startsWith('variant:') ? 'the page' : `[[page:${comment.pageId}]]`} so the wall shows the new screen, and reply on the comment so you can check it and resolve it.`,
-        summary: demoSummary(file, comment),
+        done: `Done. I ${fix.did} in \`${file}\` for [[comment:${comment.id}]]:\n\n\`\`\`${lang}\n${fix.snippet.join('\n')}\n\`\`\`\n\nThis is the demo, so no file changed and ${where} was not recaptured. ${next}`,
+        summary: demoSummary(fix, comment),
         suggest: more ? ['Fix the next @agent comment', "What's still open?"] : ["What's still open?"],
       },
     },
   ]
 }
 
-// The run summary of the pretend edit: one file, a small diff, Undo.
+// The run summary of the pretend edit: one file, its small diff, Undo.
 // Fictional, like everything the demo agent says.
-function demoSummary(file, comment) {
-  const preview = [
-    '@@ -18,7 +18,7 @@',
-    '   <section class="hero">',
-    '     <h1>Plans for every team</h1>',
-    '-    <a class="button" href="/signup">Get started</a>',
-    '+    <a class="button button-primary" href="/signup">Get started</a>',
-    '   </section>',
-    '@@ -42,3 +42,5 @@',
-    '   .button { padding: 0.5rem 1rem; }',
-    '+  .button-primary { background: var(--accent); color: white;',
-    '+    font-weight: 600; }',
-  ].join('\n')
+function demoSummary(fix, comment) {
+  const added = fix.lines.filter((line) => line.startsWith('+')).length
+  const removed = fix.lines.filter((line) => line.startsWith('-')).length
+  const preview = [`@@ -18,${fix.lines.length - added} +18,${fix.lines.length - removed} @@`, ...fix.lines].join('\n')
+  const file = fix.file
   return {
     kind: 'files',
     files: [
       {
         path: file,
         status: 'modified',
-        added: 3,
-        removed: 1,
-        diff: { path: file, added: 3, removed: 1, created: false, outside: false, preview, full: null, truncated: false },
+        added,
+        removed,
+        diff: { path: file, added, removed, created: false, outside: false, preview, full: null, truncated: false },
       },
     ],
-    added: 3,
-    removed: 1,
+    added,
+    removed,
     commit: null,
     pr: null,
     resolved: [],
@@ -241,13 +416,11 @@ function mentionScript(context, mentions) {
   const comment = mentions.find((item) => item.kind === 'comment' || item.kind === 'element')
   return [
     { tool: { id: 'mentions', name: 'read_mentions', label: 'Read what you mentioned' }, detail: `${mentions.length} mentioned` },
-    { say: `You mentioned:\n\n${lines.join('\n')}\n\nAsk me to fix or explain any of them.` },
+    { say: `You mentioned:\n\n${lines.join('\n')}\n\nAsk me to fix one, or what is open on a page.` },
     {
-      suggest: [
-        comment ? `Fix comment #${comment.id}` : null,
-        page ? `Go through the open comments on ${page.label}` : null,
-        "What's still open?",
-      ].filter(Boolean),
+      suggest: [comment ? `Fix comment #${comment.id}` : null, page ? `What is open on ${page.label}?` : null, "What's still open?"].filter(
+        Boolean,
+      ),
     },
   ]
 }
@@ -272,7 +445,7 @@ function longScript(context) {
   return [
     { tool: { id: 'pages', name: 'list_pages', label: 'Read the pages' }, detail: `${context.pages.length} pages` },
     {
-      say: `Here is a full report on ${context.board?.title || 'the board'}, page by page.\n\n${pages
+      say: `Here is a sample full report on ${context.board?.title || 'the board'}, page by page. It is scripted for the demo, so it reads the same on every board.\n\n${pages
         .map(
           (title) =>
             `### ${title}\n\nThe layout reads well on desktop. On phones the first screen is busy: the headline, two buttons and a banner compete for attention, and the main action sits below the fold. Shorter copy and one primary button would help.`,
@@ -286,15 +459,19 @@ function longScript(context) {
 function continueScript() {
   return [
     {
-      say: 'buttons use three different corner radii. Pick one spacing step and one radius and the pages will feel like one product. (Demo: this is the rest of the scripted report.)',
+      say: 'buttons use three different corner radii. Pick one spacing step and one radius and the pages will feel like one product.',
     },
   ]
 }
 
-function helpScript() {
+// Anything the script does not know: say so, and what does work.
+function helpScript(context) {
+  const page = (context.pages || [])[1] || (context.pages || [])[0]
+  const open = (context.comments || []).filter((item) => item.status === 'open')
+  const example = open.find(waitingForAgent) || open[0]
   return [
     {
-      say: "I'm the demo agent: my answers are scripted, and nothing leaves this browser. Try:\n\n- **What's still open?** for a summary\n- **Fix the next @agent comment** to see a plan, its steps and an approval\n- **Give me a full report** for a long answer that runs into the length limit\n- type **@** to mention a page or a comment, or **/** for commands\n- attach a screenshot or a text file with the paperclip\n\nConnect your own agent (an OpenAI-compatible endpoint or an agent CLI over ACP) to get real answers.",
+      say: `This is a scripted demo agent, so I can only answer a few kinds of request, and that is not one of them. Nothing leaves this browser. These work:\n\n- **What's still open?** for a summary of the board\n- **What is open on ${page ? page.title : 'a page'}?** for one page's comments\n- **Fix the next @agent comment**${example ? `, or **Fix comment #${example.id}**,` : ''} to see a plan, its steps and an approval\n- **Give me a full report** for a long answer that runs into the length limit\n- type **@** to mention a page or a comment, or **/** for commands\n- attach a screenshot or a text file with the paperclip\n\nConnect your own agent to get real answers about anything on the board.`,
     },
     { suggest: ["What's still open?", 'Fix the next @agent comment'] },
   ]
@@ -411,10 +588,7 @@ export async function* runScriptedTurn({ text, context, signal, run, now = () =>
           id: 'plan',
           entries: reply.cards.find((item) => item.id === 'plan')?.entries?.map((entry) => ({ ...entry, status: 'completed' })) || [],
         })
-        yield* say(
-          step.ask.done ||
-            'Done. In a real run I would recapture the page so the wall shows the new screen, and reply on the comment so you can check it and resolve it.',
-        )
+        yield* say(step.ask.done || 'Done. This is the demo, so no file changed and nothing was recaptured.')
         if (step.ask.summary && !signal.aborted) reply.summary = step.ask.summary
         reply.suggestions = step.ask.suggest || ["What's still open?"]
       } else {

@@ -193,7 +193,7 @@ export function FeedbackForm({ rating, initial, onSubmit, onCancel, touch }) {
         </p>
       ) : null}
       <div className="flex justify-end gap-1.5">
-        <Button variant="ghost" size={touch ? 'touch' : 'sm'} onClick={onCancel} data-sw-chat-feedback-cancel>
+        <Button variant="secondary" size={touch ? 'touch' : 'sm'} onClick={onCancel} data-sw-chat-feedback-cancel>
           Cancel
         </Button>
         <Button variant="default" size={touch ? 'touch' : 'sm'} type="submit" disabled={busy} data-sw-chat-feedback-send>
@@ -344,7 +344,13 @@ export function AnswerActions({
           {saved ? <span data-sw-chat-feedback-saved>Rating saved</span> : null}
         </span>
         {current === 'up' && !form && !saved ? (
-          <Button variant="link" size="xs" className="ml-1 text-caption" onClick={() => setForm('up')} data-sw-chat-feedback-add-note>
+          <Button
+            variant="link"
+            size="xs"
+            className={cn('ml-1 text-caption', touch && 'h-11 px-2')}
+            onClick={() => setForm('up')}
+            data-sw-chat-feedback-add-note
+          >
             {rating?.note ? 'Edit note' : 'Add a note'}
           </Button>
         ) : null}

@@ -253,7 +253,7 @@ function ChannelDialog({ open, onClose, apiBase, scope = 'project', boards = [],
       title={isEdit ? `Edit ${editing.name}` : isWorkspace ? 'Add workspace notification channel' : 'Add notification channel'}
       description={
         isWorkspace
-          ? 'Global channels receive events from every project in this workspace, and bot tokens or email unlock direct DMs workspace-wide.'
+          ? 'A channel here gets events from every project in this workspace. With a chat bot or email, it can also message members directly.'
           : 'Route board comments, @mentions, and agent updates to a team channel, plus direct DMs when using a bot token.'
       }
       wrapDescription
@@ -261,7 +261,13 @@ function ChannelDialog({ open, onClose, apiBase, scope = 'project', boards = [],
       className="sm:max-w-2xl"
       footer={
         <>
-          <Button type="button" size="touch" variant="ghost" className="lg:h-9" onClick={onClose} disabled={action.busy}>
+          {/* Why the button is greyed out, until it is not (W-14). */}
+          {!action.busy && (!name.trim() || !events.length) ? (
+            <span className="mr-auto self-center text-xs text-muted" data-sw-notify-missing>
+              {!name.trim() ? 'Give the channel a name.' : 'Pick at least one event to send.'}
+            </span>
+          ) : null}
+          <Button type="button" size="touch" variant="secondary" className="lg:h-9" onClick={onClose} disabled={action.busy}>
             Cancel
           </Button>
           <Button
@@ -711,10 +717,10 @@ function NotificationsCard({ workspaceId, projectId = null, boards = [] }) {
       <Card data-sw-project-notifications={isWorkspace ? undefined : ''} data-sw-workspace-notifications={isWorkspace ? '' : undefined}>
         <CardHeader
           icon={isWorkspace ? Globe : Bell}
-          title={isWorkspace ? 'Workspace notifications (global)' : 'Notifications'}
+          title={isWorkspace ? 'Workspace-wide channels' : 'Notifications'}
           description={
             isWorkspace
-              ? 'Global channels apply to every project in this workspace. Connect multiple platforms (Slack, Discord, Buzz, Telegram, Email, webhooks) once. Bot tokens and email also power direct DMs across all projects.'
+              ? 'They get events from every project in this workspace. A chat bot or email channel here can also message members directly.'
               : 'Send board comments, @mentions, and agent updates to Slack, Discord, Buzz, Telegram, Email (BYO SMTP/Resend), or webhooks. Add as many platforms as you want.'
           }
           actions={
@@ -778,7 +784,7 @@ function NotificationsCard({ workspaceId, projectId = null, boards = [] }) {
                             {channelSubtitle(ch)}
                             {ch.lastSentAt ? (
                               <>
-                                {' · last '}
+                                {' · last sent '}
                                 <Time value={ch.lastSentAt} />
                               </>
                             ) : null}
@@ -922,7 +928,7 @@ export function WorkspaceNotificationsPage({ workspaceId, projects = [] }) {
       <PageHeader
         title="Notifications"
         badge={<WorkspaceBadge />}
-        description="Connect Slack, Discord, Buzz, Telegram, Email (BYO SMTP/Resend), or webhooks across the whole workspace or per project."
+        description="Where comments, @mentions and agent updates go: your team's chat, email or a webhook, for the whole workspace or for one project."
       />
       <div className="grid gap-5">
         <WorkspaceNotificationsCard workspaceId={workspaceId} />
@@ -931,7 +937,7 @@ export function WorkspaceNotificationsPage({ workspaceId, projects = [] }) {
           <CardHeader
             icon={FolderKanban}
             title="Per-project channels"
-            description="Every project inherits the global channels above. Open any project to add extra channels just for that project."
+            description="Every project also uses the workspace-wide channels above. Open a project to add channels just for it."
           />
           {projects.length ? (
             <ul className="divide-y divide-line">
@@ -955,7 +961,7 @@ export function WorkspaceNotificationsPage({ workspaceId, projects = [] }) {
             </ul>
           ) : (
             <EmptyState icon={FolderKanban} title="No projects yet">
-              Global channels above will automatically apply once you create a project.
+              The workspace-wide channels above apply to every project you create.
             </EmptyState>
           )}
         </Card>
@@ -963,8 +969,8 @@ export function WorkspaceNotificationsPage({ workspaceId, projects = [] }) {
         <Card>
           <CardHeader
             icon={UserRound}
-            title="Personal direct messages &amp; email"
-            description="Each member chooses their own triggers, Slack/Discord/Telegram/Buzz IDs, personal destinations, and opt-in email in Account and security."
+            title="Personal messages and email"
+            description="Each member chooses what they are told about, their chat IDs, their own destinations and email, in Account and security."
             actions={
               <Button asChild size="touch" variant="secondary" className="lg:h-8">
                 <Link to="/account#account-notifications">

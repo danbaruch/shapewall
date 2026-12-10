@@ -21,6 +21,7 @@ import { accounts, allWorkspaces, audit, auditAccount, tenant } from './tenancy.
 import { createViews } from './usage.js'
 import { createQuotas } from './quotas.js'
 import { cleanTailnetLogin } from '../tailnet-proof.js'
+import { endSessionsAsOperator } from './session-ends.js'
 
 const DAY = 86_400_000
 
@@ -349,7 +350,7 @@ export function setPasskeys(db, { on, operator, now = new Date() }) {
             since: new Date(Date.parse(offAt) - HOLD_MS).toISOString(),
           },
         ).changes
-    } else sessionsEnded = q.run('DELETE FROM sessions WHERE tailnet_login IS NULL', {}).changes
+    } else sessionsEnded = endSessionsAsOperator(db, 'tailnet_login IS NULL', {}, at)
     setTailnetPasskeys(db, Boolean(on), at)
     const workspaces = []
     if (before !== Boolean(on))
@@ -408,7 +409,7 @@ export function relinkMember(db, { handle, login = null, operator, now = new Dat
       id: user.id,
     })
     q.run('DELETE FROM tailnet_visitors WHERE login = :login', { login: wanted })
-    const sessionsEnded = q.run('DELETE FROM sessions WHERE user_id = :user AND tailnet_login IS NOT NULL', { user: user.id }).changes
+    const sessionsEnded = endSessionsAsOperator(db, 'user_id = :user AND tailnet_login IS NOT NULL', { user: user.id }, at)
     const detail = {
       tailnet: wanted,
       ...(user.tailnet_login && user.tailnet_login !== wanted ? { was: user.tailnet_login } : {}),
@@ -427,7 +428,7 @@ export function unlinkMember(db, { handle, login = null, operator, now = new Dat
   return transaction(db, () => {
     const q = accounts(db)
     q.run('UPDATE users SET tailnet_login = NULL, tailnet_linked_at = NULL, tailnet_user_id = NULL WHERE id = :id', { id: user.id })
-    const sessionsEnded = q.run('DELETE FROM sessions WHERE user_id = :user AND tailnet_login IS NOT NULL', { user: user.id }).changes
+    const sessionsEnded = endSessionsAsOperator(db, 'user_id = :user AND tailnet_login IS NOT NULL', { user: user.id }, at)
     const passkeys = q.get('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = :user', { user: user.id }).n
     auditAccount(db, { userId: user.id, action: 'tailnet_unlinked', at, detail: { tailnet: user.tailnet_login, by: 'operator', operator } })
     logOperator(db, {

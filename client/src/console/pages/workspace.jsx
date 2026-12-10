@@ -4,12 +4,15 @@
 // settings (Boards & sharing, Agents, API tokens, Notifications, Settings) live
 // inside each Project. Every legacy deep URL (/agents, /tokens, /feedback) stays valid.
 
-import { Suspense, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { Suspense, createContext, useContext, useEffect } from 'react'
+import { useEdgeFade } from '../../lib/edgeFade'
 import {
   Activity,
   BarChart3,
   Bell,
+  Bot,
   FolderKanban,
+  KeyRound,
   Layers,
   Lock,
   MailPlus,
@@ -24,7 +27,7 @@ import { cn } from '../../lib/utils'
 import { Card, HubHeaderContext, LoadError, Loading, WorkspaceBadge } from '../components'
 import { api, wsUrl } from '../lib/api'
 import { ROLE_LABEL, roleAtLeast } from '../lib/format'
-import { Link } from '../lib/router'
+import { Link, navigate } from '../lib/router'
 import { useMediaQuery } from '../../lib/hooks'
 import { DESKTOP_LAYOUT_QUERY } from '../../lib/layout'
 import { SidebarSections } from '../shell'
@@ -57,15 +60,27 @@ const ALL_ROUTES = {
   members: { title: 'Members', least: 'viewer', navId: 'members' },
   invites: { title: 'Invites', least: 'admin', navId: 'members' },
   access: { title: 'Access', least: 'admin', navId: 'members' },
-  // Legacy/deep-link cross-project views: Agents and API tokens belong to individual projects.
-  agents: { title: 'Agents', least: 'admin', navId: 'projects' },
+  // Every project's agents and API tokens in one list (each project also has its own tabs for them).
+  agents: { title: 'Agents', least: 'admin', navId: 'all-agents' },
   feedback: { title: 'Agent ratings', least: 'admin', navId: 'usage' },
-  tokens: { title: 'API tokens', least: 'admin', navId: 'projects' },
+  tokens: { title: 'API tokens', least: 'admin', navId: 'all-tokens' },
   notifications: { title: 'Notifications', least: 'admin', navId: 'notifications' },
   usage: { title: 'Usage', least: 'member', navId: 'usage' },
   activity: { title: 'Activity', least: 'viewer', navId: 'usage' },
   audit: { title: 'Audit log', least: 'admin', navId: 'audit' },
   settings: { title: 'Settings', least: 'viewer', navId: 'settings' },
+}
+
+// The route a section is in this workspace for this person, or null when it is not shown here at all
+// (an unknown section, or Agent ratings with the feature off). Members see Agents as "My agents" when the
+// workspace lets members connect their own.
+function routeFor(data, id) {
+  if (!Object.hasOwn(ALL_ROUTES, id)) return null
+  if (id === 'feedback' && !data.features?.agentFeedback) return null
+  const base = ALL_ROUTES[id]
+  if (id === 'agents' && data.role === 'member' && data.workspace.settings?.memberAgents !== false)
+    return { ...base, title: 'My agents', least: 'member' }
+  return base
 }
 
 export function WorkspacePage({ workspaceId, section, projectId, subjectId = null, agentId = null }) {
@@ -74,11 +89,19 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
   const wide = useMediaQuery(DESKTOP_LAYOUT_QUERY)
   const loaded = detail.data
   const projectName = projectId ? loaded?.projects.find((item) => item.id === projectId)?.name || 'Project' : null
-  const pageName = projectId ? (section === 'agents' ? `Agents of ${projectName}` : projectName) : ALL_ROUTES[section]?.title || 'Projects'
+  // The section this URL names, if this workspace shows it to this person at all (null: unknown, or a
+  // feature that is off here): the page and its tab title are then the projects page's, at its own URL.
+  const shown = loaded ? routeFor(loaded, section) : null
+  const unknown = Boolean(loaded) && !projectId && !shown
+  const pageName = projectId ? (section === 'agents' ? `Agents of ${projectName}` : projectName) : shown?.title || 'Projects'
   const workspaceName = loaded?.workspace.name
   useEffect(() => {
-    if (workspaceName) document.title = [pageName, workspaceName, 'Shapewall'].join(' · ')
-  }, [pageName, workspaceName])
+    // A project page names itself per tab and per agent (project.jsx), after this runs.
+    if (workspaceName && !projectId) document.title = [pageName, workspaceName, 'Shapewall'].join(' · ')
+  }, [pageName, workspaceName, projectId])
+  useEffect(() => {
+    if (unknown && section !== 'projects') navigate(`/w/${workspaceId}`, { replace: true })
+  }, [unknown, section, workspaceId])
   if (detail.loading && !detail.data) return <Loading />
   if (!detail.data) {
     return detail.error?.status === 404 ? (
@@ -109,19 +132,9 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
     isAdmin,
     isOwner: role === 'owner',
   }
-  const memberAgentsOn = data.workspace.settings?.memberAgents !== false
   const hasFeedback = Boolean(data.features?.agentFeedback)
-
-  // Effective minimum role per route (members see Agents when memberAgents is on).
-  const routeRule = (id) => {
-    if (id === 'feedback' && !hasFeedback) return null
-    const base = ALL_ROUTES[id]
-    if (!base) return null
-    if (id === 'agents' && role === 'member' && memberAgentsOn) {
-      return { ...base, title: 'My agents', least: 'member' }
-    }
-    return base
-  }
+  const routeRule = (id) => routeFor(data, id)
+  const agentsRule = routeRule('agents')
 
   // Clean 2-group left-rail navigation: PROJECTS (All projects + direct project links)
   // vs. WORKSPACE (global across all projects). Phone pills stay compact (All projects + workspace).
@@ -134,8 +147,8 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
     return list
   })()
 
-  // Only genuinely workspace-wide sections belong in Workspace-wide.
-  // Agents and API tokens are strictly per-project and live inside each Project.
+  // Workspace-wide: what is about the whole workspace, and the lists across its projects (Agents, API
+  // tokens), which each project also shows for itself.
   const workspaceItems = [
     { id: 'members', label: 'People', icon: Users, group: 'Workspace-wide', to: `/w/${workspaceId}/members`, show: true },
     {
@@ -154,6 +167,15 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
       to: isMember ? `/w/${workspaceId}/usage` : `/w/${workspaceId}/activity`,
       show: true,
     },
+    {
+      id: 'all-agents',
+      label: agentsRule.title,
+      icon: Bot,
+      group: 'Workspace-wide',
+      to: `/w/${workspaceId}/agents`,
+      show: roleAtLeast(role, agentsRule.least),
+    },
+    { id: 'all-tokens', label: 'API tokens', icon: KeyRound, group: 'Workspace-wide', to: `/w/${workspaceId}/tokens`, show: isAdmin },
     { id: 'audit', label: 'Audit log', icon: ScrollText, group: 'Workspace-wide', to: `/w/${workspaceId}/audit`, show: isAdmin },
     { id: 'settings', label: 'Settings', icon: Settings, group: 'Workspace-wide', to: `/w/${workspaceId}/settings`, show: true },
   ].filter((item) => item.show)
@@ -298,31 +320,18 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
 // to see says so, and the current one scrolls into view clear of the fades
 // (scroll padding as wide as each fade).
 function NavPills({ active, children }) {
-  const list = useRef(null)
-  const [more, setMore] = useState({ left: false, right: false })
-  const measure = useCallback(() => {
-    const node = list.current
-    if (!node) return
-    const left = node.scrollLeft > 4
-    const right = node.scrollLeft + node.clientWidth < node.scrollWidth - 4
-    setMore((current) => (current.left === left && current.right === right ? current : { left, right }))
-  }, [])
-  useEffect(() => {
-    const node = list.current
-    node?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-    measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [active, measure])
+  const strip = useEdgeFade(active, { current: true })
   return (
-    <div className="relative" data-sw-nav-pills>
-      <ul ref={list} onScroll={measure} className="sw-scroll-x flex scroll-pr-10 scroll-pl-8 gap-1 overflow-x-auto px-3">
+    <div data-sw-nav-pills>
+      <ul
+        ref={strip.ref}
+        onScroll={strip.onScroll}
+        style={strip.style}
+        className="sw-scroll-x flex scroll-pr-10 scroll-pl-8 gap-1 overflow-x-auto px-3"
+        data-sw-nav-more={strip.edges.end ? '' : undefined}
+      >
         {children}
       </ul>
-      {more.left ? <span className="pointer-events-none absolute inset-y-0 left-0 w-8 sw-nav-fade-left" aria-hidden="true" /> : null}
-      {more.right ? (
-        <span className="pointer-events-none absolute inset-y-0 right-0 w-10 sw-nav-fade-right" aria-hidden="true" data-sw-nav-more />
-      ) : null}
     </div>
   )
 }

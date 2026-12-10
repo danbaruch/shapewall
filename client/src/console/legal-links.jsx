@@ -52,7 +52,7 @@ export function ConsoleFooter({ transport, legal = true, updatesRef, className }
       style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 1rem)' }}
       data-sw-console-footer
     >
-      {legal ? <LegalLinks className="mt-0 justify-start gap-x-1 text-caption text-faint" /> : <span />}
+      {legal ? <LegalLinks className="mt-0 justify-start gap-x-1 text-caption text-faint max-lg:text-xs" /> : <span />}
       <AppUpdates ref={updatesRef} transport={transport} placement="link" />
     </footer>
   )

@@ -37,6 +37,12 @@ export const sentenceCase = (action) => {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : 'Account change'
 }
 
+const SESSION_ENDED_LABEL = {
+  replaced: 'Signed out: older session replaced by a newer sign-in',
+  expired: 'Signed out: session expired',
+  operator: 'Signed out by the server operator',
+}
+
 const SECURITY_LABEL = {
   account_created: () => 'Account created',
   signed_in: signInLabel,
@@ -66,6 +72,8 @@ const SECURITY_LABEL = {
   passkey_renamed: () => 'Passkey renamed',
   recovery_codes_created: () => 'New recovery codes made',
   security_notice_dismissed: () => 'Dismissed recovery-code security notice',
+  // A session the server ended (src/hosted/session-ends.js): the cap on tailnet sessions, expiry, the operator.
+  session_ended: (detail) => own(SESSION_ENDED_LABEL, detail.reason) || 'Signed out',
   sessions_revoked: () => 'Signed out every other device',
   session_revoked: () => 'Signed out a device',
   workspace_deleted: () => 'Deleted a workspace',

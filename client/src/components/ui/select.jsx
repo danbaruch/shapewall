@@ -94,7 +94,7 @@ export function SelectContent({ className, children, align = 'start', ...props }
 export function SelectLabel({ className, ...props }) {
   return (
     <SelectPrimitive.Label
-      className={cn('px-2 pt-2 pb-1 text-[11px] font-medium tracking-wide text-faint uppercase', className)}
+      className={cn('px-2 pt-2 pb-1 text-[11px] max-lg:text-xs font-medium tracking-wide text-faint uppercase', className)}
       {...props}
     />
   )

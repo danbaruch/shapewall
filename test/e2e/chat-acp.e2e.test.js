@@ -64,7 +64,7 @@ test('desktop 1440: an ACP agent answers, shows its plan and tools, asks permiss
   const { context, page, errors } = await openBoard(boardUrl)
   try {
     await page.click('[data-sw-chat-toggle]')
-    await page.waitForSelector('[data-sw-chat="board"] [data-sw-chat-empty="thread"]')
+    await page.waitForSelector('[data-sw-chat] [data-sw-chat-empty="thread"]')
     // The panel says it is a local agent, not an endpoint with a key.
     const destination = await page.locator('[data-sw-chat-empty="thread"] [data-sw-chat-host="local"]').textContent()
     assert.match(
@@ -130,7 +130,7 @@ test('desktop 1440: an edit card outside the project shows the whole path, a war
   const { context, page, errors } = await openBoard(boardUrl)
   try {
     await page.click('[data-sw-chat-toggle]')
-    await page.waitForSelector('[data-sw-chat="board"]')
+    await page.waitForSelector('[data-sw-chat]')
     const outside = path.join(path.dirname(setup.config.dir), 'elsewhere', 'notes.txt')
     await sendText(page, `longedit ${outside}`)
     const card = page.locator('[data-sw-chat-card="permission"][data-state="pending"]')
@@ -165,7 +165,7 @@ test('phone 390: an ACP permission card has 44 px buttons and the complete answe
     // On a phone the agent is in the More menu.
     await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
     await page.tap('[role="dialog"] [data-sw-chat-toggle]')
-    await page.waitForSelector('[role="dialog"] [data-sw-chat="board"]')
+    await page.waitForSelector('[role="dialog"] [data-sw-chat]')
     await page.fill('[data-sw-chat-input]', 'permission')
     await page.tap('[data-sw-chat-send]')
     const option = page.locator(

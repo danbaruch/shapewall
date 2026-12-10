@@ -138,6 +138,16 @@ export function mountAgentRoutes(consoleApi, { db, publicOrigin, handle, inWorks
         policy: { trustedRoles: policy.trustedRoles, trustedHandles: policy.trustedHandles },
         // Tokens that may take work but are not listed as agents (admins/owners only).
         claimTokens: isAdmin ? agents.claimTokens(req.project.id).length : 0,
+        // P-03: for a member, who sees only their own agents: the project's
+        // agents by name (what the board shows them too), and its default.
+        projectAgents: isAdmin
+          ? []
+          : agents
+              .consoleList(req.project.id)
+              .filter((agent) => agent.state !== 'revoked')
+              .map((agent) => ({ name: agent.name, isDefault: agent.isDefault })),
+        // P-30: which ones, by name.
+        claimTokenList: isAdmin ? agents.claimTokens(req.project.id).map((token) => ({ id: token.id, name: token.name })) : [],
         scope,
         memberAgents,
         connect: { origin: publicOrigin },

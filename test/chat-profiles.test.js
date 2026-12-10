@@ -178,7 +178,7 @@ test('Fix with ...: the default agent by name, a choice only with more than one 
   )
   assert.equal(fixLabel({ name: 'Codex' }), 'Fix with Codex')
   assert.equal(fixLabel({ name: null }), 'Fix with agent')
-  assert.equal(fixLabel({ again: true, name: 'Codex' }), 'Fix again')
+  assert.equal(fixLabel({ again: true, name: 'Codex' }), 'Fix with Codex', 'one verb for a first fix and another (B-13)')
 })
 
 test('a one-off fix with another agent switches only that comment thread, and only when needed', () => {

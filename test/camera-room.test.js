@@ -58,3 +58,13 @@ test('fitWholeViewport with top=0 preserves default framing and never produces n
   const tiny = fitWholeViewport(tallBoard, { width: 320, height: 80 }, { top: FOLLOW_ROOM })
   assert.ok(tiny && tiny.zoom > 0)
 })
+
+test('B-12: on a wide canvas Fit keeps fixed margins, so a tall board fills the height and still clears the tools and the top bars', () => {
+  const box = { width: 2124, height: 1000 }
+  const view = fitWholeViewport(tallBoard, box, { top: FOLLOW_ROOM })
+  const share = Math.min(box.width / (920 * 1.32), (box.height - START_TOP_BASE - FOLLOW_ROOM) / (1400 * 1.16))
+  assert.ok(view.zoom > share, 'zoom ' + view.zoom + ' should beat the share-padded ' + share)
+  const bottom = view.y + 1400 * view.zoom
+  assert.ok(bottom <= box.height - 80, 'board bottom ' + bottom + ' clears the tools')
+  assert.ok(view.y - LABEL_ROOM >= 100, 'the first label clears the top bars')
+})

@@ -30,6 +30,8 @@ export const SUGGESTIONS = {
 }
 
 const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif'
+// What the words "Send to agent" add to its button on a phone, in pixels.
+const ASK_LABEL_ROOM = 100
 
 export function Composer({
   touch,
@@ -92,7 +94,16 @@ export function Composer({
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
-  const { layout, usage: usageFit } = footerLayout({ width: footerWidth, options, usage: Boolean(usage), touch })
+  const askable = Boolean(onAsk && respond?.shared && respond.mode === 'mention')
+  // On a phone Send to agent carries its name (no tooltip there to say what
+  // the robot does); the option chips get that much less room.
+  const askLabelled = askable && touch
+  const { layout, usage: usageFit } = footerLayout({
+    width: askLabelled && footerWidth ? Math.max(0, footerWidth - ASK_LABEL_ROOM) : footerWidth,
+    options,
+    usage: Boolean(usage),
+    touch,
+  })
   const hasContent = Boolean(draft.trim() || attachments.length || mentions.length || files.length)
   // Footer buttons are 44px targets everywhere; with a pointer the visible
   // circle (fill, hover) is the inner 32px, so send does not outweigh the
@@ -109,7 +120,6 @@ export function Composer({
   }
   const attachFull = attachments.length >= ATTACH_MAX && files.length >= TEXT_FILES_MAX
   // Send posts to the people here; Send to agent (or an @mention) wakes the agent.
-  const askable = Boolean(onAsk && respond?.shared && respond.mode === 'mention')
   const chips = showStarters ? SUGGESTIONS[comment ? 'comment' : 'board'] : followUps
   return (
     <form
@@ -189,9 +199,14 @@ export function Composer({
               ? 'Listening…'
               : turnRunning
                 ? 'Queue a follow-up'
-                : comment
-                  ? 'Ask about this comment, @ to mention, / for commands'
-                  : 'Ask about this board, @ to mention, / for commands'
+                : // A phone has room for one short line; the @ and / hints are for a keyboard.
+                  touch
+                  ? comment
+                    ? 'Ask about this comment'
+                    : 'Ask about this board'
+                  : comment
+                    ? 'Ask about this comment, @ to mention, / for commands'
+                    : 'Ask about this board, @ to mention, / for commands'
           }
           value={draft}
           onChange={onDraft}
@@ -374,7 +389,20 @@ export function Composer({
             </IconButton>
           ) : (
             <>
-              {askable ? (
+              {askLabelled ? (
+                <Button
+                  type="button"
+                  size="touch"
+                  variant="secondary"
+                  className="shrink-0 rounded-full px-3.5"
+                  disabled={selectingProfile || dictation.listening || !hasContent}
+                  onClick={onAsk}
+                  data-sw-chat-ask="true"
+                >
+                  <Bot size={16} aria-hidden="true" />
+                  Send to agent
+                </Button>
+              ) : askable ? (
                 <IconButton
                   type="button"
                   size="icon"
@@ -395,8 +423,8 @@ export function Composer({
                     ? 'Stop dictation before sending.'
                     : askable
                       ? touch
-                        ? 'Send to the thread'
-                        : 'Send to the thread without waking the agent (Enter)'
+                        ? 'Post without asking the agent'
+                        : 'Post without asking the agent (Enter)'
                       : touch
                         ? 'Send message'
                         : 'Send message (Enter)'
@@ -407,7 +435,7 @@ export function Composer({
                   size="icon"
                   variant="default"
                   className={cn(iconSize, 'rounded-full')}
-                  aria-label={askable ? 'Send to the thread' : 'Send message'}
+                  aria-label={askable ? 'Post without asking the agent' : 'Send message'}
                   disabled={selectingProfile || dictation.listening || !hasContent}
                   data-sw-chat-send="true"
                 >

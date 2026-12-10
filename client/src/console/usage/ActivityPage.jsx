@@ -40,6 +40,7 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
+  TapTip,
   ToggleGroup,
   Tooltip,
 } from '../../components/ui'
@@ -106,15 +107,25 @@ function Actor({ entry }) {
     </span>
   )
 }
-function Change({ change }) {
+// `wrap`: in a phone card the text wraps inside the card; in a table cell it is cut to the column.
+function Change({ change, wrap = false }) {
   if (!change) return dash
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5" data-sw-change>
-      <span className="truncate text-muted line-through decoration-line-strong">{change.before || 'none'}</span>
-      <span className="text-faint" aria-label="changed to">
+    <span
+      className={
+        wrap
+          ? 'flex max-w-full min-w-0 flex-wrap items-baseline gap-x-1.5 break-words'
+          : 'inline-flex max-w-full min-w-0 items-center gap-1.5'
+      }
+      data-sw-change
+    >
+      <span className={cn('min-w-0 text-muted line-through decoration-line-strong', wrap ? 'break-words' : 'truncate')}>
+        {change.before || 'none'}
+      </span>
+      <span className="shrink-0 text-faint" aria-label="changed to">
         {'→'}
       </span>
-      <span className="truncate font-medium text-fg">{change.after || 'none'}</span>
+      <span className={cn('min-w-0 font-medium text-fg', wrap ? 'break-words' : 'truncate')}>{change.after || 'none'}</span>
     </span>
   )
 }
@@ -138,7 +149,7 @@ const ACTIVITY_COLUMNS = [
         <span className="truncate first-letter:uppercase">{describeAudit(entry)}</span>
         {entry.tailnetSession ? (
           <Tooltip content="Done in a session signed in via Tailscale.">
-            <span className="shrink-0 rounded border border-line px-1 text-[10px] text-muted" data-sw-activity-tailnet>
+            <span className="shrink-0 rounded border border-line px-1 text-[10px] text-muted max-lg:text-xs" data-sw-activity-tailnet>
               tailnet
             </span>
           </Tooltip>
@@ -157,20 +168,22 @@ const ACTIVITY_COLUMNS = [
     id: 'action',
     header: 'Action name',
     width: 220,
-    cell: (entry) => <code className="font-mono text-[11px] text-muted">{entry.action}</code>,
+    cell: (entry) => <code className="font-mono text-[11px] max-lg:text-xs text-muted">{entry.action}</code>,
   },
 ]
 const ACTIVITY_DEFAULTS = { shown: ['at', 'who', 'what', 'change', 'agent', 'ip'], pinned: ['at'] }
 
 function EntryCard({ entry }) {
   return (
-    <span className="block" data-sw-activity-card>
-      <span className="block text-sm text-fg">
-        <span className="font-medium">{entry.actor.label}</span> {describeAudit(entry)}
+    <span className="block min-w-0" data-sw-activity-card>
+      <span className="block text-sm break-words text-fg">
+        <span className="font-medium">{entry.actor.label}</span>
+        {entry.actor.type === 'token' ? <span className="text-muted"> (token)</span> : null}
+        {entry.actor.type === 'guest' && entry.actor.named ? <span className="text-muted"> (guest)</span> : null} {describeAudit(entry)}
       </span>
       {entry.change ? (
-        <span className="mt-0.5 block text-xs">
-          <Change change={entry.change} />
+        <span className="mt-0.5 block min-w-0 text-xs">
+          <Change change={entry.change} wrap />
         </span>
       ) : null}
       <span className="mt-0.5 block truncate text-xs text-muted">
@@ -243,7 +256,7 @@ function EntryDrawer({ entry, onClose, workspaceId, isAdmin }) {
         {Object.keys(entry.detail).length ? (
           <section className="px-5 py-3.5">
             <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">As recorded</h3>
-            <pre className="overflow-x-auto rounded-md border border-line bg-surface-2 px-3 py-2 font-mono text-[11px] leading-5 whitespace-pre-wrap text-fg">
+            <pre className="overflow-x-auto rounded-md border border-line bg-surface-2 px-3 py-2 font-mono text-[11px] max-lg:text-xs leading-5 whitespace-pre-wrap text-fg">
               {JSON.stringify(entry.detail, null, 2)}
             </pre>
             <p className="mt-1.5 text-caption text-muted">Names, ids and settings. The log never holds comment text, prompts or answers.</p>
@@ -448,7 +461,7 @@ export function ActivityLog({ fixed = {}, embedded = false }) {
           {filters.data.accounts === 'members'
             ? 'Sign-ins, passkeys and devices of this workspace\u2019s members are shown here, to owners: this server\u2019s operator switched that on.'
             : isAdmin
-              ? 'Sign-ins and passkeys belong to each person and are not shown here. Everyone sees their own on their own page.'
+              ? 'Sign-ins and passkeys are not in this feed: they belong to each person, who sees their own in Account and security.'
               : 'This is your own activity here, with your sign-ins.'}
         </p>
       ) : null}
@@ -499,7 +512,7 @@ export function ActivityLog({ fixed = {}, embedded = false }) {
 }
 
 export function ActivityPage() {
-  const { workspaceId, role, isAdmin } = useWorkspace()
+  const { isAdmin } = useWorkspace()
   const { get, set } = useAddress()
   const tab = isAdmin && get('tab') === 'review' ? 'review' : 'log'
   return (
@@ -508,15 +521,8 @@ export function ActivityPage() {
         title="Activity"
         description={
           isAdmin
-            ? 'What people did here: sign-ins, settings with before and after, agents, approvals, tokens and exports. Read from the audit log.'
-            : 'Your own activity in this workspace: your sign-ins, what you changed and what you exported. Admins and owners see everyone’s.'
-        }
-        actions={
-          role !== 'viewer' ? (
-            <Link to={`/w/${workspaceId}/usage`} className={cn(linkClass, 'inline-flex min-h-11 items-center gap-1 text-sm lg:min-h-0')}>
-              Agent usage <ArrowUpRight size={14} aria-hidden="true" />
-            </Link>
-          ) : null
+            ? 'A readable feed of what people and agents did here: settings with before and after, agents, approvals, tokens and exports.'
+            : 'A readable feed of what you did in this workspace: your sign-ins, what you changed and what you exported. Admins and owners see everyone’s.'
         }
       />
       <DemoNote testId="activity">
@@ -531,7 +537,7 @@ export function ActivityPage() {
             onChange={(next) => set({ tab: next === 'log' ? null : next }, { push: true })}
             itemClassName="h-11 px-3 lg:h-8"
             options={[
-              { id: 'log', label: 'Activity' },
+              { id: 'log', label: 'Feed' },
               { id: 'review', label: 'Access review', tooltip: 'Snapshot of everyone, agents, tokens and share links with access.' },
             ]}
           />
@@ -600,7 +606,7 @@ export function PersonPage({ userId }) {
             <Fact label="Comments">
               {formatCount(person.counts.comments.count)}
               {person.counts.comments.lastAt ? (
-                <span className="text-muted"> · last {formatDate(person.counts.comments.lastAt)}</span>
+                <span className="text-muted"> · last comment {formatDate(person.counts.comments.lastAt)}</span>
               ) : null}
             </Fact>
             <Fact label="Chat messages">{formatCount(person.counts.chatMessages.count)}</Fact>
@@ -821,11 +827,11 @@ function ReviewTable({ title, icon, description, columns, rows, empty, manage, t
                       <th key={column.label} scope="row" className="max-w-[16rem] truncate px-4 py-2 text-left font-medium text-fg sm:pl-5">
                         {column.cell(row)}
                         {row.stale ? (
-                          <Tooltip content="Not used recently -- consider revoking if no longer needed.">
+                          <TapTip content="Not used recently -- consider revoking if no longer needed.">
                             <Badge tone="warn" className="ml-2 align-middle" data-sw-stale>
                               Unused
                             </Badge>
-                          </Tooltip>
+                          </TapTip>
                         ) : null}
                       </th>
                     ),

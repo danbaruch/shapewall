@@ -12,7 +12,19 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Network, UserPlus, X } from 'lucide-react'
-import { Badge, Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner, Tooltip } from '../../components/ui'
+import {
+  Badge,
+  Button,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Spinner,
+  TapTip,
+  Tooltip,
+} from '../../components/ui'
 import { Card, CardHeader, ConfirmDialog, Field, FormError, Notice, Time } from '../components'
 import { api, wsUrl } from '../lib/api'
 import { ROLE_LABEL } from '../lib/format'
@@ -200,7 +212,7 @@ export function TailnetAccount() {
   // Tailscale is the only sign-in on this server: nothing to link or unlink, and no passkey to add.
   if (me.passkeysOff)
     return (
-      <Card id="account-tailnet" data-sw-account-tailnet="only">
+      <Card id="account-tailnet" className="scroll-mt-36 lg:scroll-mt-20" data-sw-account-tailnet="only">
         <CardHeader icon={Network} title="Sign-in" description="Your Tailscale account is the sign-in on this server." />
         <div className="space-y-2 px-4 py-4 text-sm text-muted sm:px-5">
           <p>
@@ -217,7 +229,7 @@ export function TailnetAccount() {
       </Card>
     )
   return (
-    <Card id="account-tailnet" data-sw-account-tailnet>
+    <Card id="account-tailnet" className="scroll-mt-36 lg:scroll-mt-20" data-sw-account-tailnet>
       <CardHeader
         icon={Network}
         title="Tailnet sign-in"
@@ -410,9 +422,9 @@ export function TailnetVisitors({ onInvited }) {
             <div className="min-w-0 flex-[1_1_14rem]">
               <p className="truncate text-sm font-medium text-fg">
                 {visitor.name || visitor.login}{' '}
-                <Tooltip content="Opened this server from your tailnet, but not invited to any workspace yet.">
-                  <Badge className="ml-1 px-2 py-0.5 text-[11px]">not a member</Badge>
-                </Tooltip>
+                <TapTip content="Opened this server from your tailnet, but not invited to any workspace yet.">
+                  <Badge className="ml-1 px-2 py-0.5 text-[11px] max-lg:text-xs">not a member</Badge>
+                </TapTip>
               </p>
               <p className="mt-0.5 truncate text-xs text-muted">
                 {visitor.login} · last here <Time value={visitor.lastSeenAt} />

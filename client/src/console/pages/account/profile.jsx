@@ -25,7 +25,7 @@ export function Profile() {
     })
   }
   return (
-    <Card id="account-profile" className="scroll-mt-20">
+    <Card id="account-profile" className="scroll-mt-36 lg:scroll-mt-20">
       <CardHeader icon={UserRound} title="Profile" description="Your name signs your comments; people @mention your handle." />
       <ProfilePhoto name={me.user.displayName} avatarUrl={me.user.avatarUrl} transport={api} onSaved={refresh} />
       <form onSubmit={save} className="px-4 py-4 sm:px-5">
@@ -52,7 +52,7 @@ export function Profile() {
           <div className="mt-4 flex animate-rise-in justify-end gap-2" data-sw-profile-actions>
             <Button
               size="touch"
-              variant="ghost"
+              variant="secondary"
               className="lg:h-9"
               disabled={busy}
               onClick={() => {

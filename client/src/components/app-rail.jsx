@@ -416,7 +416,9 @@ function ItemList({ items, expanded, link, label, flyouts, flush }) {
       <div className={cn('w-full space-y-3', !flush && 'border-t border-line pt-2.5')}>
         {groups.map((grp, idx) => (
           <div key={grp.name || idx}>
-            {grp.name ? <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wide text-faint uppercase">{grp.name}</p> : null}
+            {grp.name ? (
+              <p className="px-2.5 pb-1 text-[11px] max-lg:text-xs font-semibold tracking-wide text-faint uppercase">{grp.name}</p>
+            ) : null}
             <ul className="flex flex-col gap-0.5">
               {grp.items.map((item) => (
                 <RailItem key={item.id} item={item} expanded={expanded} link={link} flyouts={flyouts} />

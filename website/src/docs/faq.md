@@ -24,7 +24,7 @@ Any agent that can run a shell command or speak MCP or ACP -- including **Claude
 
 ## Is it safe to connect an agent to a shared board?
 
-Every board comment and captured page text is treated as untrusted data. Interactive edits run on a separate git branch with approval cards, and shared boards support allowlisted named commands, project agent policies, and container sandboxing (`shapewall agent sandbox`). See [Agent security and sandbox](/docs/agent-security).
+Every board comment and captured page text is treated as untrusted data. Interactive edits run on a separate git branch with approval cards, and shared boards support allowlisted named commands, project guardrails, and container sandboxing (`shapewall agent sandbox`). See [Agent security and sandbox](/docs/agent-security).
 
 ## Can my team use Shapewall together?
 
@@ -45,7 +45,7 @@ Your saved browser session expired or `storageState` is not wired into `shapewal
 
 ### My connected agent is online, but does not reply in a comment thread
 
-Agents never jump into casual threads unprompted. Click **Fix with agent** or **Send to agent**, `@mention` the agent by name, or enable **Answer every message** on that thread. On a hosted team board, also check the agent's audience and project guardrails -- if your role is not trusted, triggers are blocked. See [Steering coding agents](/docs/agents#when-an-agent-answers).
+Agents never jump into casual threads unprompted. Click **Fix with agent** or **Send to agent**, `@mention` the agent by name, or enable **Answer every message** on that thread. Your private chat (what **Agent** opens) always answers; the shared **Board chat** answers only an `@mention`. A line under your message says when a mention reaches no agent. On a hosted team board, also check the agent's audience and project guardrails -- if your role is not trusted, triggers are blocked. See [Steering coding agents](/docs/agents#when-an-agent-answers).
 
 ### Not sure whether to use board chat, MCP, or `shapewall watch`?
 

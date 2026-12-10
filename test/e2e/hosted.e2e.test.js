@@ -108,7 +108,14 @@ async function phoneChecks(page, label) {
   const small = await page.evaluate(() =>
     [...document.querySelectorAll('main button, main a[href], main [role="tab"]')]
       .filter((el) => el.offsetParent !== null && !el.closest('p'))
-      .filter((el) => el.getBoundingClientRect().height < 43.99)
+      // A tap-tip badge stays badge-sized; its tap area is its ::before (44 px on touch).
+      .filter(
+        (el) =>
+          Math.max(
+            el.getBoundingClientRect().height,
+            (el.matches('[data-sw-tap-tip]') && parseFloat(getComputedStyle(el, '::before').height)) || 0,
+          ) < 43.99,
+      )
       .map((el) => el.textContent.trim().slice(0, 30)),
   )
   assert.deepEqual(small, [], `${label}: touch targets under 44 px`)
@@ -219,7 +226,9 @@ test('sign up with a passkey, push, comment on the hosted board, sign in again',
   await page.waitForSelector('[data-sw-sessions] [data-sw-session="current"]')
   await presence(false)
   const initialOptions = page.waitForResponse('**/auth/login/options')
+  // "Sign out of this browser" asks first (A-02).
   await page.click('[data-sw-signout]')
+  await page.click('[data-sw-confirm]')
   await page.waitForURL(/\/signin/)
   await initialOptions
   let delayedAutofill = false
@@ -246,6 +255,7 @@ test('sign up with a passkey, push, comment on the hosted board, sign in again',
   await page.goto(`${hosted.origin}/account`)
   await page.waitForSelector('[data-sw-signout]')
   await page.click('[data-sw-signout]')
+  await page.click('[data-sw-confirm]')
   await page.waitForURL(/\/signin/)
   await page.goto(boardUrl)
   await page.waitForSelector('[data-sw-node="home"]')
@@ -478,6 +488,9 @@ test('remove one board in the console: its captures and comments go, the other b
   assert.equal(await page.locator('[data-sw-project-board]').count(), 2)
   // The dialog names the board and says what goes. The passkey was last used half an hour ago: by default that does not matter.
   staleSignIn()
+  // P-14: no Remove on the board rows; it lives in Settings, behind the board's name typed out.
+  assert.equal(await page.locator('[data-sw-project-board="mistake"] [data-sw-remove-board]').count(), 0)
+  await page.click('[data-sw-project-tab="settings"]')
   await page.click('[data-sw-remove-board="mistake"]')
   await page.waitForSelector('[data-sw-remove-board-note]')
   assert.match(await page.textContent('[role="dialog"]'), /Remove the board mistake\?/)
@@ -486,10 +499,13 @@ test('remove one board in the console: its captures and comments go, the other b
     /captures, the page history and every comment of mistake on this server/,
   )
   assert.match(await page.textContent('[data-sw-remove-board-note]'), /brings its captures back, but not the comments/)
+  assert.equal(await page.locator('[data-sw-confirm]').isDisabled(), true, 'nothing goes until the name is typed')
+  await page.locator('[role="dialog"] input').fill('mistake')
   await shot(page, 'board-remove-1-confirm')
   // Signed in as an admin is enough: no passkey prompt, it is removed.
   await page.click('[data-sw-confirm]')
-  await page.waitForSelector('[data-sw-project-board="mistake"]', { state: 'detached' })
+  await page.waitForSelector('[data-sw-remove-board="mistake"]', { state: 'detached' })
+  await page.click('[data-sw-project-tab="boards"]')
   await page.waitForSelector('[data-sw-project-board="demo"]')
   assert.equal(await page.locator('[data-sw-project-board]').count(), 1)
   await shot(page, 'board-remove-2-done')
@@ -868,7 +884,7 @@ test('hosted starter: shell approval on the board, a fixture edit and a mocked p
   const saved = page.waitForResponse(
     (response) => response.request().method() === 'PUT' && response.url().endsWith(`/projects/${project.id}/agent`),
   )
-  await page.getByRole('button', { name: 'Save agent policy' }).click()
+  await page.getByRole('button', { name: 'Save guardrails' }).click()
   assert.equal((await saved).status(), 200)
   await page.waitForSelector('[data-sw-policy-dirty]', { state: 'detached' })
   await shot(page, 'agent-policy')

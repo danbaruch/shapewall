@@ -11,7 +11,9 @@
 // questions; it still cannot make this machine edit or run anything
 // (src/agent/backends/acp.js readOnly).
 
-import { quoteData } from '../agent/context.js'
+import { identityBlock, quoteData } from '../agent/context.js'
+import { agentHandles } from '../agent/triggers.js'
+import { MENTION_HANDLE_RE } from '../mentions.js'
 import { cleanNarrowing, cleanTrust } from '../agent/capabilities.js'
 import { THREAD_RE } from '../agent/thread-history.js'
 import { cleanChoices } from '../agent/backends/acp.js'
@@ -145,7 +147,17 @@ export function cleanJob(raw) {
       // again under its id is another one): part of the agent session's key.
       generation: text(turn.generation, 40) || null,
     },
-    agent: { name: text(raw.agent?.name, 60) || null },
+    agent: {
+      name: text(raw.agent?.name, 60) || null,
+      // The handles the server says address it: well-formed ones only, else
+      // the ones its name makes (src/agent/triggers.js agentHandles).
+      handles: (() => {
+        const given = Array.isArray(raw.agent?.handles)
+          ? raw.agent.handles.map((value) => String(value || '').toLowerCase()).filter((value) => MENTION_HANDLE_RE.test(value))
+          : []
+        return given.length ? [...new Set(given)].slice(0, 8) : agentHandles({ name: text(raw.agent?.name, 60) || null })
+      })(),
+    },
     // The server's ceiling for this turn (src/agent/capabilities.js cleanNarrowing):
     // null when it sent none; a field it does not understand reads narrowest.
     narrowing: cleanNarrowing(raw.narrowing),
@@ -312,6 +324,9 @@ export function jobConversation(job) {
     const content = []
     if (last) {
       content.push({ type: 'text', text: contextText(job) })
+      // Who it is on this board: its name and the handles that address it.
+      if (job.agent?.name)
+        content.push({ type: 'text', text: identityBlock({ name: job.agent.name, handles: job.agent.handles, board: board.id }) })
       if (job.asker.name || job.asker.handle)
         content.push({
           type: 'text',

@@ -167,6 +167,27 @@ test('same-board peers see server identity and canvas state; binary injection an
   }
 })
 
+test('B-36: every tab of one person carries one opaque person key (never a user id); another person has another', async () => {
+  const a1 = await connect(boardPath())
+  const a2 = await connect(boardPath())
+  const b = await connect(boardPath(), member.browser)
+  try {
+    await a1.wait(() => a1.awareness.getStates().size >= 3)
+    const peers = [...a1.awareness.getStates().values()]
+    const own = peers.filter((peer) => peer.name === 'Review Owner')
+    const other = peers.find((peer) => peer.name === 'Review Member')
+    assert.equal(own.length, 2)
+    assert.equal(own[0].person, own[1].person)
+    assert.match(own[0].person, /^[A-Za-z0-9_-]{16}$/)
+    assert.notEqual(other.person, own[0].person)
+    assert.ok(peers.every((peer) => !String(peer.person).includes(owner.workspaceId)))
+  } finally {
+    a1.close()
+    a2.close()
+    b.close()
+  }
+})
+
 test('comment events invalidate only the authorized board and carry no text; created comments refresh the list', async () => {
   const a = await connect(boardPath())
   const other = await connect(boardPath(outsider.workspaceId, otherProject.id), outsider.browser)

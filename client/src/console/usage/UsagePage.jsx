@@ -129,8 +129,8 @@ export function UsagePage() {
         }
       />
       <DemoNote testId="usage">
-        This is a demo with made-up numbers: about sixty days of a pretend team&apos;s agent turns. Ask the agent on the board, or run a
-        fix, and your turn is added here. Exports are made in this browser; Reset puts everything back.
+        This is a demo with made-up numbers: about sixty days of a pretend team&apos;s agent turns. Chat with the agent on the board, or run
+        a fix, and your turn is added here. Exports are made in this browser; Reset puts everything back.
       </DemoNote>
       {DEMO && tab === 'overview' && !arranging && !board.preview ? (
         <p
@@ -178,14 +178,7 @@ export function UsagePage() {
             { id: 'turns', label: 'Turns' },
           ]}
         />
-        {options.data ? (
-          <p className="text-xs text-muted">
-            Usage records are kept for {options.data.retentionDays} days.{' '}
-            <Link to={`/w/${workspaceId}/activity`} className="font-medium text-accent underline-offset-2 hover:underline">
-              {isAdmin ? 'People’s activity' : 'Your activity'}
-            </Link>
-          </p>
-        ) : null}
+        {options.data ? <p className="text-xs text-muted">Usage records are kept for {options.data.retentionDays} days.</p> : null}
       </div>
       {tab === 'turns' ? (
         <Turns filter={filter} />
@@ -475,7 +468,12 @@ const USAGE_COLUMNS = [
     width: 150,
     cell: (row) => (row.commentNumber ? `${row.boardId} #${row.commentNumber}` : row.boardId || dash),
   },
-  { id: 'id', header: 'Turn id', width: 232, cell: (row) => <code className="font-mono text-[11px] text-muted">{row.id}</code> },
+  {
+    id: 'id',
+    header: 'Turn id',
+    width: 232,
+    cell: (row) => <code className="font-mono text-[11px] max-lg:text-xs text-muted">{row.id}</code>,
+  },
 ]
 // Two more columns for grouped rows, when "Compare" is on: the group's turns in the period before, and the change.
 const COMPARE_IDS = ['before', 'change']
