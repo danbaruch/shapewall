@@ -19,7 +19,7 @@ export function RevealNotice({ notice, onUndo, modeLabel, compact = false, inShe
       className={cn(
         'flex items-center gap-2 text-xs text-fg',
         inSheet
-          ? 'w-full border-b border-line bg-surface-2 px-4 py-2'
+          ? 'w-full border-b border-line bg-surface-2 py-1 pr-1 pl-3'
           : 'pointer-events-auto w-max max-w-full rounded-lg border border-line bg-surface py-1 pr-1 pl-3 shadow-pop',
       )}
       role="status"

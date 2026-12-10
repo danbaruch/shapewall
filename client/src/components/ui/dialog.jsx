@@ -12,7 +12,7 @@ import { isKeyboardModality, suppressFocusTooltip } from './tooltip'
 const panelVariants = cva(
   // A bottom sheet on phones, standing on the on-screen keyboard when one is
   // laid over the page (lib/keyboard.js), centered from the sm breakpoint up.
-  'fixed inset-x-0 bottom-[var(--sw-keyboard-inset,0px)] z-50 flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface text-fg shadow-pop outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[calc(100dvh-3rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl',
+  'fixed inset-x-0 bottom-[var(--sw-keyboard-inset,0px)] z-50 flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface text-fg shadow-pop outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[calc(100dvh-3rem)] sm:[@media(max-height:500px)]:max-h-[calc(100dvh-1rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl',
   {
     variants: {
       size: {
@@ -224,7 +224,8 @@ function DialogPanel({
             headerless
               ? cn('relative shrink-0', draggable ? 'h-5' : 'h-0')
               : cn(
-                  'relative flex gap-3 border-b border-line py-3.5 pr-5',
+                  // A phone on its side (under 500 px tall): a slimmer header, more room for the body.
+                  'relative flex gap-3 border-b border-line py-3.5 pr-5 [@media(max-height:500px)]:py-2',
                   back ? 'pl-2' : 'pl-5',
                   wrapDescription ? 'items-start' : 'items-center',
                 ),

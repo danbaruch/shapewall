@@ -109,7 +109,7 @@ import { FocusedFrameBar } from './FrameBar'
 import { BatchConfirm, useBatchFixes } from './BatchFixes'
 import { captureBlocked } from '../lib/boardJob'
 import { motionDuration } from '../lib/motion'
-import { AnimatePresence } from '../lib/animate'
+import { AnimatePresence, useSheetLayout } from '../lib/animate'
 import { hostedOrSolo } from './solo'
 
 const noop = () => {}
@@ -1882,10 +1882,14 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // over the canvas comes off the sheet rather than off the strip of board
   // the pin lands on (sheetFit.js).
   const canvasRoom = useCanvasRoom(canvasRef, !wide)
+  // Only a bottom sheet keeps a strip of board: from 640 px wide (a phone
+  // held sideways) the thread is a centred dialog over the board anyway, and
+  // the strip's cap left it a sliver of the comment (components/ui/dialog.jsx).
+  const bottomSheet = useSheetLayout()
   // With the keyboard up the sheet is for typing: it takes everything above
   // the keyboard (lib/keyboard.js) instead of keeping the strip of board.
-  const sheetContent = canvasRoom && !keyboardUp ? sheetContentMax(canvasRoom) : null
-  const sheetPanel = canvasRoom && !keyboardUp ? sheetPanelMax(canvasRoom) : null
+  const sheetContent = canvasRoom && bottomSheet && !keyboardUp ? sheetContentMax(canvasRoom) : null
+  const sheetPanel = canvasRoom && bottomSheet && !keyboardUp ? sheetPanelMax(canvasRoom) : null
   const noteSqueezed = Boolean(toolNote) && canvasWidth < NOTE_ROOM
   const minimapWanted = wide && minimapOn && !liveKeys.size && !journey && !builder && !noteSqueezed
   // Not while a comment is being written: the card or chip would sit on the composer (B-32).

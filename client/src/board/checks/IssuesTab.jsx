@@ -84,7 +84,7 @@ function IssueRow({ issue, title, onView, onDraft, canComment, onSeo }) {
           role="img"
         />
         <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted max-lg:text-xs">
             <span className="font-medium text-fg">{title}</span>
             <span aria-hidden="true">·</span>
             <span>{issue.viewports.map(capitalize).join(', ')}</span>

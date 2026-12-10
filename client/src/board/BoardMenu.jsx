@@ -47,7 +47,7 @@ export function BoardMenu({
   // Hosted boards: { open, list } for the Agents sheet (null: no such panel here).
   hostedAgents = null,
 }) {
-  const section = 'mb-1.5 flex items-center gap-1 text-[11px] font-medium tracking-wide text-faint uppercase'
+  const section = 'mb-1.5 flex items-center gap-1 text-xs font-medium tracking-wide text-faint uppercase'
   const activityLines = (hostedAgents ? activity?.work : activity?.lines) || (activity?.text ? [activity.text] : [])
   const [query, setQuery] = useState('')
   const filtering = journeys.length > JOURNEY_LIST_MAX

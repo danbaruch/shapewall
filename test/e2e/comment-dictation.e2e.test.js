@@ -175,7 +175,8 @@ function assertSameLayout(before, after, label) {
   }
 }
 // One composer box: the microphone and the send button sit in the box's
-// action row, under the text (so text never runs under them), at its right,
+// action row, under the text (so text never runs under them; a phone's
+// one-line reply box has them beside it), at its right,
 // centred on one line, send rightmost; the text area has no border of its own
 // and no resize grip.
 async function assertMicInField(page, form) {
@@ -194,13 +195,16 @@ async function assertMicInField(page, form) {
       send: send ? rect(send) : null,
       resize: style.resize,
       fieldBorder: parseFloat(style.borderTopWidth) + parseFloat(style.borderLeftWidth),
+      // A phone's reply box on one line: the buttons sit beside the text.
+      inline: box.hasAttribute('data-sw-composer-inline'),
     }
   })
   const inside = (inner, outer) =>
     inner.left >= outer.left - 0.5 && inner.right <= outer.right + 0.5 && inner.top >= outer.top - 0.5 && inner.bottom <= outer.bottom + 0.5
   assert.ok(inside(where.face, where.box), 'the microphone is inside the box')
   assert.ok(where.send && inside(where.send, where.box), 'the send button is inside the box')
-  assert.ok(where.face.top >= where.field.bottom - 0.5, 'text never runs under the microphone')
+  if (where.inline) assert.ok(where.face.left >= where.field.right - 0.5, 'text never runs under the microphone (beside it)')
+  else assert.ok(where.face.top >= where.field.bottom - 0.5, 'text never runs under the microphone')
   assert.ok(where.send.left >= where.button.right - 0.5, 'send is right of the microphone')
   assert.ok(where.box.right - where.send.right <= 8, 'send is at the right edge')
   assert.ok(where.box.bottom - where.send.bottom <= 8, 'the row is at the bottom of the box')

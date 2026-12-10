@@ -2,7 +2,7 @@
 // pins: picking a thread flies to its pin and opens it there, hovering one
 // lights up its pin (and a hovered pin lights up its row), and threads with
 // news since you last opened them carry a dot.
-import { Fragment, useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, LayoutMotion, listItem, m, usePresenceProps } from '../lib/animate'
 import { useBoardView, useBoardViewStore } from './boardView'
 import { viewportIcon } from './viewports'
@@ -17,6 +17,7 @@ import {
   MessageSquare,
   Route,
   Search,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from 'lucide-react'
@@ -176,7 +177,10 @@ function Row({ comment, title, selected, unread, mentionsMe = false, touch, onFo
           />
           <span className="mt-1.5 flex min-w-0 items-center gap-2 text-xs text-muted">
             <span
-              className="inline-flex h-5 min-w-0 items-center gap-1 rounded bg-surface-2 px-1.5 text-[11px] text-muted min-[1920px]:text-xs"
+              className={cn(
+                'inline-flex h-5 min-w-0 items-center gap-1 rounded bg-surface-2 px-1.5 text-[11px] text-muted min-[1920px]:text-xs',
+                touch && 'text-xs',
+              )}
               data-sw-comment-page="true"
             >
               <span className="shrink-0 font-semibold text-fg/70 tabular">#{comment.id}</span>
@@ -273,6 +277,14 @@ export default function CommentsPanel({
   }, [touch, view])
   const narrowing = Boolean(narrow && (narrow.query || narrow.state || narrow.mention))
   const filteringMe = Boolean(myHandle && narrow?.mention === myHandle)
+  // On a phone the state and mention filters fold under a Filters button
+  // beside the search: three rows of controls above the list left it a
+  // third of the sheet (and none of it on a phone held sideways). They open
+  // by themselves when the sheet opens with one set, and the button says how
+  // many are while they are folded.
+  const filtersSet = narrow ? Number(Boolean(narrow.state)) + Number(Boolean(narrow.mention && !filteringMe)) : 0
+  const [filtersOpen, setFiltersOpen] = useState(() => filtersSet > 0)
+  const filtersShown = !touch || filtersOpen
   const otherPeople = myHandle ? people.filter((person) => person.handle !== myHandle) : people
   const unreadShown = comments.filter((comment) => unread.has(comment.id)).length
   const unreadMentionsShown = myHandle
@@ -321,7 +333,7 @@ export default function CommentsPanel({
                 size={touch ? 'touch' : 'xs'}
                 value={narrow.query}
                 onChange={(event) => narrow.onQuery(event.target.value.slice(0, 120))}
-                placeholder="Search text, people, pages, #id"
+                placeholder={touch ? 'Search comments' : 'Search text, people, pages, #id'}
                 aria-label="Search comments"
                 data-sw-comment-search="true"
               />
@@ -362,8 +374,30 @@ export default function CommentsPanel({
                 </Toggle>
               </Tooltip>
             ) : null}
+            {touch ? (
+              <IconButton
+                size="icon"
+                variant="ghost"
+                className={cn('relative', filtersOpen && 'bg-surface-2 text-fg')}
+                aria-expanded={filtersShown}
+                aria-controls="sw-comment-filters"
+                onClick={() => setFiltersOpen((open) => !open)}
+                label={filtersSet ? `Filters, ${filtersSet} on` : 'Filters'}
+                data-sw-comment-filters-toggle={filtersShown ? 'open' : 'closed'}
+              >
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                {filtersSet ? (
+                  <span
+                    className="tabular absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[11px] leading-none font-semibold text-accent-fg"
+                    aria-hidden="true"
+                  >
+                    {filtersSet}
+                  </span>
+                ) : null}
+              </IconButton>
+            ) : null}
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className={cn('flex items-center gap-1.5', !filtersShown && 'hidden')} id="sw-comment-filters">
             <Select value={narrow.state || ANY} onValueChange={(value) => narrow.onState(value === ANY ? null : value)}>
               <SelectTrigger size={touch ? 'touch' : 'xs'} className="flex-1" aria-label="Comment state" data-sw-comment-state="true">
                 <SelectValue />
@@ -558,7 +592,7 @@ export default function CommentsPanel({
               <button
                 type="button"
                 onClick={() => narrow.onMention(myHandle)}
-                className="ml-1.5 inline-flex items-center rounded-full bg-accent/15 px-1.5 py-0.5 text-[11px] font-semibold text-accent transition-colors hover:bg-accent/25 focus-visible:outline-2 focus-visible:outline-accent"
+                className="relative ml-1.5 inline-flex items-center rounded-full bg-accent/15 px-1.5 py-0.5 text-[11px] font-semibold text-accent transition-colors hover:bg-accent/25 focus-visible:outline-2 focus-visible:outline-accent [@media(pointer:coarse)]:text-xs [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-x-1 [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:content-['']"
                 data-sw-unread-mentions-jump="true"
               >
                 {unreadMentionsShown} @me
@@ -573,7 +607,16 @@ export default function CommentsPanel({
         </div>
       ) : null}
       <LayoutMotion>
-        <m.ul ref={listRef} layoutScroll className="min-h-0 flex-1 divide-y divide-line overflow-y-auto" data-sw-comment-list="true">
+        <m.ul
+          ref={listRef}
+          layoutScroll
+          className={cn(
+            'min-h-0 flex-1 divide-y divide-line overflow-y-auto',
+            // The phone's sheet on a short screen scrolls as one (BoardPanels.jsx).
+            touch && '[@media(max-height:500px)]:flex-none [@media(max-height:500px)]:overflow-visible',
+          )}
+          data-sw-comment-list="true"
+        >
           {/* A new filter or search is a new list: it shows at once, with no
             rows animating in or out (keyed). Within one list, comments come,
             go and reorder with motion. */}
