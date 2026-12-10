@@ -52,24 +52,24 @@
       "kind": "film",
       "width": 1920,
       "height": 1080,
-      "duration": 99.65,
+      "duration": 105.33,
       "audio": true,
       "sources": [
         {
-          "file": "tour-1080.6d9774a010.mp4",
-          "bytes": 17847105,
+          "file": "tour-1080.84af6eef9e.mp4",
+          "bytes": 18230176,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 1080
         },
         {
-          "file": "tour-720.777b3c9281.webm",
-          "bytes": 9785347,
+          "file": "tour-720.df2b449a31.webm",
+          "bytes": 10381986,
           "type": "video/webm; codecs=\"vp9, opus\"",
           "height": 720
         },
         {
-          "file": "tour-720.8d7bc0716c.mp4",
-          "bytes": 9218861,
+          "file": "tour-720.03b00e6aac.mp4",
+          "bytes": 9482090,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 720
         }
@@ -77,25 +77,25 @@
       "poster": {
         "webp": [
           {
-            "file": "tour-poster-1920.f2037cce83.webp",
-            "bytes": 41384,
+            "file": "tour-poster-1920.c5ec73fdfc.webp",
+            "bytes": 41810,
             "width": 1920
           },
           {
-            "file": "tour-poster-960.54814b220c.webp",
-            "bytes": 17890,
+            "file": "tour-poster-960.ea6811e13c.webp",
+            "bytes": 17982,
             "width": 960
           }
         ],
         "jpg": {
-          "file": "tour-poster.a209b1b0af.jpg",
-          "bytes": 114884,
+          "file": "tour-poster.a6c048e1ab.jpg",
+          "bytes": 114656,
           "width": 1920
         }
       },
       "tracks": [
         {
-          "file": "tour-captions-en.e7d4cfbc2a.vtt",
+          "file": "tour-captions-en.876f8f179b.vtt",
           "bytes": 2504,
           "kind": "subtitles",
           "srclang": "en",
@@ -111,20 +111,20 @@
       "audio": true,
       "sources": [
         {
-          "file": "docs-quickstart-1080.14beb01616.mp4",
-          "bytes": 8173510,
+          "file": "docs-quickstart-1080.c7a0ab1370.mp4",
+          "bytes": 8574908,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 1080
         },
         {
-          "file": "docs-quickstart-720.5d7c6b1a1a.webm",
-          "bytes": 4631367,
+          "file": "docs-quickstart-720.99859ef99b.webm",
+          "bytes": 5188231,
           "type": "video/webm; codecs=\"vp9, opus\"",
           "height": 720
         },
         {
-          "file": "docs-quickstart-720.e31a3c1437.mp4",
-          "bytes": 4864691,
+          "file": "docs-quickstart-720.f42d94e2e5.mp4",
+          "bytes": 5266089,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 720
         }
