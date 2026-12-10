@@ -72,13 +72,8 @@ html.sw-scrollbars {
     radial-gradient(circle at 80% 90%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 50%), var(--surface-2);
 }
 
-/* Phone layout (the max-lg variant's query): fields at 16 px, so iOS does not zoom in on focus. */
+/* Phone layout (the max-lg variant's query). Fields at 16 px: styles.css, for the board too. */
 @media not ((min-width: 1024px) or ((min-width: 700px) and (hover: hover) and (pointer: fine))) {
-  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
-  textarea,
-  select {
-    font-size: 16px;
-  }
   /* A link inside running text: a finger-sized hit area above and below it, without moving the line
      (vertical padding on an inline box does not change the line's height). */
   #main a:not([class*='flex'], [class*='block'], [class*='grid'], [class*='py-']),

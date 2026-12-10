@@ -468,7 +468,12 @@ const USAGE_COLUMNS = [
     width: 150,
     cell: (row) => (row.commentNumber ? `${row.boardId} #${row.commentNumber}` : row.boardId || dash),
   },
-  { id: 'id', header: 'Turn id', width: 232, cell: (row) => <code className="font-mono text-[11px] text-muted">{row.id}</code> },
+  {
+    id: 'id',
+    header: 'Turn id',
+    width: 232,
+    cell: (row) => <code className="font-mono text-[11px] max-lg:text-xs text-muted">{row.id}</code>,
+  },
 ]
 // Two more columns for grouped rows, when "Compare" is on: the group's turns in the period before, and the change.
 const COMPARE_IDS = ['before', 'change']

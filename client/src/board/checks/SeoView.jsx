@@ -176,7 +176,7 @@ function Summary({ summary }) {
       <dl className="grid grid-cols-2 gap-2">
         {tiles.map(([label, value, tone]) => (
           <div key={label} className="rounded-lg bg-surface-2 px-2.5 py-2" data-sw-seo-tile={label}>
-            <dt className="flex items-center gap-1.5 text-[11px] leading-4 text-muted">
+            <dt className="flex items-center gap-1.5 text-[11px] max-lg:text-xs leading-4 text-muted">
               <span
                 className={cn('size-1.5 shrink-0 rounded-full', tone === 'ok' ? 'bg-ok' : tone === 'bad' ? 'bg-bad' : 'bg-warn')}
                 aria-hidden="true"
@@ -213,7 +213,7 @@ function PageCard({ row, page, local, canComment, canFix, onView, onIssue }) {
       <header className="flex items-start gap-2 px-3 pt-3 pb-2">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-semibold">{row.title}</h3>
-          <p className="truncate font-mono text-[11px] text-muted">{path}</p>
+          <p className="truncate font-mono text-[11px] max-lg:text-xs text-muted">{path}</p>
         </div>
         {row.lighthouseSeo !== null ? (
           <Badge tone={row.lighthouseSeo >= 90 ? 'ok' : row.lighthouseSeo >= 50 ? 'warn' : 'bad'} className="tabular">
@@ -277,7 +277,7 @@ function PageCard({ row, page, local, canComment, canFix, onView, onIssue }) {
         </>
       )}
       <footer className="flex items-center gap-2 border-t border-line bg-surface-2/50 px-3 py-2">
-        <p className="min-w-0 flex-1 truncate text-[11px] text-muted">
+        <p className="min-w-0 flex-1 truncate text-[11px] max-lg:text-xs text-muted">
           {row.report ? `Checked ${ago(row.report.auditedAt)} · ${viewport}` : 'No SEO check yet'}
         </p>
         <Button size="xs" variant="ghost" className="h-11 lg:h-7" onClick={() => onView(row.pageId, viewport)}>
@@ -328,7 +328,7 @@ function SearchPreview({ row, page }) {
         </span>
         <div className="min-w-0 leading-tight">
           <p className="truncate text-[#202124] [:root[data-mode=dark]_&]:text-[#dadce0] text-[13px]">{site || 'Unknown site'}</p>
-          <p className="truncate text-[#4d5156] [:root[data-mode=dark]_&]:text-[#bdc1c6] text-[11.5px]">
+          <p className="truncate text-[#4d5156] [:root[data-mode=dark]_&]:text-[#bdc1c6] text-[11.5px] max-lg:text-xs">
             {crumb.origin}
             {crumb.path.length ? ` › ${crumb.path.join(' › ')}` : ''}
           </p>
@@ -353,7 +353,7 @@ function SearchPreview({ row, page }) {
         {description ? description.text : 'No description: Google picks text from the page, often a menu or banner.'}
       </p>
       {title?.cut || description?.cut ? (
-        <p className="mt-2 text-[11px] text-muted">
+        <p className="mt-2 text-[11px] max-lg:text-xs text-muted">
           Cut where Google’s desktop result is likely to cut it ({title?.cut ? 'title' : ''}
           {title?.cut && description?.cut ? ' and ' : ''}
           {description?.cut ? 'description' : ''}).
@@ -391,12 +391,12 @@ function SocialPreview({ row, page }) {
           </div>
         )}
         <div className="space-y-0.5 border-t border-line px-3 py-2.5">
-          <p className="truncate text-[11px] tracking-wide text-muted uppercase">{crumb.site || 'unknown site'}</p>
+          <p className="truncate text-[11px] max-lg:text-xs tracking-wide text-muted uppercase">{crumb.site || 'unknown site'}</p>
           <p className={cn('line-clamp-2 text-sm leading-5 font-semibold', !title && 'text-muted italic')}>{title || 'No title'}</p>
           {description ? <p className="line-clamp-2 text-xs leading-4 text-muted">{description}</p> : null}
         </div>
       </div>
-      <figcaption className="mt-1.5 text-[11px] text-muted">
+      <figcaption className="mt-1.5 text-[11px] max-lg:text-xs text-muted">
         Large link preview as most apps show it{snapshot.social.card ? ` · twitter:card ${snapshot.social.card}` : ''}
         {fallbacks.length ? ` · using the ${fallbacks.join(' and ')}` : ''}
         {snapshot.social.image && !snapshot.image ? ' · the image is on another site or could not be decoded' : ''}.

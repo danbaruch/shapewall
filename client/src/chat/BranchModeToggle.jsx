@@ -166,7 +166,7 @@ export default function BranchModeToggle({ touch = false, disabled = false }) {
   const on = Boolean(state.enabled)
   return (
     <div className="space-y-1.5 border-t border-line pt-3 text-xs" data-sw-chat-branch-mode={on ? 'on' : 'off'}>
-      <p className="text-[11px] font-medium tracking-wide text-faint uppercase">Project setting</p>
+      <p className="text-[11px] max-lg:text-xs font-medium tracking-wide text-faint uppercase">Project setting</p>
       <div className="flex items-center gap-2">
         <GitBranch size={13} className="shrink-0 text-muted" aria-hidden="true" />
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -215,7 +215,7 @@ export default function BranchModeToggle({ touch = false, disabled = false }) {
           <ul className="space-y-0.5">
             {branches.map((item) => (
               <li key={item.id} className="flex min-w-0 items-center gap-1.5 text-muted" data-sw-chat-agent-branch={item.branch}>
-                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-fg">{item.branch}</span>
+                <span className="min-w-0 flex-1 truncate font-mono text-[11px] max-lg:text-xs text-fg">{item.branch}</span>
                 {item.commentId ? <span className="shrink-0">#{item.commentId}</span> : null}
                 <span className="shrink-0">{BRANCH_STATES[item.state] || item.state}</span>
               </li>

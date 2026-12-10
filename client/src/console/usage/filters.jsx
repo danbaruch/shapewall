@@ -578,7 +578,7 @@ export function ViewsMenu({ workspaceId, page, search, onOpen, layout = null }) 
           <Button type="submit" size="md" variant="default" className="h-11 lg:h-9" disabled={!name.trim() || save.isPending}>
             Save
           </Button>
-          <Button size="md" variant="ghost" className="h-11 lg:h-9" onClick={() => setNaming(false)}>
+          <Button size="md" variant="secondary" className="h-11 lg:h-9" onClick={() => setNaming(false)}>
             Cancel
           </Button>
         </form>

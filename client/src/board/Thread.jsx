@@ -137,7 +137,7 @@ function EditBox({ comment, busy, onSave, onCancel, touch, people }) {
         actions={
           <>
             <DictationButton dictation={dictation} touch={touch} disabled={busy} />
-            <Button size={touch ? 'touch' : 'xs'} variant="ghost" onClick={onCancel} disabled={busy} data-sw-edit-cancel={comment.id}>
+            <Button size={touch ? 'touch' : 'xs'} variant="secondary" onClick={onCancel} disabled={busy} data-sw-edit-cancel={comment.id}>
               Cancel
             </Button>
             <Button
@@ -198,7 +198,7 @@ function SideChip({ label }) {
         <span className="shrink-0">Left on</span>
         <span className="truncate font-medium text-fg">{label.title}</span>
       </span>
-      {label.drawnOn ? <span className="text-[11px] text-faint">Pinned here on the {label.drawnOn} capture</span> : null}
+      {label.drawnOn ? <span className="text-[11px] max-lg:text-xs text-faint">Pinned here on the {label.drawnOn} capture</span> : null}
     </span>
   )
 }
@@ -435,7 +435,8 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
 // The small grey chips under a comment (its drawing, the element it is
 // pinned to, the capture it was left on) share one wrapping line, so they
 // read as one strip of facts rather than a stack of loose lines.
-const META_CHIP = 'inline-flex max-w-full min-w-0 items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted'
+const META_CHIP =
+  'inline-flex max-w-full min-w-0 items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] max-lg:text-xs text-muted'
 
 // A note under a message that has a drawing: where it shows. On the current
 // capture it is one of the message's chips; on an earlier one it is a line
@@ -859,7 +860,7 @@ export function ThreadView({
             <MetaChips>
               <DrawingNote item={comment} currentVersion={currentVersion} onShow={showBefore} />
               {comment.anchor ? (
-                <Tooltip content={<span className="font-mono text-[11px] break-all">{comment.anchor.selector}</span>}>
+                <Tooltip content={<span className="font-mono text-[11px] max-lg:text-xs break-all">{comment.anchor.selector}</span>}>
                   <span className={META_CHIP} data-sw-thread-anchor="true" tabIndex={0}>
                     <Crosshair size={11} className="shrink-0" aria-hidden="true" />
                     <span className="shrink-0">Pinned to</span>
@@ -934,7 +935,7 @@ export function ThreadView({
       {confirming ? (
         <div className="flex shrink-0 items-center gap-2 border-t border-line bg-bad/10 px-3 py-2 text-xs text-fg" role="alert">
           <span className="min-w-0 flex-1">Delete this thread and its replies for good?</span>
-          <Button size={touch ? 'touch' : 'xs'} variant="ghost" onClick={() => setConfirming(false)} disabled={busy}>
+          <Button size={touch ? 'touch' : 'xs'} variant="secondary" onClick={() => setConfirming(false)} disabled={busy}>
             Cancel
           </Button>
           <Button

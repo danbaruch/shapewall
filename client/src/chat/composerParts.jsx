@@ -471,7 +471,7 @@ export function AutoAllowSettings({ rules, onRevoke, touch }) {
       <ul className="space-y-1">
         {rules.map((rule) => (
           <li key={rule.id} className="flex items-center gap-1 rounded-md border border-line bg-surface-2/60 py-0.5 pr-0.5 pl-2">
-            <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-fg">{rule.label}</span>
+            <span className="min-w-0 flex-1 truncate font-mono text-[11px] max-lg:text-xs text-fg">{rule.label}</span>
             <Button
               size={touch ? 'touch' : 'xs'}
               variant="ghost"

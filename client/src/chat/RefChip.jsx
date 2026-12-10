@@ -118,10 +118,11 @@ export function RefChip({ item, children, className }) {
       className={cn(
         'mx-px inline-flex max-w-full items-center gap-1 rounded-md border border-line bg-surface-2 px-1.5 align-baseline text-[0.92em] leading-[1.45] font-medium text-fg',
         'transition-colors duration-(--motion-fast) ease-standard hover:border-accent/60 hover:bg-accent/10 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
-        // A finger needs a bigger target than the text line: the hit area grows, not the chip.
-        // At least 44 px each way, centred on the chip, without changing the line height.
+        // On touch the chip is 26 px tall, a pill a finger can see, and an invisible area around it
+        // makes the target 44 x 44 (the same technique as the reaction pills, board/Reactions.jsx).
+        // align-middle keeps the line it sits in from growing more than the extra few pixels.
         refs.touch &&
-          'relative after:absolute after:-inset-y-3.5 after:left-1/2 after:w-[max(calc(100%+0.5rem),2.75rem)] after:-translate-x-1/2 after:content-[""]',
+          'relative h-[26px] align-middle leading-none after:absolute after:-inset-y-[9px] after:left-1/2 after:w-[max(calc(100%+0.5rem),2.75rem)] after:-translate-x-1/2 after:content-[""]',
         className,
       )}
       aria-label={`${ACTION[item.kind]} ${item.kind === 'comment' ? `#${item.target.id}` : refLabel(item).replace(/^Checks: /, '')}`}

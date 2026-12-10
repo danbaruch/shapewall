@@ -164,7 +164,7 @@ export function MembersSection() {
             className="lg:h-9 lg:text-sm"
           />
         </div>
-        <div className="hidden grid-cols-[minmax(0,2fr)_10rem_8rem_8rem_3rem] gap-3 border-b border-line px-5 py-2 text-[11px] font-medium tracking-wide text-faint uppercase md:grid">
+        <div className="hidden grid-cols-[minmax(0,2fr)_10rem_8rem_8rem_3rem] gap-3 border-b border-line px-5 py-2 text-[11px] max-lg:text-xs font-medium tracking-wide text-faint uppercase md:grid">
           <span>Person</span>
           <span>Role</span>
           <span>Joined</span>

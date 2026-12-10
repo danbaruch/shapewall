@@ -78,7 +78,7 @@ const PANE_WIDTH = { phone: 'max-w-[400px]', tablet: 'max-w-[600px]' }
 function Side({ label, entry, urlFor, page, viewport, diff = null, onImageError, paneRef, onScroll }) {
   return (
     <figure className={cn('mx-auto w-full min-w-0 flex-1', PANE_WIDTH[viewport])} data-sw-history-side={entry.version}>
-      <figcaption className="mb-1.5 flex items-baseline gap-1.5 text-[11px] font-medium tracking-wide text-faint uppercase">
+      <figcaption className="mb-1.5 flex items-baseline gap-1.5 text-[11px] max-lg:text-xs font-medium tracking-wide text-faint uppercase">
         {label}
         <span className="truncate font-normal tracking-normal normal-case">
           {entry.current ? 'current capture' : stamp(entry.at)} · {formatRelative(entry.at)}
@@ -250,12 +250,12 @@ export default function HistoryDialog({ open, onClose, page, viewport, data, com
                           {entry.current ? 'Current' : `Version ${history.length - index}`}
                         </span>
                         {count ? (
-                          <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-accent tabular">
+                          <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] max-lg:text-xs text-accent tabular">
                             <MessageSquare size={11} aria-hidden="true" /> {count}
                           </span>
                         ) : null}
                       </span>
-                      <span className="block truncate px-0.5 text-[11px] text-faint">{stamp(entry.at)}</span>
+                      <span className="block truncate px-0.5 text-[11px] max-lg:text-xs text-faint">{stamp(entry.at)}</span>
                     </button>
                   </li>
                 )
@@ -296,7 +296,7 @@ export default function HistoryDialog({ open, onClose, page, viewport, data, com
             </div>
             {sliding && before && current ? (
               <figure className={cn('mx-auto w-full min-w-0', PANE_WIDTH[viewport])} data-sw-history-slider="true">
-                <figcaption className="mb-1.5 text-[11px] text-faint">
+                <figcaption className="mb-1.5 text-[11px] max-lg:text-xs text-faint">
                   Earlier {stamp(before.at)} on the left, current on the right. Drag the divider.
                 </figcaption>
                 <div

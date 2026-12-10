@@ -134,7 +134,7 @@ export default function ChecksRun({ control, pages, pageId, tab }) {
             </p>
           ) : null}
           <div className="flex justify-end gap-2">
-            <Button size="xs" variant="ghost" className="h-11 lg:h-8" onClick={() => setOpen(false)}>
+            <Button size="xs" variant="secondary" className="h-11 lg:h-8" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button

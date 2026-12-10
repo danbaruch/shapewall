@@ -156,7 +156,7 @@ export function QuickConnect({ agent, touch, onOpenSettings, onConnected }) {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-fg">{item.label} found on this machine</p>
                     <Tooltip content={item.path || null}>
-                      <p className="truncate font-mono text-[11px] text-muted">{item.command}</p>
+                      <p className="truncate font-mono text-[11px] max-lg:text-xs text-muted">{item.command}</p>
                     </Tooltip>
                   </div>
                   <Tooltip
@@ -218,7 +218,7 @@ export function QuickConnect({ agent, touch, onOpenSettings, onConnected }) {
         </p>
       ))}
       {ready.length ? (
-        <p className="text-[11px] leading-4 text-muted" data-sw-chat-connect-note="true">
+        <p className="text-[11px] max-lg:text-xs leading-4 text-muted" data-sw-chat-connect-note="true">
           Connect asks first, then runs that command on this machine, as you, with the agent’s own login.
           {ready.some((item) => item.id === 'claude') ? (
             <>

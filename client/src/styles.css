@@ -215,7 +215,7 @@
 
   /* Type scale: four steps for UI text (11 / 13 / 15 / 20 px) plus a display
      size for page titles. Body copy stays text-sm (14 px). */
-  --text-caption: 0.6875rem;
+  --text-caption: var(--sw-caption-size);
   --text-caption--line-height: 1rem;
   --text-caption--letter-spacing: 0.01em;
   --text-ui: 0.8125rem;
@@ -851,11 +851,29 @@ body {
   display: none;
 }
 
-/* The chat's small print (times, counts, notes under a rating, the model
-   chip) is 11 px on a desktop; on a phone 12 px, the least that reads there. */
-@media (max-width: 63.98rem) {
-  :is([data-sw-chat], [data-sw-chat-history-sheet]) .text-caption {
-    font-size: 0.75rem;
+/* Small print (text-caption: times, counts, badge captions) is 11 px on a
+   desktop and 12 px on a phone, the least that reads there. The phone is the
+   max-lg variant's query. The canvas keeps 11 px: it is zoomed anyway, and
+   its card headers are laid out for it. Fixed small sizes elsewhere
+   (text-[11px] and friends) carry max-lg:text-xs for the same floor. */
+:root {
+  --sw-caption-size: 0.6875rem;
+}
+@media not ((min-width: 1024px) or ((min-width: 700px) and (hover: hover) and (pointer: fine))) {
+  :root {
+    --sw-caption-size: 0.75rem;
+  }
+  .react-flow__viewport {
+    --sw-caption-size: 0.6875rem;
+  }
+}
+
+/* Fields on a phone are 16 px everywhere (board, chat, console), so iOS does not zoom in on focus. */
+@media not ((min-width: 1024px) or ((min-width: 700px) and (hover: hover) and (pointer: fine))) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  textarea,
+  select {
+    font-size: 16px;
   }
 }
 

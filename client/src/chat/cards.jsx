@@ -192,7 +192,7 @@ export function PermissionCard({ card, onAnswer, live, touch }) {
             <>
               <span className="font-medium text-fg">{split.verb}</span>{' '}
               <code
-                className="min-w-0 truncate rounded border border-line bg-sunken px-1.5 py-0.5 font-mono text-[11.5px] text-fg"
+                className="min-w-0 truncate rounded border border-line bg-sunken px-1.5 py-0.5 font-mono text-[11.5px] max-lg:text-xs text-fg"
                 data-sw-chat-permission-path="true"
               >
                 {split.path}
@@ -210,7 +210,7 @@ export function PermissionCard({ card, onAnswer, live, touch }) {
         {/* A detail that only repeats the path in the heading says nothing more. */}
         {card.detail && !(split && card.detail === split.path) ? (
           looksLikeCode(card.detail) ? (
-            <code className="block max-h-48 overflow-y-auto rounded-md bg-sunken px-2 py-1.5 font-mono text-[11px] leading-4 break-all whitespace-pre-wrap text-muted">
+            <code className="block max-h-48 overflow-y-auto rounded-md bg-sunken px-2 py-1.5 font-mono text-[11px] max-lg:text-xs leading-4 break-all whitespace-pre-wrap text-muted">
               {card.detail}
             </code>
           ) : (

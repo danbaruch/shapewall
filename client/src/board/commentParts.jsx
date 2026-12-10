@@ -19,7 +19,7 @@ export function FixRef({ value, touch }) {
           {value}
         </a>
       ) : (
-        <code className="truncate font-mono text-[11px] text-fg">{value}</code>
+        <code className="truncate font-mono text-[11px] max-lg:text-xs text-fg">{value}</code>
       )}
     </p>
   )

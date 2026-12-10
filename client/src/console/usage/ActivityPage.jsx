@@ -40,6 +40,7 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
+  TapTip,
   ToggleGroup,
   Tooltip,
 } from '../../components/ui'
@@ -148,7 +149,7 @@ const ACTIVITY_COLUMNS = [
         <span className="truncate first-letter:uppercase">{describeAudit(entry)}</span>
         {entry.tailnetSession ? (
           <Tooltip content="Done in a session signed in via Tailscale.">
-            <span className="shrink-0 rounded border border-line px-1 text-[10px] text-muted" data-sw-activity-tailnet>
+            <span className="shrink-0 rounded border border-line px-1 text-[10px] text-muted max-lg:text-xs" data-sw-activity-tailnet>
               tailnet
             </span>
           </Tooltip>
@@ -167,7 +168,7 @@ const ACTIVITY_COLUMNS = [
     id: 'action',
     header: 'Action name',
     width: 220,
-    cell: (entry) => <code className="font-mono text-[11px] text-muted">{entry.action}</code>,
+    cell: (entry) => <code className="font-mono text-[11px] max-lg:text-xs text-muted">{entry.action}</code>,
   },
 ]
 const ACTIVITY_DEFAULTS = { shown: ['at', 'who', 'what', 'change', 'agent', 'ip'], pinned: ['at'] }
@@ -255,7 +256,7 @@ function EntryDrawer({ entry, onClose, workspaceId, isAdmin }) {
         {Object.keys(entry.detail).length ? (
           <section className="px-5 py-3.5">
             <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">As recorded</h3>
-            <pre className="overflow-x-auto rounded-md border border-line bg-surface-2 px-3 py-2 font-mono text-[11px] leading-5 whitespace-pre-wrap text-fg">
+            <pre className="overflow-x-auto rounded-md border border-line bg-surface-2 px-3 py-2 font-mono text-[11px] max-lg:text-xs leading-5 whitespace-pre-wrap text-fg">
               {JSON.stringify(entry.detail, null, 2)}
             </pre>
             <p className="mt-1.5 text-caption text-muted">Names, ids and settings. The log never holds comment text, prompts or answers.</p>
@@ -826,11 +827,11 @@ function ReviewTable({ title, icon, description, columns, rows, empty, manage, t
                       <th key={column.label} scope="row" className="max-w-[16rem] truncate px-4 py-2 text-left font-medium text-fg sm:pl-5">
                         {column.cell(row)}
                         {row.stale ? (
-                          <Tooltip content="Not used recently -- consider revoking if no longer needed.">
+                          <TapTip content="Not used recently -- consider revoking if no longer needed.">
                             <Badge tone="warn" className="ml-2 align-middle" data-sw-stale>
                               Unused
                             </Badge>
-                          </Tooltip>
+                          </TapTip>
                         ) : null}
                       </th>
                     ),

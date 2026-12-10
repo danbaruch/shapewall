@@ -88,7 +88,7 @@ function StepRail({ route, step, pageTitle, onStep, touch }) {
                       type="button"
                       onClick={() => onStep(number)}
                       className={cn(
-                        'inline-flex items-center gap-1 rounded-full border px-1.5 text-[11px] font-medium outline-none focus-visible:outline-2 focus-visible:outline-accent',
+                        'inline-flex items-center gap-1 rounded-full border px-1.5 text-[11px] max-lg:text-xs font-medium outline-none focus-visible:outline-2 focus-visible:outline-accent',
                         touch ? 'h-11 min-w-11 justify-center' : 'h-6',
                         number === step ? 'border-accent bg-accent/10 text-accent' : 'border-line bg-surface-2 text-muted hover:text-fg',
                       )}
@@ -106,7 +106,7 @@ function StepRail({ route, step, pageTitle, onStep, touch }) {
         )
       })}
       {route.ended ? (
-        <li className="ml-1 shrink-0 text-[11px] font-medium text-faint" data-sw-journey-rail-end="true">
+        <li className="ml-1 shrink-0 text-[11px] max-lg:text-xs font-medium text-faint" data-sw-journey-rail-end="true">
           ends
         </li>
       ) : null}
@@ -209,7 +209,7 @@ export function JourneyBar({ journey, route, step, pageTitle, onStep, onChoose, 
                   </Button>
                   <Button
                     size={size}
-                    variant="ghost"
+                    variant="secondary"
                     disabled={busy}
                     onClick={() => setConfirmingId(null)}
                     data-sw-journey-delete-cancel="true"
@@ -264,7 +264,7 @@ export function JourneyBar({ journey, route, step, pageTitle, onStep, onChoose, 
                 data-sw-journey-branch={option.id}
               >
                 <span className="truncate">{option.label}</span>
-                {option.end ? <span className="text-[11px] opacity-75">(ends)</span> : null}
+                {option.end ? <span className="text-[11px] max-lg:text-xs opacity-75">(ends)</span> : null}
               </Button>
             )
           })}

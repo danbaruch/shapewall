@@ -18,7 +18,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  Tooltip,
+  TapTip,
 } from '../../components/ui'
 import { cn } from '../../lib/utils'
 import { Avatar, Card, CardHeader, Field, LoadError, Loading, Notice, PageHeader, RoleBadge, Time } from '../components'
@@ -40,11 +40,11 @@ const ACCESS_TIP = {
 
 function AccessBadge({ level }) {
   return (
-    <Tooltip content={ACCESS_TIP[level]}>
-      <Badge tone={ACCESS_TONE[level]} className="px-2 py-0.5 text-[11px]" data-sw-access={level}>
+    <TapTip content={ACCESS_TIP[level]}>
+      <Badge tone={ACCESS_TONE[level]} className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-access={level}>
         {ACCESS_LABEL[level]}
       </Badge>
-    </Tooltip>
+    </TapTip>
   )
 }
 
@@ -58,12 +58,12 @@ const KIND = {
 function KindIcon({ kind, className }) {
   const Icon = KIND[kind].icon
   return (
-    <Tooltip content={KIND[kind].label}>
+    <TapTip content={KIND[kind].label}>
       <span className={cn('inline-flex shrink-0 text-faint', className)}>
         <Icon size={15} aria-hidden="true" />
         <span className="sr-only">{KIND[kind].label}:</span>
       </span>
-    </Tooltip>
+    </TapTip>
   )
 }
 function AccessLegend() {
@@ -88,12 +88,12 @@ function AccessLegend() {
 // A short dash as tall as the pills beside it, from the same left edge, so
 // it sits on their line.
 const NoAccess = () => (
-  <Tooltip content="No access to this project">
+  <TapTip content="No access to this project">
     <span className="inline-flex h-[22px] items-center align-middle text-faint">
       <span className="h-[1.5px] w-2.5 rounded-full bg-current" aria-hidden="true" />
       <span className="sr-only">No access</span>
     </span>
-  </Tooltip>
+  </TapTip>
 )
 
 export function AccessSection() {
@@ -250,12 +250,12 @@ function ByProject({ data }) {
                         <p className="flex items-center gap-1.5 truncate font-medium text-fg">
                           {row.label}
                           {row.lock ? (
-                            <Tooltip content="Requires a passcode to open">
+                            <TapTip content="Requires a passcode to open">
                               <span className="inline-flex items-center">
                                 <Lock size={12} className="text-muted" aria-hidden="true" />
                                 <span className="sr-only">(passcode)</span>
                               </span>
-                            </Tooltip>
+                            </TapTip>
                           ) : null}
                         </p>
                         <p className={cn('truncate text-xs', row.warn ? 'text-warn' : 'text-muted')}>{row.sub}</p>
@@ -457,11 +457,11 @@ function ByPerson({ data }) {
             <div className="flex flex-wrap gap-2">
               <ShareModeBadge mode={share.mode} />
               {share.passcode ? (
-                <Tooltip content="Guests must enter the passcode to open this link.">
-                  <Badge tone="neutral" className="px-2 py-0.5 text-[11px]">
+                <TapTip content="Guests must enter the passcode to open this link.">
+                  <Badge tone="neutral" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                     <Lock size={11} aria-hidden="true" /> Passcode
                   </Badge>
-                </Tooltip>
+                </TapTip>
               ) : null}
             </div>
             <p className="text-muted">
@@ -504,7 +504,7 @@ export function RolesTable() {
         <table className="w-full min-w-[36rem] border-collapse text-sm">
           <thead>
             <tr className="border-b border-line">
-              <th scope="col" className="px-5 py-2.5 text-left text-[11px] font-medium tracking-wide text-faint uppercase">
+              <th scope="col" className="px-5 py-2.5 text-left text-[11px] max-lg:text-xs font-medium tracking-wide text-faint uppercase">
                 Can
               </th>
               {[...ROLES, 'guest'].map((role) => (

@@ -137,7 +137,7 @@ export function DemoResetDialog() {
       title="Reset the demo?"
       footer={
         <>
-          <Button size="touch" variant="ghost" onClick={demo.cancelReset} className="lg:h-10" data-sw-demo-reset-cancel>
+          <Button size="touch" variant="secondary" onClick={demo.cancelReset} className="lg:h-10" data-sw-demo-reset-cancel>
             Cancel
           </Button>
           <Button

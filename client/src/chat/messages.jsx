@@ -42,7 +42,7 @@ export function Attachments({ boardId, items, pages }) {
           >
             <img src={src} alt={item.name} className="h-16 max-w-28 object-cover" />
             {page ? (
-              <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1 text-[9.5px] text-white">
+              <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1 text-[9.5px] text-white max-lg:text-xs">
                 {item.source.kind === 'element' ? 'Element · ' : ''}
                 {page.title}
               </span>
@@ -160,7 +160,7 @@ function EditMessage({ message, touch, onCancel, onSave }) {
       />
       <p className="text-caption text-muted">Sending reruns from here. The current answer stays as an earlier version.</p>
       <div className="flex justify-end gap-1.5">
-        <Button variant="ghost" size={touch ? 'touch' : 'sm'} onClick={onCancel} data-sw-chat-edit-cancel="true">
+        <Button variant="secondary" size={touch ? 'touch' : 'sm'} onClick={onCancel} data-sw-chat-edit-cancel="true">
           Cancel
         </Button>
         <Button size={touch ? 'touch' : 'sm'} onClick={save} disabled={!text.trim() || saving} data-sw-chat-edit-send="true">

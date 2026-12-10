@@ -267,7 +267,7 @@ function ChannelDialog({ open, onClose, apiBase, scope = 'project', boards = [],
               {!name.trim() ? 'Give the channel a name.' : 'Pick at least one event to send.'}
             </span>
           ) : null}
-          <Button type="button" size="touch" variant="ghost" className="lg:h-9" onClick={onClose} disabled={action.busy}>
+          <Button type="button" size="touch" variant="secondary" className="lg:h-9" onClick={onClose} disabled={action.busy}>
             Cancel
           </Button>
           <Button

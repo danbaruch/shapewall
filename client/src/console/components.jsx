@@ -3,7 +3,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import { AlertTriangle, Check, CircleAlert, Copy, Globe, Info, KeyRound, RefreshCw } from 'lucide-react'
-import { Badge, Button, Dialog, InfoTip, Input, Skeleton, Spinner, Tooltip } from '../components/ui'
+import { Badge, Button, Dialog, InfoTip, Input, Skeleton, Spinner, TapTip, Tooltip } from '../components/ui'
 import { LayoutMotion, SPRING, m } from '../lib/animate'
 import { cn } from '../lib/utils'
 import { DEMO } from '../lib/demo'
@@ -102,7 +102,10 @@ export function IconTabBar({ tabs, active, label = 'Section tabs', onSelect = nu
                 {Icon ? <Icon size={15} aria-hidden="true" className={cn('shrink-0', on ? 'text-accent' : 'text-muted')} /> : null}
                 <span>{tab.label}</span>
                 {hasCount(tab) ? (
-                  <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted tabular" aria-hidden="true">
+                  <span
+                    className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[11px] max-lg:text-xs font-medium text-muted tabular"
+                    aria-hidden="true"
+                  >
                     {tab.count}
                   </span>
                 ) : null}
@@ -322,7 +325,8 @@ export function RoleBadge({ role, showTooltip = true }) {
       {ROLE_LABEL[role] || role}
     </Badge>
   )
-  return showTooltip && ROLE_TIP[role] ? <Tooltip content={ROLE_TIP[role]}>{badge}</Tooltip> : badge
+  // A tap opens the meaning on a phone too (a plain tooltip never shows on touch).
+  return showTooltip && ROLE_TIP[role] ? <TapTip content={ROLE_TIP[role]}>{badge}</TapTip> : badge
 }
 
 // A time as "3 days ago", with the exact time as a tooltip. Not a tab stop:
@@ -543,7 +547,7 @@ export function ConfirmDialog({
       title={title}
       footer={
         <>
-          <Button size="touch" variant="ghost" onClick={onClose} disabled={busy} className="lg:h-10">
+          <Button size="touch" variant="secondary" onClick={onClose} disabled={busy} className="lg:h-10">
             Cancel
           </Button>
           <Button

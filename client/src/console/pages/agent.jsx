@@ -100,7 +100,7 @@ export function AgentPolicySection({ workspaceId, projectId, boards = [] }) {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold text-fg">Project guardrails</h2>
               {load.data ? (
-                <Badge tone={isCustom ? 'accent' : 'neutral'} className="px-2 py-0.5 text-[11px]">
+                <Badge tone={isCustom ? 'accent' : 'neutral'} className="px-2 py-0.5 text-[11px] max-lg:text-xs">
                   {isCustom ? 'Customized' : 'Defaults'}
                 </Badge>
               ) : null}
@@ -358,7 +358,7 @@ function PolicyForm({ policy, members, boards, url, onSaved }) {
                     data-sw-policy-extra-handle={handle}
                   >
                     <span>@{handle}</span>
-                    <span className="text-[10.5px] text-muted">· left</span>
+                    <span className="text-[10.5px] max-lg:text-xs text-muted">· left</span>
                     <X size={12} aria-hidden="true" className="text-muted" />
                   </button>
                 ))}

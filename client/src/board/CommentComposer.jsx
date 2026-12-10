@@ -88,7 +88,7 @@ export function CommentComposer({
   const cancel = (
     <Button
       size={touch ? 'touch' : 'xs'}
-      variant="ghost"
+      variant="secondary"
       onClick={() => {
         dictation.cancel()
         onCancel()
@@ -270,11 +270,11 @@ export function CommentComposer({
         </div>
       ) : cancelBelow ? (
         <div className="flex items-center gap-2 pl-1" data-sw-composer-footer="true">
-          <p className="min-w-0 flex-1 truncate text-[11px] leading-4 text-faint">{note}</p>
+          <p className="min-w-0 flex-1 truncate text-[11px] max-lg:text-xs leading-4 text-faint">{note}</p>
           {cancel}
         </div>
       ) : note ? (
-        <p className="flex px-1 text-[11px] leading-4 text-faint" data-sw-composer-footer="true">
+        <p className="flex px-1 text-[11px] max-lg:text-xs leading-4 text-faint" data-sw-composer-footer="true">
           {note}
         </p>
       ) : null}

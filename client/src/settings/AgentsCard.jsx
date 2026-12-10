@@ -609,7 +609,7 @@ export function AgentsCard({
                 <Tooltip
                   content={`${readyCount} installed ${readyCount === 1 ? 'agent' : 'agents'} on this computer's PATH, ready to connect.`}
                 >
-                  <Badge tone="ok" className="ml-1 px-1.5 py-0 text-[11px]">
+                  <Badge tone="ok" className="ml-1 px-1.5 py-0 text-[11px] max-lg:text-xs">
                     {readyCount} ready
                   </Badge>
                 </Tooltip>
@@ -627,7 +627,7 @@ export function AgentsCard({
                 <Tooltip
                   content={`${readyCount} installed ${readyCount === 1 ? 'agent' : 'agents'} on this computer's PATH, ready to connect.`}
                 >
-                  <Badge tone="ok" className="px-1.5 py-0 text-[11px]">
+                  <Badge tone="ok" className="px-1.5 py-0 text-[11px] max-lg:text-xs">
                     {readyCount} ready
                   </Badge>
                 </Tooltip>

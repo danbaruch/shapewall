@@ -175,14 +175,18 @@ function ThreadRow({ thread, current, comment, touch, busy, onSelect, onRename, 
             </Badge>
           ) : null}
           {kind === 'board' ? (
-            <span className="inline-flex shrink-0 items-center gap-1" data-sw-chat-history-shared="true">
-              <Users size={11} aria-hidden="true" /> Shared with everyone on this board{thread.count ? ' ·' : ''}
+            // The section above says what the shared chat is; the row only marks it, so its time fits.
+            <span className="inline-flex shrink-0 items-center" data-sw-chat-history-shared="true">
+              <Users size={12} aria-hidden="true" />
+              <span className="sr-only">Shared with everyone on this board</span>
             </span>
           ) : null}
           {thread.count ? (
             <span className="truncate tabular-nums">
               {formatRelative(thread.updatedAt)} · {thread.count} {thread.count === 1 ? 'message' : 'messages'}
             </span>
+          ) : kind === 'board' ? (
+            <span className="truncate">No messages yet</span>
           ) : null}
         </span>
         {thread.match ? (
