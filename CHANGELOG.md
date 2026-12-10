@@ -5,6 +5,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Changed
+
+- **Videos with music:** The product tour on the home page now opens with a new animated logo intro and plays over a soft music bed, and is 1:45 long (was 1:40). The Getting started video in the docs has music under the narration too. The narration and the subtitle text are the same.
+
 ## 1.4.0 - 2026-12-10
 
 ### Added
