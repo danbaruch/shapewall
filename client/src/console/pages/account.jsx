@@ -154,7 +154,7 @@ export function AccountPage() {
         <PageHeader
           title="Account and security"
           badge={
-            <Badge tone="neutral">
+            <Badge tone="accent">
               <UserRound size={11} aria-hidden="true" /> Personal
             </Badge>
           }

@@ -7,7 +7,7 @@
 
 import { LayoutDashboard, RotateCcw } from 'lucide-react'
 import { leavePage } from '../lib/hooks'
-import { demoBoardFolders, demoFiles, notifyDemo, setDemoBridge } from '../lib/demo'
+import { DEMO_LAYOUT_TIP_KEY, demoBoardFolders, demoFiles, notifyDemo, setDemoBridge } from '../lib/demo'
 import { notifyAgentsChanged, notifyBatchChanged } from '../lib/agentEvents'
 import { createDemoBackend } from './backend'
 import { consoleTitle } from './titles'
@@ -84,7 +84,7 @@ function markReset() {
 // clears so "back to the start" is true: the "Try this" card and the board's
 // tip closed, the page bar's Comment hint seen, which threads were read
 // (lib/unread.js) and the chat last open on each board (chat/threads.js).
-const VISIT_KEYS = [TRY_THIS_KEY, TIP_KEY, PAGE_COMMENT_KEY]
+const VISIT_KEYS = [TRY_THIS_KEY, TIP_KEY, PAGE_COMMENT_KEY, DEMO_LAYOUT_TIP_KEY]
 const VISIT_PREFIXES = ['shapewall.seen:']
 const TAB_PREFIXES = ['shapewall.lastChat.']
 

@@ -284,11 +284,14 @@ function tileOf(type, { now, before, trendOf }) {
       }
     case 'tile_cost':
       return {
+        unit: 'USD',
         info: 'Spend reported directly by each agent. Turns without a reported cost are excluded rather than counted as zero.',
         value: now?.cost === null ? 'Not reported' : formatCost(now?.cost),
         current: now?.cost,
         previous: before?.cost,
-        hint: now?.cost === null ? null : reportedNote('cost'),
+        coverage: now?.calls
+          ? `${formatCount(now.reported.cost)} of ${formatCount(now.calls)} turns reported · ${percent(now.reported.cost, now.calls)}`
+          : null,
         note: now?.cost === null ? 'No agent reported a cost' : undefined,
         trend: trendOf('cost'),
       }
