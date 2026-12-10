@@ -27,12 +27,16 @@ function whoReacted(entry, me) {
 export function Reactions({ reactions = [], canReact, me, onToggle, touch }) {
   const [picking, setPicking] = useState(false)
   if (!reactions.length && !canReact) return null
+  // A compact pill, the same size on every screen. On touch an invisible
+  // ::before (placed from inside the 1px border) stretches the tap target to
+  // 44 x 44 around it; the row's padding and gaps leave room for it, so
+  // neighbouring targets never overlap.
   const chip = cn(
-    'inline-flex items-center gap-1 rounded-full border px-1.5 text-xs leading-none tabular',
-    touch ? 'h-11 min-w-11 justify-center' : 'h-6',
+    'relative inline-flex h-[26px] items-center gap-1 rounded-full border px-2 text-xs leading-none tabular',
+    touch && 'before:absolute before:-inset-y-[10px] before:left-1/2 before:w-full before:min-w-11 before:-translate-x-1/2',
   )
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-1" data-sw-reactions="true">
+    <div className={cn('mt-1 flex flex-wrap items-center', touch ? 'gap-x-2.5 gap-y-[18px] py-[9px]' : 'gap-1.5')} data-sw-reactions="true">
       {reactions.map((entry) => {
         const mine = reactedByMe(entry, me)
         const tip = whoReacted(entry, me)
@@ -45,8 +49,8 @@ export function Reactions({ reactions = [], canReact, me, onToggle, touch }) {
                   chip,
                   'transition-colors focus-visible:outline-2 focus-visible:outline-accent',
                   mine
-                    ? 'border-accent/35 bg-accent/5 text-fg hover:border-accent/60'
-                    : 'border-line bg-surface-2 text-fg hover:border-faint',
+                    ? 'border-accent/40 bg-accent/10 text-fg hover:border-accent/60'
+                    : 'border-transparent bg-surface-2 text-fg hover:border-faint',
                 )}
                 aria-pressed={mine}
                 aria-label={`${tip}. ${mine ? 'Remove your reaction' : 'Add yours'}`}
@@ -60,7 +64,12 @@ export function Reactions({ reactions = [], canReact, me, onToggle, touch }) {
                 </span>
               </button>
             ) : (
-              <span className={cn(chip, 'border-line bg-surface-2 text-fg')} aria-label={tip} role="img" data-sw-reaction={entry.emoji}>
+              <span
+                className={cn(chip, 'border-transparent bg-surface-2 text-fg')}
+                aria-label={tip}
+                role="img"
+                data-sw-reaction={entry.emoji}
+              >
                 <span aria-hidden="true">{entry.emoji}</span>
                 <span aria-hidden="true" className="font-medium">
                   {entry.count}
@@ -78,8 +87,8 @@ export function Reactions({ reactions = [], canReact, me, onToggle, touch }) {
                 type="button"
                 className={cn(
                   chip,
-                  // Square, so the face sits dead centre.
-                  touch ? 'px-0' : 'w-6 justify-center px-0',
+                  // Square and as tall as the pills, so the face sits dead centre on their line.
+                  'w-[26px] justify-center px-0',
                   'border-transparent text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent',
                   // Quiet until the message is hovered or focused (always there on touch).
                   !touch && !reactions.length && 'opacity-0 group-focus-within/message:opacity-100 group-hover/message:opacity-100',

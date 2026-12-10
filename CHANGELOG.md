@@ -32,6 +32,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **New comments open straight away:** After Post, the new thread opens and comment mode turns off, on desktop and on phones.
 - **Wider comments panel on big screens:** Past 1920 px the right panel grows to about 500 px, small text gets a 12 px floor, card titles use free space instead of truncating, and Fit uses more of a wide canvas.
 - **Clearer comment filters:** Agent and thread states are grouped, labels match the list's chips, and "@me" is the one word for mentions of you.
+- **Compact reaction pills:** Emoji reactions are small pills (emoji and count) on every screen size instead of large circles on phones; your own reactions have an accent tint and outline. Taps on phones still get a full-size target.
 - **Threads sit beside their card:** An open thread on desktop goes into free canvas beside its page when there is room, shows "N of M" between Previous and Next, and links web addresses in messages.
 
 ### Fixed
