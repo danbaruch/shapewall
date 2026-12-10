@@ -29,7 +29,7 @@ export function ProjectsSection() {
         }
       />
       {data.projects.length ? (
-        <div className="grid animate-fade-in gap-4 md:grid-cols-2" data-sw-project-grid>
+        <div className="grid animate-fade-in gap-4 md:grid-cols-2 min-[106rem]:grid-cols-3" data-sw-project-grid>
           {data.projects.map((project) => (
             <ProjectCard
               key={project.id}
