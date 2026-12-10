@@ -81,7 +81,7 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 What `shapewall --help all` prints:
 
 ```text
-shapewall 1.3.4 -- every screen of your app on one wall; steer your coding agents from it
+shapewall 1.4.0 -- every screen of your app on one wall; steer your coding agents from it
 
 Usage: shapewall <command> [options]
 

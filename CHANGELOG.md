@@ -5,6 +5,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-10
+
 ### Added
 
 - **Rename a project:** Project settings has a Rename action next to the project name. Admins and owners can use it, and each rename is recorded in the audit log. The project's id, board address and tokens stay the same.
@@ -16,7 +18,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **One phone look across the board, chat and console:** Small print is at least 12 px on phones everywhere (badges, menu headings, captions, the footer version), and every text field is 16 px there so iOS does not zoom in. Cancel buttons look the same in every dialog. Sideways-scrolling rows (tabs, filter pills, prompt chips, wide tables) share one edge fade. Times read the same everywhere ("3 days ago", "1 week ago", never "last week"). Toasts on the board use the console's type size on phones, and an empty chat history uses the standard empty state.
 - **Badges explain themselves on a tap:** Badges whose meaning was only in a hover tooltip (Revoked, Checks included, Passcode, roles, token scopes, sessions and more) open the same explanation on a tap on phones. **Create token** says under the button why it is not ready yet.
 - **Quieter Revoke on share links and tokens:** On phones Revoke is a normal button at the right end of the row's last line, beside the expiry, instead of a full-width red button on every row. It still asks first.
-- **Agent chat on phones:** Answer chips (like a page name) are 26 px tall with a full-size tap area; the composer's hint is one short line ("Ask about this board"); the shared chat in your chat history shows its time and message count instead of repeating "Shared with everyone"; an agent that only reads and answers is badged **Chat**, not **Chat & fix**.
+- **Agent chat on phones:** The Agent sheet has one header row less: the agent, the chat's **...** menu and the close share a row above your chats, and while you type with the keyboard up that row of chats steps aside so more of the conversation shows. Prompt chips and wide tables in answers fade at an edge with more behind them, and table columns keep a readable width instead of one word per line. In a shared chat the Send to agent button carries its name on phones. Answer chips (like a page name) are 26 px tall with a full-size tap area; the composer's hint is one short line ("Ask about this board"); the shared chat in your chat history shows its time and message count instead of repeating "Shared with everyone"; an agent that only reads and answers is badged **Chat**, not **Chat & fix**.
 - **Guardrails form:** Member chips are finger-sized on phones, Save and Reset stay on the right when they wrap, and leaving the page with unsaved guardrails asks first.
 - **Compare on phones:** The swap button is a full 44 px square.
 - **Console on phones:** A button beside a card's or row's text now goes under it, full width, so the text keeps the card's width (Share links, Make default, Configure guardrails, signed-in devices, notices). The project page drops the breadcrumb on phones: the title switches projects, Open board sits beside it and the line under it is shorter. Tab rows and the Usage filters fade at an edge with more to scroll and keep the current tab in view. On an agent's page, Who can use this agent and Approvals are one card with Change on the right of each, Safety & behavior and What it can do sit flat in the card, and the link back to the agents list sits right above the agent. Revoke on share links and tokens shares the row with the other action, as a full button. Dialog actions stay pinned to the bottom of the sheet while the form scrolls, fields use 16 px text so phones do not zoom, and help tips, inline links and Usage chart controls have finger-sized targets. With a phone on its side the top bar scrolls away.
@@ -46,7 +48,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Phones held sideways:** The comments sheet scrolls as one, so comments show; a thread uses the dialog's full height; dialog headers and margins are slimmer under 500 px tall.
 - **Smaller phone fixes on the board:** The viewer chip in the top bar is an eye that explains itself on tap; Checks' refresh sits beside the environment instead of on a row of its own; the More sheet's labels and the Checks summary are 12 px; the More button's agent count is readable.
 - **Threads sit beside their card:** An open thread on desktop goes into free canvas beside its page when there is room, shows "N of M" between Previous and Next, and links web addresses in messages.
-- **Agent chat on phones:** The Agent sheet has one header row less: the agent, the chat's **...** menu and the close share a row above your chats, and while you type with the keyboard up that row of chats steps aside so more of the conversation shows. Prompt chips and wide tables in answers fade at an edge with more behind them, and table columns keep a readable width instead of one word per line. In a shared chat the Send to agent button carries its name on phones.
 - **Agents panel on phones:** Each agent's Chat button sits under its name, full width, with Manage beside it, instead of squeezing the description into a narrow column. Small print there and in the chat is 12 px on phones.
 
 ### Fixed
@@ -66,7 +67,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Fix notes say what works:** After a fix is recaptured, the note on the comment says to reply with what is still wrong and choose **Fix with <agent>** again. It no longer asks for a "not yet" reply, which never started another fix.
 - **Disabled Save looks disabled:** In dark mode, Save in the agent dialogs (Edit, Who can send work, Approvals) no longer looks clickable when there is nothing to save.
 - **Tailnet sign-in keeps your link:** Opening a board or page link in a browser that is not yet signed in through the tailnet now lands on that link after sign-in instead of stopping at "You are signed in as". Only same-site paths are followed. The sign-in page no longer asks the server for passkey options when Tailscale is the only sign-in.
-- **Ended sessions say why:** A session ended by the device limit, by expiry, by the server operator or from another device is recorded in Account activity, and that browser's sign-in page says why in one line instead of signing straight back in. The device limit now ends the least recently used session and never the one just signed in. The reason is kept for 30 days in a new table (database migration 30; to roll back, drop `ended_sessions` and remove version 30 from `schema_migrations`).
+- **Ended sessions say why:** A session ended by the device limit, by expiry, by the server operator or from another device is recorded in Account activity, and that browser's sign-in page says why in one line instead of signing straight back in. The device limit now ends the least recently used session and never the one just signed in. The reason is kept for 30 days.
 - **Removing claim access asks first:** "Remove claim access" on API tokens confirms and says what stops working.
 - **Checks say "Not checked":** A Checks category no view was checked for reads "Not checked", never "No issues".
 - **Reopened threads:** Reopening a thread clears an agent's old status in the list, pins and thread; older rows that carry both show it as past history.
@@ -77,6 +78,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Live demo: the agent answers what you asked:** In the live demo, **Fix with <agent>** talks about the element and page the comment is pinned to, the chat answers questions about a page with that page's open comments, and requests the demo cannot answer get a plain note on what it can do. The agent's reply on a fixed comment now says to reply with what is still wrong and choose **Fix with <agent>** again, which runs the fix on that reply, and the demo no longer claims a page was recaptured.
 - **Live demo: agent settings work as in the app:** Per-agent settings in the demo show **Custom** and **Project default** and reset as the app does, and only the person who connected an agent may loosen its settings or widen who can use it.
 - **Live demo copy:** The Notifications page has the right tab title, and the Checks sample data no longer uses builder wording.
+
+### Upgrading
+
+- Hosted servers (`shapewall hosted`) apply one additive database migration on their first start: migration 30 adds the `ended_sessions` table, which keeps why a session ended for 30 days. Back up first with `shapewall hosted backup --to DIR`. To roll back to 1.3.4, drop `ended_sessions` and remove version 30 from `schema_migrations`.
 
 ## 1.3.4 - 2026-12-08
 
