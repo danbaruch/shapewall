@@ -510,7 +510,7 @@ export function ChatHeader({
               size={touch ? 'icon' : 'icon-sm'}
               label="Close chat"
               onClick={onClose}
-              className="-mr-1.5"
+              // Its right edge 12 px in from the sheet's, where every other sheet's close sits.
               data-sw-chat-close="true"
             >
               <X size={18} aria-hidden="true" />

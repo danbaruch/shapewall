@@ -73,7 +73,8 @@ function ToastCard({ toast, setToast, onHold, wide }) {
       }}
       // A child of the tool dock (BoardTools.jsx): above the board's tools
       // and whatever else is docked at the bottom of the canvas.
-      className="pointer-events-auto relative z-[80] flex w-max max-w-full items-center gap-2 rounded-lg bg-fg py-1 pr-1 pl-3 text-xs font-medium text-surface shadow-pop"
+      // On a phone the same type size as the console's toasts (text-sm); a desktop keeps the compact one.
+      className="pointer-events-auto relative z-[80] flex w-max max-w-full items-center gap-2 rounded-lg bg-fg py-1 pr-1 pl-3 text-xs font-medium text-surface shadow-pop max-lg:text-sm"
       {...presence}
     >
       <span className="min-w-0">{toast.text}</span>

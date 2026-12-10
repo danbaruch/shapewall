@@ -28,6 +28,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  EmptyState,
   IconButton,
   Input,
   Spinner,
@@ -350,15 +351,10 @@ function HistoryBody({
           </p>
         ) : null}
         {!loading && !active.length && !archived.length && !(searching && search.loading) ? (
-          <div
-            className="flex flex-col items-center gap-2 px-4 py-8 text-center"
-            data-sw-chat-history-empty={searching ? 'search' : 'none'}
-          >
-            <MessageSquare size={20} className="text-faint" aria-hidden="true" />
-            <p className="text-ui text-muted">
-              {searching ? `No chats match "${query.trim()}".` : 'No private chats yet. Write to the agent to start one.'}
-            </p>
-          </div>
+          // The kit's empty state, the same as the board's and the console's lists.
+          <EmptyState icon={MessageSquare} data-sw-chat-history-empty={searching ? 'search' : 'none'}>
+            {searching ? `No chats match "${query.trim()}".` : 'No private chats yet. Write to the agent to start one.'}
+          </EmptyState>
         ) : null}
         {boardThread && !(loading && !threads) ? (
           <section aria-labelledby="sw-history-shared" data-sw-chat-history-group="shared">
