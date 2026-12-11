@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
+  TapTip,
   Tooltip,
 } from '../../../components/ui'
 import { AnimatePresence, m, rise } from '../../../lib/animate'
@@ -193,7 +194,7 @@ export function AccountNotifications() {
       <CardHeader
         icon={Bell}
         title="Notifications"
-        description="Choose which events reach you and how they arrive. Manage team channels in Workspace or Project Notifications."
+        description="What reaches you, and where. A project's team channels are set on its Notifications tab."
       />
       {loaded.loading && !loaded.data ? (
         <div className="p-4">
@@ -250,14 +251,14 @@ export function AccountNotifications() {
                     <div>
                       <div className="text-sm font-medium text-fg">Chat IDs &amp; direct messages</div>
                       <div className="text-xs text-muted">
-                        Fill in as many platforms as you use. Every connected platform notifies you in parallel when a project has a
-                        matching bot.
+                        A direct message on each chat app you fill in, when the project has that app connected.
                       </div>
                     </div>
                     <Switch checked={dmEnabled} onChange={setDmEnabled} label="Chat IDs and direct messages" />
                   </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Slack member ID" hint="Profile -> Copy member ID (starts with U).">
+                  {/* Off: the IDs stay saved, out of the way, like the email address. */}
+                  <div className={dmEnabled ? 'grid gap-4 sm:grid-cols-2' : 'hidden'} data-sw-acct-dm-fields>
+                    <Field label="Slack member ID" hint="In Slack: your profile, then Copy member ID. Starts with U.">
                       {(props) => (
                         <Input
                           {...props}
@@ -271,7 +272,7 @@ export function AccountNotifications() {
                         />
                       )}
                     </Field>
-                    <Field label="Discord user ID" hint="Numeric user ID (Developer Mode -> Copy User ID).">
+                    <Field label="Discord user ID" hint="In Discord: turn on Developer Mode, then Copy User ID on your name.">
                       {(props) => (
                         <Input
                           {...props}
@@ -285,7 +286,7 @@ export function AccountNotifications() {
                         />
                       )}
                     </Field>
-                    <Field label="Telegram user ID" hint="Numeric ID from @userinfobot (start your team's bot first).">
+                    <Field label="Telegram user ID" hint="A number: message @userinfobot to get it. Start your team's bot first.">
                       {(props) => (
                         <Input
                           {...props}
@@ -320,9 +321,7 @@ export function AccountNotifications() {
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="text-sm font-medium text-fg">Email notifications</div>
-                      <div className="text-xs text-muted">
-                        Off by default. Sent through the project&apos;s email channel, or the server&apos;s own mail settings.
-                      </div>
+                      <div className="text-xs text-muted">Sent with the project&apos;s email settings, or the server&apos;s.</div>
                     </div>
                     <Switch checked={emailEnabled} onChange={setEmailEnabled} label="Email notifications" />
                   </div>
@@ -389,7 +388,7 @@ export function AccountNotifications() {
                   disabled={saveAction.busy || !dirty}
                   data-sw-acct-notify-save
                 >
-                  {saveAction.busy ? <Spinner /> : null} Save preferences
+                  {saveAction.busy ? <Spinner /> : null} Save
                 </Button>
               </div>
             </div>
@@ -405,8 +404,7 @@ export function AccountNotifications() {
               <div>
                 <div className="text-sm font-medium text-fg">Personal destinations</div>
                 <div className="text-xs text-muted">
-                  Add one or more personal endpoints (e.g. Buzz DM + Slack + Discord + WhatsApp bridge). Saved independently; all active
-                  destinations fire together.
+                  Your own webhooks or Buzz DM, used on top of the above. Each one saves as you add it.
                 </div>
               </div>
               {!addingEndpoint ? (
@@ -440,7 +438,11 @@ export function AccountNotifications() {
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium text-fg">{ep.label || meta.label}</span>
                           <Badge tone="neutral">{meta.label}</Badge>
-                          {ep.hasSigningSecret ? <Badge tone="neutral">Signed</Badge> : null}
+                          {ep.hasSigningSecret ? (
+                            <TapTip content="Each message carries a signature made with the secret you set, so your endpoint can check it came from Shapewall.">
+                              <Badge tone="neutral">Signed</Badge>
+                            </TapTip>
+                          ) : null}
                         </div>
                         <div className="truncate text-xs text-muted">{ep.hostHint}</div>
                       </div>
@@ -457,7 +459,7 @@ export function AccountNotifications() {
                         aria-label={`Remove ${ep.label || meta.label}`}
                         data-sw-acct-endpoint-remove={ep.id}
                       >
-                        <Trash2 size={13} aria-hidden="true" />
+                        <Trash2 size={15} aria-hidden="true" /> <span className="hidden sm:inline">Remove</span>
                       </Button>
                     </li>
                   )
@@ -465,8 +467,7 @@ export function AccountNotifications() {
               </ul>
             ) : !addingEndpoint ? (
               <div className="rounded-lg border border-dashed border-line px-3.5 py-3 text-xs text-muted">
-                No personal endpoints added yet. Add Buzz DM, a personal Slack or Discord webhook, or a signed webhook to get pinged across
-                multiple platforms.
+                None yet. Add a Buzz DM, your own Slack or Discord webhook, or any webhook.
               </div>
             ) : null}
 

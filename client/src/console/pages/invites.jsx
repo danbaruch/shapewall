@@ -3,6 +3,7 @@
 // in the history.
 
 import { useState } from 'react'
+import { currentHash } from '../lib/router'
 import { Mail, MailPlus, UserPlus } from 'lucide-react'
 import {
   Badge,
@@ -50,7 +51,8 @@ export function InvitesSection() {
   const { team } = useTeam()
   const ownerOnlyInvites = Boolean(data.features?.ownerOnlyInvites) && (!isOwner || !team)
   const invites = useLoad(wsUrl(workspaceId, '/invites'))
-  const [creating, setCreating] = useState(false)
+  // #new (Invite people on the Access tab) opens the invite form at once.
+  const [creating, setCreating] = useState(() => currentHash() === '#new' && !ownerOnlyInvites)
   const [teamAsk, setTeamAsk] = useState(false)
   const [revoking, setRevoking] = useState(null)
   const revoke = useAction()
@@ -71,7 +73,7 @@ export function InvitesSection() {
               className="lg:h-9"
               data-sw-new-invite
             >
-              <UserPlus size={16} aria-hidden="true" /> New invite
+              <UserPlus size={16} aria-hidden="true" /> Invite people
             </Button>
           )
         }

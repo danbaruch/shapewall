@@ -46,8 +46,8 @@ export function ConsoleFooter({ transport, legal = true, updatesRef, className }
   return (
     <footer
       className={cn(
-        'mx-auto flex w-full max-w-6xl flex-col items-center gap-1 px-1 pt-8 sm:flex-row sm:justify-between sm:px-4',
-        className,
+        'flex w-full flex-col items-center gap-1 px-1 pt-8 sm:flex-row sm:justify-between sm:px-4',
+        className || 'mx-auto max-w-6xl',
       )}
       style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 1rem)' }}
       data-sw-console-footer

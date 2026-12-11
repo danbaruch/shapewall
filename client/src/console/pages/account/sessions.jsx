@@ -141,13 +141,13 @@ export function Sessions() {
                   className="lg:h-8"
                   data-sw-signout
                 >
-                  <LogOut size={15} aria-hidden="true" /> Sign out of this browser
+                  <LogOut size={15} aria-hidden="true" /> Sign out here
                 </Button>
               ) : null}
               {group.others.length ? (
                 <Button
                   size="touch"
-                  variant="danger"
+                  variant="secondary"
                   onClick={() => {
                     endOne.setError(null)
                     setEnding(group)

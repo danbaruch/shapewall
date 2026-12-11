@@ -110,13 +110,8 @@ export function MembersSection() {
         description={`${data.members.length} ${data.members.length === 1 ? 'person' : 'people'} in ${data.workspace.name}. Roles apply to every project.`}
         actions={
           <>
-            {isAdmin ? (
-              <Button asChild size="touch" variant="secondary" className="lg:h-9">
-                <Link to={`/w/${workspaceId}/access#roles`}>
-                  <ShieldCheck size={15} aria-hidden="true" /> Roles and permissions
-                </Link>
-              </Button>
-            ) : (
+            {/* Admins have the People tabs: roles are under Access > Roles, one way in. */}
+            {isAdmin ? null : (
               <Button
                 size="touch"
                 variant="secondary"

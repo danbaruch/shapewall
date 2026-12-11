@@ -318,7 +318,7 @@ export function AgentsOverview() {
             <div>
               <div
                 aria-hidden="true"
-                className="hidden gap-3 border-b border-line px-5 py-2 text-xs font-medium text-muted md:grid md:grid-cols-[2fr_0.9fr_1fr_1.3fr_0.9fr_auto]"
+                className="hidden gap-3 border-b border-line px-5 py-2 text-xs font-medium text-muted md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,0.9fr)_7rem]"
               >
                 <span>Agent</span>
                 <span>Project</span>
@@ -333,7 +333,7 @@ export function AgentsOverview() {
                   return (
                     <li
                       key={agent.id}
-                      className="grid gap-2 px-4 py-3 text-sm sm:px-5 md:grid-cols-[2fr_0.9fr_1fr_1.3fr_0.9fr_auto] md:items-center md:gap-3"
+                      className="grid gap-2 px-4 py-3 text-sm sm:px-5 md:grid-cols-[minmax(0,2fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,0.9fr)_7rem] md:items-center md:gap-3"
                       data-sw-overview-agent={agent.name}
                       data-sw-overview-project={agent.projectName}
                     >
@@ -373,22 +373,23 @@ export function AgentsOverview() {
                       </div>
                       <div className="min-w-0 text-xs text-muted" data-sw-overview-audience={agent.audience.kind}>
                         <span className="mr-1 md:hidden">Who can use it:</span>
-                        <span className="text-fg">{agent.audience.text}</span>
+                        <span className="text-fg">{audienceShort(agent.audience)}</span>
                       </div>
                       <div className="min-w-0 truncate text-xs text-muted" data-sw-overview-owner>
                         <span className="mr-1 md:hidden">Owner:</span>
                         <span className="font-medium text-fg">{personName(agent.createdBy)}</span>
                         {isOwn ? <span className="ml-1 text-muted">(you)</span> : null}
                       </div>
-                      <div className="md:w-20 md:text-right">
-                        <Link
-                          to={`/w/${workspaceId}/projects/${agent.projectId}?tab=agents&agent=${agent.id}`}
-                          className="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
-                          aria-label={`Manage ${agent.name} in ${agent.projectName}`}
-                          data-sw-overview-manage={agent.name}
-                        >
-                          Manage
-                        </Link>
+                      <div className="md:text-right">
+                        <Button asChild size="touch" variant="secondary" className="lg:h-8">
+                          <Link
+                            to={`/w/${workspaceId}/projects/${agent.projectId}?tab=agents&agent=${agent.id}`}
+                            aria-label={`Manage ${agent.name} in ${agent.projectName}`}
+                            data-sw-overview-manage={agent.name}
+                          >
+                            Manage <ChevronRight size={14} aria-hidden="true" />
+                          </Link>
+                        </Button>
                       </div>
                     </li>
                   )
@@ -432,6 +433,11 @@ export function AgentsOverview() {
     </>
   )
 }
+
+// Who may use an agent, short enough for a list row: the usual case (the
+// project's guardrails decide) in two words; a narrower one by its names.
+// The agent's Manage page says it in full.
+const audienceShort = (audience) => (audience.kind === 'trusted' ? 'Trusted members' : audience.text)
 
 // ---- One project's agents (list view at /agents/:pid, focused Manage view at /agents/:pid/:aid) ----
 
@@ -524,7 +530,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                <span className="text-fg">{agent.audience.text}</span> ·{' '}
+                <span className="text-fg">{audienceShort(agent.audience)}</span> ·{' '}
                 {agent.link?.connected ? MODE_TITLE[modeOf(agent)] : 'Asks before each command'}
                 {agent.counts.working || agent.counts.queued
                   ? ` · ${[
@@ -538,7 +544,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button asChild size="touch" variant="default" className="lg:h-8">
+            <Button asChild size="touch" variant="secondary" className="lg:h-8">
               <Link to={`/w/${workspaceId}/projects/${projectId}?tab=agents&agent=${agent.id}`} data-sw-agent-manage={agent.name}>
                 Manage <ChevronRight size={14} aria-hidden="true" />
               </Link>

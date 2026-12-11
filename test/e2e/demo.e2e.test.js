@@ -199,10 +199,11 @@ test('view as: each role sees what it may do, on the board and in the console', 
     await page.waitForSelector('[data-sw-members]')
     assert.match(page.url(), /#\/w\/ws_[a-f0-9]{24}\/members$/)
     nav = await navSections(page)
-    assert.ok(nav.includes('notifications') && nav.includes('audit') && !nav.includes('agents') && !nav.includes('tokens'), nav.join(','))
+    // The Audit log is a tab of Usage & activity, beside Activity, not a rail item of its own.
+    assert.ok(nav.includes('notifications') && !nav.includes('audit') && !nav.includes('agents') && !nav.includes('tokens'), nav.join(','))
     // Consolidated workspace rail order (per-project Agents & API tokens live inside each Project).
-    const order = [...new Set(nav)].filter((id) => ['members', 'notifications', 'usage', 'audit', 'settings'].includes(id))
-    assert.deepEqual(order, ['members', 'notifications', 'usage', 'audit', 'settings'], nav.join(','))
+    const order = [...new Set(nav)].filter((id) => ['members', 'notifications', 'usage', 'settings'].includes(id))
+    assert.deepEqual(order, ['members', 'notifications', 'usage', 'settings'], nav.join(','))
 
     // The guest has no console.
     await page.click('[data-sw-account-menu]')

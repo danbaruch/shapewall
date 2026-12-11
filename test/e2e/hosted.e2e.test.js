@@ -859,7 +859,7 @@ test('phone 390 and dark: every admin page fits, with 44 px targets', async () =
       await view.context.addCookies(cookies)
       for (const section of ['', '/members', '/invites', '/access', '/tokens', '/audit', '/settings']) {
         await view.page.goto(`${hosted.origin}/w/${workspaceId}${section}`)
-        await view.page.waitForSelector('[data-sw-nav]')
+        await view.page.waitForSelector('[data-sw-section-menu]') // a phone picks the section from one menu
         await view.page.waitForLoadState('networkidle')
         await phoneChecks(view.page, section || '/projects')
       }

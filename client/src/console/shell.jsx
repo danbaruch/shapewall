@@ -41,7 +41,7 @@ function SecurityNotice({ notice, onSeen }) {
       await onSeen()
     })
   return (
-    <div className={cn('mx-auto px-3 pt-4 sm:px-6', column)} data-sw-security-notice>
+    <div className={cn('px-3 pt-4 sm:px-6', column)} data-sw-security-notice>
       <Notice
         tone="warn"
         title="Someone signed in to your account with a recovery code"
@@ -80,7 +80,7 @@ function HeldPasskeyNotice({ passkey, onRemoved }) {
     })
   const byRecovery = passkey.source === 'recovery'
   return (
-    <div className={cn('mx-auto px-3 pt-4 sm:px-6', column)} data-sw-held-passkey={passkey.id}>
+    <div className={cn('px-3 pt-4 sm:px-6', column)} data-sw-held-passkey={passkey.id}>
       <Notice
         tone="warn"
         title={byRecovery ? 'A passkey was added with a recovery code' : `A passkey was added from ${passkey.device || 'a tailnet device'}`}
@@ -144,11 +144,13 @@ export function ActiveBoard({ href, label = null }) {
   return null
 }
 
-// The page column, centred on any screen wider than it. Forms and settings read
-// best around 72rem; the pages built on grids and tables (Projects, Usage and
-// activity, People, Audit log) use up to 100rem so a big screen shows more of them.
+// The page column. Forms and settings read best around 72rem; the pages built
+// on grids and tables (Projects, Usage and activity, People, Audit log) use up
+// to 100rem so a big screen shows more of them. Both start at the same left
+// edge (beside the sidebar), so moving between pages never shifts the page
+// sideways; a wide screen leaves the room on the right.
 const DATA_PAGE = /^\/w\/[^/]+(?:\/(?:usage|audit|members))?\/?$/
-export const pageColumn = (path) => (DATA_PAGE.test(path) ? 'max-w-[100rem]' : 'max-w-6xl')
+export const pageColumn = (path) => cn('mr-auto', DATA_PAGE.test(path) ? 'max-w-[100rem]' : 'max-w-6xl')
 
 export function AppShell({ children }) {
   const { me, refresh } = useSession()
@@ -242,7 +244,7 @@ export function AppShell({ children }) {
           <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
             {/* A phone on its side (a short window): the bar scrolls away with the page instead of keeping a sixth of the screen. */}
             <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur [@media(max-height:500px)]:static">
-              <div className={cn('mx-auto flex h-14 items-center gap-2 px-3 sm:px-6', column)}>
+              <div className={cn('flex h-14 items-center gap-2 px-3 sm:px-6', column)}>
                 {wide ? null : (
                   <>
                     {/* A finger's size (44 px) around the logo, which stays its own size. */}
@@ -297,7 +299,7 @@ export function AppShell({ children }) {
               ? (() => {
                   const recoveryPasskey = (me.heldPasskeys || []).find((key) => key.source === 'recovery')
                   return (
-                    <div className={cn('mx-auto px-3 pt-4 sm:px-6', column)} data-sw-recovery-banner>
+                    <div className={cn('px-3 pt-4 sm:px-6', column)} data-sw-recovery-banner>
                       <Notice
                         tone="warn"
                         title={
@@ -328,7 +330,7 @@ export function AppShell({ children }) {
                 <HeldPasskeyNotice key={passkey.id} passkey={passkey} onRemoved={refresh} />
               ))}
             {demo?.storageFull ? (
-              <div className={cn('mx-auto px-3 pt-4 sm:px-6', column)} data-sw-demo-storage-full>
+              <div className={cn('px-3 pt-4 sm:px-6', column)} data-sw-demo-storage-full>
                 <Notice
                   tone="warn"
                   title="The demo ran out of browser storage"
@@ -343,7 +345,7 @@ export function AppShell({ children }) {
               </div>
             ) : null}
             <main
-              className={cn('mx-auto w-full flex-1 animate-fade-in px-3 pt-5 pb-10 outline-none sm:px-6 sm:pt-8', column)}
+              className={cn('w-full flex-1 animate-fade-in px-3 pt-5 pb-10 outline-none sm:px-6 sm:pt-8', column)}
               id="main"
               tabIndex={-1}
             >

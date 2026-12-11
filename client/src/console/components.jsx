@@ -3,8 +3,25 @@
 
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 import { useEdgeFade } from '../lib/edgeFade'
-import { AlertTriangle, Check, CircleAlert, Copy, Globe, Info, KeyRound, RefreshCw } from 'lucide-react'
-import { Badge, Button, Dialog, InfoTip, Input, Skeleton, Spinner, TapTip, Tooltip } from '../components/ui'
+import { AlertTriangle, Check, ChevronDown, CircleAlert, Copy, Globe, Info, KeyRound, RefreshCw } from 'lucide-react'
+import { leavePage } from '../lib/hooks'
+import {
+  Badge,
+  Button,
+  Dialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  InfoTip,
+  Input,
+  Skeleton,
+  Spinner,
+  TapTip,
+  Tooltip,
+} from '../components/ui'
 import { LayoutMotion, SPRING, m } from '../lib/animate'
 import { cn } from '../lib/utils'
 import { DEMO } from '../lib/demo'
@@ -307,7 +324,7 @@ export function Time({ value, empty = 'Never', prefix = '' }) {
 
 // A secret shown once (an invite or share link, a token) with a copy button.
 // `command`: a command to run, which wraps at its spaces (a secret wraps anywhere).
-export function CopyField({ value, label = 'Copy', className, testId, command = false }) {
+export function CopyField({ value, label = 'Copy', className, testId, command = false, quiet = false }) {
   const [copied, setCopied] = useState(false)
   // The browser refused the clipboard: the text is selected instead.
   const [selected, setSelected] = useState(false)
@@ -348,7 +365,7 @@ export function CopyField({ value, label = 'Copy', className, testId, command = 
         >
           {command ? <CommandWords text={value} /> : value}
         </code>
-        <Button size="touch" variant={copied ? 'secondary' : 'default'} onClick={copy} className="lg:h-auto" data-sw-copy={testId}>
+        <Button size="touch" variant={copied || quiet ? 'secondary' : 'default'} onClick={copy} className="lg:h-auto" data-sw-copy={testId}>
           {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
           {copied ? 'Copied' : label}
         </Button>
@@ -657,5 +674,70 @@ export function CheckToggle({ checked, onChange, children, id, info = null, afte
       </div>
       {note ? <div className="pb-2.5 pl-8 text-xs text-muted">{note}</div> : null}
     </div>
+  )
+}
+
+// A phone's section picker (below the desktop sidebar's width): one button
+// that names where you are and opens every section, grouped like the sidebar.
+// Workspace pages and the account page share it; a sideways row of pills
+// showed three sections and hid the rest. items: { id, label, icon, group? }.
+// onPick(item) runs once the menu's Back entry (Back closes it on a phone)
+// has landed, so the history step it takes is not undone (leavePage).
+export function SectionMenu({
+  items,
+  active,
+  label,
+  onPick,
+  itemAttr = 'data-sw-section-item',
+  current: kind = 'location',
+  className,
+  ...props
+}) {
+  const current = items.find((item) => item.id === active) || items[0]
+  if (!current) return null
+  const Icon = current.icon
+  const groups = [...new Set(items.map((item) => item.group || ''))]
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={cn(
+          'flex h-11 w-full items-center gap-2 rounded-md border border-accent/40 bg-accent/5 px-3 text-left text-sm font-medium text-fg outline-none focus-visible:outline-2 focus-visible:outline-accent',
+          className,
+        )}
+        aria-label={`${current.label}, ${label}`}
+        {...props}
+      >
+        <Icon size={16} aria-hidden="true" className="shrink-0 text-accent" />
+        <span className="min-w-0 flex-1 truncate">{current.label}</span>
+        <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-muted" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width)">
+        {groups.map((group, index) => (
+          <div key={group || 'all'}>
+            {index ? <DropdownMenuSeparator /> : null}
+            {group ? <DropdownMenuLabel>{group}</DropdownMenuLabel> : null}
+            {items
+              .filter((item) => (item.group || '') === group)
+              .map((item) => {
+                const ItemIcon = item.icon
+                const here = item.id === current.id
+                return (
+                  <DropdownMenuItem
+                    key={item.id}
+                    className="min-h-11"
+                    onSelect={() => leavePage(() => onPick(item))}
+                    aria-current={here ? kind : undefined}
+                    {...{ [itemAttr]: item.id }}
+                  >
+                    <ItemIcon size={16} aria-hidden="true" className={here ? 'text-accent' : ''} />
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {here ? <Check size={14} aria-hidden="true" className="shrink-0 text-accent" /> : null}
+                  </DropdownMenuItem>
+                )
+              })}
+          </div>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

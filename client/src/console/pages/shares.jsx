@@ -146,7 +146,8 @@ export function ShareList({ shares, onChanged, projectId }) {
           <li
             key={share.id}
             // A phone stacks the row; its last line holds the expiry on the left and the buttons on the right.
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5 md:grid-cols-[1.6fr_1fr_1fr_auto]"
+            // Fixed columns from md up, so every row lines up whatever buttons it has.
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_11rem]"
             data-sw-share={share.name}
           >
             <div className="col-span-2 min-w-0 md:col-span-1">

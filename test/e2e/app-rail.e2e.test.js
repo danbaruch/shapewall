@@ -295,7 +295,7 @@ test('console: the Workspace icon opens the workspace sections, and picking one 
     const flyout = page.locator('[data-sw-rail-flyout="workspace"]')
     await flyout.waitFor()
     const sections = await flyout.locator('[data-sw-nav]').evaluateAll((els) => els.map((el) => el.getAttribute('data-sw-nav')))
-    for (const id of ['projects', 'members', 'notifications', 'usage', 'audit', 'settings']) assert.ok(sections.includes(id), `lists ${id}`)
+    for (const id of ['projects', 'members', 'notifications', 'usage', 'settings']) assert.ok(sections.includes(id), `lists ${id}`)
     assert.ok(!sections.includes('agents') && !sections.includes('tokens'), 'per-project sections stay out of Workspace-wide')
     assert.ok(sections.indexOf('notifications') < sections.indexOf('settings'), 'Notifications before Settings')
     await shot(page, 'console-hover')
