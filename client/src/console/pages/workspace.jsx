@@ -36,7 +36,7 @@ import { Card, HubHeaderContext, LoadError, Loading, WorkspaceBadge } from '../c
 import { api, wsUrl } from '../lib/api'
 import { ROLE_LABEL, roleAtLeast } from '../lib/format'
 import { Link, navigate } from '../lib/router'
-import { useMediaQuery } from '../../lib/hooks'
+import { leavePage, useMediaQuery } from '../../lib/hooks'
 import { DESKTOP_LAYOUT_QUERY } from '../../lib/layout'
 import { SidebarSections } from '../shell'
 import { useLoad } from '../state'
@@ -335,12 +335,18 @@ function SectionMenu({ items, active }) {
                 const ItemIcon = item.icon
                 const here = item.id === active
                 return (
-                  <DropdownMenuItem key={item.id} asChild className="min-h-11">
-                    <Link to={item.to} aria-current={here ? 'page' : undefined} data-sw-nav={item.id}>
-                      <ItemIcon size={16} aria-hidden="true" className={here ? 'text-accent' : ''} />
-                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                      {here ? <Check size={14} aria-hidden="true" className="shrink-0 text-accent" /> : null}
-                    </Link>
+                  // The menu's Back entry (Back closes it on a phone) would undo a plain navigation, so an
+                  // item goes once that Back has landed (leavePage). A phone menu, so no link to open in a tab.
+                  <DropdownMenuItem
+                    key={item.id}
+                    className="min-h-11"
+                    onSelect={() => leavePage(() => navigate(item.to))}
+                    aria-current={here ? 'page' : undefined}
+                    data-sw-nav={item.id}
+                  >
+                    <ItemIcon size={16} aria-hidden="true" className={here ? 'text-accent' : ''} />
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {here ? <Check size={14} aria-hidden="true" className="shrink-0 text-accent" /> : null}
                   </DropdownMenuItem>
                 )
               })}
