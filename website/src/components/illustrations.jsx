@@ -1,15 +1,11 @@
 // Product pictures built from real captures of the bundled demo site (src/assets/shots, made by
 // scripts/imagery.mjs). Labels are HTML, never baked into the images.
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import {
-  Maximize2,
-  X,
   AtSign,
   Bell,
   Bot,
   Check,
-  ChevronLeft,
-  ChevronRight,
   CircleDot,
   Columns2,
   Eye,
@@ -28,15 +24,13 @@ import {
   Terminal,
   Webhook,
 } from 'lucide-react'
-import { IconButton, ToggleGroup, cx } from './ui.jsx'
+import { ToggleGroup, cx } from './ui.jsx'
 import home from '../assets/shots/page-home.webp'
 import pricing from '../assets/shots/page-pricing.webp'
 import login from '../assets/shots/page-login.webp'
 import dashboard from '../assets/shots/page-dashboard.webp'
 import homePhone from '../assets/shots/page-home-phone.webp'
 import pricingPhone from '../assets/shots/page-pricing-phone.webp'
-import loginPhone from '../assets/shots/page-login-phone.webp'
-import dashboardPhone from '../assets/shots/page-dashboard-phone.webp'
 import before from '../assets/shots/before.webp'
 import after from '../assets/shots/after.webp'
 
@@ -106,10 +100,10 @@ export function MapIllustration() {
 
 // The open-app journey in examples/demo-site/shapewall.config.json.
 const STEPS = [
-  { src: home, phone: homePhone, title: 'Home' },
-  { src: pricing, phone: pricingPhone, title: 'Pricing' },
-  { src: login, phone: loginPhone, title: 'Sign in' },
-  { src: dashboard, phone: dashboardPhone, title: 'Dashboard' },
+  { src: home, title: 'Home' },
+  { src: pricing, title: 'Pricing' },
+  { src: login, title: 'Sign in' },
+  { src: dashboard, title: 'Dashboard' },
 ]
 
 function FlowLines({ signedIn }) {
@@ -185,15 +179,7 @@ function FlowLines({ signedIn }) {
 
 export function JourneyIllustration() {
   const [signedIn, setSignedIn] = useState(false)
-  const [step, setStep] = useState(0)
-  const dialog = useRef(null)
   const route = signedIn ? [0, 1, 3] : [0, 1, 2, 3]
-  const position = route.indexOf(step)
-  const open = (index) => {
-    if (index === 2) setSignedIn(false)
-    setStep(index)
-    dialog.current.showModal()
-  }
   return (
     <div className="wall-dots-dark rounded-2xl border border-night-line p-4 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -221,25 +207,22 @@ export function JourneyIllustration() {
           {STEPS.map((item, index) => {
             const order = route.indexOf(index)
             return (
-              <li key={item.title} className={index === 2 ? 'max-md:col-start-2 max-md:row-start-2' : ''}>
-                <button
-                  type="button"
-                  onClick={() => open(index)}
-                  aria-haspopup="dialog"
-                  className={cx(
-                    'group flex size-full flex-col overflow-hidden rounded-xl border bg-night-2 text-left text-white transition-colors hover:border-wall-bright focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-wall-bright',
-                    order < 0 ? 'border-white/15 opacity-60 hover:opacity-100' : 'border-wall-bright/60',
-                  )}
-                >
-                  <span className="flex w-full flex-1 items-center gap-1.5 px-1.5 text-xs font-semibold sm:gap-2 sm:px-3 sm:text-sm">
-                    <span className="grid size-4 shrink-0 place-items-center rounded-full bg-white/10 text-[10px] text-wall-bright sm:size-5 sm:text-xs">
-                      {order < 0 ? '·' : order + 1}
-                    </span>
-                    {item.title}
-                    <Maximize2 className="ml-auto hidden size-3.5 text-zinc-400 group-hover:text-white lg:block" aria-hidden="true" />
+              <li
+                key={item.title}
+                aria-hidden={order < 0}
+                className={cx(
+                  'flex flex-col overflow-hidden rounded-xl border bg-night-2 text-white transition-opacity',
+                  index === 2 && 'max-md:col-start-2 max-md:row-start-2',
+                  order < 0 ? 'border-white/15 opacity-60' : 'border-wall-bright/60',
+                )}
+              >
+                <span className="flex w-full flex-1 items-center gap-1.5 px-1.5 text-xs font-semibold sm:gap-2 sm:px-3 sm:text-sm">
+                  <span className="grid size-4 shrink-0 place-items-center rounded-full bg-white/10 text-[10px] text-wall-bright sm:size-5 sm:text-xs">
+                    {order < 0 ? '·' : order + 1}
                   </span>
-                  <img src={item.src} alt="" width="640" height="489" loading="lazy" className="block w-full" />
-                </button>
+                  {item.title}
+                </span>
+                <img src={item.src} alt="" width="640" height="489" loading="lazy" className="block w-full" />
               </li>
             )
           })}
@@ -248,45 +231,6 @@ export function JourneyIllustration() {
       <p aria-live="polite" className="mt-5 text-center text-sm leading-6 text-zinc-300">
         {signedIn ? 'Signed-in visitors go straight from Pricing to Dashboard.' : 'Signed-out visitors sign in after choosing a plan.'}
       </p>
-      <dialog
-        ref={dialog}
-        aria-label="Journey screen"
-        className="fixed inset-0 m-auto max-h-[90dvh] w-[min(92vw,680px)] rounded-2xl border border-night-line bg-night p-3 text-white backdrop:bg-black/70"
-      >
-        <div className="mb-3 flex items-center gap-1">
-          <strong aria-live="polite" className="mr-auto pl-2 text-sm">
-            {STEPS[step].title}
-          </strong>
-          <IconButton variant="outline-dark" label="Previous step" disabled={position <= 0} onClick={() => setStep(route[position - 1])}>
-            <ChevronLeft className="size-4" />
-          </IconButton>
-          <IconButton
-            variant="outline-dark"
-            label="Next step"
-            disabled={position === route.length - 1}
-            onClick={() => setStep(route[position + 1])}
-          >
-            <ChevronRight className="size-4" />
-          </IconButton>
-          <IconButton variant="outline-dark" label="Close preview" onClick={() => dialog.current.close()}>
-            <X className="size-4" />
-          </IconButton>
-        </div>
-        <picture key={step} className="preview-rise block">
-          <source media="(max-width: 639px)" srcSet={STEPS[step].phone} />
-          <img
-            src={STEPS[step].src}
-            alt={`Lumen Notes • ${STEPS[step].title}`}
-            width="640"
-            height="489"
-            loading="lazy"
-            className={cx(
-              'mx-auto w-full rounded-xl max-sm:aspect-[4/5] max-sm:max-w-[44dvh] max-sm:object-cover',
-              STEPS[step].src === login ? 'object-[center_55%]' : 'object-top',
-            )}
-          />
-        </picture>
-      </dialog>
     </div>
   )
 }
