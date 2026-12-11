@@ -2,8 +2,8 @@
 // signed-in devices, account activity and deleting the account. Sensitive
 // changes ask for a passkey check first (the server decides; see ReauthProvider).
 //
-// The section nav (the rail's Account group on a desktop, pills that stay at
-// the top on a phone) lists every section shown, marks the one in view, and
+// The section nav (the rail's Account group on a desktop, a section picker
+// that stays at the top on a phone) lists every section shown, marks the one in view, and
 // a jump puts the section in the URL (#activity) so it can be shared.
 
 import { useEffect, useRef, useState } from 'react'
@@ -11,9 +11,7 @@ import { Bell, History, KeyRound, LifeBuoy, MonitorSmartphone, Network, Trash2, 
 import { Badge } from '../../components/ui'
 import { useMediaQuery } from '../../lib/hooks'
 import { DESKTOP_LAYOUT_QUERY } from '../../lib/layout'
-import { cn } from '../../lib/utils'
-import { useEdgeFade } from '../../lib/edgeFade'
-import { Notice, PageHeader } from '../components'
+import { Notice, PageHeader, SectionMenu } from '../components'
 import { currentHash, replaceHash, useHash } from '../lib/router'
 import { useSession } from '../state'
 import { SidebarSections } from '../shell'
@@ -95,15 +93,6 @@ export function AccountPage() {
     followed.current = inView
     replaceHash(inView)
   }, [inView])
-  // On a phone the pill of the section in view scrolls into the strip, which fades at an edge with more (lib/edgeFade.js).
-  const strip = useEdgeFade(wide ? null : inView)
-  const pills = strip.ref
-  useEffect(() => {
-    if (wide || !inView) return
-    const pill = pills.current?.querySelector(`[data-sw-account-pill="${inView}"]`)
-    const box = pills.current
-    if (pill && box) box.scrollTo({ left: pill.offsetLeft - box.clientWidth / 2 + pill.clientWidth / 2, behavior: 'smooth' })
-  }, [inView, wide, pills])
   return (
     <div>
       {/* On a desktop the app sidebar lists the sections (shell.jsx). */}
@@ -121,33 +110,16 @@ export function AccountPage() {
       {wide ? null : (
         <nav
           aria-label="Account sections"
-          className="sticky top-14 z-30 [@media(max-height:500px)]:top-0 -mx-3 mb-5 border-b border-line bg-surface/95 py-2 backdrop-blur"
+          className="sticky top-14 z-30 [@media(max-height:500px)]:top-0 -mx-3 mb-5 border-b border-line bg-surface/95 px-3 py-2 backdrop-blur"
         >
-          <ul
-            ref={pills}
-            onScroll={strip.onScroll}
-            style={strip.style}
-            className="sw-scroll-x flex gap-1 overflow-x-auto px-3"
+          <SectionMenu
+            items={visibleSections.map(([id, label, Icon]) => ({ id, label, icon: Icon }))}
+            active={inView}
+            label="account sections"
+            onPick={(item) => jump(item.id)}
+            itemAttr="data-sw-account-pill"
             data-sw-account-pills
-          >
-            {visibleSections.map(([id, label, Icon]) => (
-              <li key={id} className="shrink-0">
-                <button
-                  type="button"
-                  onClick={() => jump(id)}
-                  aria-current={id === inView ? 'location' : undefined}
-                  className={cn(
-                    'flex h-11 items-center gap-2 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:outline-accent',
-                    id === inView ? 'border-accent/50 bg-accent/10 text-fg' : 'border-line bg-surface text-muted hover:text-fg',
-                  )}
-                  data-sw-account-pill={id}
-                >
-                  <Icon size={15} aria-hidden="true" />
-                  {label}
-                </button>
-              </li>
-            ))}
-          </ul>
+          />
         </nav>
       )}
       <div className="min-w-0">
@@ -158,11 +130,7 @@ export function AccountPage() {
               <UserRound size={11} aria-hidden="true" /> Personal
             </Badge>
           }
-          description={
-            me?.passkeysOff
-              ? 'Your profile, personal notifications, how you sign in, and your signed-in devices.'
-              : 'Your profile, personal notifications, passkeys, recovery codes, and signed-in devices.'
-          }
+          description="Yours alone, in every workspace: who you are, what reaches you and how you sign in."
         />
         <div className="grid gap-5">
           {me?.local ? (

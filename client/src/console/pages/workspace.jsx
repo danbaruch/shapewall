@@ -6,20 +6,10 @@
 
 import { Suspense, createContext, useContext, useEffect } from 'react'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '../../components/ui'
-import {
   Activity,
   BarChart3,
   Bell,
   Bot,
-  Check,
-  ChevronDown,
   FolderKanban,
   KeyRound,
   Layers,
@@ -32,11 +22,11 @@ import {
   Users,
 } from 'lucide-react'
 import { fade, m } from '../../lib/animate'
-import { Card, HubHeaderContext, LoadError, Loading, WorkspaceBadge } from '../components'
+import { Card, HubHeaderContext, LoadError, Loading, SectionMenu, WorkspaceBadge } from '../components'
 import { api, wsUrl } from '../lib/api'
 import { ROLE_LABEL, roleAtLeast } from '../lib/format'
 import { Link, navigate } from '../lib/router'
-import { leavePage, useMediaQuery } from '../../lib/hooks'
+import { useMediaQuery } from '../../lib/hooks'
 import { DESKTOP_LAYOUT_QUERY } from '../../lib/layout'
 import { SidebarSections } from '../shell'
 import { useLoad } from '../state'
@@ -292,7 +282,15 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
       <div>
         {wide || projectId ? null : (
           <nav aria-label="Workspace" className="mb-4">
-            <SectionMenu items={navItems} active={active} />
+            <SectionMenu
+              items={navItems}
+              active={active}
+              label="workspace sections"
+              onPick={(item) => navigate(item.to)}
+              itemAttr="data-sw-nav"
+              current="page"
+              data-sw-section-menu
+            />
           </nav>
         )}
         <HubHeaderContext.Provider value={hubHeader}>
@@ -302,58 +300,6 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
         </HubHeaderContext.Provider>
       </div>
     </WorkspaceContext.Provider>
-  )
-}
-
-// Below the desktop sidebar's width only: one button that names the page you
-// are on and opens every section of the workspace (the sidebar's list), the
-// same look as a project's section picker. A sideways row of pills showed
-// three of nine and hid the rest.
-function SectionMenu({ items, active }) {
-  const current = items.find((item) => item.id === active) || items[0]
-  const Icon = current.icon
-  const groups = [...new Set(items.map((item) => item.group))]
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        className="flex h-11 w-full items-center gap-2 rounded-md border border-accent/40 bg-accent/5 px-3 text-left text-sm font-medium text-fg outline-none focus-visible:outline-2 focus-visible:outline-accent"
-        aria-label={`${current.label}, workspace sections`}
-        data-sw-section-menu
-      >
-        <Icon size={16} aria-hidden="true" className="shrink-0 text-accent" />
-        <span className="min-w-0 flex-1 truncate">{current.label}</span>
-        <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-muted" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width)">
-        {groups.map((group, index) => (
-          <div key={group}>
-            {index ? <DropdownMenuSeparator /> : null}
-            <DropdownMenuLabel>{group}</DropdownMenuLabel>
-            {items
-              .filter((item) => item.group === group)
-              .map((item) => {
-                const ItemIcon = item.icon
-                const here = item.id === active
-                return (
-                  // The menu's Back entry (Back closes it on a phone) would undo a plain navigation, so an
-                  // item goes once that Back has landed (leavePage). A phone menu, so no link to open in a tab.
-                  <DropdownMenuItem
-                    key={item.id}
-                    className="min-h-11"
-                    onSelect={() => leavePage(() => navigate(item.to))}
-                    aria-current={here ? 'page' : undefined}
-                    data-sw-nav={item.id}
-                  >
-                    <ItemIcon size={16} aria-hidden="true" className={here ? 'text-accent' : ''} />
-                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    {here ? <Check size={14} aria-hidden="true" className="shrink-0 text-accent" /> : null}
-                  </DropdownMenuItem>
-                )
-              })}
-          </div>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }
 
