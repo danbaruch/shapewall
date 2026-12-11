@@ -31,6 +31,8 @@ export async function watch(flags, out, err) {
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
   const notifier = config ? await startNotifier(config, err) : null
+  // The board's recapture worker (watch --remote): stopped in the finally, whatever ends the watch.
+  let recapture = null
   try {
     if (isRemote) {
       if (flags.recapture) throw new Error('--recapture works with local --exec only')
@@ -47,7 +49,7 @@ export async function watch(flags, out, err) {
       const local = fs.existsSync(findConfigFile(flags.config)) ? loadConfig(flags.config) : null
       // Recaptures asked for on the board (src/remote/recapture-worker.js): taken here when this folder has the
       // project and the token may push, beside the comments, unless --no-board-recapture (or --once).
-      const recapture =
+      recapture =
         local && !flags['no-board-recapture'] && !flags.once && project.token?.scopes?.includes('push')
           ? await startBoardRecapture(remote, local, controller.signal, err)
           : null
@@ -71,7 +73,6 @@ export async function watch(flags, out, err) {
         out,
         log: err,
       })
-      await recapture?.stop()
       return
     }
     await watchComments({
@@ -90,6 +91,8 @@ export async function watch(flags, out, err) {
       log: err,
     })
   } finally {
+    // Before anything else: no claim, report or push after the watch ended (an error, Ctrl+C or --timeout).
+    await recapture?.stop()
     process.removeListener('SIGINT', stop)
     process.removeListener('SIGTERM', stop)
     if (notifier) {
@@ -109,7 +112,10 @@ async function startBoardRecapture(remote, local, signal, err) {
   const controller = new AbortController()
   const abort = () => controller.abort()
   signal.addEventListener('abort', abort, { once: true })
-  err(`Taking recaptures from the board for ${config.boards.map((board) => board.id).join(', ')}.`)
+  // On by default, so it says plainly what it allows and how to turn it off.
+  err(
+    `Board recapture is on: members of this project can ask this machine to recapture pages of ${config.boards.map((board) => `"${board.id}"`).join(', ')} from its shapewall.config.json and push them. Turn it off with --no-board-recapture.`,
+  )
   const done = runRecaptureWorker(worker, { signal: controller.signal }).catch((error) => err(`recapture: ${error.message}`))
   return {
     stop: async () => {

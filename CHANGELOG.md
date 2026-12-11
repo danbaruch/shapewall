@@ -7,7 +7,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **Recapture from the board:** One Recapture menu in the board's top bar (in More on a phone) recaptures all pages, the focused group, pages you tick in the sidebar, or pages with open comments, each with its page count. On a local board it captures right away and can run Checks after. On a hosted board a machine running `shapewall watch --remote` with a push token takes the job and pushes just those pages; the board shows each page capturing, "Recapturing 3 of 12" with Cancel, and any failures. With no machine connected it shows the `shapewall push --pages ... --capture` command to copy.
+- **Recapture from the board:** One Recapture menu in the board's top bar (in More on a phone) recaptures all pages, the focused group, pages you tick in the sidebar, or pages with open comments, each with its page count. On a local board it captures right away and can run Checks after. On a hosted board a machine running `shapewall watch --remote` with a push token takes the job and pushes just those pages; the board shows each page capturing, "Recapturing 3 of 12" with Cancel, and any failures. With no machine connected it shows the `shapewall push --pages ... --capture` command to copy. This is on by default for `shapewall watch --remote`: when its token has the `push` scope and a `shapewall.config.json` is in the folder, members of the project can ask that machine to recapture pages from its config and push them. It says so when it starts; turn it off with `--no-board-recapture`. These pushes are paid for by the job and do not count against the token's hourly push limit.
 
 ### Changed
 

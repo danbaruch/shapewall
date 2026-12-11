@@ -93,6 +93,18 @@ function pageAfter(before, report) {
   return { state, error: state === 'failed' ? cleanError(report.error) || 'Not captured' : null }
 }
 
+// Whether this machine (token and lease) holds a running job now: the guard
+// of every leased event, and of a push the job pays for (recapture-jobs.js).
+export function leaseCheck(job, { tokenId, lease } = {}, at = Date.now()) {
+  if (!job || !ACTIVE_STATES.includes(job.state) || job.state === 'queued')
+    return { ok: false, code: 'job_ended', message: 'This recapture is not running.', state: job?.state || null }
+  if (!job.claimedBy || tokenId !== job.claimedBy.tokenId || typeof lease !== 'string' || lease !== job.lease)
+    return { ok: false, code: 'not_your_job', message: 'Another machine holds this recapture.', state: job.state }
+  if (at >= timeOf(job.leaseExpiresAt))
+    return { ok: false, code: 'lease_expired', message: 'The lease on this recapture ran out.', state: job.state }
+  return { ok: true }
+}
+
 // The one guard. -> { ok: true, job } with a new job object, or
 // { ok: false, code, message }. `input`:
 //   merge     { pages }                      more pages for a queued job
@@ -115,10 +127,8 @@ export function step(job, event, input = {}, at = Date.now(), limits = RECAPTURE
     }
   }
   if (LEASED.has(event)) {
-    if (!job.claimedBy || input.tokenId !== job.claimedBy.tokenId || typeof input.lease !== 'string' || input.lease !== job.lease)
-      return { ok: false, code: 'not_your_job', message: 'Another machine holds this recapture.', state: job.state }
-    if (at >= timeOf(job.leaseExpiresAt))
-      return { ok: false, code: 'lease_expired', message: 'The lease on this recapture ran out.', state: job.state }
+    const held = leaseCheck(job, input, at)
+    if (!held.ok) return held
   }
   const iso = new Date(at).toISOString()
   const next = { ...job, state: to, updatedAt: iso }

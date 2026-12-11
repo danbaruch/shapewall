@@ -2189,667 +2189,665 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     />
   )
   return (
-    <BoardProviders board={boardContext} view={boardView} people={people} viewer={myHandle}>
-      <RecaptureContext.Provider value={recapture.mode ? recapture : null}>
-        <div
-          className="flex h-full flex-col"
-          data-sw-board={boardId}
-          data-sw-follow-request={followRequest || undefined}
-          style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+    <BoardProviders board={boardContext} view={boardView} people={people} viewer={myHandle} recapture={recapture.mode ? recapture : null}>
+      <div
+        className="flex h-full flex-col"
+        data-sw-board={boardId}
+        data-sw-follow-request={followRequest || undefined}
+        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+      >
+        <DemoBanner />
+        <AccessLostBanner />
+        {info?.hosted && data?.agentApprove ? (
+          <HostedApprovals
+            boardId={boardId}
+            onRows={setApprovalRows}
+            onOpenThread={chatAvailable ? openChat : null}
+            openThread={chatThread || null}
+          />
+        ) : null}
+        <a
+          href="#sw-comments"
+          className="sr-only z-[80] rounded-md bg-accent px-3 py-2 text-sm font-medium text-accent-fg focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
+          onClick={skipToComments}
+          data-sw-skip-comments="true"
         >
-          <DemoBanner />
-          <AccessLostBanner />
-          {info?.hosted && data?.agentApprove ? (
-            <HostedApprovals
-              boardId={boardId}
-              onRows={setApprovalRows}
-              onOpenThread={chatAvailable ? openChat : null}
-              openThread={chatThread || null}
+          Skip to comments
+        </a>
+        <div className="flex min-h-0 flex-1">
+          {wide ? (
+            <BoardRail
+              {...barProps}
+              info={info}
+              localName={localName}
+              onOpenBuzz={onOpenBuzz}
+              demo={demo}
+              localSettingsAvailable={localSettingsAvailable}
+              setShareOpen={setShareOpen}
+              expanded={sidebarOpen}
+              onToggle={toggleSidebar}
+              openPalette={() => setPaletteOpen(true)}
+              quiet={drawingOn}
+              pages={
+                data
+                  ? {
+                      groups: groupedPages,
+                      journeys,
+                      comments,
+                      activePage: selectedPage || hoverPage,
+                      journeyId: journey?.id || null,
+                      onPage: jumpToPage,
+                      onJourney: openJourney,
+                      canEditJourneys,
+                      onNewJourney: () => startBuilder(),
+                    }
+                  : null
+              }
             />
           ) : null}
-          <a
-            href="#sw-comments"
-            className="sr-only z-[80] rounded-md bg-accent px-3 py-2 text-sm font-medium text-accent-fg focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
-            onClick={skipToComments}
-            data-sw-skip-comments="true"
-          >
-            Skip to comments
-          </a>
-          <div className="flex min-h-0 flex-1">
-            {wide ? (
-              <BoardRail
-                {...barProps}
-                info={info}
-                localName={localName}
-                onOpenBuzz={onOpenBuzz}
-                demo={demo}
-                localSettingsAvailable={localSettingsAvailable}
-                setShareOpen={setShareOpen}
-                expanded={sidebarOpen}
-                onToggle={toggleSidebar}
-                openPalette={() => setPaletteOpen(true)}
-                quiet={drawingOn}
-                pages={
-                  data
-                    ? {
-                        groups: groupedPages,
-                        journeys,
-                        comments,
-                        activePage: selectedPage || hoverPage,
-                        journeyId: journey?.id || null,
-                        onPage: jumpToPage,
-                        onJourney: openJourney,
-                        canEditJourneys,
-                        onNewJourney: () => startBuilder(),
-                      }
-                    : null
-                }
-              />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <BoardToolbar
+              {...barProps}
+              {...(hostedAgent
+                ? {
+                    chatAvailable: true,
+                    chatThread: chatThread || (hostedAgentOpen || hostedAgentSheet ? 'hosted' : null),
+                    reopenChat: openHostedAgent,
+                    openAgentThread: openHostedAgent,
+                  }
+                : {})}
+              wide={wide}
+              info={info}
+              boardId={boardId}
+              boards={boards}
+              localProjects={localProjects}
+              projectsError={projectQuery.error}
+              localName={localName}
+              onPickBoard={onPickBoard}
+              onOpenBuzz={onOpenBuzz}
+              demo={demo}
+              localSettingsAvailable={localSettingsAvailable}
+              setShareOpen={setShareOpen}
+              viewNotice={viewNotice}
+              canComment={canComment}
+              minimapOn={minimapOn}
+              toggleMinimap={toggleMinimap}
+              linksTip={linksTip}
+              panelHidden={panelHidden}
+              panelShowValue={panelStart === 'closed' ? 'on' : null}
+              checksOpen={checksOpen}
+              allOpen={allOpen}
+              closeChecks={closeChecks}
+              setSheetOpen={setSheetOpen}
+              sidebarTitled={wide && sidebarOpen}
+            />
+            {/* The local board's 2.0 move banner: never on a hosted board, the solo engine included (it is the 2.0 side). */}
+            {!info?.hosted && data?.migratedTo ? (
+              <Suspense fallback={null}>
+                <MigrationBanner
+                  marker={data.migratedTo}
+                  boardId={boardId}
+                  editable={Boolean(info?.shareEnabled)}
+                  onChange={view.refetch}
+                />
+              </Suspense>
             ) : null}
-            <div className="flex min-w-0 flex-1 flex-col">
-              <BoardToolbar
-                {...barProps}
-                {...(hostedAgent
-                  ? {
-                      chatAvailable: true,
-                      chatThread: chatThread || (hostedAgentOpen || hostedAgentSheet ? 'hosted' : null),
-                      reopenChat: openHostedAgent,
-                      openAgentThread: openHostedAgent,
-                    }
-                  : {})}
-                wide={wide}
-                info={info}
-                boardId={boardId}
-                boards={boards}
-                localProjects={localProjects}
-                projectsError={projectQuery.error}
-                localName={localName}
-                onPickBoard={onPickBoard}
-                onOpenBuzz={onOpenBuzz}
-                demo={demo}
-                localSettingsAvailable={localSettingsAvailable}
-                setShareOpen={setShareOpen}
-                viewNotice={viewNotice}
-                canComment={canComment}
-                minimapOn={minimapOn}
-                toggleMinimap={toggleMinimap}
-                linksTip={linksTip}
-                panelHidden={panelHidden}
-                panelShowValue={panelStart === 'closed' ? 'on' : null}
-                checksOpen={checksOpen}
-                allOpen={allOpen}
-                closeChecks={closeChecks}
-                setSheetOpen={setSheetOpen}
-                sidebarTitled={wide && sidebarOpen}
-              />
-              {/* The local board's 2.0 move banner: never on a hosted board, the solo engine included (it is the 2.0 side). */}
-              {!info?.hosted && data?.migratedTo ? (
-                <Suspense fallback={null}>
-                  <MigrationBanner
-                    marker={data.migratedTo}
-                    boardId={boardId}
-                    editable={Boolean(info?.shareEnabled)}
-                    onChange={view.refetch}
-                  />
-                </Suspense>
+            <NoticeBar notice={notice} setNotice={setNotice} wide={wide} />
+            <AnimatePresence initial={false}>
+              {comparePair ? (
+                <CompareBar
+                  key="compare"
+                  environments={environments}
+                  pair={comparePair}
+                  // A failed comparison is an error, not a spinner that never ends.
+                  loading={compareQuery.loading || (!compareData && !compareQuery.error)}
+                  error={compareQuery.error ? compareQuery.error.message || 'The comparison could not be loaded.' : null}
+                  changedPages={compareData?.changedPages ?? 0}
+                  totalPages={data?.board?.pages?.length || 0}
+                  changedOnly={changedOnly}
+                  showDiff={showDiff}
+                  canCapture={canCapture}
+                  captureBusy={busy || captureBlocked(capture)}
+                  touch={!wide}
+                  onPair={(pair) => setCompare(pair)}
+                  onChangedOnly={setChangedOnly}
+                  onShowDiff={(value) => updateParams({ diff: value ? null : 'off' })}
+                  onCapture={(env) => startCapture(env)}
+                  onClose={() => {
+                    setCompare(null)
+                    // The bar and its button go: the keyboard goes back to the
+                    // board rather than to the top of the page.
+                    canvasRef.current?.focus({ preventScroll: true })
+                  }}
+                />
               ) : null}
-              <NoticeBar notice={notice} setNotice={setNotice} wide={wide} />
-              <AnimatePresence initial={false}>
-                {comparePair ? (
-                  <CompareBar
-                    key="compare"
-                    environments={environments}
-                    pair={comparePair}
-                    // A failed comparison is an error, not a spinner that never ends.
-                    loading={compareQuery.loading || (!compareData && !compareQuery.error)}
-                    error={compareQuery.error ? compareQuery.error.message || 'The comparison could not be loaded.' : null}
-                    changedPages={compareData?.changedPages ?? 0}
-                    totalPages={data?.board?.pages?.length || 0}
-                    changedOnly={changedOnly}
-                    showDiff={showDiff}
-                    canCapture={canCapture}
-                    captureBusy={busy || captureBlocked(capture)}
-                    touch={!wide}
-                    onPair={(pair) => setCompare(pair)}
-                    onChangedOnly={setChangedOnly}
-                    onShowDiff={(value) => updateParams({ diff: value ? null : 'off' })}
-                    onCapture={(env) => startCapture(env)}
-                    onClose={() => {
-                      setCompare(null)
-                      // The bar and its button go: the keyboard goes back to the
-                      // board rather than to the top of the page.
-                      canvasRef.current?.focus({ preventScroll: true })
+            </AnimatePresence>
+            <div className="flex min-h-0 flex-1 overflow-hidden">
+              <div
+                ref={canvasRef}
+                tabIndex={-1}
+                className={cn(
+                  'relative min-w-0 flex-1 outline-none',
+                  commentState === 'picking' && 'sw-commenting',
+                  activeTool === 'hand' && 'sw-hand',
+                )}
+                onKeyDown={onCanvasKeyDown}
+                data-sw-canvas="true"
+                data-sw-comment-flow={commentState}
+              >
+                {showLinks && brokenLinks.length ? (
+                  <BrokenLinks items={brokenLinks} open={brokenOpen} onOpenChange={setBrokenOpen} />
+                ) : null}
+                {wide && data ? (
+                  <DrawingMode
+                    flow={flow}
+                    canvasRef={canvasRef}
+                    targets={layout.targets}
+                    focusFor={(owner) => ((owner === 'composer' ? draft?.y : selectedComment?.y) ?? 50) / 100}
+                    shotFor={(pageId, viewport, env = null) => {
+                      // One side of a compare card: that environment's capture.
+                      if (env && compareView) {
+                        const image = compareView.files?.[env]?.[pageId]?.[viewport]
+                        return image?.file
+                          ? fileUrl(boardId, compareView.kindOf(env), image.thumb || image.file, compareView.versionOf(env))
+                          : null
+                      }
+                      const image = data.captures?.[pageId]?.[viewport]
+                      return image?.file ? fileUrl(boardId, 'captures', image.thumb || image.file, imageVersion) : null
                     }}
                   />
                 ) : null}
-              </AnimatePresence>
-              <div className="flex min-h-0 flex-1 overflow-hidden">
-                <div
-                  ref={canvasRef}
-                  tabIndex={-1}
-                  className={cn(
-                    'relative min-w-0 flex-1 outline-none',
-                    commentState === 'picking' && 'sw-commenting',
-                    activeTool === 'hand' && 'sw-hand',
-                  )}
-                  onKeyDown={onCanvasKeyDown}
-                  data-sw-canvas="true"
-                  data-sw-comment-flow={commentState}
-                >
-                  {showLinks && brokenLinks.length ? (
-                    <BrokenLinks items={brokenLinks} open={brokenOpen} onOpenChange={setBrokenOpen} />
-                  ) : null}
-                  {wide && data ? (
-                    <DrawingMode
-                      flow={flow}
-                      canvasRef={canvasRef}
-                      targets={layout.targets}
-                      focusFor={(owner) => ((owner === 'composer' ? draft?.y : selectedComment?.y) ?? 50) / 100}
-                      shotFor={(pageId, viewport, env = null) => {
-                        // One side of a compare card: that environment's capture.
-                        if (env && compareView) {
-                          const image = compareView.files?.[env]?.[pageId]?.[viewport]
-                          return image?.file
-                            ? fileUrl(boardId, compareView.kindOf(env), image.thumb || image.file, compareView.versionOf(env))
-                            : null
-                        }
-                        const image = data.captures?.[pageId]?.[viewport]
-                        return image?.file ? fileUrl(boardId, 'captures', image.thumb || image.file, imageVersion) : null
-                      }}
+                {phoneChips ? (
+                  // Phones: one stack at the top of the canvas: the canvas
+                  // chips (presence and Follow, as one compact row) and under
+                  // them the notes, in flow, so a note that wraps pushes down
+                  // and never lands on a chip. Hidden while a sheet is open.
+                  <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex flex-col gap-1.5 px-2" data-sw-canvas-top="true">
+                    <div
+                      ref={setChipSlot}
+                      className={cn(
+                        'pointer-events-auto ml-auto flex w-max max-w-full flex-wrap items-center justify-end gap-0.5 rounded-xl border border-line bg-surface/95 p-0.5 shadow-pop empty:hidden',
+                        phoneCovered && 'hidden',
+                      )}
+                      data-sw-canvas-chips="true"
                     />
-                  ) : null}
-                  {phoneChips ? (
-                    // Phones: one stack at the top of the canvas: the canvas
-                    // chips (presence and Follow, as one compact row) and under
-                    // them the notes, in flow, so a note that wraps pushes down
-                    // and never lands on a chip. Hidden while a sheet is open.
-                    <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex flex-col gap-1.5 px-2" data-sw-canvas-top="true">
-                      <div
-                        ref={setChipSlot}
-                        className={cn(
-                          'pointer-events-auto ml-auto flex w-max max-w-full flex-wrap items-center justify-end gap-0.5 rounded-xl border border-line bg-surface/95 p-0.5 shadow-pop empty:hidden',
-                          phoneCovered && 'hidden',
-                        )}
-                        data-sw-canvas-chips="true"
-                      />
-                      {canvasNotes}
-                    </div>
-                  ) : (
-                    canvasNotes
-                  )}
-                  {/* Before the canvas in the page, so Tab reaches who is viewing and Follow before the board's cards and zoom (B-34). */}
-                  {info?.hosted && !DEMO ? (
-                    <PresenceLayer
+                    {canvasNotes}
+                  </div>
+                ) : (
+                  canvasNotes
+                )}
+                {/* Before the canvas in the page, so Tab reaches who is viewing and Follow before the board's cards and zoom (B-34). */}
+                {info?.hosted && !DEMO ? (
+                  <PresenceLayer
+                    touch={!wide}
+                    belowNote={canvasNoteOpen}
+                    slot={phoneChips ? chipSlot || false : null}
+                    enabled={Boolean(data) && !STATIC}
+                    boardId={boardId}
+                    canvasRef={canvasRef}
+                    flow={flow}
+                    selection={selectedCommentId}
+                    mode={mode}
+                    modes={modeIds}
+                    // Through setMode: an open thread on the old screen size is put aside, and the default size leaves the address.
+                    onMode={setMode}
+                    onInvalidate={() => {
+                      commentsQuery.refetch()
+                      view.refetch()
+                      // An agent took or finished something.
+                      agentsQuery.refetch()
+                      setImportedRefresh((count) => count + 1)
+                    }}
+                  />
+                ) : null}
+                {followEnabled && (followRequest || followCandidates.length) ? (
+                  <Suspense fallback={null}>
+                    <FollowAgent
+                      candidates={followCandidates}
                       touch={!wide}
+                      belowPresence={Boolean(info?.hosted) && !wide}
                       belowNote={canvasNoteOpen}
                       slot={phoneChips ? chipSlot || false : null}
-                      enabled={Boolean(data) && !STATIC}
+                      titleOf={titleOfPage}
+                      enabled={followEnabled}
+                      hosted={Boolean(info?.hosted)}
                       boardId={boardId}
+                      request={followRequest}
+                      comments={comments}
+                      manifest={data?.manifest}
+                      agents={agentList?.agents ?? null}
+                      focus={focusEntry}
+                      selectedCommentId={selectedCommentId}
+                      historyPageId={historyPageId}
                       canvasRef={canvasRef}
-                      flow={flow}
-                      selection={selectedCommentId}
-                      mode={mode}
-                      modes={modeIds}
-                      // Through setMode: an open thread on the old screen size is put aside, and the default size leaves the address.
-                      onMode={setMode}
-                      onInvalidate={() => {
-                        commentsQuery.refetch()
-                        view.refetch()
-                        // An agent took or finished something.
-                        agentsQuery.refetch()
-                        setImportedRefresh((count) => count + 1)
+                      focusComment={focusComment}
+                      openHistory={openHistory}
+                      closeHistory={closeHistory}
+                      updateParams={updateParams}
+                      setToast={setToast}
+                    />
+                  </Suspense>
+                ) : null}
+                {!data && view.error ? (
+                  <BoardLoadError error={view.error} onRetry={view.refetch} />
+                ) : !data ? (
+                  <div className="flex h-full items-center justify-center gap-2 text-sm text-muted">
+                    <Spinner /> Loading board
+                  </div>
+                ) : (
+                  <ReactFlow
+                    nodes={nodes}
+                    edges={edges}
+                    edgeTypes={EDGE_TYPES}
+                    // Hovering a card shows only its own link arrows.
+                    onNodeMouseEnter={showLinks ? (event, node) => setHoverPage(node.type === 'page' ? node.id : null) : undefined}
+                    onNodeMouseLeave={showLinks ? () => setHoverPage(null) : undefined}
+                    onNodesChange={onNodesChange}
+                    // React Flow drops pointer events on nodes with no interaction
+                    // at all; a click handler keeps pins, links and comment clicks alive.
+                    onNodeClick={noop}
+                    nodeTypes={NODE_TYPES}
+                    colorMode={colorMode}
+                    defaultViewport={initialCamera.current || undefined}
+                    // Only on mount (a link to a comment, which then flies to it):
+                    // the prop flipping later would refit the board.
+                    fitView={fitOnMount.current}
+                    style={startShown ? undefined : { opacity: 0 }}
+                    edgesFocusable={false}
+                    fitViewOptions={FIT_OPTIONS}
+                    minZoom={MIN_ZOOM}
+                    maxZoom={MAX_ZOOM}
+                    // Wheel, pinch-on-trackpad, Space and middle-drag are ours
+                    // (navigation.js); React Flow keeps touch and left-drag.
+                    panOnScroll={false}
+                    zoomOnScroll={false}
+                    panActivationKeyCode={null}
+                    zoomActivationKeyCode={null}
+                    onlyRenderVisibleElements
+                    nodesDraggable={false}
+                    nodesConnectable={false}
+                    elementsSelectable={false}
+                    zoomOnDoubleClick={!commentMode && activeTool !== 'hand'}
+                    onMoveEnd={onMoveEnd}
+                    onPaneClick={() => {
+                      clearFocus()
+                      if (selectedCommentId) closeThread()
+                    }}
+                    proOptions={{ hideAttribution: true }}
+                  >
+                    <Background gap={40} size={1} />
+                    <FocusedFrameBar
+                      onChecks={canChecks ? openChecks : null}
+                      onHistory={(...args) => {
+                        leaveForNavigation()
+                        openHistory(...args)
                       }}
+                      historyCountFor={(pageId) => historyCount(data?.versions, pageId)}
+                      focusedKey={drawingOn ? null : focusedKey}
+                      layout={layout}
+                      data={data}
+                      liveKeys={liveKeys}
+                      touch={!wide}
+                      liveFileFor={liveFileFor}
+                      onOpenLive={openLive}
+                      onClose={clearFocus}
+                      onCapture={
+                        canCapture && !comparePair
+                          ? (pageId) => startCapture(null, [pageId])
+                          : recapture.mode === 'hosted' && !comparePair
+                            ? (pageId) => recapture.choose([pageId])
+                            : null
+                      }
+                      captureBusy={
+                        busy ||
+                        captureBlocked(capture) ||
+                        recapture.starting ||
+                        Boolean(recapture.job && ['claimed', 'capturing'].includes(recapture.job.state))
+                      }
+                      onComment={commenting ? commentOnPage : null}
+                      commentTargetKey={commentMode && !drawArmed ? commentTarget?.key || null : null}
+                    />
+                    {wide && draft && !draftParked && !modalOpen ? (
+                      <ComposerPopover
+                        point={pinPoint(layout.targets, draft)}
+                        // Re-aimed at another spot: a card that was dragged goes back to its pin.
+                        resetKey={`${frameKey(draft.pageId, draft.viewport, draft.environment)}|${draft.x}|${draft.y}`}
+                        stowed={drawingOn}
+                        onClose={() => (busy ? null : setDraft(null))}
+                        onEscape={() => {
+                          // Esc while being asked is "Keep".
+                          if (discardAsk) {
+                            setDiscardAsk(false)
+                            return false
+                          }
+                          if (!draftHasMedia()) return true
+                          setDiscardAsk(true)
+                          return false
+                        }}
+                      >
+                        <CommentComposer
+                          {...composerProps}
+                          touch={false}
+                          description={draftDescription}
+                          discard={discardAsk ? { onDiscard: () => setDraft(null), onKeep: () => setDiscardAsk(false) } : null}
+                        />
+                      </ComposerPopover>
+                    ) : null}
+                    {wide && threadProps && !draft && !modalOpen ? (
+                      <ThreadPopover
+                        comment={selectedComment}
+                        point={pinPoint(layout.targets, selectedComment)}
+                        onClose={closeThread}
+                        stowed={drawingOn}
+                        onPrev={() => stepThread(-1)}
+                        onNext={() => stepThread(1)}
+                        editingRef={editingRef}
+                      >
+                        <ThreadView {...threadProps} onClose={closeThread} />
+                      </ThreadPopover>
+                    ) : null}
+                    <CanvasControls
+                      wide={wide}
+                      clearFocus={clearFocus}
+                      setSettledZoom={setSettledZoom}
+                      minimapOn={minimapOn}
+                      liveKeys={liveKeys}
+                      toggleMinimap={toggleMinimap}
+                      hideFit={Boolean(journey || builder)}
+                      // A comment being written or a thread open beside its pin needs the canvas: the minimap steps aside (B-32).
+                      hideMinimap={
+                        Boolean(journey || builder) || noteSqueezed || !toolsPlace.right || Boolean(wide && (draft || selectedCommentId))
+                      }
+                      compact={toolsPlace.compact === 1}
+                      hideZoom={wide && toolsPlace.compact === 2}
+                      fitBoard={fitBoard}
+                    />
+                  </ReactFlow>
+                )}
+                {tryShown ? (
+                  <TryThis
+                    touch={!wide}
+                    inRow={toolsShown && toolsPlace.right}
+                    // A tool's note is up: the card folds to its chip, clear of it.
+                    chip={Boolean(toolNote)}
+                    done={tryDone}
+                    onOverview={() => {
+                      markTried('overview')
+                      fitBoard()
+                    }}
+                    onJourney={journeys?.length ? () => openJourney(journeys[0].id) : null}
+                    onComment={
+                      canComment
+                        ? () => {
+                            if (keepDraft()) return
+                            setDraft(null)
+                            setCommentMode(true)
+                          }
+                        : null
+                    }
+                    onAgent={chatAvailable ? reopenChat : null}
+                    // The console's Usage page, for whoever may read it (demo/install.js).
+                    onUsage={demo?.usageHref ? () => leavePage(demo.usageHref) : null}
+                    onClose={closeTry}
+                  />
+                ) : null}
+                {comparePair && changedOnly && compareData && !layoutPages.length ? (
+                  // Nothing left to show: say so, and offer the one way back
+                  // to a board with pages on it.
+                  <div
+                    className="absolute inset-x-0 top-1/3 mx-auto flex w-max max-w-[90%] flex-col items-center gap-3 rounded-lg border border-line bg-surface px-5 py-4 text-center shadow-pop"
+                    role="status"
+                    data-sw-compare-empty="true"
+                  >
+                    <p className="text-sm font-medium text-fg">
+                      No pages changed between {compareView?.titleOf(comparePair[0])} and {compareView?.titleOf(comparePair[1])}.
+                    </p>
+                    <Button size={wide ? 'sm' : 'touch'} variant="secondary" onClick={() => setChangedOnly(false)}>
+                      Show all pages
+                    </Button>
+                  </div>
+                ) : null}
+                <ToolDock touch={!wide}>
+                  <BoardToast toast={toast} setToast={setToast} onHold={holdToast} wide={wide} />
+                  {builder ? (
+                    <JourneyBuilder
+                      draft={builder}
+                      pages={data?.board?.pages || []}
+                      onChange={setBuilder}
+                      onSave={saveBuilder}
+                      onCancel={() => setBuilder(null)}
+                      pageTitle={(pageId) => findPage(pageId)?.title || pageId}
+                      busy={busy}
+                      touch={!wide}
+                    />
+                  ) : journey && !drawingOn ? (
+                    <JourneyBar
+                      key={journey.id}
+                      journey={journey}
+                      route={route}
+                      step={step}
+                      pageTitle={(pageId) => findPage(pageId)?.title || pageId}
+                      onStep={goStep}
+                      onChoose={chooseJourneyBranch}
+                      onClose={closeJourney}
+                      onEdit={() => startBuilder(journey)}
+                      onDelete={removeJourney}
+                      canEdit={canEditJourneys && journey.source === 'board'}
+                      busy={busy}
+                      touch={!wide}
                     />
                   ) : null}
-                  {followEnabled && (followRequest || followCandidates.length) ? (
-                    <Suspense fallback={null}>
-                      <FollowAgent
-                        candidates={followCandidates}
-                        touch={!wide}
-                        belowPresence={Boolean(info?.hosted) && !wide}
-                        belowNote={canvasNoteOpen}
-                        slot={phoneChips ? chipSlot || false : null}
-                        titleOf={titleOfPage}
-                        enabled={followEnabled}
-                        hosted={Boolean(info?.hosted)}
-                        boardId={boardId}
-                        request={followRequest}
-                        comments={comments}
-                        manifest={data?.manifest}
-                        agents={agentList?.agents ?? null}
-                        focus={focusEntry}
-                        selectedCommentId={selectedCommentId}
-                        historyPageId={historyPageId}
-                        canvasRef={canvasRef}
-                        focusComment={focusComment}
-                        openHistory={openHistory}
-                        closeHistory={closeHistory}
-                        updateParams={updateParams}
-                        setToast={setToast}
-                      />
-                    </Suspense>
-                  ) : null}
-                  {!data && view.error ? (
-                    <BoardLoadError error={view.error} onRetry={view.refetch} />
-                  ) : !data ? (
-                    <div className="flex h-full items-center justify-center gap-2 text-sm text-muted">
-                      <Spinner /> Loading board
-                    </div>
-                  ) : (
-                    <ReactFlow
-                      nodes={nodes}
-                      edges={edges}
-                      edgeTypes={EDGE_TYPES}
-                      // Hovering a card shows only its own link arrows.
-                      onNodeMouseEnter={showLinks ? (event, node) => setHoverPage(node.type === 'page' ? node.id : null) : undefined}
-                      onNodeMouseLeave={showLinks ? () => setHoverPage(null) : undefined}
-                      onNodesChange={onNodesChange}
-                      // React Flow drops pointer events on nodes with no interaction
-                      // at all; a click handler keeps pins, links and comment clicks alive.
-                      onNodeClick={noop}
-                      nodeTypes={NODE_TYPES}
-                      colorMode={colorMode}
-                      defaultViewport={initialCamera.current || undefined}
-                      // Only on mount (a link to a comment, which then flies to it):
-                      // the prop flipping later would refit the board.
-                      fitView={fitOnMount.current}
-                      style={startShown ? undefined : { opacity: 0 }}
-                      edgesFocusable={false}
-                      fitViewOptions={FIT_OPTIONS}
-                      minZoom={MIN_ZOOM}
-                      maxZoom={MAX_ZOOM}
-                      // Wheel, pinch-on-trackpad, Space and middle-drag are ours
-                      // (navigation.js); React Flow keeps touch and left-drag.
-                      panOnScroll={false}
-                      zoomOnScroll={false}
-                      panActivationKeyCode={null}
-                      zoomActivationKeyCode={null}
-                      onlyRenderVisibleElements
-                      nodesDraggable={false}
-                      nodesConnectable={false}
-                      elementsSelectable={false}
-                      zoomOnDoubleClick={!commentMode && activeTool !== 'hand'}
-                      onMoveEnd={onMoveEnd}
-                      onPaneClick={() => {
-                        clearFocus()
-                        if (selectedCommentId) closeThread()
-                      }}
-                      proOptions={{ hideAttribution: true }}
-                    >
-                      <Background gap={40} size={1} />
-                      <FocusedFrameBar
-                        onChecks={canChecks ? openChecks : null}
-                        onHistory={(...args) => {
-                          leaveForNavigation()
-                          openHistory(...args)
-                        }}
-                        historyCountFor={(pageId) => historyCount(data?.versions, pageId)}
-                        focusedKey={drawingOn ? null : focusedKey}
-                        layout={layout}
-                        data={data}
-                        liveKeys={liveKeys}
-                        touch={!wide}
-                        liveFileFor={liveFileFor}
-                        onOpenLive={openLive}
-                        onClose={clearFocus}
-                        onCapture={
-                          canCapture && !comparePair
-                            ? (pageId) => startCapture(null, [pageId])
-                            : recapture.mode === 'hosted' && !comparePair
-                              ? (pageId) => recapture.choose([pageId])
-                              : null
-                        }
-                        captureBusy={
-                          busy ||
-                          captureBlocked(capture) ||
-                          recapture.starting ||
-                          Boolean(recapture.job && ['claimed', 'capturing'].includes(recapture.job.state))
-                        }
-                        onComment={commenting ? commentOnPage : null}
-                        commentTargetKey={commentMode && !drawArmed ? commentTarget?.key || null : null}
-                      />
-                      {wide && draft && !draftParked && !modalOpen ? (
-                        <ComposerPopover
-                          point={pinPoint(layout.targets, draft)}
-                          // Re-aimed at another spot: a card that was dragged goes back to its pin.
-                          resetKey={`${frameKey(draft.pageId, draft.viewport, draft.environment)}|${draft.x}|${draft.y}`}
-                          stowed={drawingOn}
-                          onClose={() => (busy ? null : setDraft(null))}
-                          onEscape={() => {
-                            // Esc while being asked is "Keep".
-                            if (discardAsk) {
-                              setDiscardAsk(false)
-                              return false
-                            }
-                            if (!draftHasMedia()) return true
-                            setDiscardAsk(true)
-                            return false
-                          }}
-                        >
-                          <CommentComposer
-                            {...composerProps}
-                            touch={false}
-                            description={draftDescription}
-                            discard={discardAsk ? { onDiscard: () => setDraft(null), onKeep: () => setDiscardAsk(false) } : null}
-                          />
-                        </ComposerPopover>
-                      ) : null}
-                      {wide && threadProps && !draft && !modalOpen ? (
-                        <ThreadPopover
-                          comment={selectedComment}
-                          point={pinPoint(layout.targets, selectedComment)}
-                          onClose={closeThread}
-                          stowed={drawingOn}
-                          onPrev={() => stepThread(-1)}
-                          onNext={() => stepThread(1)}
-                          editingRef={editingRef}
-                        >
-                          <ThreadView {...threadProps} onClose={closeThread} />
-                        </ThreadPopover>
-                      ) : null}
-                      <CanvasControls
-                        wide={wide}
-                        clearFocus={clearFocus}
-                        setSettledZoom={setSettledZoom}
-                        minimapOn={minimapOn}
-                        liveKeys={liveKeys}
-                        toggleMinimap={toggleMinimap}
-                        hideFit={Boolean(journey || builder)}
-                        // A comment being written or a thread open beside its pin needs the canvas: the minimap steps aside (B-32).
-                        hideMinimap={
-                          Boolean(journey || builder) || noteSqueezed || !toolsPlace.right || Boolean(wide && (draft || selectedCommentId))
-                        }
-                        compact={toolsPlace.compact === 1}
-                        hideZoom={wide && toolsPlace.compact === 2}
-                        fitBoard={fitBoard}
-                      />
-                    </ReactFlow>
-                  )}
-                  {tryShown ? (
-                    <TryThis
-                      touch={!wide}
-                      inRow={toolsShown && toolsPlace.right}
-                      // A tool's note is up: the card folds to its chip, clear of it.
-                      chip={Boolean(toolNote)}
-                      done={tryDone}
-                      onOverview={() => {
-                        markTried('overview')
-                        fitBoard()
-                      }}
-                      onJourney={journeys?.length ? () => openJourney(journeys[0].id) : null}
-                      onComment={
-                        canComment
-                          ? () => {
-                              if (keepDraft()) return
-                              setDraft(null)
-                              setCommentMode(true)
+                  {toolNote === 'drawing' ? (
+                    <DrawingBar
+                      titleFor={(pageId, viewport, env) =>
+                        [targetTitle(pageId), viewportLabel(viewport), env ? compareView?.titleOf(env) : null].filter(Boolean).join(' · ')
+                      }
+                    />
+                  ) : toolNote && !phoneCovered ? (
+                    <ToolNote
+                      wide={wide}
+                      composing={toolNote === 'composing' ? { target: draftTarget, onCancel: () => (busy ? null : setDraft(null)) } : null}
+                      picking={
+                        toolNote === 'picking'
+                          ? {
+                              live: commentTarget ? readyKeys.has(commentTarget.key) : readyKeys.size > 0,
+                              mapped: commentTarget
+                                ? Boolean(
+                                    data?.captures?.[splitFrameKey(commentTarget.key).targetId]?.[splitFrameKey(commentTarget.key).viewport]
+                                      ?.elements,
+                                  )
+                                : elementMapped,
+                              draw: drawArmed,
+                              page: commentTarget
+                                ? {
+                                    key: commentTarget.key,
+                                    title: targetTitle(splitFrameKey(commentTarget.key).targetId),
+                                    keyboard: commentTarget.keyboard,
+                                  }
+                                : null,
                             }
                           : null
                       }
-                      onAgent={chatAvailable ? reopenChat : null}
-                      // The console's Usage page, for whoever may read it (demo/install.js).
-                      onUsage={demo?.usageHref ? () => leavePage(demo.usageHref) : null}
-                      onClose={closeTry}
+                      onDone={() => setCommentMode(false)}
                     />
                   ) : null}
-                  {comparePair && changedOnly && compareData && !layoutPages.length ? (
-                    // Nothing left to show: say so, and offer the one way back
-                    // to a board with pages on it.
-                    <div
-                      className="absolute inset-x-0 top-1/3 mx-auto flex w-max max-w-[90%] flex-col items-center gap-3 rounded-lg border border-line bg-surface px-5 py-4 text-center shadow-pop"
-                      role="status"
-                      data-sw-compare-empty="true"
-                    >
-                      <p className="text-sm font-medium text-fg">
-                        No pages changed between {compareView?.titleOf(comparePair[0])} and {compareView?.titleOf(comparePair[1])}.
-                      </p>
-                      <Button size={wide ? 'sm' : 'touch'} variant="secondary" onClick={() => setChangedOnly(false)}>
-                        Show all pages
-                      </Button>
-                    </div>
+                  {toolsShown ? (
+                    <BoardTools tools={tools} active={activeTool} onTool={pickTool} touch={!wide} shift={toolsPlace.shift} />
+                  ) : toolsOffered && !wide ? (
+                    // Under a sheet or the keyboard: the room stays, so a toast keeps its place above the sheet's own controls.
+                    <div className="h-[52px] shrink-0" aria-hidden="true" />
                   ) : null}
-                  <ToolDock touch={!wide}>
-                    <BoardToast toast={toast} setToast={setToast} onHold={holdToast} wide={wide} />
-                    {builder ? (
-                      <JourneyBuilder
-                        draft={builder}
-                        pages={data?.board?.pages || []}
-                        onChange={setBuilder}
-                        onSave={saveBuilder}
-                        onCancel={() => setBuilder(null)}
-                        pageTitle={(pageId) => findPage(pageId)?.title || pageId}
-                        busy={busy}
-                        touch={!wide}
-                      />
-                    ) : journey && !drawingOn ? (
-                      <JourneyBar
-                        key={journey.id}
-                        journey={journey}
-                        route={route}
-                        step={step}
-                        pageTitle={(pageId) => findPage(pageId)?.title || pageId}
-                        onStep={goStep}
-                        onChoose={chooseJourneyBranch}
-                        onClose={closeJourney}
-                        onEdit={() => startBuilder(journey)}
-                        onDelete={removeJourney}
-                        canEdit={canEditJourneys && journey.source === 'board'}
-                        busy={busy}
-                        touch={!wide}
-                      />
-                    ) : null}
-                    {toolNote === 'drawing' ? (
-                      <DrawingBar
-                        titleFor={(pageId, viewport, env) =>
-                          [targetTitle(pageId), viewportLabel(viewport), env ? compareView?.titleOf(env) : null].filter(Boolean).join(' · ')
-                        }
-                      />
-                    ) : toolNote && !phoneCovered ? (
-                      <ToolNote
-                        wide={wide}
-                        composing={
-                          toolNote === 'composing' ? { target: draftTarget, onCancel: () => (busy ? null : setDraft(null)) } : null
-                        }
-                        picking={
-                          toolNote === 'picking'
-                            ? {
-                                live: commentTarget ? readyKeys.has(commentTarget.key) : readyKeys.size > 0,
-                                mapped: commentTarget
-                                  ? Boolean(
-                                      data?.captures?.[splitFrameKey(commentTarget.key).targetId]?.[
-                                        splitFrameKey(commentTarget.key).viewport
-                                      ]?.elements,
-                                    )
-                                  : elementMapped,
-                                draw: drawArmed,
-                                page: commentTarget
-                                  ? {
-                                      key: commentTarget.key,
-                                      title: targetTitle(splitFrameKey(commentTarget.key).targetId),
-                                      keyboard: commentTarget.keyboard,
-                                    }
-                                  : null,
-                              }
-                            : null
-                        }
-                        onDone={() => setCommentMode(false)}
-                      />
-                    ) : null}
-                    {toolsShown ? (
-                      <BoardTools tools={tools} active={activeTool} onTool={pickTool} touch={!wide} shift={toolsPlace.shift} />
-                    ) : toolsOffered && !wide ? (
-                      // Under a sheet or the keyboard: the room stays, so a toast keeps its place above the sheet's own controls.
-                      <div className="h-[52px] shrink-0" aria-hidden="true" />
-                    ) : null}
-                  </ToolDock>
-                </div>
-                <SidePanel
-                  wide={wide}
-                  checksOpen={checksOpen}
-                  checksProps={checksProps}
-                  chatThread={chatThread}
-                  chatProps={chatProps}
-                  panelHidden={panelHidden}
-                  panelProps={panelProps}
-                  updateParams={updateParams}
-                  hostedAgent={hostedAgentOpen ? hostedAgentProps : null}
-                />
+                </ToolDock>
               </div>
+              <SidePanel
+                wide={wide}
+                checksOpen={checksOpen}
+                checksProps={checksProps}
+                chatThread={chatThread}
+                chatProps={chatProps}
+                panelHidden={panelHidden}
+                panelProps={panelProps}
+                updateParams={updateParams}
+                hostedAgent={hostedAgentOpen ? hostedAgentProps : null}
+              />
             </div>
           </div>
-          <AppUpdates ref={updates} />
         </div>
+        <AppUpdates ref={updates} />
+      </div>
 
-        {!wide ? (
-          <>
-            <PhoneSheets
-              hostedAgent={hostedAgentSheet ? hostedAgentProps : null}
-              checksOpen={checksOpen}
-              closeChecks={closeChecks}
-              checksProps={checksProps}
-              chatAvailable={chatAvailable}
-              chatThread={chatThread}
-              chatProps={chatProps}
-              updateParams={updateParams}
-              sheetOpen={sheetOpen}
-              setSheetOpen={setSheetOpen}
-              panelProps={panelProps}
-              viewNotice={viewNotice}
-              undoViewNotice={undoViewNotice}
-              modeLabel={modeLabel}
-              threadSheet={threadSheet}
-              threadProps={threadProps}
-              closeThread={closeThread}
-              selectedComment={selectedComment}
-              targetTitle={targetTitle}
-              draft={draft}
-              busy={busy}
-              setDraft={setDraft}
-              draftDescription={draftDescription}
-              composerProps={composerProps}
-              startDraw={sheetDraw}
-              threadFromList={threadBack}
-              sheetContentMax={sheetContent}
-              sheetPanelMax={sheetPanel}
-              keyboardUp={keyboardUp}
-            />
-            <BoardMenu
-              {...barProps}
-              // The toolbar's Agent button opens the chat (the Agents sheet on a hosted board).
-              chatAvailable={hostedAgent || chatAvailable}
-              menuOpen={menuOpen}
-            />
-          </>
-        ) : null}
-
-        {batchFixes.offered ? (
-          <BatchConfirm
-            open={Boolean(batchConfirm)}
-            onClose={() => {
-              setBatchConfirm(null)
-              batchFixes.setError(null)
-            }}
-            ids={batchConfirm || []}
-            comments={comments}
-            max={batchFixes.max}
-            agentName={batchProps.agentName}
+      {!wide ? (
+        <>
+          <PhoneSheets
+            hostedAgent={hostedAgentSheet ? hostedAgentProps : null}
+            checksOpen={checksOpen}
+            closeChecks={closeChecks}
+            checksProps={checksProps}
+            chatAvailable={chatAvailable}
+            chatThread={chatThread}
+            chatProps={chatProps}
+            updateParams={updateParams}
+            sheetOpen={sheetOpen}
+            setSheetOpen={setSheetOpen}
+            panelProps={panelProps}
+            viewNotice={viewNotice}
+            undoViewNotice={undoViewNotice}
+            modeLabel={modeLabel}
+            threadSheet={threadSheet}
+            threadProps={threadProps}
+            closeThread={closeThread}
+            selectedComment={selectedComment}
             targetTitle={targetTitle}
-            busy={batchFixes.busy}
-            error={batchFixes.error}
-            touch={!wide}
-            onStart={async (ids) => {
-              if (await batchFixes.start(ids)) setBatchConfirm(null)
-            }}
+            draft={draft}
+            busy={busy}
+            setDraft={setDraft}
+            draftDescription={draftDescription}
+            composerProps={composerProps}
+            startDraw={sheetDraw}
+            threadFromList={threadBack}
+            sheetContentMax={sheetContent}
+            sheetPanelMax={sheetPanel}
+            keyboardUp={keyboardUp}
           />
-        ) : null}
-        <BoardDialogs
-          info={info}
+          <BoardMenu
+            {...barProps}
+            // The toolbar's Agent button opens the chat (the Agents sheet on a hosted board).
+            chatAvailable={hostedAgent || chatAvailable}
+            menuOpen={menuOpen}
+          />
+        </>
+      ) : null}
+
+      {batchFixes.offered ? (
+        <BatchConfirm
+          open={Boolean(batchConfirm)}
+          onClose={() => {
+            setBatchConfirm(null)
+            batchFixes.setError(null)
+          }}
+          ids={batchConfirm || []}
+          comments={comments}
+          max={batchFixes.max}
+          agentName={batchProps.agentName}
+          targetTitle={targetTitle}
+          busy={batchFixes.busy}
+          error={batchFixes.error}
+          touch={!wide}
+          onStart={async (ids) => {
+            if (await batchFixes.start(ids)) setBatchConfirm(null)
+          }}
+        />
+      ) : null}
+      <BoardDialogs
+        info={info}
+        boardId={boardId}
+        boards={boards}
+        wide={wide}
+        shareOpen={shareOpen}
+        setShareOpen={setShareOpen}
+        refetchView={refetchView}
+        settingsAvailable={settingsAvailable}
+        settingsOpen={settingsOpen}
+        updateParams={updateParams}
+        onInfoChanged={onInfoChanged}
+        generalSettingsOpen={generalSettingsOpen}
+        updates={updates}
+        historyPage={historyPage}
+        closeHistory={closeHistory}
+        historyViewport={historyViewport}
+        historyPageId={historyPageId}
+        data={data}
+        comments={comments}
+        filter={filter}
+        focusComment={focusComment}
+        onImageError={onImageError}
+        captureConfirm={captureConfirm}
+        setCaptureConfirm={setCaptureConfirm}
+        busy={busy}
+        focusedPage={focusedFrame?.targetId || null}
+        findPage={findPage}
+        startCapture={startCapture}
+        whiteboardExportOpen={whiteboardExportOpen}
+        setWhiteboardExportOpen={setWhiteboardExportOpen}
+        journeys={journeys}
+        activeJourney={journey}
+        currentMode={mode}
+      />
+      <ShortcutsSheet
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+        journeys={Boolean(journeys?.length)}
+        canComment={canComment}
+      />
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        groups={groupedPages}
+        journeys={journeys}
+        canEditJourneys={canEditJourneys}
+        comments={comments}
+        titleOf={targetTitle}
+        actions={paletteActions}
+        onPage={(pageId) => {
+          markPicked()
+          jumpToPage(pageId)
+        }}
+        onJourney={(id) => {
+          markPicked()
+          openJourney(id)
+        }}
+        onNewJourney={() => {
+          markPicked()
+          startBuilder()
+        }}
+        onComment={(comment) => {
+          markPicked()
+          focusComment(comment)
+        }}
+        onCloseAutoFocus={backToCanvas}
+      />
+      {recapture.mode === 'hosted' ? (
+        <RecaptureCommand
+          recapture={recapture}
           boardId={boardId}
-          boards={boards}
+          origin={typeof window === 'undefined' ? '' : window.location.origin}
           wide={wide}
-          shareOpen={shareOpen}
-          setShareOpen={setShareOpen}
-          refetchView={refetchView}
-          settingsAvailable={settingsAvailable}
-          settingsOpen={settingsOpen}
-          updateParams={updateParams}
-          onInfoChanged={onInfoChanged}
-          generalSettingsOpen={generalSettingsOpen}
-          updates={updates}
-          historyPage={historyPage}
-          closeHistory={closeHistory}
-          historyViewport={historyViewport}
-          historyPageId={historyPageId}
-          data={data}
-          comments={comments}
-          filter={filter}
-          focusComment={focusComment}
-          onImageError={onImageError}
-          captureConfirm={captureConfirm}
-          setCaptureConfirm={setCaptureConfirm}
-          busy={busy}
-          focusedPage={focusedFrame?.targetId || null}
-          findPage={findPage}
-          startCapture={startCapture}
-          whiteboardExportOpen={whiteboardExportOpen}
-          setWhiteboardExportOpen={setWhiteboardExportOpen}
-          journeys={journeys}
-          activeJourney={journey}
-          currentMode={mode}
         />
-        <ShortcutsSheet
-          open={shortcutsOpen}
-          onClose={() => setShortcutsOpen(false)}
-          journeys={Boolean(journeys?.length)}
-          canComment={canComment}
-        />
-        <CommandPalette
-          open={paletteOpen}
-          onOpenChange={setPaletteOpen}
-          groups={groupedPages}
-          journeys={journeys}
-          canEditJourneys={canEditJourneys}
-          comments={comments}
-          titleOf={targetTitle}
-          actions={paletteActions}
-          onPage={(pageId) => {
-            markPicked()
-            jumpToPage(pageId)
-          }}
-          onJourney={(id) => {
-            markPicked()
-            openJourney(id)
-          }}
-          onNewJourney={() => {
-            markPicked()
-            startBuilder()
-          }}
-          onComment={(comment) => {
-            markPicked()
-            focusComment(comment)
-          }}
-          onCloseAutoFocus={backToCanvas}
-        />
-        {recapture.mode === 'hosted' ? (
-          <RecaptureCommand
-            recapture={recapture}
-            boardId={boardId}
-            origin={typeof window === 'undefined' ? '' : window.location.origin}
-            wide={wide}
-          />
-        ) : null}
-      </RecaptureContext.Provider>
+      ) : null}
     </BoardProviders>
   )
 }
 
 // The board's context for its nodes, its people, and who is viewing for mentions.
-function BoardProviders({ board, view, people, viewer, children }) {
+// `recapture`: the Recapture menu's state for the sidebar's page tree (recaptureContext.js).
+function BoardProviders({ board, view, people, viewer, recapture = null, children }) {
   return (
     <BoardContext.Provider value={board}>
       <BoardViewContext.Provider value={view}>
         <BoardPeople.Provider value={people}>
-          <BoardViewer.Provider value={viewer}>{children}</BoardViewer.Provider>
+          <BoardViewer.Provider value={viewer}>
+            <RecaptureContext.Provider value={recapture}>{children}</RecaptureContext.Provider>
+          </BoardViewer.Provider>
         </BoardPeople.Provider>
       </BoardViewContext.Provider>
     </BoardContext.Provider>

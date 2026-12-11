@@ -3,6 +3,9 @@ import { STATIC, api } from '../../lib/api'
 import { useResource } from '../../lib/hooks'
 import { jobActive, jobPageStates, pageCount } from '../../lib/recapture'
 
+// A local capture request waits this long for its capture to show up.
+const PENDING_MS = 120_000
+
 // The Recapture menu's state (RecaptureMenu.jsx) for the board:
 //   mode      'local'  this machine captures (a local board: useCapture's
 //                      startCapture), and may run Checks on those pages after
@@ -64,23 +67,42 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
   useEffect(() => setSelecting(false), [boardId, setSelecting])
 
   // A local capture: the pages it covers capture until it ends; then Checks
-  // on those pages when asked for.
+  // on those pages when asked for. The request is matched to the first
+  // capture that started after it (a startedAt newer than the one the board
+  // showed when we asked; no clocks compared), so a capture that started and
+  // ended between two polls still counts, and a later, unrelated capture
+  // never runs our Checks. Unmatched after PENDING_MS: dropped.
   const pending = useRef(null)
   const [localPages, setLocalPages] = useState(null)
   const running = Boolean(capture?.running)
+  const startedAt = Date.parse(capture?.startedAt || '') || 0
+  const ended = Boolean(capture?.finishedAt) && !running
+  const lastStarted = useRef(startedAt)
+  lastStarted.current = startedAt
   useEffect(() => {
-    if (running && pending.current && !localPages) setLocalPages(new Set(pending.current.pages))
-    if (running || !localPages) return
-    const done = pending.current
+    const ours = pending.current
+    if (!ours) return
+    if (Date.now() - ours.at > PENDING_MS && !localPages) {
+      pending.current = null
+      return
+    }
+    const matched = startedAt > ours.after
+    if (!matched) return
+    if (running) {
+      if (!localPages) setLocalPages(new Set(ours.pages))
+      return
+    }
+    if (!ended) return
+    const done = ours
     pending.current = null
     setLocalPages(null)
-    if (done?.checks && capture?.state !== 'failed') {
+    if (done.checks && capture?.state !== 'failed') {
       api
         .post(`/api/boards/${encodeURIComponent(boardId)}/checks/run`, { seo: true, pages: done.pages })
         .then(() => setNotice?.({ tone: 'info', text: `Checks running on ${pageCount(done.pages.length)}.` }))
         .catch((error) => setNotice?.({ tone: 'bad', text: error.message || 'Checks did not start.' }))
     }
-  }, [running, localPages, capture?.state, boardId, setNotice])
+  }, [running, ended, startedAt, localPages, capture?.state, boardId, setNotice])
 
   const [starting, setStarting] = useState(false)
   const start = useCallback(
@@ -88,7 +110,7 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
       if (!pages?.length || starting) return false
       setSelecting(false)
       if (mode === 'local') {
-        pending.current = { pages, checks: Boolean(checks && canRecheck) }
+        pending.current = { pages, checks: Boolean(checks && canRecheck), at: Date.now(), after: lastStarted.current }
         const ok = await startCapture(null, all ? null : pages)
         if (ok === false) pending.current = null
         return ok !== false

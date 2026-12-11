@@ -20,7 +20,7 @@
 // (their token's name and the boards they have), per project.
 
 import { randomBytes } from 'node:crypto'
-import { RECAPTURE, finishEvent, isActive, newJob, overdue, publicJob, step } from '../shared/recapture-job.js'
+import { RECAPTURE, finishEvent, isActive, leaseCheck, newJob, overdue, publicJob, step } from '../shared/recapture-job.js'
 import { HttpError } from './http.js'
 
 const PROJECTS_MAX = 20_000
@@ -173,10 +173,22 @@ export function createRecaptureJobs({ now = () => new Date(), limits = RECAPTURE
     finish(ws, project, jobId, { tokenId, lease, pages, error }) {
       const entry = settle(slot(ws, project))
       if (entry.active?.id !== jobId) return gone(entry, jobId)
-      const event = error && !Object.values(pages || {}).some((page) => page?.state === 'done') ? 'fail' : finishEvent(entry.active, pages)
+      // Done when any page landed (merged with what it reported before), else failed.
+      const event = finishEvent(entry.active, pages)
       const result = apply(entry, event, { tokenId, lease, pages, error })
       if (!result.ok) refuse(result)
       return publicJob(result.job)
+    },
+
+    // A page push the running job pays for, not the token's hourly push
+    // budget: one per job, only by the machine holding its lease.
+    // -> true when this push is the job's.
+    spendPush(ws, project, jobId, { tokenId, lease }) {
+      const entry = settle(slot(ws, project))
+      const job = entry.active
+      if (job?.id !== jobId || job.pushed || !leaseCheck(job, { tokenId, lease }, at()).ok) return false
+      entry.active = { ...job, pushed: true }
+      return true
     },
 
     // Tests and the close of the server.

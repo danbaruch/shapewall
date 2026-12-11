@@ -5,11 +5,14 @@
 // refused; the request is audited. And the machine's side
 // (src/remote/recapture-worker.js) against a real server.
 import { after, before, test } from 'node:test'
+import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { loadConfig } from '../src/config.js'
 import { RECAPTURE } from '../src/shared/recapture-job.js'
+import { CaptureAbortedError } from '../src/capture/capture.js'
+import { readManifest } from '../src/store.js'
 import { pushBoard } from '../src/remote/cli.js'
 import { createRemote } from '../src/remote/remote.js'
 import { createRecaptureWorker } from '../src/remote/recapture-worker.js'
@@ -24,6 +27,7 @@ let pusher
 let second
 let reader
 let config
+let machineDir
 let clock = Date.parse('2026-12-11T10:00:00.000Z')
 const board = () => `/w/${owner.workspaceId}/p/${project.id}/api/boards/sample/recapture`
 const ask = (pages, who = owner) => who.browser.post(board(), { pages })
@@ -44,9 +48,9 @@ before(async () => {
   second = await createToken(owner, owner.workspaceId, project.id, ['read', 'push'])
   reader = await createToken(owner, owner.workspaceId, project.id, ['read', 'reply'])
   viewer = await signUp(hosted, { handle: 'vic', invite: await invite(owner, owner.workspaceId, 'viewer') })
-  const dir = tempDir('hosted-recapture-machine')
-  fs.writeFileSync(path.join(dir, 'shapewall.config.json'), JSON.stringify(SAMPLE))
-  config = loadConfig(path.join(dir, 'shapewall.config.json'))
+  machineDir = tempDir('hosted-recapture-machine')
+  fs.writeFileSync(path.join(machineDir, 'shapewall.config.json'), JSON.stringify(SAMPLE))
+  config = loadConfig(path.join(machineDir, 'shapewall.config.json'))
   writeLocalCaptures(config, 'sample')
   await pushBoard({ config, board: config.boards[0], remote: createRemote({ origin: hosted.origin, token: pusher }) })
 })
@@ -228,4 +232,190 @@ test('the machine side: a token without push turns the worker off', async () => 
   const worker = createRecaptureWorker({ remote: createRemote({ origin: hosted.origin, token: reader }), config })
   assert.equal(await worker.tick(), null)
   assert.match(worker.off, /push/)
+})
+
+// Back to no job on the board.
+async function settleBoard() {
+  await cancel()
+  clock += RECAPTURE.keepMs + 1
+}
+
+test('the end of a job counts any page that landed: an error with one page done is done, not failed', async () => {
+  await settleBoard()
+  await ask(['home', 'pricing'])
+  const job = (await claim()).json.job
+  assert.equal((await progress(job.id, job.lease, { home: { state: 'done' } })).status, 200)
+  const ended = await tokenCall(hosted, pusher, 'POST', `/api/v1/recapture/${job.id}/finish`, {
+    body: { lease: job.lease, pages: { pricing: { state: 'failed', error: 'Timed out' } }, error: 'Timed out' },
+  })
+  assert.equal(ended.status, 200, ended.text)
+  assert.equal(ended.json.job.state, 'done')
+  assert.equal(ended.json.job.pages.home.state, 'done')
+  assert.equal(ended.json.job.pages.pricing.state, 'failed')
+})
+
+test('the machine side: stopping it mid-capture aborts the capture at once, pushes nothing and ends the job', async () => {
+  await settleBoard()
+  await ask(['home'])
+  const controller = new AbortController()
+  const pushed = []
+  let sawSignal = null
+  const worker = createRecaptureWorker({
+    remote: createRemote({ origin: hosted.origin, token: pusher }),
+    config,
+    capture: ({ signal }) =>
+      new Promise((resolve, reject) => {
+        sawSignal = signal
+        // A long capture: it ends only through the signal.
+        const timer = setTimeout(resolve, 60_000)
+        signal.addEventListener('abort', () => (clearTimeout(timer), reject(new CaptureAbortedError())), { once: true })
+        setTimeout(() => controller.abort(), 30)
+      }),
+    push: async ({ pages }) => pushed.push(pages),
+  })
+  const started = Date.now()
+  await worker.tick({ signal: controller.signal })
+  assert.ok(Date.now() - started < 2000, 'stopped promptly')
+  assert.ok(sawSignal, 'the capture got the signal')
+  assert.deepEqual(pushed, [])
+  const job = (await view()).json.job
+  assert.equal(job.state, 'failed')
+  assert.equal(job.pages.home.state, 'failed')
+  assert.match(job.pages.home.error, /Stopped on the agent/)
+})
+
+test('the machine side: reports go one at a time, and its own end is not logged as a cancel', async () => {
+  await settleBoard()
+  await ask(['home'])
+  const real = createRemote({ origin: hosted.origin, token: pusher })
+  let inFlight = 0
+  let most = 0
+  const slow =
+    (fn) =>
+    async (...args) => {
+      inFlight += 1
+      most = Math.max(most, inFlight)
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 25))
+        return await fn(...args)
+      } finally {
+        inFlight -= 1
+      }
+    }
+  const remote = { ...real, recaptureProgress: slow(real.recaptureProgress), finishRecapture: slow(real.finishRecapture) }
+  const lines = []
+  const worker = createRecaptureWorker({
+    remote,
+    config,
+    heartbeatMs: 5,
+    log: (line) => lines.push(line),
+    capture: () => new Promise((resolve) => setTimeout(resolve, 120)),
+    push: async () => ({}),
+  })
+  await worker.tick()
+  // Heartbeats that would have landed after the end have nowhere to go.
+  await new Promise((resolve) => setTimeout(resolve, 60))
+  assert.equal(most, 1, 'never two reports at once')
+  assert.equal((await view()).json.job.state, 'done')
+  assert.ok(!lines.some((line) => /cancelled or ended/.test(line)), lines.join('\n'))
+})
+
+test('the machine side: only the viewports the config has now are pushed, never a stale one', async () => {
+  await settleBoard()
+  await ask(['pricing'])
+  // A shot of a viewport the config no longer has, still in the manifest.
+  const file = path.join(config.outputDir, 'sample', 'captures', 'manifest.json')
+  const manifest = readManifest(config, 'sample')
+  manifest.pages.pricing.tablet = { ...Object.values(manifest.pages.pricing)[0] }
+  fs.writeFileSync(file, JSON.stringify(manifest))
+  const pushed = []
+  const worker = createRecaptureWorker({
+    remote: createRemote({ origin: hosted.origin, token: pusher }),
+    config,
+    capture: async () => ({ ok: true }),
+    push: async ({ pages }) => pushed.push(pages),
+  })
+  await worker.tick()
+  const wanted = config.boards[0].pages.find((page) => page.id === 'pricing').viewports
+  assert.deepEqual(pushed[0].pricing.sort(), [...wanted].sort())
+  assert.ok(!pushed[0].pricing.includes('tablet'))
+})
+
+test('a job pays for its own push: the token’s hourly pushes can be used up and the recapture still pushes', async () => {
+  await settleBoard()
+  // Use up this token's pushes for the hour (bodies are refused, but each try counts).
+  let last
+  for (let i = 0; i < 40; i += 1) {
+    last = await tokenCall(hosted, pusher, 'POST', '/api/v1/pushes', { body: {} })
+    if (last.status === 429) break
+  }
+  assert.equal(last.status, 429, 'the token is out of pushes')
+  await ask(['pricing'])
+  const lines = []
+  const worker = createRecaptureWorker({
+    remote: createRemote({ origin: hosted.origin, token: pusher }),
+    config,
+    log: (line) => lines.push(line),
+    capture: async () => ({ ok: true }),
+  })
+  await worker.tick()
+  const job = (await view()).json.job
+  assert.equal(job.state, 'done', lines.join('\n'))
+  // The job's pass is spent: the same header does not open another push.
+  assert.equal(
+    (
+      await tokenCall(hosted, pusher, 'POST', '/api/v1/pushes', {
+        body: {},
+        headers: { 'X-Shapewall-Recapture': `${job.id}.${'a'.repeat(48)}` },
+      })
+    ).status,
+    429,
+  )
+  hosted.rateLimiter.reset()
+})
+
+test('watch --remote: when the watch fails, the recapture worker stops with it (no capture after the error)', async () => {
+  await settleBoard()
+  await ask(['home'])
+  const child = spawn(
+    process.execPath,
+    [
+      path.join(process.cwd(), 'bin', 'shapewall.js'),
+      'watch',
+      '--remote',
+      hosted.origin,
+      '--board',
+      'sample',
+      '--exec',
+      'shapewall-test-no-such-program',
+    ],
+    {
+      cwd: machineDir,
+      env: {
+        ...process.env,
+        SHAPEWALL_TOKEN: pusher,
+        SHAPEWALL_NO_BROWSER: '1',
+        XDG_CONFIG_HOME: tempDir('hosted-recapture-watch-xdg'),
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
+  let stderr = ''
+  child.stderr.on('data', (chunk) => (stderr += chunk))
+  const code = await new Promise((resolve) => child.on('exit', resolve))
+  assert.equal(code, 1, stderr)
+  assert.match(stderr, /Board recapture is on: members of this project can ask this machine/)
+  assert.match(stderr, /--no-board-recapture/)
+  assert.match(stderr, /not an executable on PATH/)
+  // The worker never went on to capture: the job is still waiting, held by a claim the watch dropped,
+  // or ended as stopped here. Never captured, failed or pushed after the error.
+  const job = (await view()).json.job
+  assert.ok(
+    job.state === 'queued' ||
+      job.state === 'claimed' ||
+      (job.state === 'failed' && /Stopped on the agent/.test(job.pages.home.error || '')),
+    JSON.stringify(job),
+  )
+  assert.notEqual(job.pages.home.state, 'done')
+  await settleBoard()
 })

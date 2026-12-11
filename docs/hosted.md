@@ -89,7 +89,8 @@ Members can ask for new captures from the board: the camera button in the top ba
 - **One at a time:** a project has one recapture running at once. Asking again while it waits for a machine adds the pages to it; once a machine has it, a new one waits until it ends or is cancelled.
 - **Leases:** a machine holds a job for 60 seconds at a time and renews it while it captures. A job nobody takes in 10 minutes, or whose machine goes quiet, ends and says why. Reports after a cancel or an expiry are refused.
 - **Who can:** members, admins and owners ask and cancel; viewers and share-link guests cannot. Machines need a token with `push`. Requests, claims, ends and cancels are in the audit log.
-- **Opt out:** `shapewall watch --remote <url> --no-board-recapture`.
+- **On by default:** `watch --remote` says so when it starts. Members of the project can then ask that machine to recapture pages from its config and push them. Turn it off with `shapewall watch --remote <url> --no-board-recapture`.
+- **Push limit:** a job's page push does not count against the token's hourly push limit (one push per job, from the machine holding its lease); storage limits apply as usual.
 
 <a id="agents-on-a-hosted-board"></a>
 <a id="from-your-coding-agent"></a>

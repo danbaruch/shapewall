@@ -140,7 +140,8 @@ export async function pushBoard({ config, board, remote, project = null, include
 // (stale_capture) if it holds a newer capture of any of them.
 // -> the commit's answer plus `sent` (the map) and `skipped` ("page (viewport)").
 // `shapewall push --page` and recapture_pages of `mcp --remote` use it.
-export async function pushPages({ config, board, remote, pages, out = () => {} }) {
+// `recaptureJob`: the board's recapture job this push answers (recapture-worker.js), which pays for it.
+export async function pushPages({ config, board, remote, pages, out = () => {}, recaptureJob = null }) {
   const manifest = readManifest(config, board.id)
   if (!manifest) throw new Error(`Board "${board.id}" has no captures yet. Run "shapewall capture --board ${board.id}" first.`)
   const wanted = Array.isArray(pages)
@@ -163,7 +164,7 @@ export async function pushPages({ config, board, remote, pages, out = () => {} }
   if (!Object.keys(sent).length) throw new Error('None of these pages has an ok capture here, so nothing was pushed.')
   let started
   try {
-    started = await remote.startPagePush(board.id, sent)
+    started = await remote.startPagePush(board.id, sent, { recaptureJob })
   } catch (error) {
     if (error?.code === 'invalid_board' && error.status === 400)
       throw new Error('This server cannot take a push of a few pages yet. Update it, or push the whole board with "shapewall push".', {

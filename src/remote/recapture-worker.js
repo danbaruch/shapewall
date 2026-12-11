@@ -39,39 +39,54 @@ export function createRecaptureWorker({
   let running = null
   let off = null
 
-  async function run(job) {
+  async function run(job, signal = null) {
     const board = config.boards.find((item) => item.id === job.board)
     const known = new Set((board?.pages || []).map((page) => page.id))
     const ids = (Array.isArray(job.pageIds) ? job.pageIds : []).filter((id) => typeof id === 'string' && ID_RE.test(id))
     const here = ids.filter((id) => known.has(id))
     const missing = ids.filter((id) => !known.has(id))
     const lease = job.lease
+    // stopped: the server refused a report (cancelled, expired, taken); ended: our own finish went out.
     let stopped = false
+    let ended = false
     const stop = (error) => {
       if (error?.status && (error.status === 404 || error.status === 409) && (STOP_CODES.has(error.code) || error.status === 404)) {
-        if (!stopped)
+        if (!stopped && !ended)
           log(`recapture ${job.id}: ${error.code === 'job_ended' ? 'cancelled or ended on the board' : error.message}; stopping`)
         stopped = true
         return true
       }
       return false
     }
-    const report = async (pages = {}) => {
-      if (stopped) return
-      try {
-        await remote.recaptureProgress(job.id, { lease, pages })
-      } catch (error) {
-        if (!stop(error)) log(`recapture ${job.id}: report failed (${short(error)})`)
-      }
+    // One report at a time, in order: a heartbeat never overlaps the finish.
+    let queue = Promise.resolve()
+    let waiting = 0
+    const send = (task) => {
+      waiting += 1
+      queue = queue.then(task).finally(() => {
+        waiting -= 1
+      })
+      return queue
     }
-    const finish = async (pages, error = null) => {
-      if (stopped) return
-      try {
-        await remote.finishRecapture(job.id, { lease, pages, error })
-      } catch (failure) {
-        if (!stop(failure)) log(`recapture ${job.id}: could not report the end (${short(failure)})`)
-      }
-    }
+    const report = (pages = {}) =>
+      send(async () => {
+        if (stopped || ended) return
+        try {
+          await remote.recaptureProgress(job.id, { lease, pages })
+        } catch (error) {
+          if (!stop(error)) log(`recapture ${job.id}: report failed (${short(error)})`)
+        }
+      })
+    const finish = (pages, error = null) =>
+      send(async () => {
+        if (stopped || ended) return
+        ended = true
+        try {
+          await remote.finishRecapture(job.id, { lease, pages, error })
+        } catch (failure) {
+          if (!stop(failure)) log(`recapture ${job.id}: could not report the end (${short(failure)})`)
+        }
+      })
     const failed = Object.fromEntries(missing.map((id) => [id, { state: 'failed', error: 'Not a page in this machine’s config' }]))
     if (!board || !here.length) {
       log(`recapture ${job.id}: board "${job.board}" or its pages are not in the local config; nothing captured`)
@@ -80,19 +95,37 @@ export function createRecaptureWorker({
         board ? 'None of these pages is in this machine’s config.' : `Board "${job.board}" is not in this machine’s config.`,
       )
     }
+    // Stopped here (Ctrl+C, the watch's --timeout): what did not land failed, and the board hears why.
+    const STOPPED = 'Stopped on the agent’s machine.'
+    const abandon = (pages = {}) => {
+      for (const id of here) if (!pages[id] || pages[id].state !== 'done') pages[id] = { state: 'failed', error: STOPPED }
+      return finish(pages, STOPPED)
+    }
     log(`recapture ${job.id}: capturing ${here.join(', ')} of board "${board.id}"`)
     await report({ ...failed, ...Object.fromEntries(here.map((id) => [id, { state: 'capturing' }])) })
-    const timer = setInterval(() => report(), heartbeatMs)
+    // A heartbeat renews the lease; skipped while a report is still on its way.
+    const timer = setInterval(() => {
+      if (!waiting) report()
+    }, heartbeatMs)
     timer.unref?.()
     try {
+      if (signal?.aborted) return await abandon({ ...failed })
       const runner = capture || (await import('../capture/capture.js')).runCapture
-      await runner({ config, boardId: board.id, only: here, log })
+      try {
+        await runner({ config, boardId: board.id, only: here, log, signal })
+      } catch (error) {
+        if (signal?.aborted || error?.code === 'capture_aborted') return await abandon({ ...failed })
+        throw error
+      }
       if (stopped) return
+      if (signal?.aborted) return await abandon({ ...failed })
       const manifest = readManifest(config, board.id)
       const fresh = {}
       const pages = { ...failed }
       for (const id of here) {
-        const entries = Object.entries(manifest?.pages?.[id] || {})
+        // Only this page's viewports in the config now, and only shots that are ok.
+        const wanted = new Set(board.pages.find((page) => page.id === id)?.viewports || [])
+        const entries = Object.entries(manifest?.pages?.[id] || {}).filter(([viewport]) => wanted.has(viewport))
         const ok = entries.filter(([, entry]) => entry?.status === 'ok').map(([viewport]) => viewport)
         if (ok.length) fresh[id] = ok
         else
@@ -101,22 +134,24 @@ export function createRecaptureWorker({
             error: String(entries.find(([, entry]) => entry?.error)?.[1]?.error || 'Capture failed').slice(0, 200),
           }
       }
-      if (!Object.keys(fresh).length) return finish(pages, 'No page was captured.')
-      // Cancelled while it captured: the board no longer wants these.
+      if (!Object.keys(fresh).length) return await finish(pages, 'No page was captured.')
+      // Cancelled on the board, or stopped here, while it captured: nothing is pushed.
       if (stopped) return
+      if (signal?.aborted) return await abandon(pages)
       try {
-        await (push || pushPages)({ config, board, remote, pages: fresh, out: log })
+        await (push || pushPages)({ config, board, remote, pages: fresh, out: log, recaptureJob: { id: job.id, lease } })
         for (const id of Object.keys(fresh)) pages[id] = { state: 'done' }
       } catch (error) {
         for (const id of Object.keys(fresh)) pages[id] = { state: 'failed', error: `Push failed: ${short(error)}` }
-        return finish(pages, `Push failed: ${short(error)}`)
+        return await finish(pages, `Push failed: ${short(error)}`)
       }
-      return finish(pages)
+      return await finish(pages)
     } catch (error) {
       log(`recapture ${job.id}: ${short(error)}`)
-      return finish({}, short(error))
+      return await finish({}, short(error))
     } finally {
       clearInterval(timer)
+      await queue
     }
   }
 
@@ -147,7 +182,7 @@ export function createRecaptureWorker({
       }
       const job = answer?.job
       if (!job || !JOB_ID_RE.test(String(job.id)) || !LEASE_RE.test(String(job.lease)) || !ID_RE.test(String(job.board))) return null
-      running = run(job).finally(() => {
+      running = run(job, signal).finally(() => {
         running = null
       })
       await running
