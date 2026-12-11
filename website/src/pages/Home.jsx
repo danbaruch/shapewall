@@ -1,9 +1,8 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Bot, GitCompare, LayoutGrid, MapPin, Play, Users } from 'lucide-react'
+import { ArrowRight, Bot, GitCompare, LayoutGrid, MapPin, Play } from 'lucide-react'
 import { AgentSetupLine, Badge, Button, Container, GetStarted, LiveDemo, Quickstart, SectionHead, Shot } from '../components/ui.jsx'
-import { BeforeAfter, CaptureIllustration, JourneyIllustration } from '../components/illustrations.jsx'
-import { AgentTerminal } from '../components/terminal.jsx'
+import { BeforeAfter, JourneyIllustration } from '../components/illustrations.jsx'
 import { Reveal } from '../components/motion.jsx'
 import { Faq } from '../components/faq.jsx'
 import { FilmOverlay } from '../components/video.jsx'
@@ -49,11 +48,9 @@ export default function Home() {
     <>
       <Hero />
       <Journeys />
-      <AgentLoop />
-      <FeatureGrid />
-      <OpenSourceSection />
+      <ReviewChange />
       <FaqSection />
-      <FinalCta />
+      <FinalCta showSetup />
     </>
   )
 }
@@ -191,119 +188,29 @@ function Hero() {
             </div>
           </div>
         </div>
-        <div className="order-4 mx-auto mt-14 max-w-3xl text-center">
-          <p className="text-[13.5px] text-pretty text-slate">
-            Try the board with {DEMO_APP} in your browser, or capture your own app locally.
-          </p>
-          <div className="mt-6 flex flex-col items-center gap-2">
-            <Quickstart where="hero" />
-            {LAUNCHED ? (
-              <>
-                <p className="text-[13px] text-faint">
-                  Needs Node.js 22.19 or newer.{' '}
-                  <Link to="/docs/getting-started#install" className="font-medium text-wall hover:text-wall-deep">
-                    Install steps
-                  </Link>
-                </p>
-                <AgentSetupLine where="hero" className="mt-1" />
-              </>
-            ) : null}
-          </div>
+        <div className="order-4 mx-auto mt-5 md:mt-12 max-w-3xl text-center">
+          <p className="text-[13.5px] text-pretty text-slate">The live demo opens {DEMO_APP} in your browser.</p>
         </div>
       </Container>
     </section>
   )
 }
 
-function FeatureGrid() {
+function ReviewChange() {
   return (
-    <section aria-labelledby="features" className="border-y border-line bg-band py-14 sm:py-20">
-      <Container>
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <SectionHead eyebrow="Features" title={<span id="features">Check the change in context</span>} />
-          <Link to="/features" className="inline-flex items-center gap-2 font-semibold text-wall">
+    <section id="features" aria-labelledby="before-after" className="wall-dots-dark py-14 text-white sm:py-20">
+      <Container className="grid items-center gap-8 lg:grid-cols-[1fr_1.35fr] lg:gap-16">
+        <div>
+          <SectionHead dark eyebrow="Before and after" title={<span id="before-after">Did your agent get it right?</span>}>
+            Open the original request and check the result where you pinned it. Try switching between the two versions of this pricing page.
+          </SectionHead>
+          <Link to="/features" className="mt-6 inline-flex items-center gap-2 font-semibold text-wall-bright hover:text-white">
             Explore all features <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </div>
-        <div className="grid gap-5 lg:grid-cols-5">
-          <article className="rounded-2xl border border-line bg-card p-4 sm:p-7 lg:col-span-3">
-            <h3 id="before-after" className="text-xl font-bold tracking-tight text-ink">
-              Did the agent get it right?
-            </h3>
-            <p className="mb-5 mt-2 text-slate">Switch between the original pricing page and the agent’s revision.</p>
-            <BeforeAfter />
-          </article>
-          <article className="flex flex-col justify-between rounded-2xl border border-line bg-card p-5 sm:p-7 lg:col-span-2">
-            <div>
-              <h3 className="text-xl font-bold tracking-tight text-ink">Check desktop and phone together</h3>
-              <p className="mt-2 text-slate">See the same page at each screen width you capture.</p>
-            </div>
-            <div className="mx-auto my-5 w-full max-w-sm">
-              <CaptureIllustration />
-            </div>
-            <Link to="/features#capture" className="inline-flex items-center gap-2 font-semibold text-wall">
-              Explore capture <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </article>
-          <article className="rounded-2xl border border-line bg-card p-5 sm:p-7 lg:col-span-2">
-            <div className="mb-5 flex items-center gap-3">
-              <Users className="size-6 text-wall" aria-hidden="true" />
-              <Badge tone="amber">Beta</Badge>
-            </div>
-            <h3 id="teams" className="text-xl font-bold tracking-tight text-ink">
-              Bring your team onto the board
-            </h3>
-            <p className="mt-2 text-slate">
-              Share a view with an expiring link or invite teammates to work together on a server you control.
-            </p>
-            <Link to="/features#teams" className="mt-5 inline-flex items-center gap-2 font-semibold text-wall">
-              See team controls <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </article>
-          <Link
-            to="/features#compare"
-            className="group wall-dots-dark grid items-center gap-4 overflow-hidden rounded-2xl p-5 text-white sm:grid-cols-2 sm:p-7 lg:col-span-3"
-          >
-            <div>
-              <h3 className="text-xl font-bold tracking-tight">Compare staging with production</h3>
-              <p className="mt-2 text-zinc-300">Spot differences in red and pin a task to either version.</p>
-              <span className="mt-5 inline-flex items-center gap-2 font-semibold text-wall-bright">
-                See comparison <ArrowRight className="size-4" aria-hidden="true" />
-              </span>
-            </div>
-            <img
-              loading="lazy"
-              width="960"
-              height="600"
-              src={compare960}
-              alt="Two versions of the pricing page"
-              className="rounded-lg motion-safe:transition-transform motion-safe:group-hover:scale-105"
-            />
-          </Link>
+        <div className="min-w-0">
+          <BeforeAfter />
         </div>
-      </Container>
-    </section>
-  )
-}
-
-function AgentLoop() {
-  return (
-    <section className="wall-dots-dark py-16 text-white sm:py-16" aria-labelledby="loop">
-      <Container className="grid items-center gap-12 lg:grid-cols-[1fr_1.15fr] lg:gap-16">
-        <div>
-          <SectionHead dark eyebrow="Coding agents" title={<span id="loop">Point to the button. Your agent gets the details.</span>}>
-            Pin a request and Shapewall sends the screen, selector, text and screenshot to your agent. See what Claude Code, Codex or
-            another agent receives.
-          </SectionHead>
-          <div className="mt-10 flex flex-wrap gap-3">
-            <Button to="/docs/agents" variant="light">
-              Read the agents guide <ArrowRight className="size-4" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-        <Reveal className="min-w-0">
-          <AgentTerminal />
-        </Reveal>
       </Container>
     </section>
   )
@@ -311,7 +218,7 @@ function AgentLoop() {
 
 function Journeys() {
   return (
-    <section className="py-16" aria-labelledby="journeys">
+    <section className="border-t border-line bg-band py-12 sm:py-16" aria-labelledby="journeys">
       <Container>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <SectionHead eyebrow="Journeys" title={<span id="journeys">Walk through a signup flow</span>}>
@@ -332,39 +239,21 @@ function Journeys() {
   )
 }
 
-function OpenSourceSection() {
-  return (
-    <section aria-labelledby="open-source" className="py-12 sm:py-16">
-      <Container className="grid items-center gap-6 lg:grid-cols-2">
-        <SectionHead eyebrow="Local by default" title={<span id="open-source">Your screens stay on machines you control</span>} />
-        <div>
-          <p className="leading-7 text-slate">
-            Captures, comments and journeys stay in your project or on your own team server. Start locally without an account.
-          </p>
-          <Link to="/open-source" className="mt-4 inline-flex items-center gap-2 font-semibold text-wall">
-            Licenses and self-hosting <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        </div>
-      </Container>
-    </section>
-  )
-}
-
 function FaqSection() {
   return (
     <section className="border-y border-line bg-band py-16" aria-labelledby="faq">
       <Container className="grid gap-12 lg:grid-cols-[1fr_1.6fr] lg:gap-16">
         <div>
           <SectionHead eyebrow="FAQ" title={<span id="faq">Frequently asked questions</span>}>
-            More in the{' '}
+            Browse the{' '}
             <Link to="/docs/faq" className="font-semibold text-wall hover:text-wall-deep">
-              docs FAQ
+              full FAQ
             </Link>
             .
           </SectionHead>
           <p className="mt-4 text-[17px] leading-7 text-slate">
             <Link to="/contact" className="font-semibold text-wall hover:text-wall-deep">
-              Questions or feature requests? Contact us
+              Contact us
             </Link>
           </p>
         </div>
@@ -374,7 +263,7 @@ function FaqSection() {
   )
 }
 
-export function FinalCta() {
+export function FinalCta({ showSetup = false }) {
   return (
     <section className="wall-dots-dark py-20 text-white sm:py-24">
       <Container className="flex flex-col items-center text-center">
@@ -388,6 +277,20 @@ export function FinalCta() {
         </p>
         <div className="mt-8 flex w-full flex-col items-center gap-6">
           <Quickstart dark where="footer-cta" />
+          {showSetup && LAUNCHED && (
+            <div className="text-sm text-zinc-300">
+              <p>
+                Requires Node.js 22.19 or newer.{' '}
+                <Link to="/docs/getting-started#install" className="font-semibold text-wall-bright hover:underline">
+                  Install steps
+                </Link>
+              </p>
+              <AgentSetupLine
+                where="footer-cta"
+                className="mt-2 text-zinc-300 [&_button]:text-wall-bright [&_a]:text-zinc-200 [&_svg]:text-wall-bright [&_button:hover]:text-white [&_a:hover]:text-white"
+              />
+            </div>
+          )}
           <div className="flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
             <GetStarted where="footer-cta" variant="light" />
             <LiveDemo where="footer-cta" variant="ghost-dark" label="Try the live demo" />

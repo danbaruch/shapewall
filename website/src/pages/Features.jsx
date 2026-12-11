@@ -127,7 +127,6 @@ const SECTIONS = [
       'A hardening guide for connecting an agent to a shared board',
     ],
     links: [{ to: '/docs/agent-security', label: 'Read the security guide' }],
-    art: <AgentTerminal />,
   },
   {
     id: 'capabilities',
@@ -479,7 +478,9 @@ function FeaturePanel({ section, dark, active, reverse }) {
           <h3 className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">{section.title}</h3>
           <p className={`mt-3 leading-7 ${dark ? 'text-zinc-300' : 'text-slate'}`}>{section.text}</p>
           <details key={String(active)} className="mt-4 text-sm">
-            <summary className="cursor-pointer font-semibold">More details</summary>
+            <summary className="cursor-pointer font-semibold">
+              {section.id === 'agent' ? 'See what the agent receives' : 'More details'}
+            </summary>
             <ul className="mt-3 space-y-2">
               {section.points.map((point) => (
                 <li key={point} className="flex gap-2">
@@ -488,6 +489,11 @@ function FeaturePanel({ section, dark, active, reverse }) {
                 </li>
               ))}
             </ul>
+            {section.id === 'agent' && (
+              <div className="mt-5">
+                <AgentTerminal />
+              </div>
+            )}
           </details>
           {section.links ? (
             <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-semibold">
