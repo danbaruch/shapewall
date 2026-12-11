@@ -25,10 +25,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 - **Videos with music:** The product tour on the home page now opens with a new animated logo intro and plays over a soft music bed, and is 1:45 long (was 1:40). The Getting started video in the docs has music under the narration too. The narration and the subtitle text are the same.
 
+### Removed
+
+- **Select text on live pages:** The page bar no longer has Select text. Comments already record the text of the element they are pinned to, and Open in a new tab (↗) opens the page for copying.
+
 ### Fixed
 
 - **Dictation in the chat:** Starting and stopping dictation no longer shifts the buttons: Cancel, Stop and Send sit exactly where attach, the microphone and Send were.
-- **Select text:** The grey highlight on the page clears when you press Done.
 - **Phone Agent sheet:** The composer stays at the foot of the sheet. Only the conversation scrolls; a drag or the keyboard opening no longer scrolls the whole sheet and leaves a gap under the composer.
 
 ## 1.4.0 - 2026-12-10

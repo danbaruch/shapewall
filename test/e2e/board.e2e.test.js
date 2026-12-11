@@ -89,7 +89,7 @@ async function goLive(page, target, viewport) {
   if (!(await page.locator(live).count())) {
     if (!(await page.locator(openLive).count())) {
       // The camera can finish its flight as More opens. In that case the
-      // action switches to Select text and the live frame is already loading.
+      // Open live goes away and the live frame is already loading.
       await page.click(more)
       await page.waitForSelector(`${openLive}, ${live}`, { timeout: 15000 })
     }

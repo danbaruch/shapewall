@@ -156,7 +156,7 @@ test('view as: each role sees what it may do, on the board and in the console', 
     assert.match(await page.textContent('[data-sw-demo-banner]'), /Viewer/)
     assert.equal(await page.locator('[data-sw-comment-mode]').count(), 0, 'a viewer cannot comment')
     assert.equal(await page.locator('[data-sw-tool="draw"]').count(), 0, 'nor draw')
-    // A viewer moves around: Select and Hand, live page or not (Select text is on the page bar).
+    // A viewer moves around: Select and Hand, live page or not.
     assert.deepEqual(
       await page.$$eval('[data-sw-tools] [data-sw-tool]', (nodes) => nodes.map((node) => node.getAttribute('data-sw-tool'))),
       ['select', 'hand'],
@@ -172,10 +172,7 @@ test('view as: each role sees what it may do, on the board and in the console', 
       await page.$$eval('[data-sw-tools] [data-sw-tool]', (nodes) => nodes.map((node) => node.getAttribute('data-sw-tool'))),
       ['select', 'hand'],
     )
-    assert.ok(
-      (await page.locator('[data-sw-frame-bar] [data-sw-select-text], [data-sw-frame-more], [data-sw-frame-bar-toggle]').count()) > 0,
-      'Select text is on the page bar (or its More menu, or its folded button)',
-    )
+    assert.equal(await page.locator('[data-sw-select-text]').count(), 0, 'a live page has no live-text action on its bar')
     await shot(page, '2-viewer-live')
     await page.click('.react-flow__controls-fitview')
     await shot(page, '2-viewer')
