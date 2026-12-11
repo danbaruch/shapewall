@@ -221,6 +221,12 @@ section.bg-night {
 .prose-docs h2 {
   @apply mt-12 border-t border-line pt-8 text-2xl font-semibold tracking-tight text-ink;
 }
+.prose-docs > h2:first-child {
+  @apply mt-0 border-0 pt-0;
+}
+.prose-docs > h2:first-child .anchor {
+  top: 0;
+}
 .prose-docs h3 {
   @apply mt-9 text-lg font-semibold tracking-tight text-ink;
 }
@@ -228,6 +234,9 @@ section.bg-night {
 .prose-docs h3 {
   position: relative;
   scroll-margin-top: 5.5rem;
+  @media (width < 64rem) {
+    scroll-margin-top: 6.75rem;
+  }
 }
 .prose-docs .anchor {
   @apply absolute -left-5 font-normal text-faint no-underline opacity-0 transition-opacity;
@@ -270,6 +279,9 @@ section.bg-night {
 }
 .prose-docs pre {
   @apply overflow-x-auto px-4 py-3.5;
+}
+.prose-docs .code[data-label='Terminal'] pre {
+  @apply max-sm:whitespace-pre-wrap max-sm:break-words max-sm:text-xs max-sm:leading-5;
 }
 .prose-docs blockquote {
   @apply rounded-xl border border-wall/20 bg-wall-wash px-4 py-3 text-[15px] text-wall-deep;
