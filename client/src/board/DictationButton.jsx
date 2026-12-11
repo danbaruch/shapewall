@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Mic, X } from 'lucide-react'
+import { Mic, Square, X } from 'lucide-react'
 import { Popover, PopoverAnchor, PopoverContent, Tooltip } from '../components/ui'
 import { cn } from '../lib/utils'
 import { SPRING, fade, m } from '../lib/animate'
@@ -8,7 +8,7 @@ import { DICTATION_MESSAGES, DICTATION_STOP_TIP, DICTATION_TIP, dictationAnnounc
 
 // Dictation lives in the composer box (ComposerBox.jsx), like the microphone
 // in a chat app: a quiet icon in the box's action row, left of the send
-// button, that fills with the accent while it listens; the box's border takes
+// button, that fills with the accent and turns into Stop while it listens; the box's border takes
 // the same accent and an empty field reads "Listening...". Nothing is ever
 // added around the box: starting, listening, stopping and failing never move
 // anything (an error is a bubble at the microphone, or on a phone a notice
@@ -68,7 +68,13 @@ export function DictationButton({ dictation, touch, disabled = false, bubbleSide
         )}
         data-sw-dictate-face="true"
       >
-        <Mic size={touch ? 18 : 15} aria-hidden="true" />
+        {/* While it listens the face shows what a tap does now: stop. Same
+            place and size, so nothing moves; the name stays "Dictate". */}
+        {on ? (
+          <Square size={touch ? 13 : 11} fill="currentColor" strokeWidth={0} aria-hidden="true" data-sw-dictate-icon="stop" />
+        ) : (
+          <Mic size={touch ? 18 : 15} aria-hidden="true" data-sw-dictate-icon="mic" />
+        )}
       </m.span>
     </button>
   )

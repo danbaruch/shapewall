@@ -267,6 +267,7 @@ test('desktop 1440: the microphone is in the field; one press listens; words lan
     await page.waitForSelector(mic)
     assert.equal(await page.getAttribute(mic, 'aria-label'), 'Dictate')
     assert.equal(await page.getAttribute(mic, 'aria-pressed'), 'false')
+    assert.equal(await page.locator(`${mic} [data-sw-dictate-icon]`).getAttribute('data-sw-dictate-icon'), 'mic')
     // The name field is named by its label, not its placeholder.
     assert.equal(await page.locator(composer).getByRole('textbox', { name: 'Your name', exact: true }).count(), 1)
     // The tools have no microphone: it is beside Post.
@@ -299,6 +300,8 @@ test('desktop 1440: the microphone is in the field; one press listens; words lan
     assert.equal(started.continuous, true)
     assert.equal(started.interim, true)
     assert.equal(await page.getAttribute(mic, 'aria-label'), 'Dictate', 'the toggle keeps its name')
+    // While it listens the face shows what a press does now: stop.
+    assert.equal(await page.locator(`${mic} [data-sw-dictate-icon]`).getAttribute('data-sw-dictate-icon'), 'stop')
     await page.keyboard.press('Escape')
     await waitClosed(page)
     await page.waitForSelector(`${mic}[aria-pressed="false"]`)
