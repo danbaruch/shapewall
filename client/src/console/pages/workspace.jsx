@@ -5,12 +5,21 @@
 // inside each Project. Every legacy deep URL (/agents, /tokens, /feedback) stays valid.
 
 import { Suspense, createContext, useContext, useEffect } from 'react'
-import { useEdgeFade } from '../../lib/edgeFade'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../../components/ui'
 import {
   Activity,
   BarChart3,
   Bell,
   Bot,
+  Check,
+  ChevronDown,
   FolderKanban,
   KeyRound,
   Layers,
@@ -23,7 +32,6 @@ import {
   Users,
 } from 'lucide-react'
 import { fade, m } from '../../lib/animate'
-import { cn } from '../../lib/utils'
 import { Card, HubHeaderContext, LoadError, Loading, WorkspaceBadge } from '../components'
 import { api, wsUrl } from '../lib/api'
 import { ROLE_LABEL, roleAtLeast } from '../lib/format'
@@ -282,28 +290,8 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
       <SidebarSections sections={sidebarSections} />
       <div>
         {wide || projectId ? null : (
-          <nav aria-label="Workspace" className="-mx-3 mb-5">
-            <NavPills active={active}>
-              {navItems.map((item) => {
-                const Icon = item.icon
-                return (
-                  <li key={item.id} className="shrink-0">
-                    <Link
-                      to={item.to}
-                      aria-current={active === item.id ? 'page' : undefined}
-                      className={cn(
-                        'flex h-11 items-center gap-2.5 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:outline-accent',
-                        active === item.id ? 'border-accent/40 bg-accent/10 text-fg' : 'border-line bg-surface text-muted hover:text-fg',
-                      )}
-                      data-sw-nav={item.id}
-                    >
-                      <Icon size={16} aria-hidden="true" className={active === item.id ? 'text-accent' : ''} />
-                      {item.label}
-                    </Link>
-                  </li>
-                )
-              })}
-            </NavPills>
+          <nav aria-label="Workspace" className="mb-4">
+            <SectionMenu items={navItems} active={active} />
           </nav>
         )}
         <HubHeaderContext.Provider value={hubHeader}>
@@ -316,23 +304,49 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
   )
 }
 
-// Below the desktop sidebar's width only. The section pills scroll sideways: a fade at the edge with more
-// to see says so, and the current one scrolls into view clear of the fades
-// (scroll padding as wide as each fade).
-function NavPills({ active, children }) {
-  const strip = useEdgeFade(active, { current: true })
+// Below the desktop sidebar's width only: one button that names the page you
+// are on and opens every section of the workspace (the sidebar's list), the
+// same look as a project's section picker. A sideways row of pills showed
+// three of nine and hid the rest.
+function SectionMenu({ items, active }) {
+  const current = items.find((item) => item.id === active) || items[0]
+  const Icon = current.icon
+  const groups = [...new Set(items.map((item) => item.group))]
   return (
-    <div data-sw-nav-pills>
-      <ul
-        ref={strip.ref}
-        onScroll={strip.onScroll}
-        style={strip.style}
-        className="sw-scroll-x flex scroll-pr-10 scroll-pl-8 gap-1 overflow-x-auto px-3"
-        data-sw-nav-more={strip.edges.end ? '' : undefined}
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className="flex h-11 w-full items-center gap-2 rounded-md border border-accent/40 bg-accent/5 px-3 text-left text-sm font-medium text-fg outline-none focus-visible:outline-2 focus-visible:outline-accent"
+        aria-label={`${current.label}, workspace sections`}
+        data-sw-section-menu
       >
-        {children}
-      </ul>
-    </div>
+        <Icon size={16} aria-hidden="true" className="shrink-0 text-accent" />
+        <span className="min-w-0 flex-1 truncate">{current.label}</span>
+        <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-muted" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width)">
+        {groups.map((group, index) => (
+          <div key={group}>
+            {index ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuLabel>{group}</DropdownMenuLabel>
+            {items
+              .filter((item) => item.group === group)
+              .map((item) => {
+                const ItemIcon = item.icon
+                const here = item.id === active
+                return (
+                  <DropdownMenuItem key={item.id} asChild className="min-h-11">
+                    <Link to={item.to} aria-current={here ? 'page' : undefined} data-sw-nav={item.id}>
+                      <ItemIcon size={16} aria-hidden="true" className={here ? 'text-accent' : ''} />
+                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      {here ? <Check size={14} aria-hidden="true" className="shrink-0 text-accent" /> : null}
+                    </Link>
+                  </DropdownMenuItem>
+                )
+              })}
+          </div>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

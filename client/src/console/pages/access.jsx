@@ -3,9 +3,10 @@
 // and share links reach one project each.
 
 import { useEffect, useState } from 'react'
-import { Check, Eye, KeyRound, Link2, Lock, Minus, ShieldCheck, Users } from 'lucide-react'
+import { Check, Eye, KeyRound, Link2, Lock, Minus, ShieldCheck, UserPlus, Users } from 'lucide-react'
 import {
   Badge,
+  Button,
   EmptyState,
   Select,
   SelectContent,
@@ -29,6 +30,7 @@ import { useLoad } from '../state'
 import { ShareModeBadge } from './shares'
 import { ScopeBadges } from './tokens'
 import { useWorkspace } from './workspace'
+import { useTeam } from './team'
 
 const ACCESS_TONE = { own: 'solid', manage: 'accent', comment: 'ok', view: 'neutral' }
 const ACCESS_TIP = {
@@ -97,7 +99,9 @@ const NoAccess = () => (
 )
 
 export function AccessSection() {
-  const { workspaceId } = useWorkspace()
+  const { workspaceId, data, isOwner } = useWorkspace()
+  const { team } = useTeam()
+  const ownerOnlyInvites = Boolean(data.features?.ownerOnlyInvites) && (!isOwner || !team)
   const access = useLoad(wsUrl(workspaceId, '/access'))
   const [tab, setTab] = useState(() => (currentHash() === '#roles' ? 'roles' : 'projects'))
   useEffect(() => {
@@ -114,6 +118,15 @@ export function AccessSection() {
       <PageHeader
         title="Access"
         description="Who can reach which project, and with what. People get their role everywhere; tokens and share links reach one project."
+        actions={
+          ownerOnlyInvites ? null : (
+            <Button asChild size="touch" variant="default" className="lg:h-9">
+              <Link to={`/w/${workspaceId}/invites#new`} data-sw-invite-people>
+                <UserPlus size={16} aria-hidden="true" /> Invite people
+              </Link>
+            </Button>
+          )
+        }
       />
       {access.loading ? <Loading /> : null}
       {access.error ? <LoadError error={access.error} onRetry={access.reload} /> : null}

@@ -232,12 +232,6 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
           to={`/w/${workspaceId}`}
           className="inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-md outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent lg:min-h-7"
         >
-          {!wide ? (
-            <>
-              <span className="truncate">{workspaceName}</span>
-              <ChevronRight size={14} aria-hidden="true" className="shrink-0" />
-            </>
-          ) : null}
           Projects
         </Link>
         {wide ? (
