@@ -65,6 +65,17 @@ function LiveDoc({ src, viewport, native, frame, selecting, opaque, onReady, onL
     onReady(doc)
   }
   useEffect(() => () => onReady(null), [onReady])
+  // Done, Esc, the pointer leaving or Comment mode: what was selected goes,
+  // so no grey highlight stays painted on the page afterwards.
+  useEffect(() => {
+    if (selecting) return undefined
+    try {
+      ref.current?.contentWindow?.getSelection?.()?.removeAllRanges()
+    } catch {
+      // An opaque (sandboxed) page: its selection is its own.
+    }
+    return undefined
+  }, [selecting])
   return (
     <iframe
       ref={ref}

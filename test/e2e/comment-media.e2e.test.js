@@ -152,19 +152,19 @@ test('desktop 1440: attach by picker and paste, draw a box and an arrow, post, t
     // the hint makes way.
     const camera = () => page.$eval('.react-flow__viewport', (node) => node.style.transform)
     const start = await camera()
-    // B-27: the tools have the first line and Cancel sits beside Post on the
-    // second, before and while drawing alike: drawing moves neither.
-    const cancelInRow = () => page.locator(`${composer} [data-sw-composer-actions] [data-sw-composer-cancel]`).count()
+    // B-27: the tools and Post share one row and Cancel is the X at the top,
+    // before and while drawing alike: drawing moves neither.
+    const cancelInRow = () => page.locator(`${composer} [data-sw-composer-cancel]:not([data-sw-composer-actions] *)`).count()
     const postAt = () =>
       page.$eval(
         `${composer} [data-sw-save-comment]`,
         (node) => node.getBoundingClientRect().top - node.closest('[data-sw-composer-box]').getBoundingClientRect().top,
       )
-    assert.equal(await cancelInRow(), 1, 'Cancel is in the action row before drawing')
+    assert.equal(await cancelInRow(), 1, 'Cancel is the X at the top before drawing')
     const postBefore = await postAt()
     await page.click(`${composer} [data-sw-draw-tool="box"]`)
     await page.waitForSelector(`${composer} [data-sw-draw-ink]`, { state: 'attached' })
-    assert.equal(await cancelInRow(), 1, 'Cancel stays beside Post while drawing')
+    assert.equal(await cancelInRow(), 1, 'Cancel stays at the top while drawing')
     const moved = Math.abs((await postAt()) - postBefore)
     assert.ok(moved < 3, `Post does not move when drawing starts (moved ${moved} px)`)
     const bar = '[data-sw-draw-bar="composer"]'
