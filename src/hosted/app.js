@@ -61,6 +61,7 @@ import { createBoardContext } from './board-context.js'
 import { mountBoardRoutes } from './board-routes.js'
 import { mountTokenApi } from './token-api.js'
 import { createAgentPresence } from './agent-presence.js'
+import { createRecaptureJobs } from './recapture-jobs.js'
 import { COMMENT_ROUTING, createAgentStore } from './agents.js'
 import { mountAgentIconUpload, mountAgentRoutes } from './agent-routes.js'
 import { mountUsageRoutes } from './usage-routes.js'
@@ -202,6 +203,8 @@ export function createHostedApp({
   const events = eventBus || createEventBus()
   // Which agents are listening right now (in memory only).
   const agentPresence = shared?.agentPresence || createAgentPresence({ now })
+  // Recapture jobs from the board (in memory only, src/hosted/recapture-jobs.js).
+  const recaptureJobs = shared?.recaptureJobs || createRecaptureJobs({ now })
   const streams = new Set()
   // Connected agents (`shapewall agent connect`): the chat turns in flight
   // and the open links, in memory (src/hosted/turn-hub.js, agent-link.js).
@@ -612,6 +615,7 @@ export function createHostedApp({
     solo: Boolean(solo),
     syncBoards: shared?.syncBoards || null,
     notifier: hostedNotifier,
+    recaptureJobs,
   })
 
   // Solo-only surfaces (src/hosted/solo/): mounted once, here, before the
@@ -682,6 +686,7 @@ export function createHostedApp({
     solo: Boolean(soloLocal),
     syncBoards: shared?.syncBoards || null,
     notifier: hostedNotifier,
+    recaptureJobs,
   })
   // On the solo engine the token API and the MCP endpoint answer this machine's own OS user only (soloLocalGate
   // admitsMachine: a loopback peer, no proxy headers, the engine's name or a loopback address on its port, and on
@@ -808,6 +813,7 @@ export function createHostedApp({
   app.locals.events = events
   app.locals.notifications = hostedNotifier
   app.locals.agentPresence = agentPresence
+  app.locals.recaptureJobs = recaptureJobs
   app.locals.agentsFor = agentsFor
   // stopTurnsOf(workspaceId, shouldStop(userId)): ends the running turns of people who lost access (C-5).
   app.locals.chat = { hub: turnHub, links, service: chat, storeFor: chatFor, stopTurnsOf }

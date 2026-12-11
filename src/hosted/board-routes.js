@@ -14,6 +14,7 @@ import { avatarUrl } from '../accounts/avatar.js'
 import { requireNoRunningFix } from './agent-link.js'
 import { mountCaptureRoutes } from './board-capture.js'
 import { mountCheckRoutes } from './board-checks.js'
+import { mountRecaptureRoutes } from './board-recapture.js'
 import { mountCompareRoutes } from './board-compare.js'
 import { mountJourneyRoutes } from './board-journeys.js'
 import { agentPolicy, dispatchHash } from './agent-policy.js'
@@ -78,6 +79,8 @@ export function mountBoardRoutes(
     // Live config sync shared from the owner's solo app to its team listener (F19).
     syncBoards = null,
     notifier = null,
+    // Recapture jobs (src/hosted/recapture-jobs.js): members ask, a machine takes them.
+    recaptureJobs = null,
   },
 ) {
   const pageTitleOf = (board, pageId) => board?.pages?.find((item) => item.id === pageId)?.title || pageId || ''
@@ -484,6 +487,7 @@ export function mountBoardRoutes(
   // Batch fixes on the chat (G14a): off until the solo engine turns them on (src/hosted/solo/batch.js).
   if (soloBoardApi && chatApi) soloBoardApi.chatBatch = chatApi.batchFixes
   mountCheckRoutes(boardApi, { handle, boardContext })
+  if (recaptureJobs) mountRecaptureRoutes(boardApi, { jobs: recaptureJobs, handle, boardContext, auditOf, rateLimiter })
   mountCheckRoutes(shareApi, { handle, boardContext, guest: true })
   boardRoutes(boardApi)
   boardRoutes(shareApi)

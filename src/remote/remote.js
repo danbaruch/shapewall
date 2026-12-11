@@ -234,6 +234,13 @@ export function createRemote({
       call('POST', `/api/v1/pushes/${enc(pushId)}/commit`, {
         json: { manifest, variants, ...(checks !== undefined ? { checks } : {}), ...(environments ? { environments } : {}) },
       }),
+    // Recapture jobs from the board (src/hosted/board-recapture.js, the push scope): ask for one,
+    // naming the boards this machine can capture; report pages; end it.
+    claimRecapture: (boards, { signal } = {}) => call('POST', '/api/v1/recapture/claim', { json: { boards }, signal }),
+    recaptureProgress: (id, { lease, pages = {} }, { signal } = {}) =>
+      call('POST', `/api/v1/recapture/${enc(id)}/progress`, { json: { lease, pages }, signal }),
+    finishRecapture: (id, { lease, pages = {}, error = null }, { signal } = {}) =>
+      call('POST', `/api/v1/recapture/${enc(id)}/finish`, { json: { lease, pages, ...(error ? { error } : {}) }, signal }),
     requestApproval: (boardId, id, { command, reason, signal }) =>
       call('POST', one(boardId, id, '/approvals', false), { json: { command, reason }, signal }),
     approval: (boardId, id, { signal } = {}) => call('GET', `${board(boardId)}/approvals/${enc(id)}`, { signal }),

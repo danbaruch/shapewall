@@ -43,6 +43,7 @@ import { createPushStore } from './push.js'
 import { LIMITS } from './ratelimit.js'
 import { findApiToken, tenant } from './tenancy.js'
 import { mountTokenEvents } from './token-events.js'
+import { mountRecaptureTokenRoutes } from './board-recapture.js'
 import { boardLink, hostedBoardBase } from '../board-links.js'
 
 export function mountTokenApi({
@@ -80,6 +81,8 @@ export function mountTokenApi({
   // Live config sync shared from the owner's solo app to its team listener (F19).
   syncBoards = null,
   notifier = null,
+  // Recapture jobs a machine with the push scope takes (src/hosted/board-recapture.js).
+  recaptureJobs = null,
 }) {
   const pageTitleOf = (board, pageId) => board?.pages?.find((item) => item.id === pageId)?.title || pageId || ''
   const participantsOf = (rawRow) => {
@@ -400,6 +403,7 @@ export function mountTokenApi({
   }
 
   mountTokenEvents(v1, { db, iso, events, streams, scope, agentsFor })
+  if (recaptureJobs) mountRecaptureTokenRoutes(v1, { jobs: recaptureJobs, scope, handle, auditOf })
   if (chatFor && hub && links && chat)
     mountAgentLink(v1, {
       db,

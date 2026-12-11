@@ -35,14 +35,26 @@ export async function push(flags, print) {
   // addresses go only to an engine on this machine: this folder's, or one named by its own host name
   // (<label>-<key>.shapewall.localhost, pinned to 127.0.0.1), and the server asks for their files only on solo.
   const environments = settings.source === 'engine' || soloHost(new URL(settings.origin).hostname)
-  if (flags.page !== undefined) {
+  // --pages is --page by another name (the board's Recapture menu prints it).
+  const pageFlag = flags.page !== undefined ? flags.page : flags.pages
+  if (flags.capture && pageFlag === undefined) throw new Error('push --capture needs --page ID[,ID]: the pages to capture and push.')
+  if (pageFlag !== undefined) {
     if (boards.length !== 1) throw new Error('push --page needs --board ID (this config has more than one board).')
     if (flags['include-checks']) throw new Error('push --page sends captures only; push the whole board for --include-checks.')
-    const ids = [flags.page]
+    const ids = [pageFlag]
       .flat()
       .flatMap((value) => String(value).split(','))
       .map((value) => value.trim())
       .filter(Boolean)
+    if (!ids.length) throw new Error('push --page needs at least one page id.')
+    const unknown = ids.filter((id) => !boards[0].pages.some((page) => page.id === id))
+    if (unknown.length) throw new Error(noPageMessage(boards[0], unknown[0]))
+    // --capture: these pages are captured here first, as `shapewall capture --only` would.
+    if (flags.capture) {
+      const { runCapture } = await import('../capture/capture.js')
+      const result = await runCapture({ config, boardId: boards[0].id, only: ids, log: out })
+      if (!result.ok && !result.total) throw new Error('The capture did not run, so nothing was pushed.')
+    }
     const result = await pushPages({ config, board: boards[0], remote, pages: ids, out })
     if (result.skipped.length) out(`Not pushed (no ok capture here): ${result.skipped.join(', ')}`)
     return

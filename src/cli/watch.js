@@ -45,6 +45,14 @@ export async function watch(flags, out, err) {
       const { project, boardId } = await remoteBoard(remote, flags.board)
       // A local config here (or --config) decides where the agent's files go (its outputDir).
       const local = fs.existsSync(findConfigFile(flags.config)) ? loadConfig(flags.config) : null
+      // Recaptures asked for on the board (src/remote/recapture-worker.js): taken here when this folder has the
+      // project and the token may push, beside the comments, unless --no-board-recapture (or --once).
+      const recapture =
+        local && !flags['no-board-recapture'] && !flags.once && project.token?.scopes?.includes('push')
+          ? await startBoardRecapture(remote, local, controller.signal, err)
+          : null
+      if (local && !recapture && !flags['no-board-recapture'] && !flags.once)
+        err('Recaptures from the board are off here: this token has no "push" scope.')
       await watchRemote({
         remote,
         outputDir: local?.outputDir || null,
@@ -63,6 +71,7 @@ export async function watch(flags, out, err) {
         out,
         log: err,
       })
+      await recapture?.stop()
       return
     }
     await watchComments({
@@ -87,5 +96,26 @@ export async function watch(flags, out, err) {
       await notifier.flush(5000)
       notifier.stop()
     }
+  }
+}
+
+// The recapture worker of `watch --remote`, on its own loop beside the comments. -> { stop }.
+async function startBoardRecapture(remote, local, signal, err) {
+  const { boardHome } = await import('./board-home.js')
+  const { createRecaptureWorker, runRecaptureWorker } = await import('../remote/recapture-worker.js')
+  // Once the solo engine holds the project, captures go to its folders (board-home.js), as push reads them.
+  const { config } = await boardHome(local)
+  const worker = createRecaptureWorker({ remote, config, log: err })
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  signal.addEventListener('abort', abort, { once: true })
+  err(`Taking recaptures from the board for ${config.boards.map((board) => board.id).join(', ')}.`)
+  const done = runRecaptureWorker(worker, { signal: controller.signal }).catch((error) => err(`recapture: ${error.message}`))
+  return {
+    stop: async () => {
+      signal.removeEventListener('abort', abort)
+      controller.abort()
+      await done
+    },
   }
 }

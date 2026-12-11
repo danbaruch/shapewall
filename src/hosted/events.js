@@ -29,13 +29,16 @@ export function createEventBus() {
 // comment.created, comment.replied, comment.resolved, comment.reopened and
 // comment.agent_status_changed. The rest are the hosted board's own:
 // comment.vouched (sent to an agent), comment.updated (any other change to a
-// comment, its approvals or the project's agents), push.committed and
+// comment, its approvals or the project's agents), push.committed,
+// recapture.requested (a person asked for pages to be recaptured) and
 // board.removed. Every consumer refetches whatever the name, so a new name
 // never leaves a board or watcher behind.
 export function changeEventType(pathname, method = 'POST') {
   if (/\/projects\/[^/]+\/boards\/[^/]+$/.test(pathname)) return method === 'DELETE' ? 'board.removed' : null
   if (/\/projects\/[^/]+\/tokens\/[^/]+$/.test(pathname)) return method === 'DELETE' ? 'comment.updated' : null
   if (/\/pushes\/[^/]+\/commit$/.test(pathname)) return 'push.committed'
+  // A machine waiting on the event stream asks for the job at once (src/hosted/board-recapture.js).
+  if (/\/api\/boards\/[^/]+\/recapture$/.test(pathname)) return 'recapture.requested'
   if (/\/comments\/[1-9][0-9]*\/send-to-agent$/.test(pathname)) return 'comment.vouched'
   if (/\/boards\/[^/]+\/waiting-ok\/send$/.test(pathname)) return 'comment.vouched'
   if (/\/comments\/[1-9][0-9]*\/resolve$/.test(pathname)) return 'comment.resolved'
