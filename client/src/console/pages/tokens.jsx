@@ -290,7 +290,7 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
           <li
             key={token.id}
             // A phone stacks the row; its last line holds the use and expiry on the left and the buttons on the right.
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_13.5rem]"
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_15.5rem]"
             data-sw-token={token.name}
           >
             <div className="col-span-2 min-w-0 md:col-span-1">
