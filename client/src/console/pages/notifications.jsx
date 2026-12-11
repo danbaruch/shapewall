@@ -721,7 +721,7 @@ function NotificationsCard({ workspaceId, projectId = null, boards = [] }) {
           description={
             isWorkspace
               ? 'They get events from every project in this workspace. A chat bot or email channel here can also message members directly.'
-              : 'Where this project\'s comments, @mentions and agent updates go: Slack, Discord, Buzz, Telegram, email or a webhook, as many as you like.'
+              : "Where this project's comments, @mentions and agent updates go: Slack, Discord, Buzz, Telegram, email or a webhook, as many as you like."
           }
           actions={
             <Button

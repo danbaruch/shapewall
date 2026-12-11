@@ -75,7 +75,8 @@ const ALL_ROUTES = {
   notifications: { title: 'Notifications', least: 'admin', navId: 'notifications' },
   usage: { title: 'Usage', least: 'member', navId: 'usage' },
   activity: { title: 'Activity', least: 'viewer', navId: 'usage' },
-  audit: { title: 'Audit log', least: 'admin', navId: 'audit' },
+  // The complete record sits beside Activity (the readable feed of the same events), not in a menu item of its own.
+  audit: { title: 'Audit log', least: 'admin', navId: 'usage' },
   settings: { title: 'Settings', least: 'viewer', navId: 'settings' },
 }
 
@@ -184,7 +185,6 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
       show: roleAtLeast(role, agentsRule.least),
     },
     { id: 'all-tokens', label: 'API tokens', icon: KeyRound, group: 'Workspace-wide', to: `/w/${workspaceId}/tokens`, show: isAdmin },
-    { id: 'audit', label: 'Audit log', icon: ScrollText, group: 'Workspace-wide', to: `/w/${workspaceId}/audit`, show: isAdmin },
     { id: 'settings', label: 'Settings', icon: Settings, group: 'Workspace-wide', to: `/w/${workspaceId}/settings`, show: true },
   ].filter((item) => item.show)
 
@@ -245,7 +245,7 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
           { id: 'access', label: 'Access', icon: ShieldCheck, to: `/w/${workspaceId}/access` },
         ],
       }
-    } else if (['usage', 'activity', 'feedback'].includes(current) && isMember) {
+    } else if (['usage', 'activity', 'feedback', 'audit'].includes(current) && isMember) {
       hubHeader = {
         title: 'Usage & activity',
         badge: <WorkspaceBadge />,
@@ -256,6 +256,7 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
           ...(isAdmin && hasFeedback
             ? [{ id: 'feedback', label: 'Agent ratings', icon: MessageSquareText, to: `/w/${workspaceId}/feedback` }]
             : []),
+          ...(isAdmin ? [{ id: 'audit', label: 'Audit log', icon: ScrollText, to: `/w/${workspaceId}/audit` }] : []),
         ],
       }
     }

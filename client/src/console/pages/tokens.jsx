@@ -290,7 +290,7 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
           <li
             key={token.id}
             // A phone stacks the row; its last line holds the use and expiry on the left and the buttons on the right.
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5 md:grid-cols-[1.6fr_1fr_1fr_auto]"
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_13.5rem]"
             data-sw-token={token.name}
           >
             <div className="col-span-2 min-w-0 md:col-span-1">
@@ -344,8 +344,8 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
                 <Time value={token.createdAt} prefix="Made " />
               </p>
             </div>
-            {/* Two short lines everywhere: on a phone, beside the buttons, one line wrapped with a stray dot. */}
-            <div className="text-xs text-muted">
+            {/* Two short lines everywhere: on a phone one line wrapped with a stray dot. */}
+            <div className="col-span-2 text-xs text-muted md:col-span-1">
               <p>{token.lastUsedAt ? <Time value={token.lastUsedAt} prefix="Last used " /> : 'Never used'}</p>
               <p className="mt-0.5">
                 {/* A revoked token says when it stopped, not when it would have expired. */}
@@ -358,7 +358,8 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
                 )}
               </p>
             </div>
-            <div className="flex flex-wrap justify-end gap-2 md:gap-1.5" data-sw-token-actions>
+            {/* On a phone the buttons get a line of their own, under the dates. */}
+            <div className="col-span-2 flex flex-wrap gap-2 md:col-span-1 md:justify-end md:gap-1.5" data-sw-token-actions>
               {token.agent && (token.status === 'active' || token.status === 'inactive') ? (
                 <Button asChild size="touch" className="lg:h-8">
                   <Link

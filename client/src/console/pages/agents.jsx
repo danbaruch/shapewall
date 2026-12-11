@@ -318,7 +318,7 @@ export function AgentsOverview() {
             <div>
               <div
                 aria-hidden="true"
-                className="hidden gap-3 border-b border-line px-5 py-2 text-xs font-medium text-muted md:grid md:grid-cols-[2fr_0.9fr_1fr_1.3fr_0.9fr_auto]"
+                className="hidden gap-3 border-b border-line px-5 py-2 text-xs font-medium text-muted md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,0.9fr)_7rem]"
               >
                 <span>Agent</span>
                 <span>Project</span>
@@ -333,7 +333,7 @@ export function AgentsOverview() {
                   return (
                     <li
                       key={agent.id}
-                      className="grid gap-2 px-4 py-3 text-sm sm:px-5 md:grid-cols-[2fr_0.9fr_1fr_1.3fr_0.9fr_auto] md:items-center md:gap-3"
+                      className="grid gap-2 px-4 py-3 text-sm sm:px-5 md:grid-cols-[minmax(0,2fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,0.9fr)_7rem] md:items-center md:gap-3"
                       data-sw-overview-agent={agent.name}
                       data-sw-overview-project={agent.projectName}
                     >
@@ -380,7 +380,7 @@ export function AgentsOverview() {
                         <span className="font-medium text-fg">{personName(agent.createdBy)}</span>
                         {isOwn ? <span className="ml-1 text-muted">(you)</span> : null}
                       </div>
-                      <div className="md:w-24 md:text-right">
+                      <div className="md:text-right">
                         <Button asChild size="touch" variant="secondary" className="lg:h-8">
                           <Link
                             to={`/w/${workspaceId}/projects/${agent.projectId}?tab=agents&agent=${agent.id}`}
