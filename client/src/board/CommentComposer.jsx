@@ -81,7 +81,8 @@ export function CommentComposer({
   const describedBy = [images?.error ? 'sw-composer-image-error' : null, dictation.describedBy].filter(Boolean)
   const postButton = (
     <Button
-      size={touch ? 'touch' : 'xs'}
+      // Desktop: 32 px, the microphone's circle beside it.
+      size={touch ? 'touch' : 'sm'}
       variant="default"
       type="submit"
       disabled={busy || reading || (!body.trim() && !shapes && !images?.images.length)}
@@ -92,7 +93,7 @@ export function CommentComposer({
   )
   const cancel = (
     <Button
-      size={touch ? 'touch' : 'xs'}
+      size={touch ? 'touch' : 'sm'}
       variant="secondary"
       onClick={() => {
         dictation.cancel()

@@ -8,7 +8,7 @@ import { DICTATION_MESSAGES, DICTATION_STOP_TIP, DICTATION_TIP, dictationAnnounc
 
 // Dictation lives in the composer box (ComposerBox.jsx), like the microphone
 // in a chat app: a quiet icon in the box's action row, left of the send
-// button, that fills with the accent and turns into Stop while it listens; the box's border takes
+// button, that turns into a quiet Stop with an accent pulse while it listens (Send keeps the accent); the box's border takes
 // the same accent and an empty field reads "Listening...". Nothing is ever
 // added around the box: starting, listening, stopping and failing never move
 // anything (an error is a bubble at the microphone, or on a phone a notice
@@ -22,8 +22,7 @@ export const dictationPlaceholder = (dictation, placeholder) => (dictation.activ
 // whether it listens; the tooltip says what it does and who hears the audio,
 // then how to stop. A mouse press keeps the caret in the field, so typing
 // carries on; a keyboard press keeps focus here, so Enter or Space stops it.
-// On a phone the target is 44 px with a 32 px circle drawn inside it, so the
-// row stays light.
+// Its circle is the send button's size: 44 px on touch, 32 px on a desktop.
 //
 // A message (an error, or "stopped by itself") never sits on Post or Cancel:
 // on a phone sheet it is a slim notice over the sheet's header (title and
@@ -49,7 +48,7 @@ export function DictationButton({ dictation, touch, disabled = false, bubbleSide
       onClick={dictation.toggle}
       className={cn(
         'group/mic flex items-center justify-center rounded-full outline-none disabled:pointer-events-none disabled:opacity-50',
-        touch ? 'size-11' : 'size-7 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
+        touch ? 'size-11' : 'size-8 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
       )}
       data-sw-dictate={status}
     >
@@ -60,18 +59,20 @@ export function DictationButton({ dictation, touch, disabled = false, bubbleSide
         transition={SPRING}
         className={cn(
           'flex items-center justify-center rounded-full transition-[background-color,color,box-shadow,opacity] duration-(--motion-base) ease-out',
-          touch ? 'size-8' : 'size-7',
+          // The same circle as the send button beside it (44 px on touch, 32
+          // on a desktop), so Stop and Send read as a pair.
+          touch ? 'size-11' : 'size-8',
           touch && 'group-focus-visible/mic:outline-2 group-focus-visible/mic:outline-offset-1 group-focus-visible/mic:outline-accent',
           on
-            ? cn('bg-accent text-accent-fg', status === 'listening' && 'motion-safe:animate-dictate', status === 'starting' && 'opacity-70')
-            : cn('text-muted', touch ? 'group-active/mic:bg-surface-2' : 'group-hover/mic:bg-surface-2 group-hover/mic:text-fg'),
+            ? cn('bg-line text-fg', status === 'listening' && 'motion-safe:animate-dictate', status === 'starting' && 'opacity-70')
+            : cn('bg-surface-2 text-muted', touch ? 'group-active/mic:bg-line' : 'group-hover/mic:bg-line group-hover/mic:text-fg'),
         )}
         data-sw-dictate-face="true"
       >
         {/* While it listens the face shows what a tap does now: stop. Same
             place and size, so nothing moves; the name stays "Dictate". */}
         {on ? (
-          <Square size={touch ? 13 : 11} fill="currentColor" strokeWidth={0} aria-hidden="true" data-sw-dictate-icon="stop" />
+          <Square size={touch ? 15 : 12} fill="currentColor" strokeWidth={0} aria-hidden="true" data-sw-dictate-icon="stop" />
         ) : (
           <Mic size={touch ? 18 : 15} aria-hidden="true" data-sw-dictate-icon="mic" />
         )}
