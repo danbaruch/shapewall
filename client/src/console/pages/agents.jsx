@@ -500,8 +500,11 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
   const renderSummaryRow = (agent) => {
     const isOwn = Boolean(meUserId && agent.createdBy?.userId === meUserId)
     return (
-      <li key={agent.id} className="px-4 py-3.5 sm:px-5" data-sw-agent-row={agent.name} data-sw-agent-id={agent.id}>
-        <div className="flex flex-wrap items-center gap-3">
+      <li key={agent.id} className="px-4 py-3.5 sm:px-5 lg:py-4" data-sw-agent-row={agent.name} data-sw-agent-id={agent.id}>
+        {/* A desktop reads the row in columns: who the agent is, who owns
+            and uses it and how it works, then Manage. Narrower, the details
+            stack under the name. */}
+        <div className="flex flex-wrap items-center gap-3 lg:grid lg:grid-cols-[auto_minmax(0,1.1fr)_minmax(0,1fr)_auto] lg:gap-x-6">
           <Face agent={agent} size="md" />
           <div className="min-w-0 flex-[1_1_14rem]">
             <p className="flex flex-wrap items-center gap-1.5">
@@ -518,17 +521,20 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                 </Badge>
               ) : null}
             </p>
-            <p className="mt-0.5 text-xs text-muted">
+            <p className="mt-1 text-xs text-muted">
               {KIND_LABEL[agent.kind] || agent.kind}
               {agent.machine ? ` on ${agent.machine}` : ''} · <LastSeen agent={agent} />
             </p>
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
-              <span className="inline-flex items-center gap-1" data-sw-agent-owner>
-                <UserRound size={11} className="shrink-0" aria-hidden="true" />
-                Owner: <span className="font-medium text-fg">{personName(agent.createdBy)}</span>
+          </div>
+          <div className="min-w-0 basis-full space-y-1 pl-12 text-xs text-muted lg:basis-auto lg:pl-0" data-sw-agent-details>
+            <p className="flex min-w-0 items-center gap-1" data-sw-agent-owner>
+              <UserRound size={12} className="shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                Owner <span className="font-medium text-fg">{personName(agent.createdBy)}</span>
                 {isOwn ? ' (you)' : ''}
               </span>
-              <span aria-hidden="true">·</span>
+            </p>
+            <p>
               <span>
                 <span className="text-fg">{audienceShort(agent.audience)}</span> ·{' '}
                 {agent.link?.connected ? MODE_TITLE[modeOf(agent)] : 'Asks before each command'}
@@ -543,7 +549,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               </span>
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="ml-auto flex flex-wrap items-center gap-1.5 lg:ml-0">
             <Button asChild size="touch" variant="secondary" className="lg:h-8">
               <Link to={`/w/${workspaceId}/projects/${projectId}?tab=agents&agent=${agent.id}`} data-sw-agent-manage={agent.name}>
                 Manage <ChevronRight size={14} aria-hidden="true" />
@@ -952,14 +958,16 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                   splitGroups ? (
                     <div className="divide-y divide-line">
                       <section data-sw-agents-group="interactive">
-                        <div className="flex items-center gap-1.5 bg-surface-2/40 px-4 py-2 text-xs font-semibold text-muted sm:px-5">
-                          <MessageSquare size={12} aria-hidden="true" /> Interactive agents (board chat &amp; comment fixes)
+                        <div className="flex items-center gap-1.5 bg-surface-2/40 px-4 py-2.5 text-xs text-muted sm:px-5">
+                          <MessageSquare size={12} aria-hidden="true" /> <span className="font-semibold text-fg">Interactive agents</span> ·
+                          board chat and comment fixes
                         </div>
                         <ul className="divide-y divide-line">{interactive.map(renderSummaryRow)}</ul>
                       </section>
                       <section data-sw-agents-group="watchers">
-                        <div className="flex items-center gap-1.5 bg-surface-2/40 px-4 py-2 text-xs font-semibold text-muted sm:px-5">
-                          <Bot size={12} aria-hidden="true" /> Background watchers (queued comments, no chat)
+                        <div className="flex items-center gap-1.5 bg-surface-2/40 px-4 py-2.5 text-xs text-muted sm:px-5">
+                          <Bot size={12} aria-hidden="true" /> <span className="font-semibold text-fg">Background watchers</span> · queued
+                          comments, no chat
                         </div>
                         <ul className="divide-y divide-line">{watchers.map(renderSummaryRow)}</ul>
                       </section>

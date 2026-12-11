@@ -11,12 +11,22 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Workspace console tidy-up:** Pages keep the same left edge as you move between them. API tokens made for an agent say which agent and offer Manage agent; the filters read Active, Stopped, Revoked or expired and All, and agree with the stopped-token notice. One filled button per page for its main action, the rest outlined. The workspace is renamed with a Rename button and dialog, like a project. The Audit log sits beside Activity under Usage & activity. People has Invite people on every tab. Token and share link rows line up in columns. Workspace settings and agent lists use shorter copy ("Trusted members").
 - **Phone layouts:** On a phone the board has an Agent button beside Comments, carrying the agent activity mark; the More menu keeps screen size, pages and journeys. Member rows put the role picker beside the name, Access shows a person's level beside the name, and an agent's details read as label and value with Edit and Revoke on the same left edge. Agent safety toggles show the project default and what the setting does on one line, and a row keeps its height when a setting turns Custom.
 - **Getting around the console:** On a phone a project page leads with an All projects back link. The account menu lists your workspaces first, right under your name.
+- **Comment card on desktop:** A new comment is the text and one row of buttons: attach and draw on the left, the microphone and Post on the right, and Cancel is the X beside the page name. Once you draw, the ink, Undo and Clear take a line of their own.
+- **Checks put performance and accessibility first:** The overview, the issue list and the tabs lead with Performance and Accessibility; SEO comes last.
+- **Roomier Agents and Notifications pages:** Agent rows on a project's Agents tab are laid out in columns with the owner and mode on their own line, and notification channels have more space between rows.
+- **One page width across the console:** Every workspace, project and account page uses the same column, which widens on large and ultrawide screens.
+- **Smoother sidebar:** The sidebar slides open and closed instead of snapping (no motion with reduced motion on).
+- **Steady panel tabs:** Comments, Agent and Checks in the top bar keep their size and place; only the panel under them resizes.
+- **Hover on every control:** Segmented controls, tabs and filter pills show a light background (or a faint underline) on hover.
+- **Simpler agent chat:** Thumbs up and down rate an answer in one tap, with no reasons form or note. Prompt chips are shown in the demo only; a real agent gets an empty box. Read aloud uses your browser's voices: pick a voice and a speed. The downloadable natural voices are off for now.
 - **Account and security:** Notification copy says what each field is for and how to find your chat IDs; chat ID fields fold away when chat messages are off. A personal destination is removed with a labelled Remove button, and signing out a device is no longer a red button.
 
 - **Videos with music:** The product tour on the home page now opens with a new animated logo intro and plays over a soft music bed, and is 1:45 long (was 1:40). The Getting started video in the docs has music under the narration too. The narration and the subtitle text are the same.
 
 ### Fixed
 
+- **Dictation in the chat:** Starting and stopping dictation no longer shifts the buttons: Cancel, Stop and Send sit exactly where attach, the microphone and Send were.
+- **Select text:** The grey highlight on the page clears when you press Done.
 - **Phone Agent sheet:** The composer stays at the foot of the sheet. Only the conversation scrolls; a drag or the keyboard opening no longer scrolls the whole sheet and leaves a gap under the composer.
 
 ## 1.4.0 - 2026-12-10

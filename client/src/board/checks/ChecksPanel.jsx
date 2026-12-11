@@ -32,9 +32,9 @@ import { scrollBehavior } from '../../lib/motion'
 const TABS = [
   ['issues', 'Issues'],
   ['pages', 'Pages'],
-  ['seo', 'SEO'],
   ['performance', 'Performance'],
   ['history', 'History'],
+  ['seo', 'SEO'],
 ]
 
 // Checks: a board-level summary, a run button on local installations, and

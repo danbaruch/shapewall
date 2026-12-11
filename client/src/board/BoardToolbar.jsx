@@ -419,7 +419,9 @@ export function BoardToolbar({
     ],
   )
   const off = collapsed(fit.step)
-  const stretched = Boolean(wide && fit.stretched)
+  // The panel tabs keep their own width whether a panel is open or not, and
+  // however wide it is dragged: only the panel under them resizes.
+  const stretched = false
   const profile = (
     <BoardProfile
       info={info}

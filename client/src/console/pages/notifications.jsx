@@ -758,12 +758,12 @@ function NotificationsCard({ workspaceId, projectId = null, boards = [] }) {
                   return (
                     <li
                       key={ch.id}
-                      className="flex flex-col gap-3 px-4 py-3 text-sm sm:flex-row sm:items-center sm:px-5"
+                      className="flex flex-col gap-3 px-4 py-4 text-sm sm:flex-row sm:items-center sm:px-5"
                       data-sw-notify-channel={ch.id}
                     >
                       <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
-                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted">
-                          <Icon size={15} aria-hidden="true" />
+                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted">
+                          <Icon size={16} aria-hidden="true" />
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
@@ -780,7 +780,7 @@ function NotificationsCard({ workspaceId, projectId = null, boards = [] }) {
                               </Badge>
                             ) : null}
                           </div>
-                          <div className="mt-0.5 text-xs text-muted">
+                          <div className="mt-1 text-xs text-muted">
                             {channelSubtitle(ch)}
                             {ch.lastSentAt ? (
                               <>
@@ -854,23 +854,23 @@ function NotificationsCard({ workspaceId, projectId = null, boards = [] }) {
             )}
 
             {workspaceChannels.length ? (
-              <div className="border-t border-line bg-surface-2/35 px-4 py-3 sm:px-5" data-sw-inherited-workspace-notifications>
+              <div className="border-t border-line bg-surface-2/35 px-4 py-4 sm:px-5" data-sw-inherited-workspace-notifications>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-medium text-muted">Inherited from workspace (applies to all projects)</div>
                   <Link to={`/w/${workspaceId}/notifications`} className="text-xs font-medium text-accent hover:underline">
                     Manage workspace channels
                   </Link>
                 </div>
-                <ul className="mt-2 space-y-1.5">
+                <ul className="mt-3 space-y-2">
                   {workspaceChannels.map((ch) => {
                     const meta = KIND_META[ch.kind] || KIND_META.webhook
                     return (
-                      <li key={ch.id} className="flex flex-wrap items-center gap-2 text-xs text-fg">
+                      <li key={ch.id} className="flex flex-wrap items-center gap-2 text-sm text-fg">
                         <span className="font-medium">{ch.name}</span>
                         <Badge tone="neutral">{meta.label}</Badge>
                         {ch.config?.supportsDm ? <Badge tone="accent">Channel + DMs</Badge> : null}
                         {!ch.enabled ? <Badge tone="neutral">Paused</Badge> : null}
-                        <span className="text-muted">{channelSubtitle(ch)}</span>
+                        <span className="text-xs text-muted">{channelSubtitle(ch)}</span>
                       </li>
                     )
                   })}

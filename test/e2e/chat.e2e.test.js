@@ -203,139 +203,176 @@ async function blockModelHost(context) {
   return requests
 }
 
-test('desktop 1440: natural voices: where they run, a failed download, then the system voice reads', async () => {
+// Natural voices are off: the settings offer the browser's voice and a speed
+// only, a saved "natural: true" from before is ignored, and nothing asks
+// for the model.
+test('desktop 1440: read aloud is the browser voice and a speed; no model is fetched', async () => {
   const { context, page, errors } = await openBoard(`${boardUrl}?chat=board`)
   const requests = await blockModelHost(context)
   try {
+    await page.evaluate(() => localStorage.setItem('shapewall.readAloud', JSON.stringify({ natural: true, voice: 'af_heart', speed: 1 })))
+    await page.reload()
     await page.waitForSelector('[data-sw-chat="board"] [data-sw-chat-message="assistant"][data-status="done"]')
     await page.click('[data-sw-chat-settings]')
-    await page.waitForSelector('[data-sw-tts-settings] [data-sw-option="system"][data-state="on"]')
-    await page.click('[data-sw-tts-engine] [data-sw-option="natural"]')
-    // Before any download: it runs here, how big it is, nothing goes to a server.
-    assert.equal(
-      await page.locator('[data-sw-tts-where]').textContent(),
-      'Natural voices run on this device, in your browser. One-time download of about 90 MB; nothing is sent to a server.',
-    )
-    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('shapewall.readAloud'))).natural, true)
-    await page.click('[data-sw-tts-voice]')
-    await page.click('[role="listbox"] [data-sw-option="am_michael"]')
+    await page.waitForSelector('[data-sw-tts-settings]')
+    assert.equal(await page.getAttribute('[data-sw-tts-engine]', 'data-sw-tts-engine'), 'system')
+    assert.equal(await page.locator('[data-sw-tts-settings] [data-sw-option="natural"], [data-sw-tts-voice]').count(), 0)
+    assert.equal(await page.locator('[data-sw-chat-voice]').count(), 1)
     await page.click('[data-sw-tts-speed] [data-sw-option="1.2"]')
-    assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem('shapewall.readAloud'))), {
-      natural: true,
-      voice: 'am_michael',
-      speed: 1.2,
-    })
-    await shot(page, 'chat-tts-note')
-    assert.equal(requests.length, 0, 'nothing is downloaded before the person asks')
-    await page.click('[data-sw-tts-download]')
-    await page.waitForSelector('[data-sw-tts-state="error"] [data-sw-tts-error]', { timeout: 60000 })
-    assert.match(await page.locator('[data-sw-tts-error]').textContent(), /could not be downloaded/)
-    assert.ok(
-      requests.some((url) => url.startsWith('https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/')),
-      requests.join(' '),
-    )
-    await page.waitForSelector('[data-sw-tts-retry]')
-    await shot(page, 'chat-tts-error')
-    await page.keyboard.press('Escape')
-    // Read aloud still works, with the system voice at the chosen speed.
-    const answer = assistantMessages(page).first()
-    await page.evaluate(() => (window.__spoken = []))
-    await answer.locator('[data-sw-chat-speak]').click()
-    await page.waitForSelector('[data-sw-chat-reading="system"]')
-    assert.equal((await page.evaluate(() => window.__spoken)).length, 1)
-    await answer.locator('[data-sw-chat-pause]').click()
-    assert.equal(await answer.locator('[data-sw-chat-pause]').getAttribute('aria-pressed'), 'true')
-    await answer.locator('[data-sw-chat-pause]').click()
-    await answer.locator('[data-sw-chat-speak]').click()
-    assert.equal(await answer.locator('[data-sw-chat-reading]').count(), 0)
-    // Back to the system voice: the setting turns natural voices off.
-    await page.click('[data-sw-chat-settings]')
-    await page.click('[data-sw-tts-engine] [data-sw-option="system"]')
-    await page.waitForSelector('[data-sw-chat-voice]')
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('shapewall.readAloud'))).speed, 1.2)
     assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('shapewall.readAloud'))).natural, false)
-    await page.keyboard.press('Escape')
-    // Only the blocked model requests failed; nothing else logged an error.
-    assert.deepEqual(
-      errors.filter((text) => !/ERR_INTERNET_DISCONNECTED|Failed to load resource|Failed to fetch/.test(text)),
-      [],
-    )
+    assert.deepEqual(requests, [])
+    assert.deepEqual(errors, [])
   } finally {
     await context.close()
   }
 })
+
+test(
+  'desktop 1440: natural voices: where they run, a failed download, then the system voice reads',
+  { skip: 'natural voices are off for now (tts/settings.js NATURAL_ON)' },
+  async () => {
+    const { context, page, errors } = await openBoard(`${boardUrl}?chat=board`)
+    const requests = await blockModelHost(context)
+    try {
+      await page.waitForSelector('[data-sw-chat="board"] [data-sw-chat-message="assistant"][data-status="done"]')
+      await page.click('[data-sw-chat-settings]')
+      await page.waitForSelector('[data-sw-tts-settings] [data-sw-option="system"][data-state="on"]')
+      await page.click('[data-sw-tts-engine] [data-sw-option="natural"]')
+      // Before any download: it runs here, how big it is, nothing goes to a server.
+      assert.equal(
+        await page.locator('[data-sw-tts-where]').textContent(),
+        'Natural voices run on this device, in your browser. One-time download of about 90 MB; nothing is sent to a server.',
+      )
+      assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('shapewall.readAloud'))).natural, true)
+      await page.click('[data-sw-tts-voice]')
+      await page.click('[role="listbox"] [data-sw-option="am_michael"]')
+      await page.click('[data-sw-tts-speed] [data-sw-option="1.2"]')
+      assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem('shapewall.readAloud'))), {
+        natural: true,
+        voice: 'am_michael',
+        speed: 1.2,
+      })
+      await shot(page, 'chat-tts-note')
+      assert.equal(requests.length, 0, 'nothing is downloaded before the person asks')
+      await page.click('[data-sw-tts-download]')
+      await page.waitForSelector('[data-sw-tts-state="error"] [data-sw-tts-error]', { timeout: 60000 })
+      assert.match(await page.locator('[data-sw-tts-error]').textContent(), /could not be downloaded/)
+      assert.ok(
+        requests.some((url) => url.startsWith('https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/')),
+        requests.join(' '),
+      )
+      await page.waitForSelector('[data-sw-tts-retry]')
+      await shot(page, 'chat-tts-error')
+      await page.keyboard.press('Escape')
+      // Read aloud still works, with the system voice at the chosen speed.
+      const answer = assistantMessages(page).first()
+      await page.evaluate(() => (window.__spoken = []))
+      await answer.locator('[data-sw-chat-speak]').click()
+      await page.waitForSelector('[data-sw-chat-reading="system"]')
+      assert.equal((await page.evaluate(() => window.__spoken)).length, 1)
+      await answer.locator('[data-sw-chat-pause]').click()
+      assert.equal(await answer.locator('[data-sw-chat-pause]').getAttribute('aria-pressed'), 'true')
+      await answer.locator('[data-sw-chat-pause]').click()
+      await answer.locator('[data-sw-chat-speak]').click()
+      assert.equal(await answer.locator('[data-sw-chat-reading]').count(), 0)
+      // Back to the system voice: the setting turns natural voices off.
+      await page.click('[data-sw-chat-settings]')
+      await page.click('[data-sw-tts-engine] [data-sw-option="system"]')
+      await page.waitForSelector('[data-sw-chat-voice]')
+      assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('shapewall.readAloud'))).natural, false)
+      await page.keyboard.press('Escape')
+      // Only the blocked model requests failed; nothing else logged an error.
+      assert.deepEqual(
+        errors.filter((text) => !/ERR_INTERNET_DISCONNECTED|Failed to load resource|Failed to fetch/.test(text)),
+        [],
+      )
+    } finally {
+      await context.close()
+    }
+  },
+)
 
 // Hugging Face answers, but with the wrong bytes (a few, not the 92 MB
 // model): the worker refuses them, deletes the cache entries, says so, and
 // Remove the download is offered even though nothing finished downloading.
-test('desktop 1440: natural voices refuse files that do not match their pinned hash', async () => {
-  const { context, page, errors } = await openBoard(`${boardUrl}?chat=board`)
-  const requests = []
-  await context.route(/^https:\/\/([a-z0-9-]+\.)*(huggingface\.co|hf\.co)\//, (route) => {
-    requests.push(route.request().url())
-    return route.fulfill({
-      status: 200,
-      headers: { 'access-control-allow-origin': '*', 'content-type': 'application/octet-stream' },
-      body: 'not the published file',
+test(
+  'desktop 1440: natural voices refuse files that do not match their pinned hash',
+  { skip: 'natural voices are off for now (tts/settings.js NATURAL_ON)' },
+  async () => {
+    const { context, page, errors } = await openBoard(`${boardUrl}?chat=board`)
+    const requests = []
+    await context.route(/^https:\/\/([a-z0-9-]+\.)*(huggingface\.co|hf\.co)\//, (route) => {
+      requests.push(route.request().url())
+      return route.fulfill({
+        status: 200,
+        headers: { 'access-control-allow-origin': '*', 'content-type': 'application/octet-stream' },
+        body: 'not the published file',
+      })
     })
-  })
-  const modelUrl =
-    'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model_quantized.onnx'
-  try {
-    await page.waitForSelector('[data-sw-chat="board"] [data-sw-chat-message="assistant"][data-status="done"]')
-    const cached = () => page.evaluate(async () => (await (await caches.open('shapewall-tts')).keys()).map((request) => request.url))
-    await page.click('[data-sw-chat-settings]')
-    await page.click('[data-sw-tts-engine] [data-sw-option="natural"]')
-    await page.click('[data-sw-tts-download]')
-    await page.waitForSelector('[data-sw-tts-state="error"] [data-sw-tts-error]', { timeout: 60000 })
-    assert.match(await page.locator('[data-sw-tts-error]').textContent(), /did not match the published files, so it was deleted/)
-    assert.ok(requests.includes(modelUrl), requests.join(' '))
-    assert.deepEqual(await cached(), [], 'nothing unverified is kept')
-    await page.waitForSelector('[data-sw-tts-retry]')
-    await page.click('[data-sw-tts-remove]')
-    await page.waitForSelector('[data-sw-tts-state="idle"] [data-sw-tts-download]')
-    assert.match(await page.locator('[data-sw-tts-download]').textContent(), /Download voices/)
-    assert.equal(await page.locator('[data-sw-tts-remove]').count(), 0)
-    // A damaged model already in the cache: turning natural voices on loads
-    // it, finds it wrong, deletes it and refuses the new bad download too.
-    await page.click('[data-sw-tts-engine] [data-sw-option="system"]')
-    await page.evaluate(async (url) => (await caches.open('shapewall-tts')).put(url, new Response('damaged')), modelUrl)
-    const before = requests.length
-    await page.click('[data-sw-tts-engine] [data-sw-option="natural"]')
-    await page.waitForSelector('[data-sw-tts-state="error"] [data-sw-tts-error]', { timeout: 60000 })
-    assert.match(await page.locator('[data-sw-tts-error]').textContent(), /did not match the published files/)
-    assert.ok(requests.slice(before).includes(modelUrl), 'the damaged entry was not used')
-    assert.deepEqual(await cached(), [])
-    await page.keyboard.press('Escape')
-    assert.deepEqual(
-      errors.filter((text) => !/Failed to load resource/.test(text)),
-      [],
-    )
-  } finally {
-    await context.close()
-  }
-})
+    const modelUrl =
+      'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model_quantized.onnx'
+    try {
+      await page.waitForSelector('[data-sw-chat="board"] [data-sw-chat-message="assistant"][data-status="done"]')
+      const cached = () => page.evaluate(async () => (await (await caches.open('shapewall-tts')).keys()).map((request) => request.url))
+      await page.click('[data-sw-chat-settings]')
+      await page.click('[data-sw-tts-engine] [data-sw-option="natural"]')
+      await page.click('[data-sw-tts-download]')
+      await page.waitForSelector('[data-sw-tts-state="error"] [data-sw-tts-error]', { timeout: 60000 })
+      assert.match(await page.locator('[data-sw-tts-error]').textContent(), /did not match the published files, so it was deleted/)
+      assert.ok(requests.includes(modelUrl), requests.join(' '))
+      assert.deepEqual(await cached(), [], 'nothing unverified is kept')
+      await page.waitForSelector('[data-sw-tts-retry]')
+      await page.click('[data-sw-tts-remove]')
+      await page.waitForSelector('[data-sw-tts-state="idle"] [data-sw-tts-download]')
+      assert.match(await page.locator('[data-sw-tts-download]').textContent(), /Download voices/)
+      assert.equal(await page.locator('[data-sw-tts-remove]').count(), 0)
+      // A damaged model already in the cache: turning natural voices on loads
+      // it, finds it wrong, deletes it and refuses the new bad download too.
+      await page.click('[data-sw-tts-engine] [data-sw-option="system"]')
+      await page.evaluate(async (url) => (await caches.open('shapewall-tts')).put(url, new Response('damaged')), modelUrl)
+      const before = requests.length
+      await page.click('[data-sw-tts-engine] [data-sw-option="natural"]')
+      await page.waitForSelector('[data-sw-tts-state="error"] [data-sw-tts-error]', { timeout: 60000 })
+      assert.match(await page.locator('[data-sw-tts-error]').textContent(), /did not match the published files/)
+      assert.ok(requests.slice(before).includes(modelUrl), 'the damaged entry was not used')
+      assert.deepEqual(await cached(), [])
+      await page.keyboard.press('Escape')
+      assert.deepEqual(
+        errors.filter((text) => !/Failed to load resource/.test(text)),
+        [],
+      )
+    } finally {
+      await context.close()
+    }
+  },
+)
 
-test('desktop 1440: natural voices explain a low-memory device and keep the system voice', async () => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
-  await context.addInitScript(fakeSpeech)
-  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => 2 }))
-  const requests = await blockModelHost(context)
-  const page = await context.newPage()
-  try {
-    await page.goto(`${boardUrl}?chat=board`)
-    await page.waitForSelector('[data-sw-chat="board"] [data-sw-chat-message="assistant"][data-status="done"]')
-    await page.click('[data-sw-chat-settings]')
-    await page.click('[data-sw-tts-engine] [data-sw-option="natural"]')
-    assert.match(await page.locator('[data-sw-tts-unsupported]').textContent(), /about 2 GB of memory/)
-    assert.equal(await page.locator('[data-sw-tts-download]').count(), 0)
-    await page.keyboard.press('Escape')
-    await assistantMessages(page).first().locator('[data-sw-chat-speak]').click()
-    await page.waitForSelector('[data-sw-chat-reading="system"]')
-    assert.equal(requests.length, 0)
-  } finally {
-    await context.close()
-  }
-})
+test(
+  'desktop 1440: natural voices explain a low-memory device and keep the system voice',
+  { skip: 'natural voices are off for now (tts/settings.js NATURAL_ON)' },
+  async () => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    await context.addInitScript(fakeSpeech)
+    await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => 2 }))
+    const requests = await blockModelHost(context)
+    const page = await context.newPage()
+    try {
+      await page.goto(`${boardUrl}?chat=board`)
+      await page.waitForSelector('[data-sw-chat="board"] [data-sw-chat-message="assistant"][data-status="done"]')
+      await page.click('[data-sw-chat-settings]')
+      await page.click('[data-sw-tts-engine] [data-sw-option="natural"]')
+      assert.match(await page.locator('[data-sw-tts-unsupported]').textContent(), /about 2 GB of memory/)
+      assert.equal(await page.locator('[data-sw-tts-download]').count(), 0)
+      await page.keyboard.press('Escape')
+      await assistantMessages(page).first().locator('[data-sw-chat-speak]').click()
+      await page.waitForSelector('[data-sw-chat-reading="system"]')
+      assert.equal(requests.length, 0)
+    } finally {
+      await context.close()
+    }
+  },
+)
 
 test('build: the natural voice is not in the main bundle or the app shell', () => {
   const dist = path.join(ROOT_DIR, 'dist', 'client')
@@ -908,6 +945,13 @@ for (const width of [1440, 390, 320]) {
           assert.ok(Math.abs(control.y + control.height / 2 - rail) < 1, `${width}px ${state}: voice controls on the rail`)
           assert.ok(control.x >= idleFrame.composer.x && control.x + control.width <= idleFrame.composer.x + idleFrame.composer.width)
         }
+        // Each dictation button takes the place of the one it stands in for,
+        // the same size: cancel where attach was, stop where the mic was,
+        // send now where send was. Nothing on the row shifts.
+        const [cancel, stop, sendNow] = voice
+        assert.deepEqual(cancel, states.idle.attach, `${width}px ${state}: cancel sits where attach was`)
+        assert.deepEqual(stop, states.idle.microphone, `${width}px ${state}: stop sits where the mic was`)
+        assert.deepEqual(sendNow, states.idle.action, `${width}px ${state}: send now sits where send was`)
       }
       const longDraft = Array.from({ length: 20 }, (_, index) => `Line ${index + 1}: review the page layout`).join('\n')
       await page.locator('[data-sw-chat-input]').fill(longDraft)

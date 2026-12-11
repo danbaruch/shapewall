@@ -206,7 +206,8 @@ test('sign up with a passkey, push, comment on the hosted board, sign in again',
   const point = await liveElementBox(page, frame, 'a[data-testid="plus-cta"]')
   await page.mouse.click(point.x, point.y)
   await page.waitForSelector('[data-sw-composer-popover] [data-sw-comment-input]')
-  assert.equal(await page.locator('[data-sw-composer] >> text=As Robin Reviewer').count(), 1)
+  // The desktop card is the text and one row: who signs it shows on the posted comment, not in the card.
+  assert.equal(await page.locator('[data-sw-composer] >> text=As Robin Reviewer').count(), 0)
   assert.equal(await page.locator('[data-sw-comment-author]').count(), 0, 'no name field when signed in')
   await page.fill('[data-sw-comment-input]', 'Make the Plus button stand out @agent')
   await page.click('[data-sw-save-comment]')

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Brush } from 'lucide-react'
-import { Button, Input, Kbd, Tooltip } from '../components/ui'
+import { Brush, X } from 'lucide-react'
+import { Button, IconButton, Input, Kbd, Tooltip } from '../components/ui'
 import { MentionTextarea } from './Mentions'
 import { cn } from '../lib/utils'
 import { COMMENT_MAX, sendsOnEnter } from './commentInput'
@@ -56,10 +56,15 @@ export function CommentComposer({
   // so Cancel moves under the box. The composer holds a session from the
   // start, so the session alone does not count.
   const drawingOn = useDrawing((value) => value?.owner === 'composer' && Boolean(value.tool || value.shapes.length))
-  // Desktop with drawing: the tools take the first line and the buttons the
-  // second from the start, so drawing never moves Post or Cancel (B-27).
-  const stacked = Boolean(media?.draw) && !touch
-  const cancelBelow = drawingOn && !stacked
+  // Desktop: one row under the text, the tools left and the microphone and
+  // Post right, and Cancel is the X beside the page name at the top (with a
+  // name to sit beside), so the card is the text and one row. Once a drawing
+  // starts the tools (inks, Undo, Clear, the count) take a line of their own
+  // above the buttons; the card is out of sight while the tool is on
+  // (ThreadPopover's stowed), so nothing jumps in view (B-27).
+  const headerCancel = !touch && Boolean(description)
+  const stacked = Boolean(media?.draw) && !touch && drawingOn
+  const cancelBelow = drawingOn && touch
   const images = media?.images
   const canAttach = Boolean(media?.attach && images)
   const canDraw = Boolean(media?.draw)
@@ -105,7 +110,7 @@ export function CommentComposer({
     <span className="tabular" data-sw-composer-count="true">
       {body.length}/{COMMENT_MAX}
     </span>
-  ) : signed ? (
+  ) : signed && touch ? (
     <span className="truncate" data-sw-composer-signed="true">
       As {signedInAs}
     </span>
@@ -123,15 +128,34 @@ export function CommentComposer({
       {description ? (
         // On desktop also the card's handle (ThreadPopover.jsx): drag it to
         // see what is under the composer. It reaches the card's top edge.
-        <Tooltip content={touch ? null : 'Drag to move'}>
-          <p
-            className={cn('truncate text-xs text-muted', !touch && '-mx-3 -mt-3 cursor-grab touch-none px-3 pt-3 select-none')}
-            data-sw-composer-target="true"
-            data-sw-card-drag-handle={touch ? undefined : 'true'}
-          >
-            {description}
-          </p>
-        </Tooltip>
+        <div className={cn('flex items-center gap-1', !touch && '-mx-3 -mt-3 pr-1.5')}>
+          <Tooltip content={touch ? null : 'Drag to move'}>
+            <p
+              className={cn('min-w-0 flex-1 truncate text-xs text-muted', !touch && 'cursor-grab touch-none py-2 pl-3 select-none')}
+              data-sw-composer-target="true"
+              data-sw-card-drag-handle={touch ? undefined : 'true'}
+            >
+              {description}
+            </p>
+          </Tooltip>
+          {headerCancel && !discard ? (
+            <IconButton
+              variant="ghost"
+              size="icon-sm"
+              className="shrink-0 text-muted"
+              label="Cancel"
+              tooltip={<KeyLabel label="Cancel" keys={['Esc']} />}
+              onClick={() => {
+                dictation.cancel()
+                onCancel()
+              }}
+              disabled={busy}
+              data-sw-composer-cancel="true"
+            >
+              <X size={14} aria-hidden="true" />
+            </IconButton>
+          ) : null}
+        </div>
       ) : null}
       <ComposerBox
         touch={touch}
@@ -171,7 +195,7 @@ export function CommentComposer({
           <>
             {stacked && shapes ? <ShapeCount count={shapes} className="pr-1" /> : null}
             <DictationButton dictation={dictation} touch={touch} disabled={busy} bubbleSide="top" />
-            {touch || discard || cancelBelow ? null : cancel}
+            {touch || discard || cancelBelow || headerCancel ? null : cancel}
             {touch ? (
               postButton
             ) : (
@@ -284,6 +308,17 @@ export function CommentComposer({
 }
 
 // Post's tooltip on a desktop: the keys, once, in the order they are used.
+function KeyLabel({ label, keys }) {
+  return (
+    <span className="flex items-center gap-1.5 whitespace-nowrap">
+      <span>{label}</span>
+      {keys.map((key) => (
+        <Kbd key={key}>{key}</Kbd>
+      ))}
+    </span>
+  )
+}
+
 function PostKeys() {
   return (
     <span className="flex items-center gap-1.5 whitespace-nowrap" data-sw-composer-keys="true">

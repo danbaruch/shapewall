@@ -144,13 +144,11 @@ export function ActiveBoard({ href, label = null }) {
   return null
 }
 
-// The page column. Forms and settings read best around 72rem; the pages built
-// on grids and tables (Projects, Usage and activity, People, Audit log) use up
-// to 100rem so a big screen shows more of them. Both start at the same left
-// edge (beside the sidebar), so moving between pages never shifts the page
-// sideways; a wide screen leaves the room on the right.
-const DATA_PAGE = /^\/w\/[^/]+(?:\/(?:usage|audit|members))?\/?$/
-export const pageColumn = (path) => cn('mr-auto', DATA_PAGE.test(path) ? 'max-w-[100rem]' : 'max-w-6xl')
+// One page column for every console page, tables and settings alike, so
+// moving between pages never changes the width or where the header's
+// controls sit. It starts beside the sidebar; a wide screen leaves the
+// room on the right.
+export const pageColumn = () => 'mr-auto max-w-[100rem]'
 
 export function AppShell({ children }) {
   const { me, refresh } = useSession()
