@@ -157,9 +157,9 @@ export const SECTIONS = {
       --timeout DURATION    stop a command after this long, e.g. 90s, 30m or 2h (default 60m; a number alone is minutes)
       --mention NAME        only comments that mention @NAME, e.g. --mention agent (mentions people wrote;
                             text an agent wrote never counts)
-      --no-claim            hand out every open comment once without claiming it (no agent status, beside other watchers)
       --no-board-recapture  with --remote: do not take recaptures asked for on the board (taken by default
                             when the token has the "push" scope and a shapewall.config.json is here)
+      --no-claim            hand out every open comment once without claiming it (no agent status, beside other watchers)
                             a command that exits 0 must reply or set a status itself, else the
                             comment becomes needs-human (https://shapewall.com/docs/agents)`,
   agent: `  agent setup               register the shapewall MCP server with Claude Code and Codex (each one on PATH),

@@ -485,7 +485,7 @@ test('share links: guest comments are labeled, untrusted and limited; passcodes;
   const shareApi = (rest) => `/s/${sid}/api${rest}`
   const info = await guest.get(shareApi('/info'))
   assert.equal(info.json.readOnly, false)
-  assert.deepEqual(info.json.permissions, { comment: true, reply: true, resolve: false, edit: false, delete: false, react: false })
+  assert.deepEqual(info.json.permissions, { comment: true, reply: true, resolve: false, edit: false, delete: false, react: false, recapture: false })
   // A guest comment: named as a guest, no mentions, whatever it says.
   const posted = await guest.post(shareApi('/boards/sample/comments'), {
     pageId: 'home',

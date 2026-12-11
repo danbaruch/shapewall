@@ -1,4 +1,4 @@
-import { Bot, Camera, Flag, MessageSquare, MoreHorizontal, Rows2, Settings } from 'lucide-react'
+import { Bot, Flag, MessageSquare, MoreHorizontal, Rows2, Settings } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { settles } from './agentActivity'
 import { leavePage } from '../lib/hooks'
@@ -21,6 +21,8 @@ import {
 import { ProjectCrumb, ViewerNote } from './HostedNotes'
 import { ViewsMenu } from './ViewsMenu'
 import { CaptureStatus } from './CaptureStatus'
+import { RecaptureMenu, RecaptureStatus } from './RecaptureMenu'
+import { jobStatus } from '../lib/recapture'
 import { boardJobLabel, captureBlocked } from '../lib/boardJob'
 import { BoardProfile } from './BoardProfile'
 import { viewportIcon } from './viewports'
@@ -348,7 +350,6 @@ export function BoardToolbar({
   capture,
   busy,
   canCapture,
-  setCaptureConfirm,
   chatAvailable,
   chatThread,
   reopenChat,
@@ -369,8 +370,13 @@ export function BoardToolbar({
   activity = { state: 'idle', count: 0, text: '', target: null },
   openAgentThread = () => {},
   openWhiteboardExport = null,
+  // The Recapture menu (hooks/useRecapture.js, RecaptureMenu.jsx).
+  recapture = null,
+  recaptureScopes = [],
+  recaptureTitle = (id) => id,
 }) {
   const shown = useShownActivity(activity)
+  const canRecapture = Boolean(recapture?.mode)
   const boardTitle = boards.find((item) => item.id === boardId)?.title || data?.board?.title || boardId
   const project = info?.hosted && info?.project?.url && info.role !== 'guest' ? info.project : null
   const viewer = !canComment && info?.hosted && info?.role === 'viewer'
@@ -394,8 +400,13 @@ export function BoardToolbar({
           text: textWidth,
           title: boardTitle,
           viewports: viewportLabels ? viewportLabels.split('\n') : [],
-          capture: Boolean(canCapture),
+          capture: canRecapture,
           status: { kind: statusKind, progress },
+          recapture: recapture?.selecting
+            ? '12 pages selected Recapture 12 pages Cancel'
+            : recapture?.job
+              ? jobStatus(recapture.job)
+              : null,
           viewer,
           panels: { comments: allOpen, agent: Boolean(chatAvailable), checks: Boolean(canChecks) },
           settings: Boolean(settingsAvailable),
@@ -407,9 +418,11 @@ export function BoardToolbar({
       panelWidth,
       boardTitle,
       viewportLabels,
-      canCapture,
+      canRecapture,
       statusKind,
       progress,
+      recapture?.selecting,
+      recapture?.job,
       viewer,
       allOpen,
       chatAvailable,
@@ -641,21 +654,20 @@ export function BoardToolbar({
           boxed={BOXED}
           labelMax={fit.journey || TOOLBAR.journey[Math.min(fit.step, TOOLBAR.journey.length - 1)]}
         />
-        {canCapture ? (
+        {canRecapture ? (
           <>
-            <IconButton
-              variant="ghost"
-              className={cn('shrink-0', BOXED)}
-              disabled={captureBlocked(capture) || busy}
-              onClick={() => setCaptureConfirm(true)}
-              label="Capture now"
-              tooltip={job ? `${job}: capture when it finishes` : 'Recapture every page'}
-              side="bottom"
-              data-sw-capture="true"
-            >
-              <Camera size={16} aria-hidden="true" />
-            </IconButton>
-            {status}
+            {/* One control for every recapture (RecaptureMenu.jsx): all pages, a group, picked pages, pages with comments. */}
+            <RecaptureMenu
+              recapture={recapture}
+              scopes={recaptureScopes}
+              boxed={BOXED}
+              blocked={
+                canCapture && (captureBlocked(capture) || busy) ? (job ? `${job}: capture when it finishes` : 'Capturing now') : null
+              }
+              enterSelection={() => recapture.setSelecting(true)}
+            />
+            {canCapture ? status : null}
+            <RecaptureStatus recapture={recapture} titleOf={recaptureTitle} />
           </>
         ) : null}
       </div>
