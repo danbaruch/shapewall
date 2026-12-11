@@ -267,6 +267,7 @@ export default function ChatPanel({
   const running = Boolean(run) || selectingProfile || remoteRunning
   const answerRatings = useAnswerRatings({ boardId, threadId, thread: thread.data })
 
+  const sendAfterVoice = useRef(false)
   const dictation = useDictation((text) => {
     const base = dictationBase.current
     setDraft(`${base}${base && !/\s$/.test(base) ? ' ' : ''}${text}`)
@@ -494,6 +495,13 @@ export default function ChatPanel({
     }
     submit(item.text, fix, { ask: item.ask })
   }
+  // "Send now" from the voice bar: the mic stops first, then the box is sent.
+  useEffect(() => {
+    if (dictation.listening || !sendAfterVoice.current) return
+    sendAfterVoice.current = false
+    send()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one send, when the mic goes off
+  }, [dictation.listening])
   // Edit: the queued message back in the box (whatever is there stays, after it).
   const editQueued = (item) => {
     setQueue((current) => current.filter((entry) => entry.id !== item.id))
@@ -1123,6 +1131,15 @@ export default function ChatPanel({
               respond={selectedThread?.respond || null}
               onAsk={() => send(draft, false, true)}
               onStop={stop}
+              onMicCancel={() => {
+                dictation.cancel()
+                setDraft(dictationBase.current)
+              }}
+              onMicSend={() => {
+                // Stop now and send what is in the box once the mic is off.
+                dictation.cancel()
+                sendAfterVoice.current = true
+              }}
               onMic={() => {
                 if (dictation.listening) dictation.stop()
                 else {
