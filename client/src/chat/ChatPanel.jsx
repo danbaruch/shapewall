@@ -37,7 +37,7 @@ import { useAgentOptions, useOnScreen } from './agentOptions'
 import { useHostedTurn } from './useHostedTurn'
 import { excerpt } from './text'
 import { ChatHistory, exportThread, restoreVersion } from './history'
-import { fallbackTitle, isChatThread, newChatId, shownTitle, threadKind } from './threads'
+import { fallbackTitle, historyAgentOf, isChatThread, newChatId, shownTitle, threadKind } from './threads'
 import { mentionDelivery, tokenAuthorHandles } from './delivery'
 import { agentHandles } from '../../../src/agent/triggers.js'
 import { useAnswerRatings } from './actions'
@@ -930,6 +930,7 @@ export default function ChatPanel({
           currentId={threadId}
           comments={comments}
           refIndex={refIndex}
+          agentOf={historyAgentOf(picker?.options)}
           onSelect={(id) => {
             setHistoryOpen(false)
             if (id !== threadId && !running) onThread(id)
@@ -1089,6 +1090,7 @@ export default function ChatPanel({
             </div>
           ) : (
             <Composer
+              agentName={agent?.label || null}
               touch={touch}
               notice={notice}
               dictation={dictation}

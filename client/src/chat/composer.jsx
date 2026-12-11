@@ -20,7 +20,7 @@ import { cn } from '../lib/utils'
 import { ATTACH_MAX } from './images'
 import { ComposerInput } from './ComposerInput'
 import { AgentOptions, FileChips, HelpCard, MentionChips, PromptChips, QueuedMessages, UsageRing } from './composerParts'
-import { TEXT_ACCEPT, TEXT_FILES_MAX, footerLayout } from './composerModel.js'
+import { TEXT_ACCEPT, TEXT_FILES_MAX, composerPrompt, footerLayout } from './composerModel.js'
 
 // Starter prompts: on an empty thread, and above the composer until the
 // person sends something in this thread.
@@ -34,6 +34,7 @@ const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif'
 const ASK_LABEL_ROOM = 100
 
 export function Composer({
+  agentName = null,
   touch,
   notice,
   dictation,
@@ -196,17 +197,14 @@ export function Composer({
           readOnly={dictation.listening}
           placeholder={
             dictation.listening
-              ? 'Listening…'
+              ? dictation.phase === 'starting'
+                ? 'Waiting for the mic…'
+                : dictation.phase === 'stopping'
+                  ? 'Finishing…'
+                  : 'Speak now. Your words appear here.'
               : turnRunning
                 ? 'Queue a follow-up'
-                : // A phone has room for one short line; the @ and / hints are for a keyboard.
-                  touch
-                  ? comment
-                    ? 'Ask about this comment'
-                    : 'Ask about this board'
-                  : comment
-                    ? 'Ask about this comment, @ to mention, / for commands'
-                    : 'Ask about this board, @ to mention, / for commands'
+                : composerPrompt({ agentName: askable ? null : agentName, comment: Boolean(comment), touch })
           }
           value={draft}
           onChange={onDraft}
@@ -320,7 +318,7 @@ export function Composer({
                 <i />
                 <i />
               </span>
-              {dictation.phase === 'starting' ? 'Starting…' : dictation.phase === 'stopping' ? 'Finishing…' : 'Listening'}
+              {dictation.phase === 'starting' ? 'Starting the mic' : dictation.phase === 'stopping' ? 'Finishing' : 'Listening'}
             </span>
           ) : (
             // The agent's options (model, thinking, more), and usage, between attach and the mic.

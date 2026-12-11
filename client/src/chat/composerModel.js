@@ -671,3 +671,17 @@ export function turnOptionsLine(message) {
       })
   return items.filter(Boolean).join(' · ')
 }
+
+// The model and level line of the last answer before `index`, so an answer
+// says what it ran with only when that changed.
+export function optionsBefore(list, index) {
+  const before = list.slice(0, index).findLast((item) => item.role === 'assistant')
+  return before ? turnOptionsLine(before) : ''
+}
+
+// The box's empty line: who the message goes to (the agent's name, when the
+// chat sends to it), and on a keyboard the @ and / hints.
+export function composerPrompt({ agentName = null, comment = false, touch = false }) {
+  const lead = agentName ? `Message ${agentName}` : comment ? 'Ask about this comment' : 'Ask about this board'
+  return touch ? lead : `${lead}, @ to mention, / for commands`
+}

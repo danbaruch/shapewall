@@ -100,7 +100,7 @@ function useSearch(boardId, query, refresh = 0) {
 // The Board chat before anyone wrote in it: listed all the same.
 const EMPTY_BOARD_THREAD = { id: 'board', kind: 'board', title: null, count: 0, updatedAt: null, archived: false, shared: true }
 
-function ThreadRow({ thread, current, comment, touch, busy, onSelect, onRename, onArchive, onExport, onDelete }) {
+function ThreadRow({ thread, current, comment, agent = null, touch, busy, onSelect, onRename, onArchive, onExport, onDelete }) {
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState('')
   const title = shownTitle(thread.title) || fallbackTitle(thread.id, comment)
@@ -182,6 +182,11 @@ function ThreadRow({ thread, current, comment, touch, busy, onSelect, onRename, 
               <span className="sr-only">Shared with everyone on this board</span>
             </span>
           ) : null}
+          {agent?.label ? (
+            <span className="max-w-[45%] shrink-0 truncate font-medium text-fg/80" data-sw-chat-history-agent={agent.id}>
+              {agent.label}
+            </span>
+          ) : null}
           {thread.count ? (
             <span className="truncate tabular-nums">
               {formatRelative(thread.updatedAt)} · {thread.count} {thread.count === 1 ? 'message' : 'messages'}
@@ -259,6 +264,7 @@ function HistoryBody({
   onChanged,
   onRemoved,
   autoFocus,
+  agentOf = null,
 }) {
   const [query, setQuery] = useState('')
   const [showArchived, setShowArchived] = useState(false)
@@ -311,7 +317,14 @@ function HistoryBody({
     onDelete: (thread) => setConfirm(thread),
   }
   const row = (thread) => (
-    <ThreadRow key={thread.id} thread={thread} current={thread.id === currentId} comment={commentOf(thread)} {...rowProps} />
+    <ThreadRow
+      key={thread.id}
+      thread={thread}
+      current={thread.id === currentId}
+      comment={commentOf(thread)}
+      agent={agentOf ? agentOf(thread) : null}
+      {...rowProps}
+    />
   )
 
   return (

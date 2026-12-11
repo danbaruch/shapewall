@@ -153,3 +153,13 @@ export function markdownFileName(title) {
     .slice(0, 60)
   return `${slug || 'chat'}.md`
 }
+
+// Which agent a chat is with ({ id, label }), from the agent picker's list:
+// only where there is more than one to choose from, so the name tells chats apart.
+export function historyAgentOf(options) {
+  if (!Array.isArray(options) || options.length < 2) return null
+  return (thread) => {
+    const id = thread.agentId ?? thread.profileId ?? null
+    return (id ? options.find((option) => option.id === id) : options.find((option) => option.isDefault)) || null
+  }
+}

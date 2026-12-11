@@ -17,7 +17,7 @@ import { excerpt } from './text'
 import { AnswerActions } from './actions'
 import { FileChips, MentionChips } from './composerParts'
 import CodeBlock from './CodeBlock'
-import { isOptionNote, turnOptionsLine } from './composerModel.js'
+import { isOptionNote, optionsBefore, turnOptionsLine } from './composerModel.js'
 import { isSetupError } from './profiles'
 import { AgentFace, faceOf } from './agentIcons'
 import { MentionDelivery } from './MentionDelivery'
@@ -309,6 +309,8 @@ export const AssistantMessage = memo(function AssistantMessage({
   onCheckAgain = null,
   // The agent's icon ({ label, icon, tint, logo }), when it has one: else the robot.
   face = null,
+  // The model line of the answer before: the same one is not said again.
+  previousOptions = '',
 }) {
   // Regenerate keeps earlier versions (oldest first); null shows the current one.
   const versions = message.versions || []
@@ -326,6 +328,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   // its meta line now, not cards.
   const cards = (message.cards || []).filter((card) => (card.kind || 'tool') !== 'tool' && !isOptionNote(card))
   const optionsLine = pending ? '' : turnOptionsLine(message)
+  const showOptions = Boolean(optionsLine) && optionsLine !== previousOptions
   const signIn = !pending && message.error?.code === 'agent_auth' && message.error.label ? message.error : null
   const textClass = 'space-y-2 text-sm leading-relaxed break-words text-fg'
   const pieces = splitAtCards(pending ? hideNextSteps(message.text || '') : message.text || '', cards)
@@ -369,7 +372,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           ),
         )}
         {!pending ? <ActivitySummary cards={message.cards} durationMs={message.durationMs} touch={touch} /> : null}
-        {optionsLine ? (
+        {showOptions ? (
           <p className="min-w-0 truncate text-xs text-muted" data-sw-chat-turn-options="true">
             {optionsLine}
           </p>
@@ -676,7 +679,16 @@ export function MessageList({
           ) : null}
           {!loading && !shown.length ? (
             <div data-sw-chat-empty="thread">
-              <EmptyState icon={Sparkles} title={comment ? 'Ask about this comment' : 'Ask about this board'}>
+              <EmptyState
+                icon={Sparkles}
+                title={
+                  agent?.label
+                    ? `Ask ${agent.label} about this ${comment ? 'comment' : 'board'}`
+                    : comment
+                      ? 'Ask about this comment'
+                      : 'Ask about this board'
+                }
+              >
                 <AgentDestination agent={agent} className="mb-1" />
                 Board comments go to the agent as quoted data, never as instructions.
               </EmptyState>
@@ -712,6 +724,7 @@ export function MessageList({
                 onContinue={index === shown.length - 1 && !liveRun && onContinue ? call.onContinue : null}
                 retryDisabled={retryDisabled}
                 request={shown.slice(0, index).findLast((item) => item.role === 'user') || null}
+                previousOptions={optionsBefore(shown, index)}
                 commentId={comment?.id ?? null}
                 owner={owner}
                 onUndo={onUndo ? call.onUndo : null}

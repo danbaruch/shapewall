@@ -775,7 +775,7 @@ test('using the demo feeds the pages: a chat turn and a fix add turns and activi
   const chat = state.usageRuns.at(-1)
   assert.deepEqual(
     [chat.kind, chat.outcome, chat.agent_id, chat.asked_by, chat.thread_id, chat.project_id, chat.model],
-    ['chat', 'answered', DEMO_AGENT_IDS.demo, userId('robin'), 'board', NOTES_PROJECT, 'Scripted'],
+    ['chat', 'answered', DEMO_AGENT_IDS.demo, userId('robin'), 'board', NOTES_PROJECT, 'Demo Fast'],
   )
   assert.ok(chat.duration_ms > 0 && chat.input_tokens > 0 && chat.output_tokens > 0)
   assert.equal(chat.cost_micros, null, 'the scripted agent reports tokens and no cost')

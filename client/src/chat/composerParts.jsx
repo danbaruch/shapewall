@@ -206,6 +206,8 @@ function pieSlice(center, radius, percent) {
 
 // Context used and the last answer's tokens, when the backend reports them.
 // `ringOnly`: a tight footer: the percent alone, without the pie.
+// Below this much of the context used, the pie alone: "1%" next to it reads as noise.
+const USAGE_NUMBER_AT = 50
 export function UsageRing({ usage, touch, ringOnly = false }) {
   const summary = usageSummary(usage)
   if (!summary) return null
@@ -255,7 +257,7 @@ export function UsageRing({ usage, touch, ringOnly = false }) {
             ) : null}
             {/* A still pie, never a spinning arc; the percent beside it when there is room
                 (in a tight footer the pie alone, with the numbers in its tooltip and label). */}
-            {percent === null || !ringOnly ? <span className="text-caption">{summary.label}</span> : null}
+            {percent === null || (!ringOnly && percent >= USAGE_NUMBER_AT) ? <span className="text-caption">{summary.label}</span> : null}
           </Button>
         </PopoverTrigger>
       </Tooltip>
