@@ -19,6 +19,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Steady panel tabs:** Comments, Agent and Checks in the top bar keep their size and place; only the panel under them resizes.
 - **Hover on every control:** Segmented controls, tabs and filter pills show a light background (or a faint underline) on hover.
 - **Simpler agent chat:** Thumbs up and down rate an answer in one tap, with no reasons form or note. Prompt chips are shown in the demo only; a real agent gets an empty box. Read aloud uses your browser's voices: pick a voice and a speed. The downloadable natural voices are off for now.
+- **Dictating a comment:** While it listens, the microphone in a comment or reply box turns into a stop button, in the same place and size, so it shows what a tap does.
+- **Agent rows on phones:** On a project's Agents tab, the agent's details and its Manage button line up with the agent's name.
 - **Account and security:** Notification copy says what each field is for and how to find your chat IDs; chat ID fields fold away when chat messages are off. A personal destination is removed with a labelled Remove button, and signing out a device is no longer a red button.
 
 - **Videos with music:** The product tour on the home page now opens with a new animated logo intro and plays over a soft music bed, and is 1:45 long (was 1:40). The Getting started video in the docs has music under the narration too. The narration and the subtitle text are the same.

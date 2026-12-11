@@ -618,6 +618,14 @@ test("a phone: the console's Agents page fits, with touch targets", async () => 
       .map((el) => el.textContent.trim().slice(0, 30)),
   )
   assert.deepEqual(small, [], 'touch targets under 44 px')
+  // Manage starts where the name and the details start: one left edge down the row.
+  const edges = await page.$eval('[data-sw-agent-row="Scout"]', (row) => ({
+    name: row.querySelector('.font-semibold').getBoundingClientRect().left,
+    owner: row.querySelector('[data-sw-agent-owner]').getBoundingClientRect().left,
+    manage: row.querySelector('[data-sw-agent-manage]').getBoundingClientRect().left,
+  }))
+  assert.ok(Math.abs(edges.manage - edges.name) <= 1, `Manage lines up with the name: ${JSON.stringify(edges)}`)
+  assert.ok(Math.abs(edges.owner - edges.name) <= 1, `the details line up with the name: ${JSON.stringify(edges)}`)
   await shot(page, 'console-agents-390-light')
   await page.goto(`${hosted.origin}/w/${ws}/agents`)
   await page.waitForSelector('[data-sw-overview-agent="Builder"]')

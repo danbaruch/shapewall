@@ -526,7 +526,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               {agent.machine ? ` on ${agent.machine}` : ''} · <LastSeen agent={agent} />
             </p>
           </div>
-          <div className="min-w-0 basis-full space-y-1 pl-12 text-xs text-muted lg:basis-auto lg:pl-0" data-sw-agent-details>
+          <div className="min-w-0 basis-full space-y-1 pl-10 text-xs text-muted lg:basis-auto lg:pl-0" data-sw-agent-details>
             <p className="flex min-w-0 items-center gap-1" data-sw-agent-owner>
               <UserRound size={12} className="shrink-0" aria-hidden="true" />
               <span className="truncate">
@@ -549,7 +549,9 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               </span>
             </p>
           </div>
-          <div className="ml-auto flex flex-wrap items-center gap-1.5 lg:ml-0">
+          {/* Narrower, Manage starts on the details' left edge (the name's),
+              so the eye goes straight down the row. */}
+          <div className="flex basis-full flex-wrap items-center gap-1.5 pl-10 lg:basis-auto lg:pl-0" data-sw-agent-actions>
             <Button asChild size="touch" variant="secondary" className="lg:h-8">
               <Link to={`/w/${workspaceId}/projects/${projectId}?tab=agents&agent=${agent.id}`} data-sw-agent-manage={agent.name}>
                 Manage <ChevronRight size={14} aria-hidden="true" />
