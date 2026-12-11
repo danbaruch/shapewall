@@ -10,6 +10,7 @@ import {
   Bot,
   Check,
   Pencil,
+  ChevronLeft,
   ChevronRight,
   ChevronsUpDown,
   FolderKanban,
@@ -230,9 +231,16 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
       <nav aria-label="Breadcrumb" className="mb-1 flex min-w-0 items-center gap-1.5 text-sm text-muted lg:mb-3">
         <Link
           to={`/w/${workspaceId}`}
-          className="inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-md outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent lg:min-h-7"
+          className={
+            wide
+              ? 'inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-md outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent lg:min-h-7'
+              : // A phone shows no trail after it, so it reads as the way back.
+                '-ml-1.5 inline-flex min-h-11 min-w-0 items-center gap-0.5 rounded-md pr-2 font-medium text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent'
+          }
+          data-sw-project-back={wide ? undefined : 'true'}
         >
-          Projects
+          {wide ? null : <ChevronLeft size={18} aria-hidden="true" />}
+          {wide ? 'Projects' : 'All projects'}
         </Link>
         {wide ? (
           <>

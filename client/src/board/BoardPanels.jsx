@@ -303,6 +303,7 @@ export function PhoneSheets({
           title="Agent"
           size="md"
           headerless
+          fixedBody
           className="h-[88dvh] sm:h-[min(calc(100dvh-3rem),52rem)]"
         >
           <div className="flex h-full min-h-0 flex-col" data-sw-agent-sheet="true">
