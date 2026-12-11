@@ -785,6 +785,18 @@ for (const width of [1440, 390, 320]) {
         const sheet = document.querySelector('[data-sw-chat]').closest('[role=dialog]')
         if (sheet) await Promise.all(sheet.getAnimations().map((animation) => animation.finished.catch(() => {})))
       })
+      // The sheet slides up as it opens: measure once it has come to rest.
+      await page.waitForFunction(
+        () => {
+          const rect = document.querySelector('[data-sw-chat-input]').getBoundingClientRect()
+          const key = [rect.x, rect.y].join(',')
+          const same = window.__swRest === key
+          window.__swRest = key
+          return same && rect.bottom <= window.innerHeight
+        },
+        null,
+        { polling: 150 },
+      )
       await measure('idle')
       const { composer, input, actions, attach, microphone, action } = states.idle
       assert.ok(input.x - composer.x >= 8 && composer.width - input.width >= 16, 'textarea has an inset on both sides')
