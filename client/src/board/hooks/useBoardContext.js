@@ -44,7 +44,6 @@ export function useBoardContext(input) {
     setLiveReady,
     // The volatile part.
     focusedKey,
-    selectingKey,
     settledZoom,
     selectedComment,
     draftSpot,
@@ -54,12 +53,12 @@ export function useBoardContext(input) {
   } = input
 
   const [view] = useState(() =>
-    createBoardView({ focusedKey, selectingKey, settledZoom, selectedComment, draftSpot, unread, liveKeys, commentTargetKey }),
+    createBoardView({ focusedKey, settledZoom, selectedComment, draftSpot, unread, liveKeys, commentTargetKey }),
   )
   // Before the browser paints, so a card never shows a frame of the old state.
   useLayoutEffect(() => {
-    view.set({ focusedKey, selectingKey, settledZoom, selectedComment, draftSpot, unread, liveKeys, commentTargetKey })
-  }, [view, focusedKey, selectingKey, settledZoom, selectedComment, draftSpot, unread, liveKeys, commentTargetKey])
+    view.set({ focusedKey, settledZoom, selectedComment, draftSpot, unread, liveKeys, commentTargetKey })
+  }, [view, focusedKey, settledZoom, selectedComment, draftSpot, unread, liveKeys, commentTargetKey])
 
   const actions = useMemo(() => {
     const now = () => latest.current
@@ -126,8 +125,6 @@ export function useBoardContext(input) {
       onSelectComment: (comment) => now().selectComment(comment),
       onHoverComment: (id) => view.set({ hoveredId: id }),
       onCloseThread: () => now().closeThread(),
-      // "Select text": the page of this frame has the mouse (or none has).
-      onReading: (key) => view.set({ readingKey: key }),
       // The chip an off-screen journey arrow ends in: go to that step.
       onJourneyStep: (step) => now().goStep(step),
       onOpenCluster: (targetId, viewport, items, env = null) => now().openCluster(targetId, viewport, items, env),
@@ -177,7 +174,6 @@ export function useBoardContext(input) {
       onFocusFrame: actions.onFocusFrame,
       onPin: actions.onPin,
       onSelectComment: actions.onSelectComment,
-      onReading: actions.onReading,
       onJourneyStep: actions.onJourneyStep,
       onHoverComment: wide ? actions.onHoverComment : null,
       onCloseThread: actions.onCloseThread,

@@ -1,7 +1,7 @@
 import { viewportLabel } from './viewports'
 import { useContext, useEffect, useLayoutEffect, useState } from 'react'
 import { useStore } from '@xyflow/react'
-import { Camera, ExternalLink, Flag, History, MessageSquarePlus, MonitorPlay, MoreHorizontal, TextSelect, X } from 'lucide-react'
+import { Camera, ExternalLink, Flag, History, MessageSquarePlus, MonitorPlay, MoreHorizontal, X } from 'lucide-react'
 import { cn, safeHttpUrl } from '../lib/utils'
 import {
   Button,
@@ -38,8 +38,8 @@ const TITLE_ROW_PX = 30
 // rule as the Comment tool at the bottom of the board): it starts a comment
 // on this page, and it is the bar's primary button, labelled at every width:
 // a soft accent tint at rest, the solid fill while it is on (pressed). The
-// rest are quiet: Open live or Select text (Done while it is on), Checks and History (with their
-// counts, the same as the card header's badges),
+// rest are quiet: Open live (a page not yet live), Checks and History (with
+// their counts, the same as the card header's badges),
 // Capture, then after a hairline the utilities (More, open in a new tab,
 // close). The page's name leads, with its screen size as a small chip. The
 // bar hugs its content and is one line at any width: what does not fit moves
@@ -52,12 +52,9 @@ export default function FrameBar({
   title,
   hasLive,
   live,
-  ready,
-  selecting,
   touch,
   href,
   onOpenLive,
-  onToggleSelect,
   onClose,
   onComment = null,
   commenting = false,
@@ -136,7 +133,7 @@ export default function FrameBar({
   // other cards and groups. It comes back when the card is large again.
   if (isThumbnail(frame, zoom)) return null
   const barHeight = touch ? 54 : 40
-  const liveAction = live ? (selecting ? 'done' : 'select') : hasLive ? 'open' : null
+  const liveAction = hasLive && !live ? 'open' : null
   const fit = fitFrameBar({
     canvasWidth: width,
     touch,
@@ -205,26 +202,6 @@ export default function FrameBar({
       onSelect: onOpenLive,
       data: { 'data-sw-open-live': focused },
     },
-    select: {
-      label: BAR_WORDS.select,
-      name: 'Select text',
-      icon: TextSelect,
-      tip: 'Select and copy text on the live page',
-      disabled: !ready,
-      pressed: false,
-      onSelect: onToggleSelect,
-      data: { 'data-sw-select-text': focused },
-    },
-    done: {
-      label: BAR_WORDS.done,
-      name: 'Done',
-      icon: TextSelect,
-      tip: <KeyTip label="Done selecting text" keys={['Esc']} />,
-      disabled: !ready,
-      pressed: true,
-      onSelect: onToggleSelect,
-      data: { 'data-sw-select-text': focused },
-    },
     checks: {
       label: BAR_WORDS.checks,
       name: 'Page checks',
@@ -261,11 +238,10 @@ export default function FrameBar({
       <Button
         key={id}
         size={size}
-        variant={action.pressed ? 'soft' : 'ghost'}
-        className={cn(action.pressed ? 'shadow-none focus-visible:outline-offset-1' : secondary, touch && 'text-[13px]')}
+        variant="ghost"
+        className={cn(secondary, touch && 'text-[13px]')}
         aria-label={action.name}
         aria-description={action.description}
-        aria-pressed={action.pressed}
         disabled={action.disabled}
         onClick={action.onSelect}
         {...action.data}
@@ -536,12 +512,9 @@ export function FocusedFrameBar({
   layout,
   data,
   liveKeys,
-  readyKeys,
-  selectingKey,
   touch,
   liveFileFor,
   onOpenLive,
-  onToggleSelect,
   onClose,
   onCapture,
   captureBusy,
@@ -566,12 +539,9 @@ export function FocusedFrameBar({
       title={variant ? variant.title : page?.title || targetId}
       hasLive={Boolean(liveFileFor(targetId, viewport))}
       live={liveKeys.has(focusedKey)}
-      ready={readyKeys.has(focusedKey)}
-      selecting={selectingKey === focusedKey}
       touch={touch}
       href={safeHttpUrl(page?.url) || safeHttpUrl(variant?.source)}
       onOpenLive={() => onOpenLive(targetId, viewport)}
-      onToggleSelect={() => onToggleSelect(focusedKey)}
       onClose={onClose}
       onComment={onComment ? (event) => onComment(focusedKey, event) : null}
       commenting={commentTargetKey === focusedKey}

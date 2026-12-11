@@ -11,8 +11,7 @@
 //                open, Draw draws on that comment's page
 // The board toolbar at the top keeps what you look AT (the board, the screen
 // sizes, Views, the side panels). The tools a person may not use are not
-// shown; with only Select left there is no toolbar at all. (Selecting text on
-// a live page is on that page's own bar, not a tool: FrameBar.jsx.)
+// shown; with only Select left there is no toolbar at all.
 //
 // The dock is one column along the bottom of the canvas, so nothing in it
 // can overlap: the toast, the journey bar, the note for the tool in use (the

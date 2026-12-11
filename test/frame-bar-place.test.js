@@ -149,8 +149,7 @@ test('as the canvas narrows: the chip, then the title go, then actions move into
     // The title goes before anything moves into the menu.
     if (fit.menu.length) assert.equal(fit.title, false)
     // The menu takes them in order, and the bar keeps the rest in theirs.
-    const present = OVERFLOW_ORDER.filter((id) => id !== 'select')
-    assert.deepEqual([...fit.menu].sort(), present.slice(0, fit.menu.length).sort(), `the least needed go first (${canvasWidth})`)
+    assert.deepEqual([...fit.menu].sort(), OVERFLOW_ORDER.slice(0, fit.menu.length).sort(), `the least needed go first (${canvasWidth})`)
     for (const id of fit.menu) assert.ok(!fit.bar.includes(id))
     // Once there is a menu, Open in a new tab is in it.
     if (fit.menu.length) assert.equal(fit.link, 'menu')
@@ -158,24 +157,20 @@ test('as the canvas narrows: the chip, then the title go, then actions move into
     seen.add(fit.step)
     last = { menu: fit.menu.length, title: fit.title, chip: fit.chip }
   }
-  // Select text is not on this bar (the page is not live), so four can go.
+  // Every secondary action is on this bar, so four can go.
   for (const step of ['full', 'title', 'more-1', 'more-2', 'more-3', 'more-4']) assert.ok(seen.has(step), `${step} is used`)
 })
 
-test('a live page: Select text is the first to go, Done (a mode in use) stays on the bar', () => {
-  const live = fitFrameBar({ canvasWidth: 384, items: { comment: true, live: 'select', checks: true, capture: true, link: true } })
-  assert.equal(live.title, false)
-  assert.equal(live.menu[0], 'select')
-  assert.ok(live.bar.includes('checks'))
-  const done = fitFrameBar({ canvasWidth: 384, items: { comment: true, live: 'done', checks: true, capture: true, link: true } })
-  assert.ok(done.bar.includes('done'))
-  assert.ok(!done.menu.includes('done'))
+test('a live page has no live action: Checks and Capture keep the bar, nothing else is added', () => {
+  const items = { comment: true, live: null, checks: true, capture: true, link: true }
+  const live = fitFrameBar({ canvasWidth: 384, items })
+  assert.deepEqual([...live.bar, ...live.menu], ['checks', 'capture'])
+  assert.ok(live.fits)
   // The panel alone (588 px) and wider: everything, with the title.
   for (const canvasWidth of [588, 640, 844, 1004]) {
-    assert.equal(
-      fitFrameBar({ canvasWidth, items: { comment: true, live: 'select', checks: true, capture: true, link: true } }).step,
-      'full',
-    )
+    const fit = fitFrameBar({ canvasWidth, items })
+    assert.equal(fit.step, 'full')
+    assert.deepEqual(fit.bar, ['checks', 'capture'])
   }
 })
 
@@ -195,10 +190,10 @@ test('a phone: the compact bar, Comment then More (everything else, Open live an
   // Only Open live and a link: still More, so the bar keeps one shape.
   const few = fitFrameBar({ canvasWidth: 390, touch: true, items: { comment: true, live: 'open', link: true } })
   assert.deepEqual([few.bar, few.menu, few.link, few.more], [[], ['open'], 'menu', true])
-  // Done (text is being selected) stays on the bar: it ends a mode.
-  const done = fitFrameBar({ canvasWidth: 390, touch: true, items: { comment: true, live: 'done', checks: true, link: true } })
-  assert.deepEqual([done.bar, done.menu], [['done'], ['checks']])
-  assert.ok(done.fits)
+  // A live page: no live action, the rest in More.
+  const live = fitFrameBar({ canvasWidth: 390, touch: true, items: { comment: true, live: null, checks: true, link: true } })
+  assert.deepEqual([live.bar, live.menu], [[], ['checks']])
+  assert.ok(live.fits)
 })
 
 // DejaVu Sans, the default sans-serif on many Linux desktops, draws the words

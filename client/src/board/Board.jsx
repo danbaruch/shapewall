@@ -409,17 +409,15 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   }, [layout.nodes, setNodes])
   const nodesReady = useNodesInitialized()
   const [settledZoom, setSettledZoom] = useSettledZoom(nodesReady)
-  // The selected card (its frame bar) and selecting text on it belong to one view:
-  // switching viewport, compare, a journey or fitting the board clears them.
+  // The selected card (its frame bar) belongs to one view: switching
+  // viewport, compare, a journey or fitting the board clears it.
   const [focusedKey, setFocusedKey] = useState(null)
   const [checkFrame, setCheckFrame] = useState(null)
   useEffect(() => {
     if (!checksOpen) setCheckFrame(null)
   }, [checksOpen])
-  const [selectingKey, setSelectingKey] = useState(null)
   const clearFocus = useCallback(() => {
     setFocusedKey(null)
-    setSelectingKey(null)
   }, [])
   // Where the Follow bar can show for a hosted member (followEnabled below, once its agents are online).
   const followRow = Boolean(info?.hosted && !DEMO && !STATIC && !info?.guest && info?.role && boardId)
@@ -879,24 +877,12 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     captures: data?.captures,
     variantsById,
   })
-  useEffect(() => {
-    if (selectingKey && !liveKeys.has(selectingKey)) setSelectingKey(null)
-  }, [liveKeys, selectingKey])
   // Captures with an element map pin a comment to the element under a click
   // at any zoom (Frame.jsx), so the comment note says so.
   const elementMapped = useMemo(
     () => Object.values(data?.captures || {}).some((shots) => Object.values(shots || {}).some((image) => image?.elements)),
     [data?.captures],
   )
-  // One tool at a time: Comment or Draw (the tools, C, the palette) stops text selection.
-  useEffect(() => {
-    if (commentMode) setSelectingKey(null)
-  }, [commentMode])
-  // Selecting text belongs to the selected page: a click on another page (or
-  // away from every page) ends it.
-  useEffect(() => {
-    if (selectingKey && selectingKey !== focusedKey) setSelectingKey(null)
-  }, [focusedKey, selectingKey])
 
   // ---- Journeys ------------------------------------------------------------
   // A page's capture images (thumbnails where there are), for fitting the
@@ -1056,7 +1042,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     agentWorkingPages,
     setLiveReady,
     focusedKey: selectedKey,
-    selectingKey,
     settledZoom,
     selectedComment,
     draftSpot,
@@ -1728,8 +1713,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // Only what this person may use here; with Select alone there is no toolbar.
   // Compare mode too: a comment goes on the side it is placed on (commentSide.js).
   const commenting = canComment
-  // Selecting text on a live page is not a tool: it is on the page's bar
-  // (FrameBar.jsx), and Select stays the tool in use while it is on.
   const tools = toolList({ wide, commenting, draw: commentMedia.draw })
   const activeTool = toolInUse({
     drawing: drawingOn,
@@ -1738,11 +1721,10 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     hand: hand && wide,
   })
   handRef.current = activeTool === 'hand'
-  // One tool at a time: Comment or Draw takes over from Hand, and so does
-  // selecting text on a page.
+  // One tool at a time: Comment or Draw takes over from Hand.
   useEffect(() => {
-    if (commentMode || selectingKey || drawingOn) setHand(false)
-  }, [commentMode, selectingKey, drawingOn])
+    if (commentMode || drawingOn) setHand(false)
+  }, [commentMode, drawingOn])
   // The page bar's Comment: on for that page, and off again from the same
   // button. A comment with something in it is never dropped for it.
   const commentOnPage = (key, event) => {
@@ -1794,7 +1776,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     const session = drawing.get()
     if (id === 'select' || id === 'hand') {
       if (session?.tool) drawing.set({ tool: null })
-      setSelectingKey(null)
       setCommentMode(false)
       setHand(id === 'hand')
       // Hand selects nothing: the selected card lets go.
@@ -1819,22 +1800,20 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
       }
     }
   }
-  // Esc stops selecting text on a page, unless it closes something
-  // first. Read in the capture phase and used up, as comment mode's Esc is
+  // Esc from Hand goes to Select, unless it closes something first. Read in
+  // the capture phase and used up, as comment mode's Esc is
   // (useCommentModeKeys), so the same key does not also leave a journey.
-  // Esc from Hand goes to Select the same way.
   useEffect(() => {
-    if ((!selectingKey && !hand) || commentMode) return undefined
+    if (!hand || commentMode) return undefined
     const onKey = (event) => {
       if (event.key !== 'Escape' || event.defaultPrevented || isEditable(event.target)) return
       if (document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]')) return
       event.preventDefault()
-      setSelectingKey(null)
       setHand(false)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [selectingKey, hand, commentMode])
+  }, [hand, commentMode])
   // A selected card's action bar belongs to that card alone: opening a
   // thread (from a pin, the list or search) puts it away, and so does Esc
   // once nothing else is open (B-16).
@@ -1843,7 +1822,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   }, [selectedCommentId])
   useEffect(() => {
     // Comment mode, a draft or Hand: Esc is theirs first (the page's bar stays with comment mode).
-    if (!focusedKey || selectingKey || commentMode || draft || hand) return undefined
+    if (!focusedKey || commentMode || draft || hand) return undefined
     const onKey = (event) => {
       if (event.key !== 'Escape' || event.defaultPrevented || isEditable(event.target)) return
       if (document.querySelector('[role="dialog"], [role="menu"], [role="listbox"], [data-sw-composer-popover]')) return
@@ -1853,10 +1832,10 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [focusedKey, selectingKey, commentMode, draft, hand])
+  }, [focusedKey, commentMode, draft, hand])
   // Esc leaves compare mode once nothing else is open. Everything that Esc
   // closes first (a thread, the composer, a menu, a dialog, comment mode,
-  // selecting text, Hand, a journey) uses the key up before it gets here
+  // Hand, a journey) uses the key up before it gets here
   // (preventDefault, or a capture-phase listener), so the first Esc closes
   // that and the next one leaves compare.
   const leaveCompareRef = useRef(null)
@@ -2467,12 +2446,9 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                       layout={layout}
                       data={data}
                       liveKeys={liveKeys}
-                      readyKeys={readyKeys}
-                      selectingKey={selectingKey}
                       touch={!wide}
                       liveFileFor={liveFileFor}
                       onOpenLive={openLive}
-                      onToggleSelect={(key) => setSelectingKey((current) => (current === key ? null : key))}
                       onClose={clearFocus}
                       onCapture={canCapture && !comparePair ? (pageId) => startCapture(null, [pageId]) : null}
                       captureBusy={busy || captureBlocked(capture)}

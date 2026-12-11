@@ -749,7 +749,7 @@ test('desktop: a thread or composer card is dragged by its header, stays on the 
   }
 })
 
-test("desktop: over a live page the wheel is always the board's; Select text (page bar) hands the mouse to the page only after a click, quietly", async () => {
+test("desktop: over a live page the wheel is always the board's; the page never takes the mouse", async () => {
   const { context, page, errors } = await openBoard(DESKTOP)
   try {
     const frame = '[data-sw-frame="pricing:desktop"]'
@@ -796,43 +796,12 @@ test("desktop: over a live page the wheel is always the board's; Select text (pa
     await page.mouse.click(...at)
     await boardHasTheWheel('after a click on the live page')
 
-    // Select text, step one (armed): a text cursor, no note, and the wheel is still the board's.
-    if (await page.locator('[data-sw-frame-bar-toggle]').count()) await page.click('[data-sw-frame-bar-toggle]')
-    await page.click('[data-sw-select-text]')
-    await page.waitForSelector(`${frame}[data-sw-select-text-state="armed"]`)
-    assert.equal(await page.locator('[data-sw-tool-note]').count(), 0, 'no note above the tools')
-    assert.equal(await page.$eval(frame, (node) => getComputedStyle(node).cursor), 'text')
-    assert.equal(await page.getAttribute('[data-sw-tools]', 'data-sw-tools'), 'select', 'Select stays the tool in use')
+    // The page never takes the mouse, and its bar has no live-text action.
     assert.equal(await page.$eval(`${frame} iframe`, (node) => getComputedStyle(node).pointerEvents), 'none')
-    await boardHasTheWheel('Select text on, before a click')
-
-    // Step two (reading): a click hands the mouse to the page, for selecting and copying.
-    await page.mouse.click(...at)
-    await page.waitForSelector(`${frame}[data-sw-select-text-state="reading"]`)
-    assert.notEqual(await page.$eval(`${frame} iframe`, (node) => getComputedStyle(node).pointerEvents), 'none')
-    // The page takes the mouse: a double click in it selects a word there
-    // (the frame is another origin, so the board itself cannot read it).
-    const heading = await liveElementBox(page, frame, 'h1')
-    await page.mouse.dblclick(heading.left + 30, (heading.top + heading.bottom) / 2)
-    assert.equal(
-      await page.evaluate((sel) => document.activeElement === document.querySelector(`${sel} iframe`), frame),
-      true,
-      'the page has focus',
-    )
-    const live = page.frames().find((item) => /pricing\.desktop\.html/.test(item.url()))
-    const picked = live ? await live.evaluate(() => String(window.getSelection())).catch(() => null) : null
-    if (picked !== null) assert.ok(picked.trim().length > 0, 'a word is selected in the live page')
-    await shot(page, 'ux-select-text-reading')
-
-    // The pointer leaves the page: armed again, and the wheel is the board's.
-    await page.mouse.move(canvas.right + 200, 400, { steps: 6 })
-    await page.waitForSelector(`${frame}[data-sw-select-text-state="armed"]`)
-    await boardHasTheWheel('Select text on, after reading and leaving the page')
-
-    // Done (the same button on the page bar, pressed) ends it.
+    assert.equal(await page.getAttribute('[data-sw-tools]', 'data-sw-tools'), 'select', 'Select stays the tool in use')
     if (await page.locator('[data-sw-frame-bar-toggle]').count()) await page.click('[data-sw-frame-bar-toggle]')
-    await page.click('[data-sw-frame-bar] [data-sw-select-text][aria-pressed="true"]')
-    await page.waitForSelector(`${frame}[data-sw-select-text-state]`, { state: 'detached' })
+    await page.waitForSelector('[data-sw-frame-bar="pricing|desktop"]')
+    assert.equal(await page.locator('[data-sw-select-text], [data-sw-frame-bar] [data-sw-open-live]').count(), 0, 'no live-text action')
 
     // Ctrl+wheel over a bar floating on the canvas zooms the board too.
     const controls = await rect(page, '[data-sw-canvas] .react-flow__panel, [data-sw-zoom-controls]').catch(() => null)

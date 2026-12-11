@@ -155,7 +155,7 @@ The tools you use on the board float at the bottom centre of the canvas
 (`client/src/board/BoardTools.jsx`, their state in `tools.js`): **Select** (V, the default pointer: a click selects a page or
 opens a pin, a drag on empty canvas pans), **Hand** (H: a drag anywhere pans, a click opens nothing; desktop only), a hairline,
 then **Comment** (C) and **Draw** (click a page to draw on it; with a comment or a reply open it draws on that comment's page).
-Selecting text on a live page is not a tool: it is **Select text** on the page bar. One tool is in use at a time
+One tool is in use at a time
 (`aria-pressed`): Comment and Draw are the filled accent button, because they change what a click does; Select and Hand in use are quiet, the
 neutral fill of a chosen segment (`bg-surface-2` with an inset hairline). Esc goes back a step at a time and ends on Select. The pill is the zoom controls' pill (`rounded-lg border border-line bg-surface/95 p-0.5 shadow-pop
 backdrop-blur`, 32 px icon buttons), a labelled `role="toolbar"` with one tab stop: the arrow keys, Home and End move between
@@ -185,8 +185,8 @@ a 5% fill. The page being drawn on has a 3 px accent frame at any zoom.
 
 A selected page has a bar of its actions floating beside it in screen pixels (`client/src/board/FrameBar.jsx`): above the card, else
 to its right or left, never over the notes at the top of the canvas or the tool dock at the bottom, and one "..." button when
-there is no room (`frameBarPlace.js`). In order: the page's name and screen size, **Comment**, **Open live** (or **Select text**
-once the page is live; while it is on, the same button reads **Done**, pressed, and that is the only sign of it), **Checks**, **History**, **Capture**, open in a new tab, close.
+there is no room (`frameBarPlace.js`). In order: the page's name and screen size, **Comment**, **Open live** (until the page is
+live), **Checks**, **History**, **Capture**, open in a new tab, close.
 
 **Comment** is first because it is the main thing people do with a page, and the tools at the bottom are easy to miss. It is the
 `soft` button at rest (accent text on a light accent tint) and the filled accent while on (`aria-pressed`); its tooltip is
@@ -200,7 +200,7 @@ selects a page, the button wears an accent ring for about two and a half seconds
 the demo's Reset forgets it). It is a ring, not an animation, so reduced motion needs no other path.
 
 The bar is always one line and its buttons keep their words. When the canvas is too narrow, the screen size goes, then the page's
-name, then actions move one at a time into a More (...) menu: Select text, Capture, History, Checks, Open live (`fitFrameBar` in
+name, then actions move one at a time into a More (...) menu: Capture, History, Checks, Open live (`fitFrameBar` in
 `frameBarPlace.js`, unit-tested). Comment always stays. The widths come from the buttons' fixed sizes, never from the rendered bar.
 On a phone the bar is compact, with 44 px targets: Comment, More (everything else) and Close.
 
