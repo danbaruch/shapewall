@@ -126,8 +126,8 @@ export function createRemote({
   verifyEngine = undefined,
 }) {
   const fetchImpl = engine ? guardEngineFetch(baseFetch, engine, verifyEngine ? { verify: verifyEngine } : {}) : baseFetch
-  async function call(method, pathname, { json, body, contentType, signal } = {}) {
-    const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+  async function call(method, pathname, { json, body, contentType, signal, extraHeaders = null } = {}) {
+    const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json', ...extraHeaders }
     let payload
     if (json !== undefined) {
       headers['Content-Type'] = 'application/json'
@@ -224,7 +224,12 @@ export function createRemote({
     sendWaitingOk: (boardId, comments) => call('POST', `${board(boardId)}/waiting-ok/send`, { json: { comments } }),
     startPush: (definition) => call('POST', '/api/v1/pushes', { json: definition }),
     // A push of only these pages and viewports ({ <page>: [<viewport>] }) to a board already pushed.
-    startPagePush: (boardId, pages) => call('POST', '/api/v1/pushes', { json: { mode: 'pages', board: boardId, pages } }),
+    // `recaptureJob` ({ id, lease }): the board's recapture job this push is for, which pays for it.
+    startPagePush: (boardId, pages, { recaptureJob = null } = {}) =>
+      call('POST', '/api/v1/pushes', {
+        json: { mode: 'pages', board: boardId, pages },
+        extraHeaders: recaptureJob ? { 'X-Shapewall-Recapture': `${recaptureJob.id}.${recaptureJob.lease}` } : null,
+      }),
     pushFile: (pushId, area, name, bytes) =>
       call('PUT', `/api/v1/pushes/${enc(pushId)}/files/${enc(area)}/${enc(name)}`, {
         body: bytes,
@@ -234,6 +239,13 @@ export function createRemote({
       call('POST', `/api/v1/pushes/${enc(pushId)}/commit`, {
         json: { manifest, variants, ...(checks !== undefined ? { checks } : {}), ...(environments ? { environments } : {}) },
       }),
+    // Recapture jobs from the board (src/hosted/board-recapture.js, the push scope): ask for one,
+    // naming the boards this machine can capture; report pages; end it.
+    claimRecapture: (boards, { signal } = {}) => call('POST', '/api/v1/recapture/claim', { json: { boards }, signal }),
+    recaptureProgress: (id, { lease, pages = {} }, { signal } = {}) =>
+      call('POST', `/api/v1/recapture/${enc(id)}/progress`, { json: { lease, pages }, signal }),
+    finishRecapture: (id, { lease, pages = {}, error = null }, { signal } = {}) =>
+      call('POST', `/api/v1/recapture/${enc(id)}/finish`, { json: { lease, pages, ...(error ? { error } : {}) }, signal }),
     requestApproval: (boardId, id, { command, reason, signal }) =>
       call('POST', one(boardId, id, '/approvals', false), { json: { command, reason }, signal }),
     approval: (boardId, id, { signal } = {}) => call('GET', `${board(boardId)}/approvals/${enc(id)}`, { signal }),

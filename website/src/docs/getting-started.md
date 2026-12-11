@@ -92,6 +92,7 @@ shapewall serve --open
 
 - **Zoom & pan:** Scroll or pinch to see the whole app at once, or zoom into any screen.
 - **Desktop / Phone / Both:** Toggle viewports in the top bar.
+- **Recapture:** <a id="recapture-from-the-board"></a> The camera button in the top bar (in **More** on a phone) recaptures **All pages**, **This group**, **Selected pages** (tick them in the sidebar) or **Pages with open comments**, each with its page count. **Run checks after** runs Page Checks on those pages once they land.
 - **Pin a comment:** <a id="images-and-drawings"></a> Click the **Comment** tool, click any live element, and write your instruction. You can also paste images, draw arrows/boxes on the screen, or dictate with the microphone. Each pin shows its comment's number (#3), the same number the Comments list and search use.
 - **Links & Journeys:** Turn on **Links** to see navigation arrows between screens, or save named [Journeys](/docs/journeys).
 

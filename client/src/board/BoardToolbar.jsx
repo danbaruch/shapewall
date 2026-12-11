@@ -1,4 +1,4 @@
-import { Bot, Camera, Flag, MessageSquare, MoreHorizontal, Rows2, Settings } from 'lucide-react'
+import { Bot, Flag, MessageSquare, MoreHorizontal, Rows2, Settings } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { settles } from './agentActivity'
 import { leavePage } from '../lib/hooks'
@@ -21,6 +21,8 @@ import {
 import { ProjectCrumb, ViewerNote } from './HostedNotes'
 import { ViewsMenu } from './ViewsMenu'
 import { CaptureStatus } from './CaptureStatus'
+import { RecaptureMenu, RecaptureStatus } from './RecaptureMenu'
+import { jobStatus } from '../lib/recapture'
 import { boardJobLabel, captureBlocked } from '../lib/boardJob'
 import { BoardProfile } from './BoardProfile'
 import { BoardSwitcher } from './BoardSwitcher'
@@ -349,7 +351,6 @@ export function BoardToolbar({
   capture,
   busy,
   canCapture,
-  setCaptureConfirm,
   chatAvailable,
   chatThread,
   reopenChat,
@@ -370,8 +371,13 @@ export function BoardToolbar({
   activity = { state: 'idle', count: 0, text: '', target: null },
   openAgentThread = () => {},
   openWhiteboardExport = null,
+  // The Recapture menu (hooks/useRecapture.js, RecaptureMenu.jsx).
+  recapture = null,
+  recaptureScopes = [],
+  recaptureTitle = (id) => id,
 }) {
   const shown = useShownActivity(activity)
+  const canRecapture = Boolean(recapture?.mode)
   const boardTitle = boards.find((item) => item.id === boardId)?.title || data?.board?.title || boardId
   const project = info?.hosted && info?.project?.url && info.role !== 'guest' ? info.project : null
   const viewer = !canComment && info?.hosted && info?.role === 'viewer'
@@ -395,8 +401,13 @@ export function BoardToolbar({
           text: textWidth,
           title: boardTitle,
           viewports: viewportLabels ? viewportLabels.split('\n') : [],
-          capture: Boolean(canCapture),
+          capture: canRecapture,
           status: { kind: statusKind, progress },
+          recapture: recapture?.selecting
+            ? '12 pages selected Recapture 12 pages Cancel'
+            : recapture?.job
+              ? jobStatus(recapture.job)
+              : null,
           viewer,
           panels: { comments: allOpen, agent: Boolean(chatAvailable), checks: Boolean(canChecks) },
           settings: Boolean(settingsAvailable),
@@ -408,9 +419,11 @@ export function BoardToolbar({
       panelWidth,
       boardTitle,
       viewportLabels,
-      canCapture,
+      canRecapture,
       statusKind,
       progress,
+      recapture?.selecting,
+      recapture?.job,
       viewer,
       allOpen,
       chatAvailable,
@@ -500,72 +513,82 @@ export function BoardToolbar({
   )
 
   if (!wide) {
+    // A recapture running, or pages that failed: a line under the bar (its choices are in More).
+    const recaptureLine =
+      canRecapture && recapture.job ? (
+        <div className="flex shrink-0 justify-center overflow-hidden border-b border-line bg-surface px-2" data-sw-recapture-line="true">
+          <RecaptureStatus recapture={recapture} titleOf={recaptureTitle} touch />
+        </div>
+      ) : null
     return (
-      <header className="flex shrink-0 items-center gap-1 border-b border-line bg-surface px-2 py-1.5" data-sw-toolbar="compact">
-        <h1 className="sr-only">Shapewall</h1>
-        <BoardSwitcher
-          variant="bar"
-          className="flex-1"
-          {...{ info, localSettingsAvailable, boards, boardId, onPickBoard }}
-          title={boardTitle}
-          fallback={picker}
-        />
-        {viewer ? <ViewerNote compact /> : null}
-        <Button
-          size="touch"
-          variant="ghost"
-          className="shrink-0 gap-1.5 px-2.5 text-fg"
-          onClick={() => {
-            closeChecks()
-            setSheetOpen(true)
-          }}
-          aria-label={`Comments, ${allOpen} open${unreadMentions > 0 ? `. ${unreadMentions} unread ${unreadMentions === 1 ? 'mention' : 'mentions'} of you` : ''}`}
-          data-sw-panel-toggle="true"
-          data-sw-unread-mentions={unreadMentions || undefined}
-        >
-          <span className="relative inline-flex">
-            <MessageSquare size={18} aria-hidden="true" />
-            {unreadMentions > 0 ? <MentionMark count={unreadMentions} /> : null}
-          </span>
-          <span className="tabular text-[13px] font-semibold">{allOpen}</span>
-        </Button>
-        {chatAvailable ? (
-          // The agent has its own button beside Comments, as on a computer, and
-          // carries the activity mark; More keeps pages, views and screen size.
+      <>
+        <header className="flex shrink-0 items-center gap-1 border-b border-line bg-surface px-2 py-1.5" data-sw-toolbar="compact">
+          <h1 className="sr-only">Shapewall</h1>
+          <BoardSwitcher
+            variant="bar"
+            className="flex-1"
+            {...{ info, localSettingsAvailable, boards, boardId, onPickBoard }}
+            title={boardTitle}
+            fallback={picker}
+          />
+          {viewer ? <ViewerNote compact /> : null}
           <Button
-            size="icon"
-            variant={chatThread ? 'secondary' : 'ghost'}
-            className="relative shrink-0 text-fg"
-            aria-pressed={Boolean(chatThread)}
-            aria-label={`Agent${shown !== 'idle' ? `. ${activityWords(shown, activity)}` : ''}`}
+            size="touch"
+            variant="ghost"
+            className="shrink-0 gap-1.5 px-2.5 text-fg"
             onClick={() => {
               closeChecks()
-              if (chatThread) updateParams({ chat: null, ha: null })
-              else if (activity.target) openAgentThread(activity.target)
-              else reopenChat()
+              setSheetOpen(true)
             }}
-            data-sw-chat-toggle="true"
-            data-sw-agent-activity={shown}
-            data-sw-agent-activity-count={activity.count || undefined}
+            aria-label={`Comments, ${allOpen} open${unreadMentions > 0 ? `. ${unreadMentions} unread ${unreadMentions === 1 ? 'mention' : 'mentions'} of you` : ''}`}
+            data-sw-panel-toggle="true"
+            data-sw-unread-mentions={unreadMentions || undefined}
           >
-            <ActivityMark shown={shown} count={activity.count} review={activity.review} touch />
-            <Bot size={19} aria-hidden="true" />
+            <span className="relative inline-flex">
+              <MessageSquare size={18} aria-hidden="true" />
+              {unreadMentions > 0 ? <MentionMark count={unreadMentions} /> : null}
+            </span>
+            <span className="tabular text-[13px] font-semibold">{allOpen}</span>
           </Button>
-        ) : null}
-        <IconButton
-          size="icon"
-          variant="ghost"
-          className="relative shrink-0 text-fg"
-          onClick={() => setMenuOpen(true)}
-          label={`More: pages, views, screen size${!chatAvailable && shown !== 'idle' ? `. ${activityWords(shown, activity)}` : ''}`}
-          data-sw-menu="true"
-          {...(chatAvailable ? {} : { 'data-sw-agent-activity': shown, 'data-sw-agent-activity-count': activity.count || undefined })}
-        >
-          {chatAvailable ? null : <ActivityMark shown={shown} count={activity.count} review={activity.review} touch />}
-          <MoreHorizontal size={19} aria-hidden="true" />
-        </IconButton>
-        {profile}
-      </header>
+          {chatAvailable ? (
+            // The agent has its own button beside Comments, as on a computer, and
+            // carries the activity mark; More keeps pages, views and screen size.
+            <Button
+              size="icon"
+              variant={chatThread ? 'secondary' : 'ghost'}
+              className="relative shrink-0 text-fg"
+              aria-pressed={Boolean(chatThread)}
+              aria-label={`Agent${shown !== 'idle' ? `. ${activityWords(shown, activity)}` : ''}`}
+              onClick={() => {
+                closeChecks()
+                if (chatThread) updateParams({ chat: null, ha: null })
+                else if (activity.target) openAgentThread(activity.target)
+                else reopenChat()
+              }}
+              data-sw-chat-toggle="true"
+              data-sw-agent-activity={shown}
+              data-sw-agent-activity-count={activity.count || undefined}
+            >
+              <ActivityMark shown={shown} count={activity.count} review={activity.review} touch />
+              <Bot size={19} aria-hidden="true" />
+            </Button>
+          ) : null}
+          <IconButton
+            size="icon"
+            variant="ghost"
+            className="relative shrink-0 text-fg"
+            onClick={() => setMenuOpen(true)}
+            label={`More: pages, views, screen size${!chatAvailable && shown !== 'idle' ? `. ${activityWords(shown, activity)}` : ''}`}
+            data-sw-menu="true"
+            {...(chatAvailable ? {} : { 'data-sw-agent-activity': shown, 'data-sw-agent-activity-count': activity.count || undefined })}
+          >
+            {chatAvailable ? null : <ActivityMark shown={shown} count={activity.count} review={activity.review} touch />}
+            <MoreHorizontal size={19} aria-hidden="true" />
+          </IconButton>
+          {profile}
+        </header>
+        {recaptureLine}
+      </>
     )
   }
 
@@ -648,21 +671,20 @@ export function BoardToolbar({
           boxed={BOXED}
           labelMax={fit.journey || TOOLBAR.journey[Math.min(fit.step, TOOLBAR.journey.length - 1)]}
         />
-        {canCapture ? (
+        {canRecapture ? (
           <>
-            <IconButton
-              variant="ghost"
-              className={cn('shrink-0', BOXED)}
-              disabled={captureBlocked(capture) || busy}
-              onClick={() => setCaptureConfirm(true)}
-              label="Capture now"
-              tooltip={job ? `${job}: capture when it finishes` : 'Recapture every page'}
-              side="bottom"
-              data-sw-capture="true"
-            >
-              <Camera size={16} aria-hidden="true" />
-            </IconButton>
-            {status}
+            {/* One control for every recapture (RecaptureMenu.jsx): all pages, a group, picked pages, pages with comments. */}
+            <RecaptureMenu
+              recapture={recapture}
+              scopes={recaptureScopes}
+              boxed={BOXED}
+              blocked={
+                canCapture && (captureBlocked(capture) || busy) ? (job ? `${job}: capture when it finishes` : 'Capturing now') : null
+              }
+              enterSelection={() => recapture.setSelecting(true)}
+            />
+            {canCapture ? status : null}
+            <RecaptureStatus recapture={recapture} titleOf={recaptureTitle} />
           </>
         ) : null}
       </div>

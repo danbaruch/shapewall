@@ -163,7 +163,17 @@ export const ACTION_GROUPS = {
     'team_mode_on',
     'team_mode_off',
   ],
-  projects: ['project_created', 'project_renamed', 'project_deleted', 'board_removed', 'push_committed'],
+  projects: [
+    'project_created',
+    'project_renamed',
+    'project_deleted',
+    'board_removed',
+    'push_committed',
+    'recapture_requested',
+    'recapture_cancelled',
+    'recapture_claimed',
+    'recapture_finished',
+  ],
   sharing: ['share_created', 'share_revoked', 'share_opened', 'share_passcode_failed', 'guest_commented', 'guest_replied', 'guest_ended'],
   tokens: ['token_created', 'token_renamed', 'token_revoked', 'token_claim_removed'],
   agents: [

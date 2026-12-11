@@ -28,6 +28,7 @@ import { boardRoutes, checkRoutes } from './board-routes.js'
 import { chatRoutes } from './chat.js'
 import { agentRoutes } from './routes-agents.js'
 import { batchRoutes } from './batch.js'
+import { recaptureRoutes } from './recapture.js'
 import { DemoError } from './util.js'
 
 export { AGENT_INFO, DemoError } from './util.js'
@@ -64,6 +65,7 @@ export function createDemoBackend({
     ...boardRoutes(ctx),
     ...commentRoutes(ctx),
     ...checkRoutes(ctx),
+    ...recaptureRoutes(ctx),
     ...chatRoutes(ctx),
     ...agentRoutes(ctx),
     ...batchRoutes(ctx),

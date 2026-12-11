@@ -98,6 +98,10 @@ import { useCommentLists } from './hooks/useCommentLists'
 import { useArrows } from './hooks/useArrows'
 import { useBoardContext } from './hooks/useBoardContext'
 import { useCapture } from './hooks/useCapture'
+import { useRecapture } from './hooks/useRecapture'
+import { RecaptureContext } from './recaptureContext'
+import { RecaptureCommand } from './RecaptureMenu'
+import { recaptureScopes } from '../lib/recapture'
 import { useCommentDraft } from './hooks/useCommentDraft'
 import { boardPaletteActions } from './paletteActions'
 import { agentActivity } from './agentActivity'
@@ -1021,6 +1025,32 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     [flow, layout.targets, selectComment, setSettledZoom],
   )
 
+  const { captureConfirm, setCaptureConfirm, startCapture } = useCapture({ boardId, view, setBusy, setNotice, setPolling })
+  // The Recapture menu (RecaptureMenu.jsx): this machine captures on a local
+  // board; on a hosted one a connected machine takes the job.
+  const recapture = useRecapture({
+    boardId,
+    info,
+    canCapture,
+    capture,
+    startCapture,
+    setNotice,
+    refetchView,
+    canRecheck: Boolean(checksRun),
+  })
+  const recaptureFocus = focusedFrame?.targetId || selectedPage || null
+  const recaptureScopeList = useMemo(
+    () =>
+      recaptureScopes({
+        pages: data?.board?.pages || [],
+        focusedPage: recaptureFocus,
+        selected: [...recapture.selected],
+        comments,
+        pageOf: (id) => variantsById.get(id)?.pageId || id,
+      }),
+    [data?.board?.pages, recaptureFocus, recapture.selected, comments, variantsById],
+  )
+
   // What the cards read: a context that stays put through clicks and camera
   // moves, and a store for what does not (hooks/useBoardContext.js).
   const { board: boardContext, view: boardView } = useBoardContext({
@@ -1040,6 +1070,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     canChecks,
     agentFocus,
     agentWorkingPages,
+    recapturePages: recapture.pageStates,
     setLiveReady,
     focusedKey: selectedKey,
     settledZoom,
@@ -1204,7 +1235,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     if (!wide) setSheetDraw(true)
     else if (drawing.get()?.owner === 'composer') drawing.set({ tool: 'box' })
   }, [drawArmed, draft, wide])
-  const { captureConfirm, setCaptureConfirm, startCapture } = useCapture({ boardId, view, setBusy, setNotice, setPolling })
 
   const cameraRested = useCallback(
     (viewport) => {
@@ -1246,6 +1276,11 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   useJourneyCycleKey({ journeys, journey, builder, openJourney, closeJourney })
   // The app sidebar (desktop): expanded or collapsed, Ctrl/Cmd+B, remembered.
   const [sidebarOpen, toggleSidebar] = useSidebarExpanded(wide, false)
+  // Selection mode ticks pages in the sidebar: it opens for it.
+  useEffect(() => {
+    if (recapture.selecting && wide && !sidebarOpen) toggleSidebar()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recapture.selecting])
   // Ctrl/Cmd+K: the command palette (pages, journeys, comments, actions).
   useEffect(() => {
     const onKey = (event) => {
@@ -1703,7 +1738,10 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
         : DEMO
           ? () =>
               setNotice({ tone: 'info', text: 'The demo does not take new captures. On your own board this recaptures the changed pages.' })
-          : null,
+          : recapture.mode === 'hosted'
+            ? // A hosted board: a recapture job for a connected machine (or the command, when none is).
+              (pages) => recapture.choose(pages ? [pages].flat() : (data?.board?.pages || []).map((page) => page.id))
+            : null,
   }
   // The step a comment is at, one at a time (data-sw-comment-flow on the
   // canvas): drawing (a tool is on), composing (a target is picked, the
@@ -2070,6 +2108,9 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     canCapture,
     busy,
     setCaptureConfirm,
+    recapture,
+    recaptureScopes: recaptureScopeList,
+    recaptureTitle: targetTitle,
   }
   const canvasNoteOpen =
     !drawingOn &&
@@ -2148,7 +2189,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     />
   )
   return (
-    <BoardProviders board={boardContext} view={boardView} people={people} viewer={myHandle}>
+    <BoardProviders board={boardContext} view={boardView} people={people} viewer={myHandle} recapture={recapture.mode ? recapture : null}>
       <div
         className="flex h-full flex-col"
         data-sw-board={boardId}
@@ -2450,8 +2491,19 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                       liveFileFor={liveFileFor}
                       onOpenLive={openLive}
                       onClose={clearFocus}
-                      onCapture={canCapture && !comparePair ? (pageId) => startCapture(null, [pageId]) : null}
-                      captureBusy={busy || captureBlocked(capture)}
+                      onCapture={
+                        canCapture && !comparePair
+                          ? (pageId) => startCapture(null, [pageId])
+                          : recapture.mode === 'hosted' && !comparePair
+                            ? (pageId) => recapture.choose([pageId])
+                            : null
+                      }
+                      captureBusy={
+                        busy ||
+                        captureBlocked(capture) ||
+                        recapture.starting ||
+                        Boolean(recapture.job && ['claimed', 'capturing'].includes(recapture.job.state))
+                      }
                       onComment={commenting ? commentOnPage : null}
                       commentTargetKey={commentMode && !drawArmed ? commentTarget?.key || null : null}
                     />
@@ -2774,17 +2826,28 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
         }}
         onCloseAutoFocus={backToCanvas}
       />
+      {recapture.mode === 'hosted' ? (
+        <RecaptureCommand
+          recapture={recapture}
+          boardId={boardId}
+          origin={typeof window === 'undefined' ? '' : window.location.origin}
+          wide={wide}
+        />
+      ) : null}
     </BoardProviders>
   )
 }
 
 // The board's context for its nodes, its people, and who is viewing for mentions.
-function BoardProviders({ board, view, people, viewer, children }) {
+// `recapture`: the Recapture menu's state for the sidebar's page tree (recaptureContext.js).
+function BoardProviders({ board, view, people, viewer, recapture = null, children }) {
   return (
     <BoardContext.Provider value={board}>
       <BoardViewContext.Provider value={view}>
         <BoardPeople.Provider value={people}>
-          <BoardViewer.Provider value={viewer}>{children}</BoardViewer.Provider>
+          <BoardViewer.Provider value={viewer}>
+            <RecaptureContext.Provider value={recapture}>{children}</RecaptureContext.Provider>
+          </BoardViewer.Provider>
         </BoardPeople.Provider>
       </BoardViewContext.Provider>
     </BoardContext.Provider>

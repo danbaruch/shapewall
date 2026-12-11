@@ -583,7 +583,11 @@ export async function runCapture({
   linkPin = null,
   // The CLI only: Ctrl+C or SIGTERM marks the capture stopped and exits.
   exitOnSignal = false,
+  // An AbortSignal (a board recapture's worker): no new shot starts once it
+  // aborts; the shots in flight end, and the run throws a CaptureAbortedError.
+  signal = null,
 }) {
+  if (signal?.aborted) throw new CaptureAbortedError()
   const board = getBoard(config, boardId)
   const env = getEnvironment(board, envId)
   const isDefault = env.id === board.environments[0].id
@@ -697,9 +701,15 @@ export async function runCapture({
     for (const page of pages) manifest.pages[page.id] = partial ? { ...(previous?.pages?.[page.id] || {}) } : {}
     const found = new Map()
     const pacing = capturePacer(config.capturePacing)
+    const aborted = () => {
+      if (signal?.aborted) throw new CaptureAbortedError()
+    }
+    aborted()
     await pool(tasks, config.concurrency, async ({ page, viewportName }) => {
       if (stopping) await stopping
+      if (signal?.aborted) return
       await pacing.wait()
+      if (signal?.aborted) return
       const url = joinUrl(baseUrl, page.path)
       // --only writes over the current shot: it becomes a version just before
       // the new files take its place (never when the shot fails).
@@ -761,6 +771,8 @@ export async function runCapture({
         `  ${entry.status === 'ok' ? 'ok  ' : 'FAIL'} ${page.id} ${viewportName} ${entry.status === 'ok' ? `${entry.ms} ms${landedNote(entry.url, entry.finalUrl)}${expectedNote}${skippedNote}${liveNote}${warningNote}` : entry.error}`,
       )
     })
+    // Stopped: the shots that landed stay (a partial run writes each as it lands); no link check, no swap.
+    aborted()
     const ranEntries = () => tasks.map(({ page, viewportName }) => manifest.pages[page.id][viewportName])
     const failedHint = () => allFailedHint(ranEntries(), baseUrl)
     let linksChecked = 0
@@ -922,6 +934,15 @@ export async function runCapture({
     process.removeListener('SIGINT', onSignal)
     process.removeListener('SIGTERM', onSignal)
     job.release()
+  }
+}
+
+// A run stopped through its `signal` (runCapture).
+export class CaptureAbortedError extends Error {
+  constructor() {
+    super('Capture stopped')
+    this.name = 'CaptureAbortedError'
+    this.code = 'capture_aborted'
   }
 }
 

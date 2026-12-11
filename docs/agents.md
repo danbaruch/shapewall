@@ -117,6 +117,7 @@ npx shapewall watch --exec 'claude -p "Read the Shapewall comment JSON on stdin 
 
 - Claims each comment (`queued` -> `working`) before running your command, marks it `done` if it exits `0` after replying, or `needs-human` on failure/timeout.
 - Works on local boards and hosted servers (`--remote URL` with `$SHAPEWALL_TOKEN`; pass `--pass-token` if your `--exec` command runs remote `shapewall` CLI calls).
+- On a hosted board, `watch --remote` also takes recaptures asked for on the board when its token has the `push` scope and a `shapewall.config.json` is in the folder: it captures just those pages and pushes them ([Recapture from the board](hosted.md#recapture-from-the-board); `--no-board-recapture` turns it off).
 - Pass `--once` to process existing open comments and exit, or (local boards only) `--no-claim` to stream events without claiming them (see also `shapewall events` and [Notifications](notifications.md) for chat bots).
 
 ## Agent recipes <a id="agent-recipes"></a>

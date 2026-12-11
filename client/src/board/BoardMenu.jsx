@@ -1,9 +1,10 @@
 import { cn } from '../lib/utils'
 import { useState } from 'react'
-import { Camera, Download, Eye, Flag, GitCompare, LocateFixed, Plus, Route, Search, Settings, Waypoints } from 'lucide-react'
+import { Download, Eye, Flag, GitCompare, LocateFixed, Plus, Route, Search, Settings, Waypoints } from 'lucide-react'
 import { Button, Dialog, Input, ToggleGroup } from '../components/ui'
 import { BrokenBadge } from './BrokenLinks'
 import { CaptureLine } from './CaptureStatus'
+import { RecaptureSection } from './RecaptureMenu'
 import { captureBlocked } from '../lib/boardJob'
 import { PageFinder } from './PageFinder'
 import { JOURNEY_LIST_MAX, journeyMeta } from './ViewsMenu'
@@ -41,7 +42,9 @@ export function BoardMenu({
   capture,
   canCapture,
   busy,
-  setCaptureConfirm,
+  // The Recapture menu's state and choices (hooks/useRecapture.js).
+  recapture = null,
+  recaptureScopes = [],
 }) {
   const section = 'mb-1.5 flex items-center gap-1 text-xs font-medium tracking-wide text-faint uppercase'
   const activityLines = activity?.lines || (activity?.text ? [activity.text] : [])
@@ -247,19 +250,15 @@ export function BoardMenu({
         </div>
         <div className="space-y-2 border-t border-line pt-4">
           <CaptureLine data={data} capture={capture} />
-          {canCapture ? (
-            <Button
-              size="touch"
-              className="w-full"
-              disabled={captureBlocked(capture) || busy}
-              onClick={() => {
-                setMenuOpen(false)
-                setCaptureConfirm(true)
-              }}
-              data-sw-capture="true"
-            >
-              <Camera size={15} aria-hidden="true" /> Capture now
-            </Button>
+          {recapture?.mode ? (
+            // Where "Capture now" was: the same choices as the toolbar's Recapture menu.
+            <RecaptureSection
+              recapture={recapture}
+              scopes={recaptureScopes}
+              groups={groupedPages}
+              blocked={canCapture && (captureBlocked(capture) || busy) ? 'A capture is running.' : null}
+              onDone={() => setMenuOpen(false)}
+            />
           ) : null}
         </div>
       </div>

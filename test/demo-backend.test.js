@@ -250,7 +250,15 @@ test('share links: create, open as its guest, guest comments are audited, revoke
   backend.setViewAs('guest', { shareId: made.json.share.id })
   const info = await call('GET', '/api/info')
   assert.equal(info.json.role, 'guest')
-  assert.deepEqual(info.json.permissions, { comment: true, reply: true, resolve: false, edit: false, delete: false, react: false })
+  assert.deepEqual(info.json.permissions, {
+    comment: true,
+    reply: true,
+    resolve: false,
+    edit: false,
+    delete: false,
+    react: false,
+    recapture: false,
+  })
   assert.equal(info.json.agent, undefined, 'no chat for guests')
   assert.equal(info.json.consoleUrl, undefined)
   const boards = await call('GET', '/api/boards')
@@ -732,7 +740,15 @@ test('parity: the guest of a share link gets the server guest permissions', asyn
   const { call, backend } = demo()
   backend.setViewAs('guest', { shareId: REVIEW_SHARE })
   const info = (await call('GET', '/api/info')).json
-  assert.deepEqual(info.permissions, { comment: true, reply: true, resolve: false, edit: false, delete: false, react: false })
+  assert.deepEqual(info.permissions, {
+    comment: true,
+    reply: true,
+    resolve: false,
+    edit: false,
+    delete: false,
+    react: false,
+    recapture: false,
+  })
   assert.equal(info.readOnly, false)
 })
 
