@@ -184,7 +184,7 @@ export function DocsLayout() {
   return (
     <Container className="max-w-7xl lg:grid lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[230px_minmax(0,1fr)_200px]">
       <aside className="hidden lg:block" aria-label="Docs navigation">
-        <div className="sticky top-16 max-h-[calc(100dvh-4rem)] space-y-7 overflow-y-auto pb-10 pr-2 [scrollbar-width:thin]">
+        <div className="sticky top-16 max-h-[calc(100dvh-4rem)] space-y-7 overflow-y-auto pb-10 pr-2 docs-scroll scroll-pt-24">
           <div className="sticky top-0 z-10 bg-paper pt-9 pb-2">
             <DocsSearch />
           </div>
@@ -218,7 +218,7 @@ export function DocsLayout() {
         <div
           id="docs-mobile-nav"
           hidden={!open}
-          className="absolute inset-x-0 top-full max-h-[min(65dvh,calc(100dvh-11rem))] overflow-y-auto border-b border-line bg-paper px-5 pt-3 pb-4 shadow-2xl shadow-black/20 sm:px-8"
+          className="docs-scroll absolute inset-x-0 top-full max-h-[min(65dvh,calc(100dvh-11rem))] overflow-y-auto border-b border-line bg-paper px-5 pt-3 pb-4 shadow-2xl shadow-black/20 sm:px-8"
         >
           <Sidebar onPick={() => setOpen(false)} />
         </div>
@@ -458,7 +458,7 @@ export function DocPage({ doc }) {
       </article>
       <aside className="hidden xl:block" aria-label="On this page">
         {toc.length ? (
-          <div className="sticky top-16 max-h-[calc(100vh-4rem)] overflow-y-auto py-10 [scrollbar-width:thin]">
+          <div className="sticky top-16 max-h-[calc(100vh-4rem)] overflow-y-auto py-10 docs-scroll">
             <h2 className="text-[12px] font-semibold tracking-wide text-faint uppercase">On this page</h2>
             <Outline headings={toc} />
           </div>
