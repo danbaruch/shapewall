@@ -4,15 +4,21 @@
 // shows one or the other (SidebarNav.jsx). `bare`: under that switch, so no
 // heading or top rule of its own.
 
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import { ChevronDown, FileText, Search } from 'lucide-react'
 import { Input } from '../components/ui'
 import { cn } from '../lib/utils'
+import { RecaptureContext } from './recaptureContext'
+import { RecapturePageMark, RecaptureTick } from './RecaptureMenu'
 
 // `filter`: its own "Filter pages" box. Only the collapsed rail's flyout has
 // one; in the expanded sidebar the board's search field sits right above the
 // list (BoardRail.jsx), and two search boxes are one too many.
+// Selection mode (the Recapture menu's "Selected pages", RecaptureContext):
+// each page gets a tick box, and a click ticks it instead of flying to it.
 export function PagesTree({ groups, comments, activePage, onPage, bare = false, filter = true }) {
+  const recapture = useContext(RecaptureContext)
+  const selecting = Boolean(recapture?.selecting)
   const [query, setQuery] = useState('')
   const [folded, setFolded] = useState(() => new Set())
   const needle = query.trim().toLowerCase()
@@ -100,16 +106,23 @@ export function PagesTree({ groups, comments, activePage, onPage, bare = false, 
                           type="button"
                           className={cn(
                             'flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] outline-none focus-visible:outline-2 focus-visible:outline-accent',
-                            current
+                            current && !selecting
                               ? 'bg-accent/10 font-semibold text-accent shadow-[inset_3px_0_0_var(--accent)]'
                               : 'text-fg/90 hover:bg-surface-2',
                           )}
-                          aria-current={current ? 'true' : undefined}
-                          onClick={() => onPage(page.id)}
+                          aria-current={current && !selecting ? 'true' : undefined}
+                          {...(selecting ? { role: 'checkbox', 'aria-checked': recapture.selected.has(page.id) } : {})}
+                          onClick={() => (selecting ? recapture.toggle(page.id) : onPage(page.id))}
                           data-sw-pages-item={page.id}
+                          data-sw-pages-ticked={selecting ? String(recapture.selected.has(page.id)) : undefined}
                         >
-                          <FileText size={14} aria-hidden="true" className={cn('shrink-0', current ? 'text-accent' : 'text-faint')} />
+                          {selecting ? (
+                            <RecaptureTick on={recapture.selected.has(page.id)} />
+                          ) : (
+                            <FileText size={14} aria-hidden="true" className={cn('shrink-0', current ? 'text-accent' : 'text-faint')} />
+                          )}
                           <span className="min-w-0 flex-1 truncate">{page.title}</span>
+                          <RecapturePageMark pageId={page.id} />
                           {open ? (
                             <span className="shrink-0 text-xs text-muted tabular" aria-label={`${open} open`}>
                               {open}

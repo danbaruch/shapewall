@@ -792,6 +792,35 @@ async function everyRowGoesSomewhere(page, { tap = false }) {
   return { rows, dead, moved, notices, on }
 }
 
+test('Recapture: the demo agent takes the job and works through the pages, with no request leaving the demo', async () => {
+  const { context, page, errors } = await open()
+  const outside = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (/^https?:$/.test(url.protocol) && url.origin !== new URL(base).origin) outside.push(request.url())
+  })
+  try {
+    await openBoard(page)
+    await page.click('[data-sw-toolbar-zone] [data-sw-recapture-menu]')
+    const comments = page.locator('[data-sw-recapture-content] [data-sw-recapture-scope="comments"]')
+    await comments.waitFor()
+    assert.ok(Number(await comments.getAttribute('data-sw-recapture-count')) > 0)
+    await page.locator('[data-sw-recapture-content] [data-sw-recapture-note]:has-text("Demo agent")').waitFor()
+    await page.click('[data-sw-recapture-content] [data-sw-recapture-scope="all"]')
+    const status = page.locator('[data-sw-recapture-status]').first()
+    await page.waitForSelector('[data-sw-recapture-status="capturing"]', { timeout: 10000 })
+    assert.match(await status.textContent(), /Recapturing \d+ of \d+/)
+    await page.locator('[data-sw-recapture-badge="capturing"]').first().waitFor()
+    await shot(page, 'recapture-demo-1440')
+    await page.click('[data-sw-recapture-cancel]')
+    await page.waitForSelector('[data-sw-recapture-status="cancelled"]')
+    assert.deepEqual(outside, [])
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
+
 test('a compare link with a camera keeps that camera once the changed pages arrive', async () => {
   const { context, page, errors } = await open()
   try {

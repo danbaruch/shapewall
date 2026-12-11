@@ -157,6 +157,8 @@ export const SECTIONS = {
       --timeout DURATION    stop a command after this long, e.g. 90s, 30m or 2h (default 60m; a number alone is minutes)
       --mention NAME        only comments that mention @NAME, e.g. --mention agent (mentions people wrote;
                             text an agent wrote never counts)
+      --no-board-recapture  with --remote: do not take recaptures asked for on the board (taken by default
+                            when the token has the "push" scope and a shapewall.config.json is here)
       --no-claim            hand out every open comment once without claiming it (no agent status, beside other watchers)
                             a command that exits 0 must reply or set a status itself, else the
                             comment becomes needs-human (https://shapewall.com/docs/agents)`,
@@ -389,6 +391,8 @@ export const SECTIONS = {
       --board ID            only this board (default: every board)
       --page ID[,ID]        only these pages' captures, to a board already pushed; other pages
                             there stay as they are, and a newer capture there is never replaced
+      --pages "ID,ID"       the same as --page
+      --capture             with --page: capture those pages here first, then push them
   comments | watch | mcp --remote URL
                             the same commands against a hosted board (--board ID picks one)
                             token: $SHAPEWALL_TOKEN or --token-file FILE (a project token, swp_...)

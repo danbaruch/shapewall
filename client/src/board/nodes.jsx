@@ -17,6 +17,7 @@ import {
   LiveChip,
   useLiveSingleFrame,
 } from './CardBadges'
+import { RecaptureBadge } from './RecaptureMenu'
 import { CardHeader, TitleTip } from './CardHeader'
 
 // Board.jsx provides it; the pieces read it from boardContext.js.
@@ -106,6 +107,7 @@ export const PageNode = memo(function PageNode({ data, width }) {
           <>
             {liveSingle ? <LiveChip /> : null}
             {working ? <AgentWorkingBadge /> : null}
+            <RecaptureBadge state={board.recapturePages?.get(page.id)} />
             <CountBadge count={board.counts[page.id]} />
             <ChecksBadge pageId={page.id} title={page.title} />
             <span className="pointer-events-auto inline-flex">

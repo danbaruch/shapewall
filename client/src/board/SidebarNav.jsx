@@ -5,10 +5,11 @@
 // it; the Journeys tab shows a dot while one is open. Collapsed, the rail
 // has one icon for each instead (BoardRail.jsx).
 
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui'
 import { JourneysList } from './JourneysList'
 import { PagesTree } from './PagesTree'
+import { RecaptureContext } from './recaptureContext'
 
 const TAB_KEY = 'shapewall.sidebar.nav'
 export const SIDEBAR_TABS = ['pages', 'journeys']
@@ -35,6 +36,8 @@ export function JourneyDot({ className = '' }) {
 
 export function SidebarNav({ groups, journeys = [], comments, activePage, journeyId, onPage, onJourney, canEditJourneys, onNewJourney }) {
   const [tab, setTab] = useState(savedTab)
+  // Selection mode ticks pages: the Pages tab shows while it is on.
+  const selecting = Boolean(useContext(RecaptureContext)?.selecting)
   const total = groups.reduce((sum, item) => sum + item.pages.length, 0)
   // No journeys and none can be made here: the page tree alone, as before.
   if (!journeys.length && !canEditJourneys)
@@ -49,7 +52,12 @@ export function SidebarNav({ groups, journeys = [], comments, activePage, journe
   }
   const trigger = 'gap-1'
   return (
-    <Tabs value={tab} onValueChange={choose} className="flex w-full flex-col border-t border-line pt-2" data-sw-sidebar-nav={tab}>
+    <Tabs
+      value={selecting ? 'pages' : tab}
+      onValueChange={choose}
+      className="flex w-full flex-col border-t border-line pt-2"
+      data-sw-sidebar-nav={tab}
+    >
       <TabsList aria-label="Pages and journeys" className="mb-2">
         <TabsTrigger value="pages" className={trigger} data-sw-sidebar-tab="pages">
           Pages <span className="font-normal text-faint tabular">{total}</span>

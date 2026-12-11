@@ -43,6 +43,7 @@ import { createPushStore } from './push.js'
 import { LIMITS } from './ratelimit.js'
 import { findApiToken, tenant } from './tenancy.js'
 import { mountTokenEvents } from './token-events.js'
+import { mountRecaptureTokenRoutes } from './board-recapture.js'
 import { boardLink, hostedBoardBase } from '../board-links.js'
 
 export function mountTokenApi({
@@ -80,6 +81,8 @@ export function mountTokenApi({
   // Live config sync shared from the owner's solo app to its team listener (F19).
   syncBoards = null,
   notifier = null,
+  // Recapture jobs a machine with the push scope takes (src/hosted/board-recapture.js).
+  recaptureJobs = null,
 }) {
   const pageTitleOf = (board, pageId) => board?.pages?.find((item) => item.id === pageId)?.title || pageId || ''
   const participantsOf = (rawRow) => {
@@ -400,6 +403,7 @@ export function mountTokenApi({
   }
 
   mountTokenEvents(v1, { db, iso, events, streams, scope, agentsFor })
+  if (recaptureJobs) mountRecaptureTokenRoutes(v1, { jobs: recaptureJobs, scope, handle, auditOf })
   if (chatFor && hub && links && chat)
     mountAgentLink(v1, {
       db,
@@ -480,6 +484,11 @@ export function mountTokenApi({
     '/pushes',
     scope('push'),
     (req, res, next) => {
+      // A recapture asked for on the board pays for its own page push (one per job, by the machine holding
+      // its lease: recapture-jobs.js spendPush), so it never uses up the token's hourly pushes. Storage and
+      // file quotas apply as to any push.
+      const [jobId, lease] = String(req.get('x-shapewall-recapture') || '').split('.')
+      if (jobId && recaptureJobs?.spendPush(req.t.workspaceId, req.project.id, jobId, { tokenId: req.token.id, lease })) return next()
       const result = rateLimiter.hit('push', req.token.id, { ...LIMITS.push, limit: quotas.of(req.t.workspaceId).pushesPerHour })
       if (result.ok) return next()
       res.setHeader('Retry-After', String(result.retryAfter))

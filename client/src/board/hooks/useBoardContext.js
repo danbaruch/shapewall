@@ -41,6 +41,8 @@ export function useBoardContext(input) {
     canChecks,
     agentFocus,
     agentWorkingPages,
+    // Pages a recapture is capturing or failed (hooks/useRecapture.js).
+    recapturePages,
     setLiveReady,
     // The volatile part.
     focusedKey,
@@ -171,6 +173,7 @@ export function useBoardContext(input) {
       historyCount: (pageId) => historyCount(data?.versions, pageId),
       agentWorking: agentFocus,
       agentWorkingPages,
+      recapturePages,
       onFocusFrame: actions.onFocusFrame,
       onPin: actions.onPin,
       onSelectComment: actions.onSelectComment,
@@ -187,6 +190,7 @@ export function useBoardContext(input) {
       actions,
       agentFocus,
       agentWorkingPages,
+      recapturePages,
       boardId,
       canChecks,
       canComment,
