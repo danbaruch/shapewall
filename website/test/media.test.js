@@ -241,7 +241,14 @@ test('prerendered pages: posters only, with sizes; real, labelled play buttons; 
     assert.match(body, /<button type="button"[^>]*aria-label="Play video: /, `${id}: a real play button`)
   }
   assert.match(pages.features, /role="tablist" aria-label="Videos for this feature"/)
-  assert.equal((pages.features.match(/role="tab"/g) || []).length, 6, 'tabs: two for Comments, four for Teams')
+  const videoTabs = [...pages.features.matchAll(/role="tablist" aria-label="Videos for this feature"[^>]*>([\s\S]*?)<\/div>/g)]
+  assert.deepEqual(
+    videoTabs.map(([, group]) => (group.match(/role="tab"/g) || []).length),
+    [2, 4],
+    'two comment videos and four team videos',
+  )
+  assert.match(pages.features, /aria-label="Agent interfaces"/)
+  assert.doesNotMatch(pages.home, /aria-label="Agent interfaces"/)
   // Docs walkthroughs: narrated, with English subtitles, above the steps.
   for (const [pageKey, id] of [
     ['start', 'docs-quickstart'],

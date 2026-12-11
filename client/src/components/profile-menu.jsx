@@ -2,9 +2,12 @@
 // account links, the workspace switcher (console), View as (the public demo
 // only), Appearance (light, dark or system, and a theme), remembered in this
 // browser for every Shapewall page, About Shapewall and updates, and Contact.
+// With `updates` (this page's server answers api/app-update), the installation
+// owner (on a team server: a workspace owner or admin) also sees a dot on the avatar and "Update available" at the top of the
+// menu when a newer Shapewall is out (lib/update-signal.js).
 
 import { Fragment, useRef } from 'react'
-import { Check, Info, Mail, Monitor, Moon, Sun } from 'lucide-react'
+import { ArrowUpCircle, Check, Info, Mail, Monitor, Moon, Sun } from 'lucide-react'
 import {
   Avatar,
   Button,
@@ -22,6 +25,7 @@ import { MODES, THEMES, useAppearance } from '../lib/theme'
 import { cn } from '../lib/utils'
 import { BUILD, CONTACT_URL } from '../lib/app-version'
 import { openAbout } from './app-updates'
+import { useUpdateSignal } from '../lib/update-signal'
 
 // Appearance picks apply at once and leave the menu open to compare.
 const keepOpen = (event) => event.preventDefault()
@@ -42,6 +46,9 @@ export function ProfileMenu({
   showName = false,
   label = 'Profile and appearance',
   about = true,
+  updates = false,
+  // How this page asks its server for the update status (default: the board's api).
+  updatesTransport,
   triggerClassName,
   // Where the menu opens: under the trigger (the top bars) or beside it (the app rail).
   side = 'bottom',
@@ -50,6 +57,8 @@ export function ProfileMenu({
 }) {
   const [appearance, setAppearance] = useAppearance()
   const trigger = useRef(null)
+  const update = useUpdateSignal(about && updates, updatesTransport)
+  const triggerLabel = (name ? `${label}: ${name}` : label) + (update ? ', update available' : '')
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -58,15 +67,35 @@ export function ProfileMenu({
           variant="ghost"
           size="touch"
           className={cn('shrink-0 gap-2 px-1.5 lg:h-10', triggerClassName)}
-          aria-label={name ? `${label}: ${name}` : label}
+          aria-label={triggerLabel}
           data-sw-profile-menu
+          data-sw-update-available={update ? update.latest : undefined}
           {...triggerProps}
         >
-          <Avatar name={name || '?'} src={avatarUrl} className="h-8 w-8" />
+          <span className="relative inline-flex shrink-0">
+            <Avatar name={name || '?'} src={avatarUrl} className="h-8 w-8" />
+            {update ? (
+              <span
+                className="pointer-events-none absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-accent ring-2 ring-surface"
+                aria-hidden="true"
+                data-sw-update-dot
+              />
+            ) : null}
+          </span>
           {showName && name ? <span className="hidden max-w-40 truncate text-sm text-fg md:inline">{name}</span> : null}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-72" side={side} align={align} data-sw-profile-content>
+        {/* First of all: a newer Shapewall is out (the installation owner only). */}
+        {update ? (
+          <>
+            <DropdownMenuItem onSelect={() => openAbout(trigger.current)} data-sw-update-row>
+              <ArrowUpCircle size={14} className="!text-accent" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate font-medium text-fg">Update available: {update.latest}</span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
         {name || detail ? (
           <DropdownMenuLabel className="normal-case">
             {name ? <span className="block truncate text-[13px] font-medium tracking-normal text-fg">{name}</span> : null}

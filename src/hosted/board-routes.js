@@ -81,6 +81,9 @@ export function mountBoardRoutes(
     notifier = null,
     // Recapture jobs (src/hosted/recapture-jobs.js): members ask, a machine takes them.
     recaptureJobs = null,
+    // More session board routes that must answer before the catch-all: (boardApi) => void
+    // (a team server's "update available" status, src/hosted/app-update.js).
+    extraBoardRoutes = null,
   },
 ) {
   const pageTitleOf = (board, pageId) => board?.pages?.find((item) => item.id === pageId)?.title || pageId || ''
@@ -488,6 +491,7 @@ export function mountBoardRoutes(
   if (soloBoardApi && chatApi) soloBoardApi.chatBatch = chatApi.batchFixes
   mountCheckRoutes(boardApi, { handle, boardContext })
   if (recaptureJobs) mountRecaptureRoutes(boardApi, { jobs: recaptureJobs, handle, boardContext, auditOf, rateLimiter })
+  extraBoardRoutes?.(boardApi)
   mountCheckRoutes(shareApi, { handle, boardContext, guest: true })
   boardRoutes(boardApi)
   boardRoutes(shareApi)

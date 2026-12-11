@@ -189,6 +189,9 @@ export function AppShell({ children }) {
         onPick: (id) => navigateSoon(`/w/${id}`),
       }}
       viewAs={demo?.viewAs || null}
+      // Update available: a workspace's owners and admins (the server checks again; src/hosted/app-update.js).
+      updates={!demo && me.workspaces.some((item) => item.role === 'owner' || item.role === 'admin')}
+      updatesTransport={api}
     />
   )
   // Desktop: the app rail, the same as on the board (components/app-rail.jsx).

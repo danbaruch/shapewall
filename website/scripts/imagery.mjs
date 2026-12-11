@@ -3,6 +3,7 @@
 // before/after into public/images/ for the docs). The board screenshots (hero, comments, compare, variant, phone)
 // come from ../scripts/docs-screenshots.js, which writes them here too. Dev tool, not part of the build: needs
 // Playwright (the CLI package's dev dependency) and ImageMagick (`magick`). Run from website/: node scripts/imagery.mjs
+import { chromium } from 'playwright'
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -41,8 +42,28 @@ try {
     if (!hit) throw new Error(`no capture matching ${re} in ${captures}: ${files.join(', ')}`)
     return path.join(captures, hit)
   }
+  // Login centers the form using viewport units. Full-page capture can change
+  // that height, so render the exact tile viewport and check the submit button.
+  const browser = await chromium.launch()
+  try {
+    for (const [width, height, suffix] of [
+      [960, 734, ''],
+      [390, 844, '-phone'],
+    ]) {
+      const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 })
+      await page.goto(joinUrl(board.baseUrl, '/login/'))
+      await page.evaluate(() => document.fonts.ready)
+      const submit = await page.locator('form button[type=submit]').boundingBox()
+      if (!submit || submit.y + submit.height > height) throw new Error('Sign in button outside tile')
+      const file = path.join(WORK, `login${suffix}.png`)
+      await page.screenshot({ path: file })
+      webp(file, `page-login${suffix}.webp`, ['-resize', suffix ? '300x' : '640x'])
+    }
+  } finally {
+    await browser.close()
+  }
   // Journey tiles: the top of each page in a real path, desktop width.
-  for (const id of ['home', 'pricing', 'login', 'dashboard']) {
+  for (const id of ['home', 'pricing', 'dashboard']) {
     webp(find(new RegExp(`(^|/)${id}\\.desktop\\.png$`)), `page-${id}.webp`, ['-crop', '1440x1100+0+0', '+repage', '-resize', '640x'])
     webp(find(new RegExp(`(^|/)${id}\\.phone\\.png$`)), `page-${id}-phone.webp`, ['-crop', '390x844+0+0', '+repage', '-resize', '300x'])
   }

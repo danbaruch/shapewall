@@ -9,6 +9,7 @@ import express from 'express'
 import { sameOriginWrite, settingsRefusal, settingsTokenOk } from '../agent/settings-routes.js'
 import { createRateLimiter } from '../shared/ratelimit.js'
 import { tokenEquals } from '../tokens.js'
+import { createReleaseCheck } from './release-check.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const PACKAGE = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
@@ -34,6 +35,14 @@ export function runningVersion(env = process.env) {
     }
   }
   return { version: PACKAGE.version, revision: revision(env.SHAPEWALL_BUILD_REVISION) || revision(metadata?.revision) }
+}
+
+// How this copy was installed, for the update steps the dialog shows:
+// 'npm' (a project's node_modules, or npx), 'git' (a clone), else 'npm'.
+// The solo engine says 'hosted' itself.
+export function installType(root = ROOT) {
+  if (root.split(path.sep).includes('node_modules')) return 'npm'
+  return fs.existsSync(path.join(root, '.git')) ? 'git' : 'npm'
 }
 
 const ANSWER_PREFIX = 'shapewall-update-'
@@ -161,6 +170,10 @@ export function appUpdateRouter({
   // The solo engine only: (req) => null, or the refusal { status, code, message, extra } an owner's
   // session gets before an apply runs (the fixed core's typed confirmation; PR #53 F4).
   confirmApply = null,
+  // How this copy was installed ('npm', 'git', 'hosted'); detected when unset.
+  install = null,
+  // The background version check (src/update/release-check.js); a test seam.
+  releaseCheck = null,
 } = {}) {
   // The proxy capability can replace app code: a guessable one is refused at startup.
   const updateToken = env.SHAPEWALL_UPDATE_TOKEN || null
@@ -193,6 +206,8 @@ export function appUpdateRouter({
   }
   const current = runningVersion(env)
   const helper = executable(appUpdate.helper ?? env.SHAPEWALL_UPDATE_HELPER)
+  const releases = releaseCheck || createReleaseCheck({ env, current: current.version })
+  const installedAs = ['npm', 'git', 'hosted'].includes(install) ? install : installType()
   let latest = null
   let updateAvailable = false
   let checkedAt = null
@@ -220,6 +235,9 @@ export function appUpdateRouter({
           : null,
     checkedAt,
     job,
+    // The background check's answer: the installation owner's only (a
+    // read-only board shows it to nobody). null for everyone else.
+    release: !readOnly && authorized(req) ? { ...releases.view(), install: installedAs } : null,
   })
   const fail = (res, code, name, message, extra = {}) => res.status(code).json({ error: { ...extra, code: name, message } })
 
@@ -361,6 +379,9 @@ export function appUpdateRouter({
   router.get('/', (req, res) => {
     if (tokenLimited(req, res)) return
     countFailure(req)
+    // An owner reading the status starts the day's check when one is due; the
+    // answer never waits for it (the next read has the result).
+    if (!readOnly && authorized(req)) releases.refresh()
     res.json(status(req))
   })
   for (const action of ['check', 'apply']) {

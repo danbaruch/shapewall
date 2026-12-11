@@ -46,7 +46,7 @@ A few pages are written for the site and live only there; they are linked below 
 | ------------------------------ | ------------------------------------------------------------------------------------------------ |
 | [deployment.md](deployment.md) | Run the board, reach it from your other devices, Docker, a static export, captures on CI.        |
 | [hosted.md](hosted.md)         | The team server (beta): accounts, workspaces, roles, connected agents, quotas, backups, restore. |
-| [updates.md](updates.md)       | Which version is running, updating a clone or a project install, the optional update helper.     |
+| [updates.md](updates.md)       | Which version is running, the update available signal and its check, updating, the helper.       |
 | [monitoring.md](monitoring.md) | The health check for uptime probes, where the logs go, opt-in error reports, a triage checklist. |
 
 ## 6. Reference

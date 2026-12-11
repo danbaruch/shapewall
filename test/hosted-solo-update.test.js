@@ -53,12 +53,19 @@ async function settled(browser, url) {
   assert.fail('Update helper did not finish')
 }
 
-test('a team server has no app-update route and no appUpdates feature', async () => {
+// A team server answers a read-only status (the "update available" signal,
+// src/hosted/app-update.js), never a check or an apply.
+test('a team server has only a read-only update status and no appUpdates feature', async () => {
   const { owner, base, url } = await start('solo-update-team')
   const status = await owner.browser.get(url)
-  assert.equal(status.status, 404)
-  const check = await owner.browser.post(`${url}/check`, {})
-  assert.equal(check.status, 404)
+  assert.equal(status.status, 200)
+  assert.equal(status.json.supported, false)
+  assert.equal(status.json.canUpdate, false)
+  assert.equal(status.json.job, null)
+  // Under test the background check is off unless a fixture registry is set.
+  assert.equal(status.json.release.state, 'off')
+  assert.equal(status.json.release.install, 'hosted')
+  for (const action of ['check', 'apply']) assert.equal((await owner.browser.post(`${url}/${action}`, {})).status, 404, action)
   const info = await owner.browser.get(`${base}/info`)
   assert.equal('soloFeatures' in info.json, false)
 })
@@ -74,6 +81,11 @@ test('without an installer helper the engine reports manual updates and never ru
   assert.equal(status.json.canUpdate, false)
   assert.match(status.json.reason, /managed by the person who installed/)
   assert.equal(status.json.current.version, JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version)
+  // The engine's Console answers the read-only status too: the owner gets the check's state, Hosted steps.
+  const consoleStatus = await owner.browser.get('/api/app-update')
+  assert.equal(consoleStatus.status, 200)
+  assert.deepEqual([consoleStatus.json.release.state, consoleStatus.json.release.install], ['off', 'hosted'])
+  assert.equal(consoleStatus.json.canUpdate, false)
   const check = await owner.browser.post(`${url}/check`, {})
   assert.equal(check.status, 503)
   assert.equal(check.json.error.code, 'update_unsupported')

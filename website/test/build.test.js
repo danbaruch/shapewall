@@ -215,11 +215,7 @@ function checkLinks() {
 test('early access (SHAPEWALL_LAUNCHED=0): said in the hero badge and the install box, no public install command', () => {
   build({ SHAPEWALL_LAUNCHED: '0' })
   const home = read(fileFor('/'))
-  assert.equal(
-    home.match(/Private early access/g)?.length,
-    3,
-    'the hero badge, and the install box in the hero and in the final call to action',
-  )
+  assert.equal(home.match(/Private early access/g)?.length, 2, 'the hero badge and the single closing install box')
   for (const route of ROUTES) {
     const html = read(fileFor(route.path))
     assert.ok(!/invited users|maintainer-supplied|supplied (release )?tarball/i.test(html), `${route.path}: no leftover access wording`)
@@ -271,8 +267,8 @@ test('launched: install command, plain GitHub links, a free Offer, no early acce
     assert.ok(!/private early access|invite only|invited (users|repository|GitHub)/i.test(html), `${route.path}: no pre-launch wording`)
   }
   const home = read(fileFor('/'))
-  // The hero and the closing call to action show the quickstart, copyable (src/demo.js QUICKSTART).
-  assert.equal(home.match(/data-quickstart=""/g)?.length, 2, 'the quickstart in the hero and the closing call to action')
+  // The closing call to action shows the only quickstart, copyable (src/demo.js QUICKSTART).
+  assert.equal(home.match(/data-quickstart=""/g)?.length, 1, 'one copyable quickstart on the home page')
   assert.match(home, /npx shapewall init --base-url http:\/\/localhost:3000/)
   assert.match(home, /npx shapewall serve --open/)
   assert.match(home, /"@type":"Offer"/)
