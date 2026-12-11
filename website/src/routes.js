@@ -285,7 +285,7 @@ export const DOC_GROUPS = [
         nav: 'Updating Shapewall',
         title: 'Updating Shapewall | Shapewall',
         description:
-          'See which version is running, how the update available signal works and what its daily check sends, update a project install, a clone or a hosted server, and the optional update helper.',
+          'Check your version, see how the update signal and its daily check work, and update a project install, a clone or a hosted server.',
         og: 'docs-self-hosting',
       },
       {
