@@ -274,10 +274,10 @@ test('an invite shows up on the invites, access and audit pages; a share link op
   const { context, page, errors } = await open()
   try {
     await openBoard(page)
-    // The board's profile menu leads to the console.
-    await page.click('[data-sw-profile-menu]')
-    assert.equal((await page.locator('[data-sw-profile-item="console"]').textContent()).trim(), 'Workspace Console')
-    await page.click('[data-sw-profile-item="console"]')
+    // The board's workspace switcher leads to the console.
+    await page.click('[data-sw-workspace-switcher]')
+    assert.equal((await page.locator('[data-sw-switcher-item="members"]').textContent()).trim(), 'Members')
+    await page.click('[data-sw-switcher-item="members"]')
     await page.waitForSelector('[data-sw-nav="members"]')
 
     await page.goto(consoleUrl('/access'))
@@ -353,8 +353,9 @@ test('an invite shows up on the invites, access and audit pages; a share link op
     await page.waitForSelector('[data-sw-comment-hint]', { state: 'detached' })
     await page.click('[data-sw-frame-bar-close]')
     await page.waitForSelector('[data-sw-frame-bar]', { state: 'detached' })
+    assert.equal(await page.locator('[data-sw-workspace-switcher]').count(), 0, 'a guest has no workspace switcher')
     await page.click('[data-sw-profile-menu]')
-    assert.equal(await page.locator('[data-sw-profile-item="console"]').count(), 0, 'a guest has no console')
+    assert.equal(await page.locator('[data-sw-profile-item="account"]').count(), 0, 'a guest has no account here')
     await page.keyboard.press('Escape')
     // A guest replies in a thread but does not resolve, react, edit or delete.
     const thread = await openFirstThread(page)

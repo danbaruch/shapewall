@@ -49,10 +49,16 @@ for (const width of [1440, 390])
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
     try {
+      // A computer: the board picker in the toolbar. A phone: the bar's title,
+      // the workspace switcher, which lists the other local projects too.
+      const phone = width < 1024
+      const picker = phone ? '[data-sw-toolbar="compact"] [data-sw-workspace-switcher]' : '[data-sw-picker]'
+      const projectItem = (file) =>
+        phone ? `[data-sw-switcher-local-project="${projectId(file)}"]` : `[data-sw-local-project="${projectId(file)}"]`
       await page.goto(projects[0].url)
-      await page.locator('[data-sw-picker]').waitFor()
-      await page.locator('[data-sw-picker]').click()
-      const beta = page.locator(`[data-sw-local-project="${projectId(projects[1].config.file)}"]`)
+      await page.locator(picker).waitFor()
+      await page.locator(picker).click()
+      const beta = page.locator(projectItem(projects[1].config.file))
       await beta.waitFor()
       assert.match(await beta.textContent(), /Beta project/)
       // The list is opaque from its first frame and drawn above the board:
@@ -68,10 +74,10 @@ for (const width of [1440, 390])
       assert.equal(layer.onTop, true)
       await beta.click()
       await page.waitForURL(projects[1].url)
-      await page.locator('[data-sw-picker]').click()
-      await page.locator(`[data-sw-local-project="${projectId(projects[0].config.file)}"]`).click()
+      await page.locator(picker).click()
+      await page.locator(projectItem(projects[0].config.file)).click()
       await page.waitForURL(projects[0].url)
-      await page.locator('[data-sw-picker]').waitFor()
+      await page.locator(picker).waitFor()
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
       assert.deepEqual(errors, [])
     } finally {

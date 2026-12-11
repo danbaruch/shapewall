@@ -47,9 +47,10 @@ for (const width of [1440, 390, 320]) {
       })
       try {
         await page.goto(install.url)
-        await page.locator('[data-sw-profile-menu]').click()
-        const consoleItem = page.locator('[data-sw-profile-item="console"]')
-        assert.equal((await consoleItem.textContent()).trim(), 'Workspace Console')
+        // The console is in the workspace switcher (the sidebar's top, or the phone's title).
+        await page.locator('[data-sw-workspace-switcher]').click()
+        const consoleItem = page.locator('[data-sw-switcher-item="workspace-home"]')
+        assert.equal((await consoleItem.textContent()).trim(), 'Workspace home')
         await consoleItem.click()
         await page.locator('[data-sw-local-console]').waitFor()
         assert.equal(new URL(page.url()).pathname, '/console')
