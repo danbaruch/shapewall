@@ -222,8 +222,7 @@ function Journeys() {
       <Container>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <SectionHead eyebrow="Journeys" title={<span id="journeys">See how your screens connect</span>}>
-            Shapewall draws arrows between linked screens. Switch between signed-out and signed-in visitors to trace each path, or select a
-            screen to inspect it.
+            Shapewall maps the links between screens. Switch between signed out and signed in to see where the paths split and rejoin.
           </SectionHead>
           <Link
             to="/docs/journeys"
