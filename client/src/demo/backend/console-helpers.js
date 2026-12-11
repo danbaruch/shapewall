@@ -80,8 +80,7 @@ export function consoleHelpers(ctx) {
   // The connected agent that uses a token, as the server says it (its list
   // names the agent, and the console offers Manage agent instead of Rename).
   function agentOfToken(tokenId) {
-    const items =
-      state.hostedAgents?.items || usageAgents().map((seed) => ({ id: seed.id, name: seed.name, tokenId: seed.token.id }))
+    const items = state.hostedAgents?.items || usageAgents().map((seed) => ({ id: seed.id, name: seed.name, tokenId: seed.token.id }))
     const found = items.find((item) => item.tokenId === tokenId && !item.revokedAt)
     if (!found) return null
     return { id: found.id, name: state.agents?.identity?.[found.id]?.name || found.name }
