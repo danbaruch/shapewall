@@ -506,7 +506,7 @@ test('demo chat: model and effort are known and settable before the first messag
   let done = null
   for await (const [name, data] of answer.events) if (name === 'done') done = data.message
   assert.deepEqual(done.options, [
-    { category: 'model', name: 'Model', value: 'Thorough' },
+    { category: 'model', name: 'Model', value: 'Demo Thorough' },
     { category: 'thought_level', name: 'Thinking', value: 'High' },
   ])
   // The second scripted agent has its own list.

@@ -88,8 +88,8 @@ const OPTIONS_BY_AGENT = {
       name: 'Model',
       currentValue: 'scripted',
       values: [
-        { value: 'scripted', name: 'Scripted', description: 'Quick, for everyday questions' },
-        { value: 'scripted-thorough', name: 'Thorough', description: 'Slower, more careful' },
+        { value: 'scripted', name: 'Demo Fast', description: 'Quick, for everyday questions' },
+        { value: 'scripted-thorough', name: 'Demo Thorough', description: 'Slower, more careful' },
       ],
     },
     EFFORT,

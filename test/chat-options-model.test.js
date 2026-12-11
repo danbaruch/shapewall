@@ -274,3 +274,30 @@ test('a hosted agent says what it really does from the chat and from Fix with (B
   assert.doesNotMatch(runs.chat, /run commands from here/)
   assert.match(hostedAgentLines({ label: 'Harry', chatCan: { lines: lines({ shell: 'ask' }) } }).chat, /can ask to run commands/)
 })
+
+test('an answer repeats its model line only when it changed, and the box names the agent', async () => {
+  const { composerPrompt, optionsBefore } = await import('../client/src/chat/composerModel.js')
+  const answer = (model, level) => ({
+    role: 'assistant',
+    options: [
+      { category: 'model', name: 'Model', value: model },
+      { category: 'thought_level', name: 'Thinking', value: level },
+    ],
+  })
+  const list = [
+    { role: 'user' },
+    answer('Fast', 'Medium'),
+    { role: 'user' },
+    answer('Fast', 'Medium'),
+    { role: 'user' },
+    answer('Deep', 'High'),
+  ]
+  assert.equal(optionsBefore(list, 1), '', 'the first answer always says it')
+  assert.equal(optionsBefore(list, 3), 'Fast · Medium')
+  assert.equal(optionsBefore(list, 5), 'Fast · Medium', 'a change shows against the one before')
+
+  assert.equal(composerPrompt({ agentName: 'Demo agent' }), 'Message Demo agent, @ to mention, / for commands')
+  assert.equal(composerPrompt({ agentName: 'Demo agent', touch: true }), 'Message Demo agent')
+  assert.equal(composerPrompt({ comment: true, touch: true }), 'Ask about this comment')
+  assert.equal(composerPrompt({}), 'Ask about this board, @ to mention, / for commands')
+})

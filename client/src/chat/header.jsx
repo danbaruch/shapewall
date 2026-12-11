@@ -307,8 +307,10 @@ export function AgentSwitch({ agent, state, picker, touch, className }) {
   const turn = state === 'working' || state === 'waiting' ? AGENT_STATES[state] : null
   const dot = turn ? turn.dot : STATE_DOT[health] || STATE_DOT.ready
   const text = turn ? turn.text : STATE_TEXT[health] || STATE_TEXT.ready
+  // Ready is the green dot; the words show only when they say something more.
+  const quiet = !turn && (health === 'ready' || !STATE_TEXT[health])
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5">
+    <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)}>
       <AgentPicker
         options={picker.options}
         value={picker.value}
@@ -322,9 +324,8 @@ export function AgentSwitch({ agent, state, picker, touch, className }) {
         <button
           type="button"
           className={cn(
-            'inline-flex min-w-0 items-center gap-1.5 rounded-full border border-line bg-surface-2/70 pr-1.5 pl-1.5 text-xs text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent aria-disabled:cursor-default aria-disabled:hover:bg-surface-2/70 data-[state=open]:bg-surface-2',
-            touch ? 'h-11' : 'h-6',
-            className,
+            'inline-flex min-w-0 items-center gap-1.5 rounded-full border border-line bg-surface-2/70 pr-2 pl-2 text-ui text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent aria-disabled:cursor-default aria-disabled:hover:bg-surface-2/70 data-[state=open]:bg-surface-2',
+            touch ? 'h-11' : 'h-7',
           )}
           aria-label={`Agent: ${label}, ${text}. Choose the agent for this chat`}
           data-sw-agent-profile="true"
@@ -335,10 +336,14 @@ export function AgentSwitch({ agent, state, picker, touch, className }) {
           <span className={cn('h-2 w-2 shrink-0 rounded-full', dot)} aria-hidden="true" />
           <ChipFace agent={current || agent} label={label} />
           <span className="min-w-0 truncate font-medium">{label}</span>
-          <ChevronDown size={12} className="shrink-0 text-faint" aria-hidden="true" />
+          <ChevronDown size={13} className="shrink-0 text-muted" aria-hidden="true" />
         </button>
       </AgentPicker>
-      <span className="min-w-0 truncate text-xs text-muted">{text}</span>
+      {quiet ? null : (
+        <span className="min-w-0 truncate text-xs text-muted" data-sw-chat-agent-status="true">
+          {text}
+        </span>
+      )}
     </span>
   )
 }

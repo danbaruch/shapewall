@@ -234,3 +234,17 @@ test('a stored chat title is shown without one trailing period; an ellipsis and 
   assert.equal(shownTitle('Why?'), 'Why?')
   assert.equal(shownTitle(null), '')
 })
+
+test('chat history names the agent of each chat, only when there is a choice of agents', async () => {
+  const { historyAgentOf } = await import('../client/src/chat/threads.js')
+  assert.equal(historyAgentOf([{ id: 'default', label: 'Only', isDefault: true }]), null)
+  const agentOf = historyAgentOf([
+    { id: 'default', label: 'Claude', isDefault: true },
+    { id: 'second', label: 'Codex' },
+    { id: 'ag_1', label: 'Hosted' },
+  ])
+  assert.equal(agentOf({ id: 'chat-a' }).label, 'Claude', 'no profile: the default')
+  assert.equal(agentOf({ id: 'chat-b', profileId: 'second' }).label, 'Codex')
+  assert.equal(agentOf({ id: 'chat-c', agentId: 'ag_1' }).label, 'Hosted')
+  assert.equal(agentOf({ id: 'chat-d', profileId: 'gone' }), null, 'a removed agent: no name')
+})

@@ -555,7 +555,7 @@ test('the board never loads the charts; asking the agent there adds a turn and a
     assert.ok(await row.locator('[data-sw-grid-cell="cost"] [data-sw-unreported]').count(), 'the scripted agent reports no cost')
     await row.click()
     await page.locator('[data-sw-drawer="turn"] [data-sw-turn]').waitFor()
-    assert.match(await page.locator('[data-sw-drawer="turn"]').textContent(), /Scripted/)
+    assert.match(await page.locator('[data-sw-drawer="turn"]').textContent(), /Demo Fast/)
     assert.equal(await page.locator('[data-sw-turn-link]').getAttribute('href'), 'index.html?project=pr_4c756d000000000000000001')
     await page.locator('[data-sw-drawer-close]').click()
     await page.goto(consoleUrl('/activity'))
