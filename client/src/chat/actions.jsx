@@ -1,29 +1,20 @@
 // The action row under a finished answer: Copy, Regenerate (the latest
 // answer only), thumbs up and down, Read aloud, and "< 1/2 >" between the
-// versions Regenerate kept. A thumbs down opens a small form with quick
-// reasons and a note; a thumbs up counts at once and may get a note too.
+// versions Regenerate kept. A thumb rates at once: one tap, nothing to
+// fill in; the same thumb again takes it back.
 // Ratings are this person's own (src/agent/ratings.js on the server).
 //
 // On a desktop the row shows on hover and focus, and always for the latest
 // answer; on touch screens it always shows.
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Copy, Pause, Play, RotateCcw, Square, ThumbsDown, ThumbsUp, Volume2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { cn } from '../lib/utils'
-import { Button, IconButton, Textarea } from '../components/ui'
+import { IconButton } from '../components/ui'
 import { threadPath } from './stream'
 import { useRefs } from './RefChip'
 import { readableText } from './refs'
-
-export const REASONS = [
-  ['wrong', 'Wrong'],
-  ['ignored', "Didn't do what I asked"],
-  ['slow', 'Too slow'],
-  ['unsafe', 'Unsafe change'],
-  ['other', 'Other'],
-]
-export const NOTE_MAX = 1000
 
 const ratingPath = (boardId, threadId, messageId) => `${threadPath(boardId, threadId)}/messages/${encodeURIComponent(messageId)}/rating`
 
@@ -98,112 +89,6 @@ export function VersionSwitcher({ index, count, onChange, touch }) {
   )
 }
 
-// The form under the row: reasons (thumbs down only) and a note.
-export function FeedbackForm({ rating, initial, onSubmit, onCancel, touch }) {
-  const [reasons, setReasons] = useState(() => new Set(initial?.reasons || []))
-  const [note, setNote] = useState(initial?.note || '')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(null)
-  const noteId = useId()
-  const formRef = useRef(null)
-  useEffect(() => {
-    formRef.current?.querySelector(rating === 'down' ? 'button[aria-pressed]' : 'textarea')?.focus({ preventScroll: true })
-    // Keep the form above the composer (a phone's sheet is short).
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    formRef.current?.scrollIntoView?.({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })
-  }, [rating])
-  const toggle = (id) =>
-    setReasons((current) => {
-      const next = new Set(current)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  const submit = async (event) => {
-    event.preventDefault()
-    setBusy(true)
-    setError(null)
-    try {
-      await onSubmit({ rating, reasons: rating === 'down' ? [...reasons] : [], note: note.trim() })
-    } catch (failure) {
-      setError(failure.message || 'The rating could not be saved. Try again.')
-      setBusy(false)
-    }
-  }
-  return (
-    <form
-      ref={formRef}
-      onSubmit={submit}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.stopPropagation()
-          onCancel()
-        }
-      }}
-      className="animate-fade-in space-y-2 rounded-lg border border-line bg-surface-2/60 p-2.5"
-      aria-label={rating === 'down' ? 'What went wrong' : 'Add a note'}
-      data-sw-chat-feedback-form={rating}
-    >
-      {rating === 'down' ? (
-        <fieldset>
-          <legend className="mb-1.5 text-caption font-medium text-muted">What went wrong?</legend>
-          <div className="flex flex-wrap gap-1.5">
-            {REASONS.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={reasons.has(id)}
-                onClick={() => toggle(id)}
-                className={cn(
-                  'inline-flex items-center rounded-full border px-2.5 text-xs font-medium transition-colors duration-(--motion-fast) outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-                  touch ? 'h-11' : 'h-7',
-                  reasons.has(id) ? 'border-accent bg-accent/10 text-fg' : 'border-line bg-surface text-muted hover:text-fg',
-                )}
-                data-sw-chat-reason={id}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      ) : null}
-      <div>
-        <label htmlFor={noteId} className="mb-1 block text-caption font-medium text-muted">
-          Note <span className="font-normal text-faint">(optional)</span>
-        </label>
-        <Textarea
-          id={noteId}
-          size={touch ? 'touch' : 'sm'}
-          rows={2}
-          maxLength={NOTE_MAX}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder={rating === 'down' ? 'What should the agent have done?' : 'What was good about it?'}
-          data-sw-chat-feedback-note
-        />
-        {note.length > NOTE_MAX - 100 ? (
-          <p className="mt-0.5 text-right text-caption text-faint tabular-nums">
-            {note.length}/{NOTE_MAX}
-          </p>
-        ) : null}
-      </div>
-      {error ? (
-        <p role="alert" className="text-xs text-bad">
-          {error}
-        </p>
-      ) : null}
-      <div className="flex justify-end gap-1.5">
-        <Button variant="secondary" size={touch ? 'touch' : 'sm'} onClick={onCancel} data-sw-chat-feedback-cancel>
-          Cancel
-        </Button>
-        <Button variant="default" size={touch ? 'touch' : 'sm'} type="submit" disabled={busy} data-sw-chat-feedback-send>
-          Save rating
-        </Button>
-      </div>
-    </form>
-  )
-}
-
 // message: the version on screen. rating: this person's ({ rating, reasons,
 // note }) or null. onRate(value | null) saves it.
 export function AnswerActions({
@@ -220,14 +105,12 @@ export function AnswerActions({
   onRead,
 }) {
   const [copied, setCopied] = useState(false)
-  const [form, setForm] = useState(null)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState(null)
   const timer = useRef(null)
   const refs = useRefs()
   useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => {
-    setForm(null)
     setError(null)
   }, [message.id])
   const speaking = speaker?.speakingId === message.id
@@ -251,7 +134,6 @@ export function AnswerActions({
     setError(null)
     if (current === value) {
       // Pressing the same thumb again takes the rating back.
-      setForm(null)
       try {
         await save(null)
       } catch (failure) {
@@ -259,16 +141,15 @@ export function AnswerActions({
       }
       return
     }
-    if (value === 'down') return setForm('down')
-    setForm(null)
+    // One tap rates: no reasons, no note.
     try {
-      await save({ rating: 'up', reasons: [], note: '' })
+      await save({ rating: value, reasons: [], note: '' })
     } catch (failure) {
       setError(failure.message)
     }
   }
   // Hover-only rows stay visible while something in them is in use.
-  const pinned = touch || latest || form || copied || saved || speaking || current
+  const pinned = touch || latest || copied || saved || speaking || current
   return (
     <div className="space-y-1.5" data-sw-chat-answer-actions={message.id}>
       <div
@@ -307,7 +188,6 @@ export function AnswerActions({
               size={size}
               label={current === 'down' ? 'Bad answer (rated)' : 'Bad answer'}
               aria-pressed={current === 'down'}
-              aria-expanded={form === 'down'}
               onClick={() => thumb('down')}
               className={current === 'down' ? 'text-accent' : undefined}
               data-sw-chat-rate="down"
@@ -343,35 +223,11 @@ export function AnswerActions({
         <span role="status" className="ml-1 text-caption text-muted">
           {saved ? <span data-sw-chat-feedback-saved>Rating saved</span> : null}
         </span>
-        {current === 'up' && !form && !saved ? (
-          <Button
-            variant="link"
-            size="xs"
-            className={cn('ml-1 text-caption', touch && 'h-11 px-2')}
-            onClick={() => setForm('up')}
-            data-sw-chat-feedback-add-note
-          >
-            {rating?.note ? 'Edit note' : 'Add a note'}
-          </Button>
-        ) : null}
       </div>
       {error ? (
         <p role="alert" className="text-xs text-bad">
           {error}
         </p>
-      ) : null}
-      {form ? (
-        <FeedbackForm
-          key={form}
-          rating={form}
-          initial={rating?.rating === form ? rating : null}
-          touch={touch}
-          onCancel={() => setForm(null)}
-          onSubmit={async (value) => {
-            await save(value)
-            setForm(null)
-          }}
-        />
       ) : null}
     </div>
   )

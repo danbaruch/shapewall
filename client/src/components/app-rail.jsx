@@ -511,11 +511,14 @@ export function AppRail({
     <div className={cn('relative flex shrink-0', className)}>
       <nav
         aria-label="Shapewall"
+        // Opening and closing ease the width (the labels show at once and
+        // the edge uncovers them); a drag on the handle follows the pointer.
         className={cn(
           'flex flex-col gap-2 overflow-hidden border-r border-line bg-surface py-2',
-          expanded ? 'px-2' : 'w-[52px] items-center',
+          !dragging && 'transition-[width] duration-[220ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none',
+          expanded ? 'px-2' : 'items-center',
         )}
-        style={expanded ? { width } : undefined}
+        style={{ width: expanded ? width : 52 }}
         data-sw-app-rail={expanded ? 'expanded' : 'collapsed'}
       >
         <div className={cn('flex shrink-0 items-center gap-1', expanded ? 'h-10' : 'flex-col')}>

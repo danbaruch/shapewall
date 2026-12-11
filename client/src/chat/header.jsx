@@ -228,8 +228,8 @@ export function ChatSettings({
           <ReadAloudSettings settings={readAloud} onChange={onReadAloud} voiceUri={voiceUri} onVoice={onVoice} touch={touch} />
           <div className="space-y-1 text-[11px] max-lg:text-xs leading-4 text-muted" data-sw-chat-voice-privacy="true">
             <p>
-              Dictation uses your browser’s speech service, which may send audio to its provider. Only text you send goes to the agent.
-              System voices may use their provider; downloaded natural voices run on this device.
+              Dictation and read aloud use your browser’s speech service, which may send audio or text to its provider. Only text you send
+              goes to the agent.
             </p>
             {unavailable ? <p>{unavailable}</p> : null}
           </div>

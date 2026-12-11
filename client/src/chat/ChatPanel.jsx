@@ -726,13 +726,17 @@ export default function ChatPanel({
               : null,
         }
       : null
-  const showStarters = !running && !dictation.listening && !draft.trim() && !attachments.length && !sentIn.has(threadId) && !thread.loading
-  // After an answer: the agent's suggested next steps (or a few that fit),
-  // while the box is empty.
+  // Prompt chips are the demo's alone: they show what its scripted agent
+  // answers. A real agent gets the box and nothing pre-written.
+  const offersPrompts = Boolean(agent?.demo)
+  const showStarters =
+    offersPrompts && !running && !dictation.listening && !draft.trim() && !attachments.length && !sentIn.has(threadId) && !thread.loading
+  // After an answer (demo): the agent's suggested next steps (or a few that
+  // fit), while the box is empty.
   const composing = Boolean(draft.trim() || attachments.length || mentions.length || files.length)
   const lastShown = shown.at(-1)
   const followUps =
-    !showStarters && !running && !dictation.listening && !composing && !liveRun
+    offersPrompts && !showStarters && !running && !dictation.listening && !composing && !liveRun
       ? followUpsFor({ message: lastShown, comment, comments, fixWithAgent: Boolean(agent?.fixWithAgent) })
       : []
   const candidates = useMemo(() => mentionCandidates({ pages, comments, journeys, people }), [pages, comments, journeys, people])

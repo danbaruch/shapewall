@@ -1,15 +1,12 @@
-// Read-aloud settings in Chat settings (system voice or natural voices, the
-// voice, the speed) and the download strip the panel shows while the natural
-// voice downloads. Where the voice runs is always on screen: natural voices
-// run in this browser, on this device; nothing is sent to a server.
+// Read-aloud settings in Chat settings: the browser's voice and the speed.
+// The natural (downloaded) voices are off for now (tts/settings.js NATURAL_ON);
+// their download strip stays for when they return.
 
-import { Download, Loader2, RotateCcw, Trash2, X } from 'lucide-react'
-import { Button, InfoTip, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ToggleGroup, Tooltip } from '../components/ui'
+import { Button, InfoTip, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ToggleGroup } from '../components/ui'
 import { cn } from '../lib/utils'
 import { canSpeak, useNatural, useVoices } from './speech'
-import { cancelNatural, removeNatural, startNatural } from './tts/natural.js'
-import { naturalSupport } from './tts/support.js'
-import { DOWNLOAD_MB, NATURAL_VOICES, SPEEDS, voiceLabel } from './tts/voices.js'
+import { cancelNatural } from './tts/natural.js'
+import { DOWNLOAD_MB, SPEEDS } from './tts/voices.js'
 
 const DEFAULT_VOICE = '__default'
 const MB = 1000 * 1000
@@ -40,51 +37,28 @@ function Progress({ state, className }) {
 
 export function ReadAloudSettings({ settings, onChange, voiceUri, onVoice, touch }) {
   const voices = useVoices()
-  const natural = useNatural()
-  const support = naturalSupport()
-  const size = touch ? 'touch' : 'sm'
-  const supported = support.ok && natural.status !== 'unsupported'
-  if (!canSpeak && !supported) return <p className="text-xs text-muted">This browser cannot read messages aloud.</p>
-  const engine = (!canSpeak || settings.natural) && supported ? 'natural' : 'system'
-  const naturalMode = !canSpeak || settings.natural
+  if (!canSpeak) return <p className="text-xs text-muted">This browser cannot read messages aloud.</p>
+  // The browser's own voices: pick one (or its default) and a speed. Saved in
+  // this browser, since the voices on offer differ from device to device.
   return (
     <div className="space-y-2" data-sw-tts-settings="true">
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5" data-sw-tts-engine="system">
         <p className="text-[11px] max-lg:text-xs font-medium tracking-wide text-faint uppercase">Read aloud</p>
-        <InfoTip
-          side="bottom"
-          label="About Read aloud"
-          content="System voice uses your browser's built-in speech; Natural voices download once and run locally on this device."
-        />
+        <InfoTip side="bottom" label="About Read aloud" content="Reads answers with your browser's own voices, saved on this device." />
       </div>
-      <div data-sw-tts-engine={engine}>
-        <ToggleGroup
-          label="Read-aloud voice type"
-          large={touch}
-          value={naturalMode ? 'natural' : 'system'}
-          onChange={(value) => onChange({ ...settings, natural: value === 'natural' })}
-          options={[...(canSpeak ? [{ id: 'system', label: 'System voice' }] : []), { id: 'natural', label: 'Natural voices' }]}
-        />
-      </div>
-
-      {naturalMode ? (
-        <NaturalSection settings={settings} onChange={onChange} natural={natural} support={support} size={size} />
-      ) : (
-        <Select value={voiceUri || DEFAULT_VOICE} onValueChange={(value) => onVoice(value === DEFAULT_VOICE ? '' : value)}>
-          <SelectTrigger size={touch ? 'touch' : 'sm'} className="w-full" aria-label="Read-aloud voice" data-sw-chat-voice="true">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={DEFAULT_VOICE}>Browser default</SelectItem>
-            {voices.map((voice) => (
-              <SelectItem key={voice.voiceURI} value={voice.voiceURI}>
-                {voice.name} · {voice.lang}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
-
+      <Select value={voiceUri || DEFAULT_VOICE} onValueChange={(value) => onVoice(value === DEFAULT_VOICE ? '' : value)}>
+        <SelectTrigger size={touch ? 'touch' : 'sm'} className="w-full" aria-label="Read-aloud voice" data-sw-chat-voice="true">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={DEFAULT_VOICE}>Browser default</SelectItem>
+          {voices.map((voice) => (
+            <SelectItem key={voice.voiceURI} value={voice.voiceURI}>
+              {voice.name} · {voice.lang}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <div className="flex items-center gap-2" data-sw-tts-speed={String(settings.speed)}>
         <span className="text-xs text-muted">Speed</span>
         <ToggleGroup
@@ -96,98 +70,6 @@ export function ReadAloudSettings({ settings, onChange, voiceUri, onVoice, touch
           options={SPEEDS.map((speed) => ({ id: String(speed), label: `${speed}x` }))}
         />
       </div>
-    </div>
-  )
-}
-
-function NaturalSection({ settings, onChange, natural, support, size }) {
-  if (!support.ok || natural.status === 'unsupported') {
-    return (
-      <p className="text-xs text-muted" data-sw-tts-unsupported="true">
-        {support.reason || natural.error} Choose System voice to read with the browser&apos;s own voice.
-      </p>
-    )
-  }
-  const picker = (
-    <Select value={settings.voice} onValueChange={(voice) => onChange({ ...settings, voice })}>
-      <SelectTrigger size={size === 'touch' ? 'touch' : 'sm'} className="w-full" aria-label="Natural voice" data-sw-tts-voice="true">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {NATURAL_VOICES.map((voice) => (
-          <SelectItem key={voice.id} value={voice.id}>
-            {voiceLabel(voice)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
-  return (
-    <div className="space-y-2" data-sw-tts-state={natural.status}>
-      {natural.status === 'ready' ? (
-        <p className="text-xs text-muted" data-sw-tts-where="device">
-          Natural voices run on this device, in your browser. Nothing is sent to a server.
-        </p>
-      ) : (
-        <p className="text-xs text-muted" data-sw-tts-where="device">
-          {natural.downloaded
-            ? 'Natural voices run on this device, in your browser. Already downloaded; nothing is sent to a server.'
-            : WHERE_NATURAL}
-        </p>
-      )}
-      {picker}
-      {natural.status === 'ready' && natural.pace > 1.1 ? (
-        <p className="text-xs text-faint" data-sw-tts-slow="true">
-          This device makes speech a little slower than it plays it, so there can be short pauses between sentences.
-        </p>
-      ) : null}
-      {natural.status === 'idle' ? (
-        <Button
-          size={size}
-          className="w-full justify-start"
-          onClick={() => startNatural({ voice: settings.voice }).catch(() => {})}
-          data-sw-tts-download="true"
-        >
-          <Download size={13} aria-hidden="true" />
-          {natural.downloaded ? 'Turn on natural voices' : `Download voices (about ${DOWNLOAD_MB} MB)`}
-        </Button>
-      ) : null}
-      {natural.status === 'downloading' ? (
-        <div className="space-y-1.5">
-          <p className="flex items-center gap-1.5 text-xs text-muted" role="status" data-sw-tts-progress="menu">
-            <Loader2 size={12} className="animate-spin" aria-hidden="true" />
-            {natural.downloaded ? 'Loading the voice on this device' : downloadLabel(natural)}
-          </p>
-          <Progress state={natural} />
-          <Button variant="ghost" size={size} className="w-full justify-start" onClick={cancelNatural} data-sw-tts-cancel="true">
-            <X size={13} aria-hidden="true" /> Cancel
-          </Button>
-        </div>
-      ) : null}
-      {natural.status === 'error' ? (
-        <div className="space-y-1.5">
-          <p className="text-xs text-bad" role="alert" data-sw-tts-error="true">
-            {natural.error}
-          </p>
-          <Button
-            size={size}
-            className="w-full justify-start"
-            onClick={() => startNatural({ voice: settings.voice }).catch(() => {})}
-            data-sw-tts-retry="true"
-          >
-            <RotateCcw size={13} aria-hidden="true" /> Try again
-          </Button>
-        </div>
-      ) : null}
-      {/* Also after a failed load, which can leave some files behind. */}
-      {natural.status !== 'downloading' && (natural.downloaded || natural.status === 'error') ? (
-        <Tooltip content="Deletes the cached natural voice files from this browser. Until downloaded again, the system voice reads.">
-          <Button variant="ghost" size={size} className="w-full justify-start text-muted" onClick={removeNatural} data-sw-tts-remove="true">
-            <Trash2 size={13} aria-hidden="true" /> Remove the download from this browser
-          </Button>
-        </Tooltip>
-      ) : null}
-      {natural.status !== 'ready' ? <p className="text-xs text-faint">Until then the system voice reads.</p> : null}
     </div>
   )
 }

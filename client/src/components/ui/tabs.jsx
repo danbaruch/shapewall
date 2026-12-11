@@ -23,7 +23,9 @@ export function tabItemClass(variant, large, state) {
       itemBase,
       // after: the underline; transparent until active, so the box never changes.
       'relative inline-flex shrink-0 items-center justify-center rounded-sm px-0.5 transition-colors duration-(--motion-fast) ease-standard focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
-      "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-transparent after:content-['']",
+      "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-transparent after:transition-colors after:content-['']",
+      // Hover: a faint underline under a tab that is not the open one.
+      state === 'on' ? 'not-data-[state=on]:hover:after:bg-line-strong' : 'not-data-[state=active]:hover:after:bg-line-strong',
       state === 'on'
         ? 'data-[state=on]:text-fg data-[state=on]:after:bg-accent'
         : 'data-[state=active]:text-fg data-[state=active]:after:bg-accent',
@@ -32,7 +34,8 @@ export function tabItemClass(variant, large, state) {
   }
   return cn(
     itemBase,
-    'flex-1 rounded px-2.5 focus-visible:outline-2 focus-visible:outline-accent',
+    'flex-1 rounded px-2.5 transition-colors duration-(--motion-fast) focus-visible:outline-2 focus-visible:outline-accent',
+    state === 'on' ? 'not-data-[state=on]:hover:bg-surface/60' : 'not-data-[state=active]:hover:bg-surface/60',
     state === 'on'
       ? 'data-[state=on]:bg-surface data-[state=on]:text-fg data-[state=on]:shadow-card'
       : 'data-[state=active]:bg-surface data-[state=active]:text-fg data-[state=active]:shadow-card',
