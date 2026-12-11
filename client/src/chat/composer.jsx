@@ -3,7 +3,7 @@
 // mentions and "/" commands, ComposerInput.jsx), the attach menu, the
 // agent's option menus and usage ring, the mic and send / queue / stop.
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { ArrowUp, Bot, Crosshair, FileImage, FileText, ListPlus, Mic, MonitorSmartphone, Paperclip, Square, Upload, X } from 'lucide-react'
 import {
   Button,
@@ -19,8 +19,8 @@ import {
 import { cn } from '../lib/utils'
 import { ATTACH_MAX } from './images'
 import { ComposerInput } from './ComposerInput'
-import { AgentOptions, FileChips, HelpCard, MentionChips, PromptChips, QueuedMessages, UsageRing } from './composerParts'
-import { TEXT_ACCEPT, TEXT_FILES_MAX, composerPrompt, footerLayout } from './composerModel.js'
+import { AgentOptions, FileChips, HelpCard, MentionChips, PromptChips, QueuedMessages, UsageRing, VoiceBar } from './composerParts'
+import { TEXT_ACCEPT, TEXT_FILES_MAX, composerPrompt } from './composerModel.js'
 
 // Starter prompts: on an empty thread, and above the composer until the
 // person sends something in this thread.
@@ -30,8 +30,6 @@ export const SUGGESTIONS = {
 }
 
 const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif'
-// What the words "Send to agent" add to its button on a phone, in pixels.
-const ASK_LABEL_ROOM = 100
 
 export function Composer({
   agentName = null,
@@ -69,6 +67,9 @@ export function Composer({
   onAsk = null,
   onStop,
   onMic,
+  // While dictating: drop the words (back to the draft before the mic), or stop and send them.
+  onMicCancel = null,
+  onMicSend = null,
   addFiles,
   vision,
   running,
@@ -85,26 +86,11 @@ export function Composer({
   const inputRef = useRef(null)
   const fileRef = useRef(null)
   const textRef = useRef(null)
-  // The footer row's width: room for a menu per option, or one combined.
-  const actionsRef = useRef(null)
-  const [footerWidth, setFooterWidth] = useState(0)
-  useEffect(() => {
-    const node = actionsRef.current
-    if (!node || typeof ResizeObserver === 'undefined') return undefined
-    const observer = new ResizeObserver(([entry]) => setFooterWidth(Math.round(entry.contentRect.width)))
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
   const askable = Boolean(onAsk && respond?.shared && respond.mode === 'mention')
   // On a phone Send to agent carries its name (no tooltip there to say what
   // the robot does); the option chips get that much less room.
   const askLabelled = askable && touch
-  const { layout, usage: usageFit } = footerLayout({
-    width: askLabelled && footerWidth ? Math.max(0, footerWidth - ASK_LABEL_ROOM) : footerWidth,
-    options,
-    usage: Boolean(usage),
-    touch,
-  })
+  const layout = options?.length ? 'combined' : 'none'
   const hasContent = Boolean(draft.trim() || attachments.length || mentions.length || files.length)
   // Footer buttons are 44px targets everywhere; with a pointer the visible
   // circle (fill, hover) is the inner 32px, so send does not outweigh the
@@ -227,7 +213,7 @@ export function Composer({
           aria-label="Message the agent"
           data-sw-chat-input="true"
         />
-        <div ref={actionsRef} className="mt-2 flex h-11 items-center gap-2" data-sw-chat-actions="true" data-sw-chat-layout={layout}>
+        <div className="mt-2 flex h-11 items-center gap-2" data-sw-chat-actions="true" data-sw-chat-layout={layout}>
           <input
             ref={fileRef}
             type="file"
@@ -252,194 +238,181 @@ export function Composer({
               event.target.value = ''
             }}
           />
-          <DropdownMenu>
-            <Tooltip content={vision ? 'Attach an image or a text file' : 'Attach a text file (this model does not take images)'}>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={iconSize}
-                  aria-label="Attach"
-                  disabled={selectingProfile || attachFull}
-                  data-sw-chat-attach="true"
-                >
-                  <Paperclip size={16} aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-            </Tooltip>
-            <DropdownMenuContent align="start" className="max-h-80 w-64">
-              <DropdownMenuItem
-                onSelect={() => fileRef.current?.click()}
-                disabled={!vision || attachments.length >= ATTACH_MAX}
-                data-sw-chat-upload="true"
-              >
-                <Upload size={14} aria-hidden="true" /> Upload an image
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => textRef.current?.click()}
-                disabled={files.length >= TEXT_FILES_MAX}
-                data-sw-chat-upload-text="true"
-              >
-                <FileText size={14} aria-hidden="true" /> Attach a text file
-              </DropdownMenuItem>
-              {vision && comment && captureFor(comment.pageId, comment.viewport) ? (
-                <DropdownMenuItem onSelect={() => attachElement(comment)} data-sw-chat-attach-element={comment.id}>
-                  <Crosshair size={14} aria-hidden="true" /> The element of comment #{comment.id}
-                </DropdownMenuItem>
-              ) : null}
-              {vision && focusedPage && captureFor(focusedPage.id, focused.viewport) ? (
-                <DropdownMenuItem onSelect={() => attachPage(focusedPage, focused.viewport)} data-sw-chat-attach-focused="true">
-                  <MonitorSmartphone size={14} aria-hidden="true" /> <span className="truncate">This page: {focusedPage.title}</span>
-                </DropdownMenuItem>
-              ) : null}
-              {vision && pageItems.length ? (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel>Page screenshot · {viewport}</DropdownMenuLabel>
-                  {pageItems.map((page) => (
-                    <DropdownMenuItem key={page.id} onSelect={() => attachPage(page, viewport)} data-sw-chat-attach-page={page.id}>
-                      <FileImage size={14} aria-hidden="true" /> <span className="truncate">{page.title}</span>
-                    </DropdownMenuItem>
-                  ))}
-                </>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
           {dictation.listening ? (
-            <span
-              className="flex min-w-0 flex-1 items-center gap-2 text-xs text-accent"
-              role="status"
-              data-sw-chat-listening={dictation.phase}
-            >
-              <span className={cn('sw-listening-bars', dictation.phase !== 'listening' && 'sw-voice-still')} aria-hidden="true">
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
-              {dictation.phase === 'starting' ? 'Starting the mic' : dictation.phase === 'stopping' ? 'Finishing' : 'Listening'}
-            </span>
-          ) : (
-            // The agent's options (model, thinking, more), and usage, between attach and the mic.
-            // With a pointer they reach into the transparent edges of the 44px targets beside
-            // them (6px each side), never into the targets themselves.
-            <span className={cn('flex min-w-0 flex-1 items-center gap-1 overflow-hidden', !touch && '-mx-1.5')} data-sw-chat-footer="true">
-              <AgentOptions
-                options={options}
-                loading={optionsLoading}
-                layout={layout}
-                onChoose={onChooseOption}
-                disabled={running}
-                touch={touch}
-              />
-              <UsageRing usage={usage} touch={touch} ringOnly={usageFit === 'ring'} />
-            </span>
-          )}
-          {turnRunning && hasContent && !dictation.listening ? (
-            <IconButton
-              type="submit"
-              size="icon"
-              className={cn(iconSize, 'rounded-full')}
-              variant="secondary"
-              label="Queue message"
-              tooltip="Queue: sends when the answer finishes"
-              data-sw-chat-queue-send="true"
-            >
-              <ListPlus size={16} aria-hidden="true" />
-            </IconButton>
-          ) : (
-            <IconButton
-              size="icon"
-              // The same circle in every state, so nothing in the footer
-              // moves: a mic, or while listening a red stop square.
-              className={cn(
-                iconSize,
-                'rounded-full',
-                dictation.listening && 'border-bad/25 bg-bad/5 text-bad shadow-none hover:bg-bad/10 hover:text-bad',
-                dictation.listening && !touch && 'border-transparent bg-bad/10',
-              )}
-              variant={dictation.listening ? 'secondary' : 'ghost'}
-              label={dictation.listening ? 'Stop listening' : 'Speak your message'}
-              disabled={running || dictation.phase === 'stopping'}
-              aria-pressed={dictation.listening}
-              onClick={onMic}
-              data-sw-chat-mic="true"
-            >
-              {dictation.listening ? (
-                <Square size={13} className="fill-current" aria-hidden="true" />
-              ) : (
-                <Mic size={16} aria-hidden="true" />
-              )}
-            </IconButton>
-          )}
-          {turnRunning ? (
-            <IconButton
-              type="button"
-              size="icon"
-              className={cn(iconSize, 'rounded-full')}
-              variant="default"
-              label="Stop response"
-              onClick={onStop}
-              data-sw-chat-stop="true"
-            >
-              <Square size={15} aria-hidden="true" />
-            </IconButton>
+            <VoiceBar
+              phase={dictation.phase}
+              touch={touch}
+              onCancel={onMicCancel || onMic}
+              onStop={onMic}
+              onSend={onMicSend || onMic}
+              canSend={hasContent && !selectingProfile}
+            />
           ) : (
             <>
-              {askLabelled ? (
-                <Button
-                  type="button"
-                  size="touch"
+              <DropdownMenu>
+                <Tooltip content={vision ? 'Attach an image or a text file' : 'Attach a text file (this model does not take images)'}>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className={iconSize}
+                      aria-label="Attach"
+                      disabled={selectingProfile || attachFull}
+                      data-sw-chat-attach="true"
+                    >
+                      <Paperclip size={16} aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                </Tooltip>
+                <DropdownMenuContent align="start" className="max-h-80 w-64">
+                  <DropdownMenuItem
+                    onSelect={() => fileRef.current?.click()}
+                    disabled={!vision || attachments.length >= ATTACH_MAX}
+                    data-sw-chat-upload="true"
+                  >
+                    <Upload size={14} aria-hidden="true" /> Upload an image
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => textRef.current?.click()}
+                    disabled={files.length >= TEXT_FILES_MAX}
+                    data-sw-chat-upload-text="true"
+                  >
+                    <FileText size={14} aria-hidden="true" /> Attach a text file
+                  </DropdownMenuItem>
+                  {vision && comment && captureFor(comment.pageId, comment.viewport) ? (
+                    <DropdownMenuItem onSelect={() => attachElement(comment)} data-sw-chat-attach-element={comment.id}>
+                      <Crosshair size={14} aria-hidden="true" /> The element of comment #{comment.id}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {vision && focusedPage && captureFor(focusedPage.id, focused.viewport) ? (
+                    <DropdownMenuItem onSelect={() => attachPage(focusedPage, focused.viewport)} data-sw-chat-attach-focused="true">
+                      <MonitorSmartphone size={14} aria-hidden="true" /> <span className="truncate">This page: {focusedPage.title}</span>
+                    </DropdownMenuItem>
+                  ) : null}
+                  {vision && pageItems.length ? (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuLabel>Page screenshot · {viewport}</DropdownMenuLabel>
+                      {pageItems.map((page) => (
+                        <DropdownMenuItem key={page.id} onSelect={() => attachPage(page, viewport)} data-sw-chat-attach-page={page.id}>
+                          <FileImage size={14} aria-hidden="true" /> <span className="truncate">{page.title}</span>
+                        </DropdownMenuItem>
+                      ))}
+                    </>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {/* The agent's options (model and thinking, one menu) between attach and the mic. With a pointer
+                  they reach into the transparent edges of the 44px targets beside them, never into the targets. */}
+              <span
+                className={cn('flex min-w-0 flex-1 items-center gap-1 overflow-hidden', !touch && '-mx-1.5')}
+                data-sw-chat-footer="true"
+              >
+                <AgentOptions
+                  options={options}
+                  loading={optionsLoading}
+                  onChoose={onChooseOption}
+                  disabled={running}
+                  touch={touch}
+                  usage={usage}
+                />
+                {options?.length ? null : <UsageRing usage={usage} touch={touch} />}
+              </span>
+              {turnRunning && hasContent ? (
+                <IconButton
+                  type="submit"
+                  size="icon"
+                  className={cn(iconSize, 'rounded-full')}
                   variant="secondary"
-                  className="shrink-0 rounded-full px-3.5"
-                  disabled={selectingProfile || dictation.listening || !hasContent}
-                  onClick={onAsk}
-                  data-sw-chat-ask="true"
+                  label="Queue message"
+                  tooltip="Queue: sends when the answer finishes"
+                  data-sw-chat-queue-send="true"
                 >
-                  <Bot size={16} aria-hidden="true" />
-                  Send to agent
-                </Button>
-              ) : askable ? (
+                  <ListPlus size={16} aria-hidden="true" />
+                </IconButton>
+              ) : (
+                <IconButton
+                  size="icon"
+                  className={cn(iconSize, 'rounded-full')}
+                  variant="ghost"
+                  label="Speak your message"
+                  disabled={running}
+                  aria-pressed={false}
+                  onClick={onMic}
+                  data-sw-chat-mic="true"
+                >
+                  <Mic size={16} aria-hidden="true" />
+                </IconButton>
+              )}
+              {turnRunning ? (
                 <IconButton
                   type="button"
                   size="icon"
-                  variant="secondary"
                   className={cn(iconSize, 'rounded-full')}
-                  label="Send to agent"
-                  tooltip={touch ? 'Send to agent' : 'Send to agent (Ctrl+Enter)'}
-                  disabled={selectingProfile || dictation.listening || !hasContent}
-                  onClick={onAsk}
-                  data-sw-chat-ask="true"
-                >
-                  <Bot size={16} aria-hidden="true" />
-                </IconButton>
-              ) : null}
-              <Tooltip
-                content={
-                  dictation.listening
-                    ? 'Stop dictation before sending.'
-                    : askable
-                      ? touch
-                        ? 'Post without asking the agent'
-                        : 'Post without asking the agent (Enter)'
-                      : touch
-                        ? 'Send message'
-                        : 'Send message (Enter)'
-                }
-              >
-                <Button
-                  type="submit"
-                  size="icon"
                   variant="default"
-                  className={cn(iconSize, 'rounded-full')}
-                  aria-label={askable ? 'Post without asking the agent' : 'Send message'}
-                  disabled={selectingProfile || dictation.listening || !hasContent}
-                  data-sw-chat-send="true"
+                  label="Stop response"
+                  onClick={onStop}
+                  data-sw-chat-stop="true"
                 >
-                  <ArrowUp size={18} aria-hidden="true" />
-                </Button>
-              </Tooltip>
+                  <Square size={15} aria-hidden="true" />
+                </IconButton>
+              ) : (
+                <>
+                  {askLabelled ? (
+                    <Button
+                      type="button"
+                      size="touch"
+                      variant="secondary"
+                      className="shrink-0 rounded-full px-3.5"
+                      disabled={selectingProfile || dictation.listening || !hasContent}
+                      onClick={onAsk}
+                      data-sw-chat-ask="true"
+                    >
+                      <Bot size={16} aria-hidden="true" />
+                      Send to agent
+                    </Button>
+                  ) : askable ? (
+                    <IconButton
+                      type="button"
+                      size="icon"
+                      variant="secondary"
+                      className={cn(iconSize, 'rounded-full')}
+                      label="Send to agent"
+                      tooltip={touch ? 'Send to agent' : 'Send to agent (Ctrl+Enter)'}
+                      disabled={selectingProfile || dictation.listening || !hasContent}
+                      onClick={onAsk}
+                      data-sw-chat-ask="true"
+                    >
+                      <Bot size={16} aria-hidden="true" />
+                    </IconButton>
+                  ) : null}
+                  <Tooltip
+                    content={
+                      dictation.listening
+                        ? 'Stop dictation before sending.'
+                        : askable
+                          ? touch
+                            ? 'Post without asking the agent'
+                            : 'Post without asking the agent (Enter)'
+                          : touch
+                            ? 'Send message'
+                            : 'Send message (Enter)'
+                    }
+                  >
+                    <Button
+                      type="submit"
+                      size="icon"
+                      variant="default"
+                      className={cn(iconSize, 'rounded-full')}
+                      aria-label={askable ? 'Post without asking the agent' : 'Send message'}
+                      disabled={selectingProfile || dictation.listening || !hasContent}
+                      data-sw-chat-send="true"
+                    >
+                      <ArrowUp size={18} aria-hidden="true" />
+                    </Button>
+                  </Tooltip>
+                </>
+              )}
             </>
           )}
         </div>

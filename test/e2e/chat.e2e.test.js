@@ -544,7 +544,7 @@ test('dictation: explicit review, cumulative results, cancellation, audio exclus
     await input.fill('Review')
     await mic.click()
     await page.waitForSelector('[data-sw-chat-listening="starting"]')
-    assert.equal(await send.isDisabled(), true)
+    assert.equal(await send.count(), 0, 'the voice bar replaces the footer')
     // Stop before permission settles. Even captured callbacks must be inert.
     await page.evaluate(() => {
       const r = window.__recognitions.at(-1)
@@ -587,7 +587,8 @@ test('dictation: explicit review, cumulative results, cancellation, audio exclus
     await shot(page, 'chat-voice-desktop-listening')
     await mic.click()
     await page.waitForSelector('[data-sw-chat-listening="stopping"]')
-    assert.equal(await send.isDisabled(), true)
+    assert.equal(await send.count(), 0)
+    assert.equal(await page.locator('[data-sw-chat-mic]').isDisabled(), true, 'stop waits for the last words')
     await page.evaluate(() => {
       const r = window.__recognitions.at(-1)
       r.onresult({ results: [[{ transcript: 'the page layout please' }]] })
@@ -703,7 +704,7 @@ for (const width of [390, 320]) {
         await page.emulateMedia({ colorScheme: color })
         const composer = page.locator('[data-sw-chat-composer]')
         assert.equal(await composer.evaluate((el) => el.scrollWidth > el.clientWidth), false)
-        for (const selector of ['[data-sw-chat-send]', '[data-sw-chat-mic]', '[data-sw-chat-attach]']) {
+        for (const selector of ['[data-sw-chat-voice-cancel]', '[data-sw-chat-mic]', '[data-sw-chat-voice-send]']) {
           const box = await page.locator(selector).boundingBox()
           assert.ok(box.height >= 43.99 && box.width >= 43.99, `${selector} ${box.width}x${box.height}`)
         }
@@ -715,6 +716,25 @@ for (const width of [390, 320]) {
       await page.locator('[data-sw-chat-input]').press('Enter')
       assert.match(await page.locator('[data-sw-chat-input]').inputValue(), /\n$/, 'touch Enter keeps a newline')
       await shot(page, `chat-voice-${width}-review`)
+      // Cancel drops what was dictated: the box is back to what it held before the mic.
+      const input = page.locator('[data-sw-chat-input]')
+      await input.fill('Keep this')
+      await page.tap('[data-sw-chat-mic]')
+      await page.evaluate(() => window.__recognitions.at(-1).onstart())
+      await page.evaluate(() => window.__recognitions.at(-1).onresult({ results: [[{ transcript: 'and drop this' }]] }))
+      await page.waitForFunction(() => document.querySelector('[data-sw-chat-input]').value === 'Keep this and drop this')
+      await page.tap('[data-sw-chat-voice-cancel]')
+      await page.locator('[data-sw-chat-voice]').waitFor({ state: 'detached' })
+      assert.equal(await input.inputValue(), 'Keep this')
+      // Send now: the mic stops and the words go, in one tap.
+      const sent = await page.locator('[data-sw-chat-message="user"]').count()
+      await page.tap('[data-sw-chat-mic]')
+      await page.evaluate(() => window.__recognitions.at(-1).onstart())
+      await page.evaluate(() => window.__recognitions.at(-1).onresult({ results: [[{ transcript: 'please' }]] }))
+      await page.tap('[data-sw-chat-voice-send]')
+      await page.waitForFunction((n) => document.querySelectorAll('[data-sw-chat-message="user"]').length > n, sent)
+      assert.match(await page.locator('[data-sw-chat-message="user"]').last().textContent(), /Keep this please/)
+      assert.equal(await input.inputValue(), '')
       assert.deepEqual(errors, [])
     } finally {
       await context.close()
@@ -738,16 +758,23 @@ for (const width of [1440, 390, 320]) {
     const measure = async (name) => {
       states[name] = await page.evaluate(() => {
         const rect = (selector) => {
-          const box = document.querySelector(selector).getBoundingClientRect()
+          const node = document.querySelector(selector)
+          if (!node) return null
+          const box = node.getBoundingClientRect()
           return Object.fromEntries(['x', 'y', 'width', 'height'].map((key) => [key, Math.round(box[key] * 100) / 100]))
         }
+        const voice = Boolean(document.querySelector('[data-sw-chat-voice]'))
         return {
           composer: rect('[data-sw-chat-composer]'),
           input: rect('[data-sw-chat-input]'),
-          attach: rect('[data-sw-chat-attach]'),
-          microphone: rect('[data-sw-chat-mic]'),
           actions: rect('[data-sw-chat-actions]'),
-          action: rect('[data-sw-chat-send], [data-sw-chat-stop]'),
+          ...(voice
+            ? { voice: [rect('[data-sw-chat-voice-cancel]'), rect('[data-sw-chat-mic]'), rect('[data-sw-chat-voice-send]')] }
+            : {
+                attach: rect('[data-sw-chat-attach]'),
+                microphone: rect('[data-sw-chat-mic]'),
+                action: rect('[data-sw-chat-send], [data-sw-chat-stop]'),
+              }),
         }
       })
       await shot(page, `chat-geometry-${width}-${name}`)
@@ -820,7 +847,18 @@ for (const width of [1440, 390, 320]) {
       await measure('done')
       if (SHOTS) fs.writeFileSync(path.join(SHOTS, `chat-geometry-${width}.json`), JSON.stringify(states, null, 2))
       for (const [state, geometry] of Object.entries(states)) {
-        assert.deepEqual(geometry, states.idle, `${width}px ${state}: composer and controls must not move`)
+        if (!geometry.voice) {
+          assert.deepEqual(geometry, states.idle, `${width}px ${state}: composer and controls must not move`)
+          continue
+        }
+        const { voice, ...frame } = geometry
+        const idleFrame = { composer: states.idle.composer, input: states.idle.input, actions: states.idle.actions }
+        assert.deepEqual(frame, idleFrame, `${width}px ${state}: the box and its footer rail must not move`)
+        const rail = idleFrame.actions.y + idleFrame.actions.height / 2
+        for (const control of voice) {
+          assert.ok(Math.abs(control.y + control.height / 2 - rail) < 1, `${width}px ${state}: voice controls on the rail`)
+          assert.ok(control.x >= idleFrame.composer.x && control.x + control.width <= idleFrame.composer.x + idleFrame.composer.width)
+        }
       }
       const longDraft = Array.from({ length: 20 }, (_, index) => `Line ${index + 1}: review the page layout`).join('\n')
       await page.locator('[data-sw-chat-input]').fill(longDraft)

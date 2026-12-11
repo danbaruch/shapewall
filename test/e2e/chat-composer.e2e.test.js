@@ -172,65 +172,53 @@ test('desktop 1440: mentions, commands, a text file, next steps, usage, model, q
     await doneCount(page, 3)
     assert.equal((await page.locator('[data-sw-chat-message="user"]').last().textContent()).trim(), 'Show the phone layout')
 
-    // Usage: a ring in the footer, details on click.
+    // One plain label for the model and the thinking level; one menu:
+    // the thinking level first, then the model, then the mode, and the
+    // chat's usage at its foot (no ring in the footer).
     await sendText(page, 'usage')
     await doneCount(page, 4)
-    const ring = page.locator('[data-sw-chat-usage]')
-    await ring.waitFor()
-    await ring.click()
-    const details = page.locator('[data-sw-chat-usage-details]')
-    await details.waitFor()
+    assert.equal(await page.locator('[data-sw-chat-actions]').getAttribute('data-sw-chat-layout'), 'combined')
+    assert.equal(await page.locator('[data-sw-chat-usage]').count(), 0, 'no usage ring beside the options')
+    const all = page.locator('[data-sw-chat-options-trigger="all"]')
+    const menu = page.locator('[data-sw-chat-options-menu="all"]')
+    assert.match(await all.textContent(), /^Stub fast/)
+    await all.click()
+    await menu.waitFor()
+    const details = menu.locator('[data-sw-chat-usage-details]')
     assert.match(await details.textContent(), /25% used \(32k of 128k tokens\)/)
     assert.match(await details.textContent(), /1\.5k tokens/)
+    const order = await menu
+      .locator('[data-sw-chat-option]')
+      .evaluateAll((nodes) => nodes.map((node) => node.dataset.swChatOption.split(':')[0]))
+    assert.equal(order[0], 'thought_level', 'the thinking level comes first')
+    assert.ok(order.indexOf('model') > order.lastIndexOf('thought_level'), 'then the model')
+    assert.match(await menu.textContent(), /Stub deep.*Slower, more careful/, 'a line about each model')
+    assert.equal(await menu.locator('[data-sw-chat-option="mode:yolo"]').count(), 0, 'never a mode that acts without asking')
+    await menu.locator('[data-sw-chat-option="mode:plan"]').waitFor()
     await shot(page, 'usage')
-    await page.keyboard.press('Escape')
-
-    // A menu per option, from the session's own options: Model, Effort, and
-    // the mode under More options.
-    assert.equal(await page.locator('[data-sw-chat-actions]').getAttribute('data-sw-chat-layout'), 'split')
-    const model = page.locator('[data-sw-chat-options-trigger="model"]')
-    const effort = page.locator('[data-sw-chat-options-trigger="thought_level"]')
-    await model.click()
-    const modelMenu = page.locator('[data-sw-chat-options-menu="model"]')
-    await modelMenu.waitFor()
-    assert.match(await modelMenu.textContent(), /Stub deep.*Slower, more careful/, 'a line about each model')
-    await page.locator('[data-sw-chat-option="model:stub-deep"]').click()
-    await modelMenu.waitFor({ state: 'detached' })
-    await page.waitForFunction(() => /^Stub deep/.test(document.querySelector('[data-sw-chat-options-trigger="model"]')?.textContent || ''))
-    await effort.click()
-    await page.locator('[data-sw-chat-option="thought_level:high"]').click()
-    await page.waitForFunction(() =>
-      /^High/.test(document.querySelector('[data-sw-chat-options-trigger="thought_level"]')?.textContent || ''),
-    )
-    await page.click('[data-sw-chat-options-trigger="more"]')
-    await page.locator('[data-sw-chat-options-menu="more"] [data-sw-chat-option="mode:plan"]').waitFor()
-    assert.equal(await page.locator('[data-sw-chat-option="mode:yolo"]').count(), 0, 'never a mode that acts without asking')
     await shot(page, 'options')
-    await page.keyboard.press('Escape')
-    await page.locator('[data-sw-chat-options-menu]').waitFor({ state: 'detached' })
-    // With room in the footer, the labels are not cut off.
-    for (const trigger of [model, effort])
-      assert.equal(await trigger.locator('span.truncate').evaluate((node) => node.scrollWidth <= node.clientWidth + 1), true)
-    // The keyboard: the current choice takes the focus as the menu opens, the arrows move.
-    await model.focus()
+    await menu.locator('[data-sw-chat-option="model:stub-deep"]').click()
+    await menu.waitFor({ state: 'detached' })
+    await page.waitForFunction(() => /^Stub deep/.test(document.querySelector('[data-sw-chat-options-trigger="all"]')?.textContent || ''))
+    await all.click()
+    await menu.locator('[data-sw-chat-option="thought_level:high"]').click()
+    await page.waitForFunction(() =>
+      /High$/.test(document.querySelector('[data-sw-chat-options-trigger="all"]')?.textContent?.trim() || ''),
+    )
+    // The keyboard: the current thinking level takes the focus as the menu opens, the arrows move.
+    await all.focus()
     await page.keyboard.press('Enter')
-    await modelMenu.waitFor()
+    await menu.waitFor()
     const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-sw-chat-option'))
-    assert.equal(await focused(), 'model:stub-deep', 'focused in the same frame the menu opened')
-    // Radix moves the focus for a key on the next task (a setTimeout in its
-    // roving focus), so each step waits for it rather than reading at once.
+    assert.equal(await focused(), 'thought_level:high', 'focused in the same frame the menu opened')
     const focusOn = (hook) => page.waitForFunction((want) => document.activeElement?.getAttribute('data-sw-chat-option') === want, hook)
-    await page.keyboard.press('Home')
-    await focusOn('model:stub-fast')
     await page.keyboard.press('ArrowDown')
-    await focusOn('model:stub-deep')
-    await page.keyboard.press('ArrowUp')
     await focusOn('model:stub-fast')
+    await page.keyboard.press('ArrowUp')
+    await focusOn('thought_level:high')
     await page.keyboard.press('Escape')
-    await modelMenu.waitFor({ state: 'detached' })
-    // Back on its button: Radix's focus scope returns it in a timeout after
-    // the menu unmounts, so wait for it too.
-    await page.waitForFunction(() => document.activeElement?.getAttribute('data-sw-chat-options-trigger') === 'model')
+    await menu.waitFor({ state: 'detached' })
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-sw-chat-options-trigger') === 'all')
     await sendText(page, 'config')
     await doneCount(page, 5)
     assert.deepEqual(JSON.parse(await lastAssistant(page).locator('[data-sw-markdown]').textContent()), {
@@ -244,8 +232,8 @@ test('desktop 1440: mentions, commands, a text file, next steps, usage, model, q
     await sendText(page, 'slowly')
     await page.locator('[data-sw-chat-stop]').waitFor()
     // The options wait for the answer, and say so.
-    assert.equal(await model.getAttribute('aria-disabled'), 'true')
-    await model.focus()
+    assert.equal(await all.getAttribute('aria-disabled'), 'true')
+    await all.focus()
     await page.getByRole('tooltip').filter({ hasText: 'Wait for the answer to finish to change this' }).waitFor()
     await page.keyboard.press('Enter')
     assert.equal(await page.locator('[data-sw-chat-options-menu]').count(), 0, 'no menu while it answers')
@@ -333,18 +321,18 @@ test('desktop: the options are there before the first message, a New chat includ
     await page.click('[data-sw-chat-toggle]')
     await page.locator('[data-sw-chat-new="header"]').click()
     await page.waitForSelector('[data-sw-chat^="chat-"] [data-sw-chat-empty="thread"]')
-    const model = page.locator('[data-sw-chat-options-trigger="model"]')
-    await model.waitFor()
+    const options = page.locator('[data-sw-chat-options-trigger="all"]')
+    await options.waitFor()
     assert.equal(await page.locator('[data-sw-chat-message]').count(), 0, 'no message yet')
-    assert.match(await model.textContent(), /^Stub fast/)
+    assert.match(await options.textContent(), /^Stub fast/)
     await shot(page, 'options-empty')
     // Chosen before the first message: the first turn uses it.
-    await model.click()
+    await options.click()
     await page.locator('[data-sw-chat-option="model:stub-deep"]').click()
-    await page.click('[data-sw-chat-options-trigger="thought_level"]')
+    await options.click()
     await page.locator('[data-sw-chat-option="thought_level:low"]').click()
     await page.waitForFunction(() =>
-      /^Low/.test(document.querySelector('[data-sw-chat-options-trigger="thought_level"]')?.textContent || ''),
+      /^Stub deep Low$/.test(document.querySelector('[data-sw-chat-options-trigger="all"]')?.textContent?.trim() || ''),
     )
     await sendText(page, 'config')
     await doneCount(page, 1)
@@ -357,15 +345,16 @@ test('desktop: the options are there before the first message, a New chat includ
     // A New chat starts with what this agent used last.
     await page.locator('[data-sw-chat-new="header"]').click()
     await page.waitForSelector('[data-sw-chat^="chat-"] [data-sw-chat-empty="thread"]')
-    await page.waitForFunction(() => /^Stub deep/.test(document.querySelector('[data-sw-chat-options-trigger="model"]')?.textContent || ''))
-    assert.match(await page.locator('[data-sw-chat-options-trigger="thought_level"]').textContent(), /^Low/)
+    await page.waitForFunction(() =>
+      /^Stub deep Low$/.test(document.querySelector('[data-sw-chat-options-trigger="all"]')?.textContent?.trim() || ''),
+    )
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
   }
 })
 
-test('desktop, a narrow panel: one combined control with every option', async () => {
+test('desktop, a narrow panel: the one control and its menu fit', async () => {
   const { context, page, errors } = await openBoard({ viewport: { width: 1440, height: 900 } }, { railWidth: 300 })
   try {
     await page.click('[data-sw-chat-toggle]')
@@ -426,7 +415,7 @@ test('phone 390: the picker, footer and queue fit, with 44px targets', async () 
       (n) => document.querySelectorAll('[data-sw-chat-message="assistant"][data-status="done"]').length > n,
       before,
     )
-    for (const hook of ['[data-sw-chat-usage]', '[data-sw-chat-options]', '[data-sw-chat-attach]', '[data-sw-chat-send]']) {
+    for (const hook of ['[data-sw-chat-options-trigger="all"]', '[data-sw-chat-attach]', '[data-sw-chat-send]']) {
       const target = await page.locator(hook).boundingBox()
       assert.ok(target, hook)
       assert.ok(target.height >= 43.99 && target.x + target.width <= 390, `${hook}: ${JSON.stringify(target)}`)

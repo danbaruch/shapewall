@@ -14,7 +14,6 @@ import {
   hostedAgentLines,
   modelSections,
   currentLabel,
-  footerLayout,
   isOptionNote,
   keepChoices,
   loadOptionPrefs,
@@ -120,17 +119,6 @@ test('labels: real names, never "Default (recommended) · ..."', () => {
   assert.equal(valueLabel(model, { name: 'Default (currently Sonnet 5.5)' }), 'Sonnet 5.5')
   assert.equal(valueLabel(model, { name: 'Default', description: 'Uses the default model (currently Opus 5.5)' }), 'Opus 5.5')
   assert.equal(valueLabel({ category: 'thought_level', name: 'Effort' }, { name: 'Default' }), 'Default effort')
-})
-
-test('footer layout: a menu per option with room, one combined control when narrow, the usage ring shrinks first', () => {
-  assert.deepEqual(footerLayout({ width: 0, options: [] }), { layout: 'none', usage: 'full' })
-  assert.equal(footerLayout({ width: 0, options: OPTIONS }).layout, 'split', 'before it is measured')
-  assert.equal(footerLayout({ width: 341, options: OPTIONS }).layout, 'split', 'the default panel (a 384 px rail)')
-  assert.equal(footerLayout({ width: 277, options: OPTIONS }).layout, 'combined', 'a 320 px panel')
-  assert.deepEqual(footerLayout({ width: 320, options: OPTIONS, usage: true }), { layout: 'split', usage: 'ring' })
-  assert.deepEqual(footerLayout({ width: 477, options: OPTIONS, usage: true }), { layout: 'split', usage: 'full' })
-  // Touch targets are larger, so a phone collapses sooner.
-  assert.equal(footerLayout({ width: 341, options: OPTIONS, touch: true }).layout, 'combined')
 })
 
 test('the meta line: the model and level an answer ran with, from its record or its older notes', () => {

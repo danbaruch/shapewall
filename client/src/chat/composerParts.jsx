@@ -3,7 +3,7 @@
 // (model, thinking, more), and the "Allow for this chat" list in Chat settings.
 
 import { useState } from 'react'
-import { AtSign, ChevronDown, Clock, FileText, Pencil, ShieldCheck, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowUp, AtSign, ChevronDown, Clock, FileText, Pencil, ShieldCheck, Square, X } from 'lucide-react'
 import {
   Button,
   DropdownMenu,
@@ -340,7 +340,21 @@ function OptionItems({ option, onChoose }) {
 // small chevron, its own menu. `options`: what the menu lists (one option,
 // or several in sections). While a turn runs it stays focusable and says
 // why it cannot change (aria-disabled, the tooltip).
-function OptionMenu({ hook, label, ariaLabel, tooltip, icon = null, options, onChoose, disabled, disabledReason, touch, width = 'w-64' }) {
+function OptionMenu({
+  hook,
+  label,
+  ariaLabel,
+  tooltip,
+  icon = null,
+  options,
+  onChoose,
+  disabled,
+  disabledReason,
+  touch,
+  width = 'w-64',
+  footer = null,
+  className,
+}) {
   const [open, setOpen] = useState(false)
   // The button's tooltip, never on top of its own open menu.
   const [tip, setTip] = useState(false)
@@ -367,13 +381,14 @@ function OptionMenu({ hook, label, ariaLabel, tooltip, icon = null, options, onC
               'max-w-full min-w-0 shrink gap-0.5 font-normal text-muted',
               icon && !label ? (touch ? 'w-11 px-0' : 'w-7 px-0') : touch ? 'px-1.5' : 'px-1',
               disabled && 'cursor-default opacity-60 hover:bg-transparent hover:text-muted',
+              className,
             )}
             aria-label={ariaLabel}
             aria-disabled={disabled || undefined}
             data-sw-chat-options-trigger={hook}
           >
             {icon}
-            {label ? <span className="min-w-0 truncate text-caption">{label}</span> : null}
+            {label ? <span className="min-w-0 truncate">{label}</span> : null}
             {busy ? <Spinner size={11} /> : label ? <ChevronDown size={12} className="shrink-0 text-faint" aria-hidden="true" /> : null}
           </Button>
         </DropdownMenuTrigger>
@@ -392,17 +407,19 @@ function OptionMenu({ hook, label, ariaLabel, tooltip, icon = null, options, onC
             <OptionItems option={option} onChoose={choose} />
           </div>
         ))}
+        {footer}
       </DropdownMenuContent>
     </DropdownMenu>
   )
 }
 
-// The footer's options, as the agent offers them (agentOptions.js): a Model
-// menu and a thinking menu (the agent's own label), the rest under "More
-// options"; at narrow widths (`layout` "combined", composerModel.js
-// footerLayout) one control with every option in sections. While they load
-// before the first message: a quiet "Loading options".
-export function AgentOptions({ options, loading, layout, onChoose, disabled, touch }) {
+// The footer's options, as the agent offers them (agentOptions.js): one plain
+// label, the model and then the thinking level ("Demo Fast Medium"), that
+// opens one menu: the thinking level first (what people change most), then
+// the model, then anything else the agent offers (a mode). The same control
+// with a pointer and on a phone. The chat's usage sits at the menu's foot.
+// While the options load before the first message: a quiet "Loading options".
+export function AgentOptions({ options, loading, onChoose, disabled, touch, usage = null }) {
   if (!options?.length) {
     return loading ? (
       <span
@@ -415,60 +432,105 @@ export function AgentOptions({ options, loading, layout, onChoose, disabled, tou
       </span>
     ) : null
   }
-  const disabledReason = 'Wait for the answer to finish to change this'
-  const shared = { onChoose, disabled, disabledReason, touch }
   const { model, effort, more } = optionGroups(options)
   const categories = options.map((option) => option.category).join(' ')
-  if (layout === 'combined') {
-    const label = compactOptionsLabel({ model, effort }) || currentLabel(options[0])
-    return (
-      <span
-        role="group"
-        aria-label="Agent options"
-        className="flex min-w-0 items-center rounded-md border border-line bg-surface-2/60"
-        data-sw-chat-options={categories}
-      >
-        <OptionMenu
-          hook="all"
-          label={label}
-          ariaLabel={`Options for this chat: ${label}`}
-          tooltip="Model and options for this chat"
-          options={options}
-          {...shared}
-        />
-      </span>
-    )
-  }
+  const words = compactOptionsLabel({ model, effort }) || currentLabel(options[0])
+  const label = (
+    <>
+      <span className="text-fg">{model ? currentLabel(model) : currentLabel(options[0])}</span>
+      {effort ? <span className="text-muted"> {currentLabel(effort)}</span> : null}
+    </>
+  )
+  const summary = usageSummary(usage)
   return (
-    <span
-      role="group"
-      aria-label="Agent options"
-      className="flex min-w-0 items-center divide-x divide-line rounded-md border border-line bg-surface-2/60"
-      data-sw-chat-options={categories}
-    >
-      {[model, effort].filter(Boolean).map((option) => (
-        <OptionMenu
-          key={option.id}
-          hook={option.category}
-          label={currentLabel(option)}
-          ariaLabel={`${optionTitle(option)}: ${currentLabel(option)}`}
-          tooltip={optionTitle(option)}
-          options={[option]}
-          width={option.values.some((item) => item.description) ? 'w-72' : 'w-56'}
-          {...shared}
-        />
-      ))}
-      {more.length ? (
-        <OptionMenu
-          hook="more"
-          ariaLabel="More options"
-          tooltip={`More options: ${more.map((option) => `${optionTitle(option)} ${currentLabel(option)}`).join(', ')}`}
-          icon={<SlidersHorizontal size={14} aria-hidden="true" />}
-          options={more}
-          {...shared}
-        />
-      ) : null}
+    <span role="group" aria-label="Agent options" className="flex min-w-0 items-center" data-sw-chat-options={categories}>
+      <OptionMenu
+        hook="all"
+        label={label}
+        ariaLabel={`Model and thinking for this chat: ${words}`}
+        tooltip="Model and thinking for this chat"
+        options={[effort, model, ...more].filter(Boolean)}
+        width="w-72"
+        className={cn('text-ui', touch ? 'px-2' : 'px-1.5')}
+        onChoose={onChoose}
+        disabled={disabled}
+        disabledReason="Wait for the answer to finish to change this"
+        touch={touch}
+        footer={
+          summary ? (
+            <>
+              <DropdownMenuSeparator />
+              <div className="space-y-0.5 px-2 py-1.5 text-caption text-muted" data-sw-chat-usage-details="true">
+                {summary.lines.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+              </div>
+            </>
+          ) : null
+        }
+      />
     </span>
+  )
+}
+
+// One-row voice: cancel (drops what was dictated), the live bars, stop (keep
+// the words and edit them) and send now. Replaces the whole footer while the
+// mic is on, so nothing else competes with it.
+export function VoiceBar({ phase, touch, onCancel, onStop, onSend, canSend }) {
+  const circle = touch ? 'h-11 w-11' : 'h-9 w-9'
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-2" role="group" aria-label="Dictation" data-sw-chat-voice={phase}>
+      <IconButton
+        size="icon"
+        variant="secondary"
+        className={cn(circle, 'shrink-0 rounded-full')}
+        label="Cancel dictation"
+        tooltip="Cancel: drop what was dictated"
+        onClick={onCancel}
+        data-sw-chat-voice-cancel="true"
+      >
+        <X size={16} aria-hidden="true" />
+      </IconButton>
+      <span
+        className="flex min-w-0 flex-1 items-center justify-center gap-2 text-xs text-accent"
+        role="status"
+        data-sw-chat-listening={phase}
+      >
+        <span className={cn('sw-listening-bars', phase !== 'listening' && 'sw-voice-still')} aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+          <i />
+        </span>
+        <span className="truncate">{phase === 'starting' ? 'Starting the mic' : phase === 'stopping' ? 'Finishing' : 'Listening'}</span>
+      </span>
+      <IconButton
+        size="icon"
+        variant="secondary"
+        className={cn(circle, 'shrink-0 rounded-full')}
+        label="Stop listening"
+        tooltip="Stop and edit the words"
+        disabled={phase === 'stopping'}
+        aria-pressed="true"
+        onClick={onStop}
+        data-sw-chat-mic="true"
+      >
+        <Square size={12} className="fill-current" aria-hidden="true" />
+      </IconButton>
+      <IconButton
+        size="icon"
+        variant="default"
+        className={cn(circle, 'shrink-0 rounded-full')}
+        label="Send now"
+        tooltip="Stop and send"
+        disabled={!canSend}
+        onClick={onSend}
+        data-sw-chat-voice-send="true"
+      >
+        <ArrowUp size={16} aria-hidden="true" />
+      </IconButton>
+    </div>
   )
 }
 
