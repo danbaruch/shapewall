@@ -181,8 +181,9 @@ test('settings: defaults, saved choice, and bad values falling back', () => {
   const storage = memoryStorage()
   assert.deepEqual(loadReadAloud(storage), DEFAULT_READ_ALOUD)
   assert.equal(DEFAULT_READ_ALOUD.natural, false, 'natural voices are off until chosen')
+  // Natural voices are off for now (NATURAL_ON): a saved "on" reads as off.
   const saved = saveReadAloud({ natural: true, voice: 'am_michael', speed: 1.2 }, storage)
-  assert.deepEqual(saved, { natural: true, voice: 'am_michael', speed: 1.2 })
+  assert.deepEqual(saved, { natural: false, voice: 'am_michael', speed: 1.2 })
   assert.deepEqual(JSON.parse(storage.data.get(READ_ALOUD_KEY)), saved)
   assert.deepEqual(loadReadAloud(storage), saved)
   assert.deepEqual(normalizeReadAloud({ natural: 'yes', voice: 'bf_emma', speed: 9 }), {

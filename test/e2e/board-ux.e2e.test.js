@@ -1525,7 +1525,7 @@ test('desktop: an open thread stays while you look around and closes when you go
   }
 })
 
-test("desktop: with a side panel open the top bar's panel toggles span exactly the panel, follow a resize, and go back to their own width when it closes", async () => {
+test("desktop: the top bar's panel toggles keep one width and place whether the panel is open, resized or closed; only the panel resizes", async () => {
   for (const viewport of [
     { width: 1280, height: 800 },
     { width: 1440, height: 900 },
@@ -1554,24 +1554,26 @@ test("desktop: with a side panel open the top bar's panel toggles span exactly t
             transition: toggles.map((node) => getComputedStyle(node).transitionProperty).join(' '),
           }
         }, bar)
-      // The toggles are the panel's header: the same left and right edge, the
-      // track inside the bar's padding (12 px) on both sides.
+      // The toggles keep their own width at the right of the bar (inside its
+      // 12 px padding), whatever the panel under them does.
+      let steady = null
       const spans = async (label) => {
         const now = await places()
         const where = `${label} ${at}`
-        assert.equal(now.state, 'stretched', where)
-        assert.ok(Math.abs(now.tabs.left - now.panel.left) <= 1, `${where}: left ${now.tabs.left} against ${now.panel.left}`)
-        assert.ok(Math.abs(now.tabs.right - now.panel.right) <= 1, `${where}: right ${now.tabs.right} against ${now.panel.right}`)
-        assert.ok(Math.abs(now.track.left - (now.panel.left + 12)) <= 1, `${where}: track left ${now.track.left}`)
-        assert.ok(Math.abs(now.track.right - (now.panel.right - 12)) <= 1, `${where}: track right ${now.track.right}`)
+        assert.equal(now.state, 'compact', where)
+        assert.ok(Math.abs(now.track.right - (now.bar.right - 12)) <= 1, `${where}: at the right of the bar (${now.track.right})`)
         assert.ok(now.left.right < now.tabs.left, `${where}: the left zone ends before the toggles`)
         assert.equal(now.scroll, 0, `${where}: nothing leaves the window`)
         assert.ok(
           now.words.every((word) => word.length > 0),
           `${where}: every toggle keeps its word`,
         )
-        const inner = now.buttons.reduce((sum, width) => sum + width, 0)
-        assert.ok(Math.abs(inner - (now.track.width - 6)) <= 1, `${where}: the toggles fill the track`)
+        if (steady)
+          assert.ok(
+            Math.abs(now.track.width - steady) <= 1,
+            `${where}: the toggles keep their width (${now.track.width} against ${steady})`,
+          )
+        else steady = now.track.width
         return now
       }
       await page.waitForSelector('[data-sw-rail="comments"]')
@@ -1589,10 +1591,6 @@ test("desktop: with a side panel open the top bar's panel toggles span exactly t
       await page.mouse.move(handle.left - 120, 400, { steps: 3 })
       await page.mouse.up()
       const wide = await spans('dragged wider')
-      // With the room the toggles share the width equally.
-      if (wide.buttons.length > 1) {
-        assert.ok(Math.max(...wide.buttons) - Math.min(...wide.buttons) <= 1, `equal shares ${at}: ${wide.buttons.join(' ')}`)
-      }
       assert.deepEqual([wide.left.left, wide.left.width], [first.left.left, first.left.width], `the left zone did not move ${at}`)
       await shot(page, `ux-panel-tabs-${viewport.width}-wide`)
 
@@ -1619,10 +1617,7 @@ test("desktop: with a side panel open the top bar's panel toggles span exactly t
       // Closed: the toggles' own width, at the right of the bar; the left zone has not moved.
       await page.click(`${bar} [data-sw-panel-toggle]`)
       await page.waitForSelector('[data-sw-rail]', { state: 'detached' })
-      const closed = await places()
-      assert.equal(closed.state, 'compact')
-      assert.ok(closed.track.width < first.track.width, `compact ${at}: ${closed.track.width}`)
-      assert.ok(Math.abs(closed.track.right - (closed.bar.right - 12)) <= 1, `compact ${at}: at the right of the bar`)
+      const closed = await spans('closed')
       assert.ok(Math.abs(closed.track.right - first.track.right) <= 1, `the right edge does not move ${at}`)
       assert.deepEqual([closed.left.left, closed.left.width], [first.left.left, first.left.width])
       // The panel is never narrower than these need.

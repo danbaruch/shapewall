@@ -35,7 +35,7 @@ export function tabItemClass(variant, large, state) {
   return cn(
     itemBase,
     'flex-1 rounded px-2.5 transition-colors duration-(--motion-fast) focus-visible:outline-2 focus-visible:outline-accent',
-    state === 'on' ? 'not-data-[state=on]:hover:bg-surface/60' : 'not-data-[state=active]:hover:bg-surface/60',
+    state === 'on' ? 'not-data-[state=on]:hover:bg-fg/[0.06]' : 'not-data-[state=active]:hover:bg-fg/[0.06]',
     state === 'on'
       ? 'data-[state=on]:bg-surface data-[state=on]:text-fg data-[state=on]:shadow-card'
       : 'data-[state=active]:bg-surface data-[state=active]:text-fg data-[state=active]:shadow-card',

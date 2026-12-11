@@ -412,16 +412,17 @@ test('the scripted agent streams with its steps, asks before it edits, and stops
     assert.match(await summary.textContent(), /^Worked for \d+s, 2 steps$/)
     await summary.locator('[data-sw-chat-activity-toggle]').click()
     assert.equal(await summary.locator('[data-sw-chat-card="list_comments"]').getAttribute('data-state'), 'done')
-    // Natural voices are offered in the demo too, and say they run in this browser (nothing is downloaded here).
+    // Read aloud is the browser's voice and a speed: no natural-voice download.
     await page.click('[data-sw-chat-settings]')
     // Chat options clearly separate Agent settings, Project setting (branch mode), Read aloud, and This chat.
     assert.match(
       await page.locator('[data-sw-chat-agent-settings]').getAttribute('href'),
       /^console\.html#\/w\/ws_[a-f0-9]+\/projects\/pr_[a-f0-9]+\?tab=agents$/,
     )
-    await page.click('[data-sw-tts-engine] [data-sw-option="natural"]')
-    assert.match(await page.locator('[data-sw-tts-where]').textContent(), /^Natural voices run on this device, in your browser\./)
-    await page.click('[data-sw-tts-engine] [data-sw-option="system"]')
+    assert.equal(await page.locator('[data-sw-tts-engine]').getAttribute('data-sw-tts-engine'), 'system')
+    assert.equal(await page.locator('[data-sw-tts-engine] [data-sw-option]').count(), 0, 'no voice-type switch')
+    assert.equal(await page.locator('[data-sw-chat-voice]').count(), 1)
+    assert.equal(await page.locator('[data-sw-tts-speed] [data-sw-option]').count(), 4)
     await page.keyboard.press('Escape')
 
     await page.fill('[data-sw-chat-input]', 'Fix the next @agent comment')
@@ -1122,30 +1123,13 @@ test('phone 412: with the keyboard over the page, the thread and Agent sheets st
       await page.waitForSelector('[role="dialog"]', { state: 'detached' })
     }
 
-    // The Agent sheet: a rating's note with its Cancel / Save rating, then the
-    // main composer with its whole button row.
+    // The Agent sheet: the main composer with its whole button row.
     await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
     await page.waitForSelector('[data-sw-chat-composer], [data-sw-chat-send]')
     // It reopens the visitor's latest private chat (its answer is rated up): wait for it.
     await page.locator('[data-sw-chat-rate]').first().waitFor()
-    if (!(await page.locator('[data-sw-chat-feedback-add-note]').count())) await page.locator('[data-sw-chat-rate="down"]').first().tap()
-    if (await page.locator('[data-sw-chat-feedback-add-note]').count()) await page.locator('[data-sw-chat-feedback-add-note]').first().tap()
-    const note = page.locator('[data-sw-chat-feedback-note]')
-    await note.waitFor()
-    await note.focus()
-    await layKeyboard(page, KEYBOARD)
-    await shot(page, '11-phone-agent-rating-keyboard')
-    for (const part of [
-      '[data-sw-chat-feedback-note]',
-      '[data-sw-chat-feedback-cancel]',
-      '[data-sw-chat-feedback-send]',
-      '[data-sw-chat-send]',
-    ]) {
-      const at = await aboveKeyboard(page, part, VISIBLE)
-      assert.ok(at.fits && at.drawn, `${part} is in view above the keyboard: ${JSON.stringify(at)}`)
-    }
-    await layKeyboard(page, 0)
-    await page.tap('[data-sw-chat-feedback-cancel]')
+    // A thumb rates in one tap: no note to type above the keyboard.
+    assert.equal(await page.locator('[data-sw-chat-feedback-note], [data-sw-chat-feedback-add-note]').count(), 0)
     const ask = page.locator('[data-sw-chat] form textarea').last()
     await ask.tap()
     await ask.fill('hello')

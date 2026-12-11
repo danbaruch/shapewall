@@ -22,7 +22,7 @@ export const toggleVariants = cva(
           'rounded-md border border-line text-muted transition-colors duration-(--motion-fast) hover:bg-surface-2 hover:text-fg data-[state=on]:border-accent data-[state=on]:bg-accent/10 data-[state=on]:text-fg',
         flat: 'relative rounded-md text-muted hover:bg-fg/[0.05] hover:text-fg focus-visible:z-10 focus-visible:outline-offset-0 aria-pressed:bg-surface-2 aria-pressed:text-fg aria-pressed:shadow-card aria-pressed:ring-1 aria-pressed:ring-line-strong/70 aria-pressed:ring-inset',
         segment:
-          'relative rounded text-muted transition-colors duration-(--motion-fast) hover:text-fg not-aria-pressed:hover:bg-surface/60 focus-visible:z-10 focus-visible:outline-offset-0 aria-pressed:bg-surface aria-pressed:text-fg aria-pressed:shadow-card',
+          'relative rounded text-muted transition-colors duration-(--motion-fast) hover:text-fg not-aria-pressed:hover:bg-fg/[0.06] focus-visible:z-10 focus-visible:outline-offset-0 aria-pressed:bg-surface aria-pressed:text-fg aria-pressed:shadow-card',
         pill: 'max-w-full rounded-full border border-line text-muted transition-colors duration-(--motion-fast) hover:bg-surface-2 hover:text-fg data-[state=on]:border-warn data-[state=on]:bg-warn/15 data-[state=on]:text-fg',
       },
       size: {

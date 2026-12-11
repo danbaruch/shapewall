@@ -161,16 +161,15 @@ test('desktop 1440: mentions, commands, a text file, next steps, usage, model, q
     assert.match(await page.locator('[data-sw-chat-notice]').textContent(), /^report\.pdf can't be attached\./)
     assert.equal(await page.locator('form [data-sw-chat-file-chip]').count(), 0)
 
-    // Suggested next steps: parsed off the answer, shown as chips that send.
+    // Suggested next steps: parsed off the answer and not shown. Prompt chips
+    // are the demo's alone; a real agent gets the box and nothing pre-written.
     await sendText(page, 'nextsteps')
     await doneCount(page, 2)
     assert.equal((await lastAssistant(page).locator('[data-sw-markdown]').textContent()).trim(), 'Here you go.')
-    const chips = page.locator('[data-sw-chat-follow-up]')
-    assert.deepEqual(await chips.allTextContents(), ['Fix comment #1', 'Show the phone layout'])
+    assert.equal(await page.locator('[data-sw-chat-follow-up], [data-sw-chat-suggestion]').count(), 0)
     await shot(page, 'next-steps')
-    await chips.nth(1).click()
+    await sendText(page, 'Show the phone layout')
     await doneCount(page, 3)
-    assert.equal((await page.locator('[data-sw-chat-message="user"]').last().textContent()).trim(), 'Show the phone layout')
 
     // One plain label for the model and the thinking level; one menu:
     // the thinking level first, then the model, then the mode, and the
