@@ -58,10 +58,12 @@ export function CommentComposer({
   const drawingOn = useDrawing((value) => value?.owner === 'composer' && Boolean(value.tool || value.shapes.length))
   // Desktop: one row under the text, the tools left and the microphone and
   // Post right, and Cancel is the X beside the page name at the top (with a
-  // name to sit beside), so the card is the text and one row. Drawing moves
-  // neither Post nor Cancel (B-27): the tools draw from a bar of their own.
+  // name to sit beside), so the card is the text and one row. Once a drawing
+  // starts the tools (inks, Undo, Clear, the count) take a line of their own
+  // above the buttons; the card is out of sight while the tool is on
+  // (ThreadPopover's stowed), so nothing jumps in view (B-27).
   const headerCancel = !touch && Boolean(description)
-  const stacked = false
+  const stacked = Boolean(media?.draw) && !touch && drawingOn
   const cancelBelow = drawingOn && touch
   const images = media?.images
   const canAttach = Boolean(media?.attach && images)
