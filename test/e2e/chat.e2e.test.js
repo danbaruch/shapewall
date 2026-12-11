@@ -908,6 +908,13 @@ for (const width of [1440, 390, 320]) {
           assert.ok(Math.abs(control.y + control.height / 2 - rail) < 1, `${width}px ${state}: voice controls on the rail`)
           assert.ok(control.x >= idleFrame.composer.x && control.x + control.width <= idleFrame.composer.x + idleFrame.composer.width)
         }
+        // Each dictation button takes the place of the one it stands in for,
+        // the same size: cancel where attach was, stop where the mic was,
+        // send now where send was. Nothing on the row shifts.
+        const [cancel, stop, sendNow] = voice
+        assert.deepEqual(cancel, states.idle.attach, `${width}px ${state}: cancel sits where attach was`)
+        assert.deepEqual(stop, states.idle.microphone, `${width}px ${state}: stop sits where the mic was`)
+        assert.deepEqual(sendNow, states.idle.action, `${width}px ${state}: send now sits where send was`)
       }
       const longDraft = Array.from({ length: 20 }, (_, index) => `Line ${index + 1}: review the page layout`).join('\n')
       await page.locator('[data-sw-chat-input]').fill(longDraft)

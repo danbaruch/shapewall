@@ -477,13 +477,18 @@ export function AgentOptions({ options, loading, onChoose, disabled, touch, usag
 // the words and edit them) and send now. Replaces the whole footer while the
 // mic is on, so nothing else competes with it.
 export function VoiceBar({ phase, touch, onCancel, onStop, onSend, canSend }) {
-  const circle = touch ? 'h-11 w-11' : 'h-9 w-9'
+  // The same buttons as the composer's own row (composer.jsx iconSize): a
+  // 44 px target, on a desktop a 32 px circle inside it, so going from
+  // writing to dictation and back moves nothing.
+  const circle = touch ? 'h-11 w-11' : 'bg-clip-content p-1.5 shadow-none'
+  // A desktop's outlined circle would draw its border round the whole target.
+  const quiet = touch ? null : 'border-0 bg-surface-2 hover:bg-line'
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2" role="group" aria-label="Dictation" data-sw-chat-voice={phase}>
       <IconButton
         size="icon"
         variant="secondary"
-        className={cn(circle, 'shrink-0 rounded-full')}
+        className={cn(circle, quiet, 'shrink-0 rounded-full')}
         label="Cancel dictation"
         tooltip="Cancel: drop what was dictated"
         onClick={onCancel}
@@ -508,7 +513,7 @@ export function VoiceBar({ phase, touch, onCancel, onStop, onSend, canSend }) {
       <IconButton
         size="icon"
         variant="secondary"
-        className={cn(circle, 'shrink-0 rounded-full')}
+        className={cn(circle, quiet, 'shrink-0 rounded-full')}
         label="Stop listening"
         tooltip="Stop and edit the words"
         disabled={phase === 'stopping'}
