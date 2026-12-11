@@ -1124,8 +1124,7 @@ test('phone 412: with the keyboard over the page, the thread and Agent sheets st
 
     // The Agent sheet: a rating's note with its Cancel / Save rating, then the
     // main composer with its whole button row.
-    await page.tap('[data-sw-menu]')
-    await page.tap('[data-sw-chat-toggle]')
+    await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
     await page.waitForSelector('[data-sw-chat-composer], [data-sw-chat-send]')
     // It reopens the visitor's latest private chat (its answer is rated up): wait for it.
     await page.locator('[data-sw-chat-rate]').first().waitFor()

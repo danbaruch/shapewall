@@ -458,9 +458,8 @@ test('phone 390: the chat opens as a sheet, answers, has 44 px controls, and Bac
     deviceScaleFactor: 2,
   })
   try {
-    // On a phone the agent is in the More menu.
-    await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
-    await page.tap('[role="dialog"] [data-sw-chat-toggle]')
+    // On a phone the agent has its own toolbar button.
+    await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
     await page.waitForSelector('[role="dialog"] [data-sw-chat]')
     await page.fill('[data-sw-chat-input]', 'Hello on a phone')
     await page.tap('[data-sw-chat-send]')
@@ -695,8 +694,7 @@ for (const width of [390, 320]) {
     })
     try {
       await page.goto(boardUrl)
-      await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
-      await page.tap('[role="dialog"] [data-sw-chat-toggle]')
+      await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
       await page.tap('[data-sw-chat-mic]')
       await page.evaluate(() => window.__recognitions.at(-1).onstart())
       for (const color of ['light', 'dark']) {
@@ -781,13 +779,24 @@ for (const width of [1440, 390, 320]) {
     }
     try {
       await page.goto(boardUrl)
-      if (touch) await page.click('[data-sw-toolbar="compact"] [data-sw-menu]')
-      await page.click(touch ? '[role="dialog"] [data-sw-chat-toggle]' : '[data-sw-chat-toggle]')
+      await page.click(touch ? '[data-sw-toolbar="compact"] [data-sw-chat-toggle]' : '[data-sw-chat-toggle]')
       await page.locator('[data-sw-chat-input]').fill('')
       await page.evaluate(async () => {
         const sheet = document.querySelector('[data-sw-chat]').closest('[role=dialog]')
         if (sheet) await Promise.all(sheet.getAnimations().map((animation) => animation.finished.catch(() => {})))
       })
+      // The sheet slides up as it opens: measure once it has come to rest.
+      await page.waitForFunction(
+        () => {
+          const rect = document.querySelector('[data-sw-chat-input]').getBoundingClientRect()
+          const key = [rect.x, rect.y].join(',')
+          const same = window.__swRest === key
+          window.__swRest = key
+          return same && rect.bottom <= window.innerHeight
+        },
+        null,
+        { polling: 150 },
+      )
       await measure('idle')
       const { composer, input, actions, attach, microphone, action } = states.idle
       assert.ok(input.x - composer.x >= 8 && composer.width - input.width >= 16, 'textarea has an inset on both sides')

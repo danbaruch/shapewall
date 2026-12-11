@@ -177,7 +177,7 @@ export function MembersSection() {
               return (
                 <li
                   key={member.userId}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5 md:grid-cols-[minmax(0,2fr)_10rem_8rem_8rem_3rem]"
+                  className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 px-4 py-3 sm:gap-x-3 sm:px-5 md:grid-cols-[minmax(0,2fr)_10rem_8rem_8rem_3rem]"
                   data-sw-member={member.handle}
                 >
                   <div className="flex min-w-0 items-center gap-3">
@@ -188,9 +188,12 @@ export function MembersSection() {
                         {self ? <span className="shrink-0 text-xs font-normal text-faint">(you)</span> : null}
                       </p>
                       <p className="truncate text-xs text-muted">@{member.handle}</p>
+                      <p className="truncate text-xs text-faint md:hidden" data-sw-member-activity>
+                        Active <Time value={member.lastActiveAt} empty="not yet" />
+                      </p>
                     </div>
                   </div>
-                  <div className="col-start-1 row-start-2 md:col-start-auto md:row-start-auto">
+                  <div>
                     {options.length && !(lastOwner && self) ? (
                       <Select
                         value={member.role}
@@ -202,7 +205,7 @@ export function MembersSection() {
                       >
                         <SelectTrigger
                           size="touch"
-                          className="w-36 lg:h-8"
+                          className="w-28 sm:w-36 lg:h-8"
                           aria-label={`Role of ${member.displayName}`}
                           data-sw-role-select={member.handle}
                         >
@@ -223,15 +226,10 @@ export function MembersSection() {
                   <div className="hidden text-xs text-muted md:block">
                     <Time value={member.joinedAt} />
                   </div>
-                  <div className="col-start-1 row-start-3 text-xs text-muted md:col-start-auto md:row-start-auto">
-                    <span className="md:hidden">Active </span>
+                  <div className="hidden text-xs text-muted md:block">
                     <Time value={member.lastActiveAt} empty="Not yet" />
-                    <span className="md:hidden">
-                      {' '}
-                      · joined <Time value={member.joinedAt} />
-                    </span>
                   </div>
-                  <div className="col-start-2 row-span-3 row-start-1 self-start md:col-start-auto md:row-span-1 md:row-start-auto md:self-center">
+                  <div className="flex w-10 justify-end md:w-auto md:justify-start">
                     {removable || self ? (
                       <DropdownMenu>
                         <Tooltip content="Member actions">

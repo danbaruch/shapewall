@@ -670,9 +670,16 @@ export function CheckToggle({ checked, onChange, children, id, info = null, afte
           {children}
         </button>
         {info ? <InfoTip content={info} className={INFO_TIP_TARGET} /> : null}
-        {after ? <span className="contents max-sm:flex max-sm:basis-full max-sm:pl-8 max-sm:-mt-2 max-sm:pb-2">{after}</span> : null}
       </div>
-      {note ? <div className="pb-2.5 pl-8 text-xs text-muted">{note}</div> : null}
+      {/* Where the value comes from and what it does: one line under the label (it
+          wraps on a phone), so a row keeps its height when the value turns Custom. */}
+      {after || note ? (
+        <p className="-mt-1.5 pb-2.5 pl-8 text-xs text-muted" data-sw-check-meta>
+          {after}
+          {after && note ? <span aria-hidden="true"> · </span> : null}
+          {note}
+        </p>
+      ) : null}
     </div>
   )
 }

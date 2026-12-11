@@ -235,8 +235,7 @@ test('phone 390 (dark): the row always shows with 44 px targets, and the form fi
   })
   try {
     await page.waitForSelector('[data-sw-node="home"]')
-    await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
-    await page.tap('[role="dialog"] [data-sw-chat-toggle]')
+    await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
     await page.waitForSelector('[role="dialog"] [data-sw-chat]')
     await ask(page, 'Hello on a phone', { tap: true })
     const rows = page.locator('[role="dialog"] [data-sw-chat-answer-actions] [role="toolbar"]')

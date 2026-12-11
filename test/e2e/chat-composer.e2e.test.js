@@ -383,9 +383,8 @@ test('desktop, a narrow panel: the one control and its menu fit', async () => {
 test('phone 390: the picker, footer and queue fit, with 44px targets', async () => {
   const { context, page, errors } = await openBoard({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   try {
-    // On a phone the agent is in the More menu.
-    await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
-    await page.tap('[role="dialog"] [data-sw-chat-toggle]')
+    // On a phone the agent has its own toolbar button.
+    await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
     await page.waitForSelector('[role="dialog"] [data-sw-chat] [data-sw-chat-input]')
     const before = await page.locator('[data-sw-chat-message="assistant"][data-status="done"]').count()
     const input = page.locator('[data-sw-chat-input]')

@@ -448,9 +448,8 @@ test('dark, and the phone: the Agents sheet, then the chat in its sheet', async 
 
   const { page, errors } = await open(ada, { width: 390, height: 844, phone: true })
   await page.goto(boardPage())
-  await page.waitForSelector('[data-sw-menu]')
-  await page.tap('[data-sw-menu]')
-  await page.tap('[data-sw-hosted-agent-open]')
+  await page.waitForSelector('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
+  await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
   await page.waitForSelector('[data-sw-hosted-agent-sheet]')
   await page.locator('[data-sw-hosted-agent-name="Builder"]').waitFor()
   await shot(page, 'board-agents-sheet-390-light')
