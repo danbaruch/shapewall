@@ -3,6 +3,7 @@
 // every check here uses a fake fetch or a local fixture server.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import http from 'node:http'
 import { compareVersions, nextReleaseCheck, updateSignal, updateSteps } from '../src/update/signal.js'
 import { CHECK_EVERY_MS, REGISTRY_URL, createReleaseCheck, releaseCheckEnabled } from '../src/update/release-check.js'
@@ -238,7 +239,7 @@ test('status: only the owner sees the check, and only the owner starts it', asyn
 })
 
 test('status: same version is up to date; off switch and read-only boards ask nothing', async () => {
-  const pkg = (await import('../package.json', { with: { type: 'json' } })).default
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const same = await registry(pkg.version)
   assert.equal((await settled(await board({ SHAPEWALL_UPDATE_REGISTRY_URL: same.url }))).release.state, 'up-to-date')
   const quiet = await registry('99.0.0')
