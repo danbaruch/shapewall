@@ -630,9 +630,11 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
     return (
       <Card data-sw-project-agents data-sw-agent-detail={agent.id}>
         <div className="space-y-4 px-4 py-4 sm:px-5" data-sw-agent-row={agent.name} data-sw-agent-id={agent.id}>
-          <div className="flex flex-wrap items-start gap-3">
+          {/* Phones: face and name on top, then the facts and the buttons at full width on one
+              left edge. Wider: the facts sit under the name and the buttons at the right. */}
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-start sm:gap-y-2">
             <Face agent={agent} />
-            <div className="min-w-0 flex-[1_1_14rem]">
+            <div className="min-w-0 sm:self-center">
               <p className="flex flex-wrap items-center gap-2">
                 <span className="truncate text-base font-semibold text-fg">{agent.name}</span>
                 <StateBadge agent={agent} />
@@ -645,17 +647,20 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                   </Badge>
                 ) : null}
               </p>
-              <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[9rem_minmax(0,1fr)]" data-sw-agent-facts>
-                {facts.map(([label, value, hook]) => (
-                  <div key={hook} className="contents" data-sw-agent-fact={hook}>
-                    <dt className="text-muted">{label}</dt>
-                    <dd className="mb-1 min-w-0 text-fg sm:mb-0">{value}</dd>
-                  </div>
-                ))}
-              </dl>
             </div>
+            <dl
+              className="col-span-2 grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs sm:col-span-1 sm:col-start-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-x-4 sm:gap-y-1"
+              data-sw-agent-facts
+            >
+              {facts.map(([label, value, hook]) => (
+                <div key={hook} className="contents" data-sw-agent-fact={hook}>
+                  <dt className="text-muted">{label}</dt>
+                  <dd className="min-w-0 text-fg">{value}</dd>
+                </div>
+              ))}
+            </dl>
             {canManageThis ? (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="col-span-2 flex flex-wrap gap-1.5 sm:col-span-1 sm:col-start-3 sm:row-start-1">
                 <Button size="touch" className="lg:h-8" onClick={() => setEditing(agent)} data-sw-agent-edit={agent.name}>
                   <Pencil size={13} aria-hidden="true" /> Edit
                 </Button>
@@ -1888,12 +1893,13 @@ function AgentSettingsPanel({ agent, canEdit, isConnector, url, onSaved }) {
     isOverridden(key) ? (
       <span className="inline-flex items-center gap-1 text-[11px] max-lg:text-xs text-accent" data-sw-agent-setting-custom={key}>
         <span>Custom</span>
+        <span className="text-muted">(project default: {valueWords(key, defaults[key])})</span>
         {canEdit ? (
           <button
             type="button"
             disabled={save.busy || blockedLoosen(key, defaults[key])}
             onClick={() => clearOverride(key)}
-            className="inline-flex min-h-11 items-center rounded px-1.5 underline underline-offset-2 outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60 lg:min-h-6"
+            className="-my-3.5 inline-flex min-h-11 items-center rounded px-1.5 underline lg:my-0 underline-offset-2 outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60 lg:min-h-6"
             aria-label={`Reset ${SETTING_LABEL[key].toLowerCase()} to the project default (${valueWords(key, defaults[key])})`}
             data-sw-agent-setting-reset={key}
           >
@@ -1949,7 +1955,7 @@ function AgentSettingsPanel({ agent, canEdit, isConnector, url, onSaved }) {
             variant="ghost"
             disabled={save.busy || resetAllBlocked}
             onClick={resetAll}
-            className="text-xs text-muted hover:text-fg lg:h-8"
+            className="text-xs text-muted hover:text-fg max-sm:-ml-3 lg:h-8"
             data-sw-agent-settings-reset-all
           >
             Reset all to project defaults

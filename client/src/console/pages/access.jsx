@@ -311,6 +311,19 @@ function ByProject({ data }) {
             {rows
               .filter((row) => row.reaches(project.id))
               .map((row) => {
+                // A person has one access level: it sits beside the name. Tokens and
+                // links list their scopes, which wrap under it.
+                if (row.kind === 'person')
+                  return (
+                    <li key={row.key} className="flex items-center gap-3 px-4 py-3" data-sw-access-item={row.kind}>
+                      <KindIcon kind={row.kind} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-fg">{row.label}</p>
+                        <p className={cn('truncate text-xs', row.warn ? 'text-warn' : 'text-muted')}>{row.sub}</p>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap justify-end gap-1">{row.cell(project.id)}</div>
+                    </li>
+                  )
                 return (
                   <li key={row.key} className="flex items-start gap-3 px-4 py-3" data-sw-access-item={row.kind}>
                     <KindIcon kind={row.kind} className="mt-0.5" />

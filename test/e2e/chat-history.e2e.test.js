@@ -259,8 +259,7 @@ for (const dark of [false, true]) {
     })
     try {
       await page.waitForSelector('[data-sw-node="home"]')
-      await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
-      await page.tap('[role="dialog"] [data-sw-chat-toggle]')
+      await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
       await page.waitForSelector('[role="dialog"] [data-sw-chat]')
       for (const selector of ['[data-sw-chat-thread]', '[data-sw-chat-new="header"]']) {
         const box = await page.locator(selector).boundingBox()
@@ -302,8 +301,7 @@ for (const dark of [false, true]) {
       // Closing the sheet and opening the agent again comes back to this chat, not Board chat.
       await page.goBack()
       await page.waitForFunction(() => !new URL(location.href).searchParams.get('chat'))
-      await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
-      await page.tap('[role="dialog"] [data-sw-chat-toggle]')
+      await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
       await page.waitForSelector(`[role="dialog"] [data-sw-chat="${fresh}"]`)
       assert.deepEqual(errors, [])
     } finally {

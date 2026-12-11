@@ -245,9 +245,8 @@ test('phone 390: detected agents and Connect fit the sheet and work', { skip: !P
     deviceScaleFactor: 2,
   })
   try {
-    // On a phone the agent is in the More menu, and the chat is a sheet.
-    await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
-    await page.tap('[role="dialog"] [data-sw-chat-toggle]')
+    // On a phone the agent has its own toolbar button, and the chat is a sheet.
+    await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
     const connect = page.locator('[role="dialog"] [data-sw-chat-connect-agent="claude"]')
     await connect.waitFor()
     const box = await connect.boundingBox()
@@ -286,8 +285,7 @@ for (const width of [1440, 390])
     const { context, page, errors } = await openBoard(withToken(url), { viewport: { width, height: 900 }, reducedMotion: 'reduce' })
     try {
       if (width < 1024) {
-        await page.locator('[data-sw-toolbar="compact"] [data-sw-menu]').click()
-        await page.locator('[role="dialog"] [data-sw-chat-toggle]').click()
+        await page.locator('[data-sw-toolbar="compact"] [data-sw-chat-toggle]').click()
       } else await page.locator('[data-sw-chat-toggle]').click()
       const select = page.locator('[data-sw-agent-profile]')
       await select.click()
@@ -559,8 +557,7 @@ test('phone 390: the Connect name field and the icon picker are touch sized and 
     colorScheme: 'dark',
   })
   try {
-    await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
-    await page.tap('[role="dialog"] [data-sw-chat-toggle]')
+    await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
     await page.locator('[role="dialog"] [data-sw-chat-connect-agent="claude"]').tap()
     const name = page.locator('[data-sw-connect-identity] [data-sw-agent-name-input]')
     await name.waitFor()

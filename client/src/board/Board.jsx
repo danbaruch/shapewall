@@ -2228,10 +2228,10 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
           <div className="flex min-w-0 flex-1 flex-col">
             <BoardToolbar
               {...barProps}
-              {...(wide && hostedAgent
+              {...(hostedAgent
                 ? {
                     chatAvailable: true,
-                    chatThread: chatThread || (hostedAgentOpen ? 'hosted' : null),
+                    chatThread: chatThread || (hostedAgentOpen || hostedAgentSheet ? 'hosted' : null),
                     reopenChat: openHostedAgent,
                     openAgentThread: openHostedAgent,
                   }
@@ -2703,10 +2703,9 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
           />
           <BoardMenu
             {...barProps}
-            // The Agents entry leads to the chat on a hosted board.
-            chatAvailable={hostedAgent ? false : chatAvailable}
+            // The toolbar's Agent button opens the chat (the Agents sheet on a hosted board).
+            chatAvailable={hostedAgent || chatAvailable}
             menuOpen={menuOpen}
-            hostedAgents={hostedAgent ? { open: openHostedAgent, list: agentList } : null}
           />
         </>
       ) : null}

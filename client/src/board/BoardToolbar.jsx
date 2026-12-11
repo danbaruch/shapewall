@@ -520,17 +520,39 @@ export function BoardToolbar({
           </span>
           <span className="tabular text-[13px] font-semibold">{allOpen}</span>
         </Button>
+        {chatAvailable ? (
+          // The agent has its own button beside Comments, as on a computer, and
+          // carries the activity mark; More keeps pages, views and screen size.
+          <Button
+            size="icon"
+            variant={chatThread ? 'secondary' : 'ghost'}
+            className="relative shrink-0 text-fg"
+            aria-pressed={Boolean(chatThread)}
+            aria-label={`Agent${shown !== 'idle' ? `. ${activityWords(shown, activity)}` : ''}`}
+            onClick={() => {
+              closeChecks()
+              if (chatThread) updateParams({ chat: null, ha: null })
+              else if (activity.target) openAgentThread(activity.target)
+              else reopenChat()
+            }}
+            data-sw-chat-toggle="true"
+            data-sw-agent-activity={shown}
+            data-sw-agent-activity-count={activity.count || undefined}
+          >
+            <ActivityMark shown={shown} count={activity.count} review={activity.review} touch />
+            <Bot size={19} aria-hidden="true" />
+          </Button>
+        ) : null}
         <IconButton
           size="icon"
           variant="ghost"
           className="relative shrink-0 text-fg"
           onClick={() => setMenuOpen(true)}
-          label={`${chatAvailable ? 'More: agent, pages, views, screen size' : 'More: pages, views, screen size'}${shown !== 'idle' ? `. ${activityWords(shown, activity)}` : ''}`}
+          label={`More: pages, views, screen size${!chatAvailable && shown !== 'idle' ? `. ${activityWords(shown, activity)}` : ''}`}
           data-sw-menu="true"
-          data-sw-agent-activity={shown}
-          data-sw-agent-activity-count={activity.count || undefined}
+          {...(chatAvailable ? {} : { 'data-sw-agent-activity': shown, 'data-sw-agent-activity-count': activity.count || undefined })}
         >
-          <ActivityMark shown={shown} count={activity.count} review={activity.review} touch />
+          {chatAvailable ? null : <ActivityMark shown={shown} count={activity.count} review={activity.review} touch />}
           <MoreHorizontal size={19} aria-hidden="true" />
         </IconButton>
         {profile}

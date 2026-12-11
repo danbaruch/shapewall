@@ -568,16 +568,14 @@ test('dark: the panel and the split control', async () => {
   assert.deepEqual(errors, [])
 })
 
-test('a phone: the More menu opens an Agents sheet, and a thread sends its comment to an agent', async () => {
+test('a phone: the toolbar Agent button opens an Agents sheet, and a thread sends its comment to an agent', async () => {
   const mine = await unsent(ada, 'From a phone', 80)
   const { page, errors } = await open(ada, { width: 390, height: 844, phone: true })
   await page.goto(boardPage())
-  await page.waitForSelector('[data-sw-menu]')
-  await page.tap('[data-sw-menu]')
-  await page.waitForSelector('[data-sw-hosted-agent-open]')
-  assert.match(await page.textContent('[data-sw-hosted-agent-open]'), /Agents\s*2 of 2 online/)
-  await page.tap('[data-sw-hosted-agent-open]')
+  await page.waitForSelector('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
+  await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
   await page.waitForSelector('[data-sw-hosted-agent-sheet] [data-sw-hosted-agent-row]')
+  assert.equal(await page.locator('[data-sw-hosted-agent-sheet] [data-sw-hosted-agent-row]').count(), 2)
   assert.equal(new URL(page.url()).searchParams.get('ha'), '1')
   assert.equal(await page.locator('[data-sw-hosted-agent-sheet] [data-sw-hosted-agent-row]').count(), 2)
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll')
