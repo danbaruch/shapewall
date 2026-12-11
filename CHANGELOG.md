@@ -15,6 +15,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Checks put performance and accessibility first:** The overview, the issue list and the tabs lead with Performance and Accessibility; SEO comes last.
 - **Roomier Agents and Notifications pages:** Agent rows on a project's Agents tab are laid out in columns with the owner and mode on their own line, and notification channels have more space between rows.
 - **One page width across the console:** Every workspace, project and account page uses the same column, which widens on large and ultrawide screens.
+- **Smoother sidebar:** The sidebar slides open and closed instead of snapping (no motion with reduced motion on).
+- **Steady panel tabs:** Comments, Agent and Checks in the top bar keep their size and place; only the panel under them resizes.
+- **Hover on every control:** Segmented controls, tabs and filter pills show a light background (or a faint underline) on hover.
+- **Simpler agent chat:** Thumbs up and down rate an answer in one tap, with no reasons form or note. Prompt chips are shown in the demo only; a real agent gets an empty box. Read aloud uses your browser's voices: pick a voice and a speed. The downloadable natural voices are off for now.
 - **Account and security:** Notification copy says what each field is for and how to find your chat IDs; chat ID fields fold away when chat messages are off. A personal destination is removed with a labelled Remove button, and signing out a device is no longer a red button.
 
 - **Videos with music:** The product tour on the home page now opens with a new animated logo intro and plays over a soft music bed, and is 1:45 long (was 1:40). The Getting started video in the docs has music under the narration too. The narration and the subtitle text are the same.
