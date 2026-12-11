@@ -321,7 +321,6 @@ const SECTIONS = [
       { id: 'clip-share', tab: 'Share links', label: 'Creating a share link and copying it' },
     ],
     nav: 'Invites',
-    badge: 'Beta',
     title: 'Start alone, invite when ready',
     text: 'Invite teammates over your private network or run a shared server with passkeys, roles and expiring links.',
     points: [
@@ -474,7 +473,6 @@ function FeaturePanel({ section, dark, active, reverse }) {
         className={`preview-rise grid items-center gap-6 lg:gap-14 ${reverse ? 'lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]'}`}
       >
         <div className={reverse ? 'min-w-0 lg:order-2' : 'min-w-0'}>
-          {section.badge && <Badge tone={dark ? 'dark' : 'amber'}>{section.badge}</Badge>}
           <h3 className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">{section.title}</h3>
           <p className={`mt-3 leading-7 ${dark ? 'text-zinc-300' : 'text-slate'}`}>{section.text}</p>
           <details key={String(active)} className="mt-4 text-sm">

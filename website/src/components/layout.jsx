@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
 import { GitHubIcon, Logo } from './brand.jsx'
-import { Container, GetStarted, IconButton, cx } from './ui.jsx'
+import { Badge, Container, GetStarted, IconButton, cx } from './ui.jsx'
 import { ThemeMenu, ThemeSwitch } from './theme.jsx'
 import { AnimatePresence, DURATION, EASE, drop, m } from './motion.jsx'
 import { track } from '../analytics.js'
@@ -84,9 +84,12 @@ function Header() {
     <>
       <header className="sticky top-0 z-50 border-b border-hairline bg-paper/85 backdrop-blur-md supports-[backdrop-filter]:bg-paper/75">
         <Container className="flex h-16 items-center gap-6">
-          <Link to="/" className="inline-flex shrink-0 items-center gap-2 rounded-lg" aria-label="Shapewall home">
-            <Logo />
-          </Link>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link to="/" className="inline-flex rounded-lg" aria-label="Shapewall home">
+              <Logo />
+            </Link>
+            <Badge tone="amber">Beta</Badge>
+          </div>
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
             {NAV.map((item) => (
               <NavLink

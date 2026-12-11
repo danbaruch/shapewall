@@ -26,6 +26,6 @@ export const FAQ = [
   },
   {
     q: 'Can my team use it together?',
-    a: 'Yes. Invite teammates over your private network or run the self-hosted team server (beta) for shared boards, roles and expiring links.',
+    a: 'Yes. Invite teammates over your private network or run the self-hosted team server for shared boards, roles and expiring links.',
   },
 ]

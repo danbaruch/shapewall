@@ -2,13 +2,10 @@
 // scripts/imagery.mjs). Labels are HTML, never baked into the images.
 import { useState } from 'react'
 import {
-  ArrowRight,
   AtSign,
   Bell,
   Bot,
   Check,
-  ChevronLeft,
-  ChevronRight,
   CircleDot,
   Columns2,
   Eye,
@@ -27,15 +24,13 @@ import {
   Terminal,
   Webhook,
 } from 'lucide-react'
-import { IconButton, ToggleGroup, cx } from './ui.jsx'
+import { ToggleGroup, cx } from './ui.jsx'
 import home from '../assets/shots/page-home.webp'
 import pricing from '../assets/shots/page-pricing.webp'
 import login from '../assets/shots/page-login.webp'
 import dashboard from '../assets/shots/page-dashboard.webp'
 import homePhone from '../assets/shots/page-home-phone.webp'
 import pricingPhone from '../assets/shots/page-pricing-phone.webp'
-import loginPhone from '../assets/shots/page-login-phone.webp'
-import dashboardPhone from '../assets/shots/page-dashboard-phone.webp'
 import before from '../assets/shots/before.webp'
 import after from '../assets/shots/after.webp'
 
@@ -103,93 +98,139 @@ export function MapIllustration() {
   )
 }
 
-// Journeys: a named path through real pages, stepped through one page at a time.
+// The open-app journey in examples/demo-site/shapewall.config.json.
 const STEPS = [
-  { src: home, phone: homePhone, title: 'Home', link: 'Start free' },
-  { src: pricing, phone: pricingPhone, title: 'Pricing', link: 'Try Plus free' },
-  { src: login, phone: loginPhone, title: 'Sign in', link: 'Continue' },
-  { src: dashboard, phone: dashboardPhone, title: 'Dashboard', link: null },
+  { src: home, title: 'Home' },
+  { src: pricing, title: 'Pricing' },
+  { src: login, title: 'Sign in' },
+  { src: dashboard, title: 'Dashboard' },
 ]
 
-export function JourneyIllustration() {
-  const [step, setStep] = useState(2)
-  const last = STEPS.length - 1
+function FlowLines({ signedIn }) {
+  const direct = signedIn ? 'text-wall-bright' : 'text-zinc-500'
+  const viaLogin = signedIn ? 'text-zinc-500' : 'text-wall-bright'
   return (
-    <div className="wall-dots-dark rounded-2xl border border-night-line p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="size-2.5 rounded-full bg-pin" aria-hidden="true" />
-          <p className="text-[14px] font-semibold text-white">Journey: home to dashboard</p>
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      <svg
+        viewBox="0 0 1000 300"
+        preserveAspectRatio="none"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        className="hidden size-full md:block"
+      >
+        <g className="text-wall-bright">
+          <path d="M190 100H267m-10 -7 10 7-10 7" />
+          <circle cx="190" cy="100" r="4" fill="currentColor" />
+        </g>
+        <g className={viaLogin}>
+          <path strokeDasharray={signedIn ? '5 6' : undefined} d="M460 100H536 M730 100H806" />
+          <path d="M526 93l10 7-10 7 M796 93l10 7-10 7" />
+          <circle cx="460" cy="100" r="4" fill="currentColor" />
+          <circle cx="730" cy="100" r="4" fill="currentColor" />
+        </g>
+        <g className={direct}>
+          <path strokeDasharray={signedIn ? undefined : '5 6'} d="M365 200V243Q365 268 390 268H880Q905 268 905 243V204" />
+          <path d="M898 214l7-10 7 10" />
+          <circle cx="365" cy="200" r="4" fill="currentColor" />
+        </g>
+      </svg>
+      <span
+        className={cx(
+          'absolute top-[89.33%] left-[63.5%] hidden -translate-1/2 rounded-full bg-night px-3 py-1 text-xs font-semibold whitespace-nowrap md:block',
+          signedIn ? 'text-wall-bright' : 'text-zinc-300',
+        )}
+      >
+        Already signed in
+      </span>
+      <svg
+        viewBox="0 0 400 500"
+        preserveAspectRatio="none"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        className="size-full md:hidden"
+      >
+        <path className="text-wall-bright" d="M168 95H228m-10 -7 10 7-10 7" />
+        <g className={viaLogin}>
+          <path strokeDasharray={signedIn ? '5 6' : undefined} d="M316 190V305 M232 405H172" />
+          <path d="M309 295l7 10 7-10 M182 398l-10 7 10 7" />
+        </g>
+        <g className={direct}>
+          <path strokeDasharray={signedIn ? undefined : '5 6'} d="M275 190V230Q275 250 255 250H104Q84 250 84 270V305" />
+          <path d="M77 295l7 10 7-10" />
+        </g>
+      </svg>
+      <span
+        className={cx(
+          'absolute top-1/2 left-[45%] -translate-1/2 bg-night px-1.5 text-[11px] font-semibold whitespace-nowrap md:hidden',
+          signedIn ? 'text-wall-bright' : 'text-zinc-300',
+        )}
+      >
+        Signed in
+      </span>
+    </div>
+  )
+}
+
+export function JourneyIllustration() {
+  const [signedIn, setSignedIn] = useState(false)
+  const route = signedIn ? [0, 1, 3] : [0, 1, 2, 3]
+  return (
+    <div className="wall-dots-dark rounded-2xl border border-night-line p-4 sm:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5 text-sm font-semibold text-white">
+          <span className="size-2.5 rounded-full bg-wall-bright" aria-hidden="true" />
+          Lumen Notes <span className="text-zinc-500">/</span> Open the app
         </div>
-        <div className="flex items-center gap-1.5">
-          <IconButton
-            variant="outline-dark"
-            onClick={() => setStep((value) => Math.max(0, value - 1))}
-            disabled={step === 0}
-            label="Previous step"
-          >
-            <ChevronLeft className="size-4" aria-hidden="true" />
-          </IconButton>
-          <span className="min-w-14 text-center text-[13px] text-zinc-400 tabular-nums" aria-live="polite">
-            Step {step + 1} of {STEPS.length}
-          </span>
-          <IconButton
-            variant="outline-dark"
-            onClick={() => setStep((value) => Math.min(last, value + 1))}
-            disabled={step === last}
-            label="Next step"
-          >
-            <ChevronRight className="size-4" aria-hidden="true" />
-          </IconButton>
-        </div>
-      </div>
-      <div className="mt-5 grid items-center gap-5 md:grid-cols-[1fr_1.7fr] md:gap-10">
-        <ol className="grid grid-cols-2 gap-2 md:grid-cols-1 md:gap-3">
-          {STEPS.map((item, index) => (
-            <li key={item.title}>
-              <button
-                type="button"
-                onClick={() => setStep(index)}
-                aria-current={index === step ? 'step' : undefined}
-                className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-white/15 bg-night-2 px-2 py-2 text-left text-xs font-semibold text-zinc-300 transition-colors hover:border-white/50 aria-[current=step]:border-pin aria-[current=step]:text-white sm:text-sm md:gap-4 md:p-3"
-              >
-                <span
-                  className={cx(
-                    'grid size-6 shrink-0 place-items-center rounded-full text-xs',
-                    index === step ? 'bg-pin text-night' : 'bg-white/10',
-                  )}
-                >
-                  {index + 1}
-                </span>
-                <img src={item.src} alt="" width="640" height="489" loading="lazy" className="hidden w-16 rounded-md md:block lg:w-24" />
-                <span>
-                  {item.title}
-                  {item.link && (
-                    <span className="mt-1 hidden items-center gap-1 text-xs font-normal text-zinc-400 lg:flex">
-                      {item.link}
-                      <ArrowRight className="size-3" aria-hidden="true" />
-                    </span>
-                  )}
-                </span>
-              </button>
-            </li>
+        <div role="group" aria-label="Visitor state" className="flex gap-1 rounded-xl border border-white/15 bg-night-2 p-1">
+          {['Signed out', 'Signed in'].map((label, index) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={signedIn === Boolean(index)}
+              className="min-h-9 rounded-lg px-4 text-sm font-semibold text-zinc-300 transition-colors hover:text-white aria-pressed:bg-wall-bright aria-pressed:text-night"
+              onClick={() => setSignedIn(Boolean(index))}
+            >
+              {label}
+            </button>
           ))}
-        </ol>
-        <picture key={step} className="preview-rise mx-auto w-full max-w-[640px]">
-          <source media="(max-width: 639px)" srcSet={STEPS[step].phone} />
-          <img
-            src={STEPS[step].src}
-            alt={`Lumen Notes • ${STEPS[step].title}`}
-            width="640"
-            height="489"
-            loading="lazy"
-            className={cx(
-              'w-full rounded-xl shadow-xl max-sm:aspect-[4/5] max-sm:object-cover',
-              STEPS[step].src === login ? 'object-[center_55%]' : 'object-top',
-            )}
-          />
-        </picture>
+        </div>
       </div>
+      <div className="relative mx-auto mt-6 aspect-[4/5] max-w-[450px] md:mt-9 md:aspect-[10/3] md:max-w-none">
+        <FlowLines signedIn={signedIn} />
+        <ol className="grid size-full grid-cols-[42%_42%] grid-rows-[38%_38%] content-between justify-between md:grid-cols-[repeat(4,19%)] md:grid-rows-[66.666%]">
+          {STEPS.map((item, index) => {
+            const order = route.indexOf(index)
+            return (
+              <li
+                key={item.title}
+                aria-hidden={order < 0}
+                className={cx(
+                  'flex flex-col overflow-hidden rounded-xl border bg-night-2 text-white transition-opacity',
+                  index === 2 && 'max-md:col-start-2 max-md:row-start-2',
+                  order < 0 ? 'border-white/15 opacity-60' : 'border-wall-bright/60',
+                )}
+              >
+                <span className="flex w-full flex-1 items-center gap-1.5 px-1.5 text-xs font-semibold sm:gap-2 sm:px-3 sm:text-sm">
+                  <span className="grid size-4 shrink-0 place-items-center rounded-full bg-white/10 text-[10px] text-wall-bright sm:size-5 sm:text-xs">
+                    {order < 0 ? '·' : order + 1}
+                  </span>
+                  {item.title}
+                </span>
+                <img src={item.src} alt="" width="640" height="489" loading="lazy" className="block w-full" />
+              </li>
+            )
+          })}
+        </ol>
+      </div>
+      <p aria-live="polite" className="mt-5 text-center text-sm leading-6 text-zinc-300">
+        {signedIn ? 'Signed-in visitors go straight from Pricing to Dashboard.' : 'Signed-out visitors sign in after choosing a plan.'}
+      </p>
     </div>
   )
 }
