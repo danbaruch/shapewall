@@ -1,11 +1,93 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowUpCircle, RefreshCw } from 'lucide-react'
+import { ArrowUpCircle, Check, Copy, ExternalLink, RefreshCw } from 'lucide-react'
 import { api, STATIC } from '../lib/api'
 import { DEMO } from '../lib/demo'
-import { Button, Dialog, Input, Spinner } from './ui'
+import { Button, Dialog, Input, Spinner, ToggleGroup } from './ui'
 import { BUILD, VERSION } from '../lib/app-version'
+import { shareUpdateStatus } from '../lib/update-signal'
+import { CHECK_ENV, INSTALL_TYPES, RELEASES_URL, updateSignal, updateSteps } from '../../../src/update/signal.js'
 
 const ENDPOINT = '/api/app-update'
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    // No clipboard permission (an insecure origin): the hidden-textarea way.
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.cssText = 'position:fixed;top:-1000px;opacity:0'
+    document.body.append(area)
+    area.select()
+    let ok
+    try {
+      ok = document.execCommand('copy')
+    } catch {
+      ok = false
+    }
+    area.remove()
+    return ok
+  }
+}
+
+// One command to run, with a Copy button. Long commands wrap (no sideways scroll).
+function CommandRow({ command }) {
+  const [copied, setCopied] = useState(null)
+  const timer = useRef(0)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const copy = async () => {
+    const ok = await copyText(command)
+    setCopied(ok ? 'ok' : 'failed')
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setCopied(null), 1600)
+  }
+  return (
+    <div className="flex items-center gap-1 rounded-md border border-line bg-sunken pl-2.5" data-sw-update-command={command}>
+      <code className="min-w-0 flex-1 py-2 font-mono text-xs break-all whitespace-pre-wrap text-fg">{command}</code>
+      <Button
+        variant="ghost"
+        size="touch"
+        className="shrink-0 gap-1 px-2 font-normal text-muted lg:h-8"
+        onClick={copy}
+        aria-label={copied === 'ok' ? `Copied: ${command}` : `Copy: ${command}`}
+        data-sw-update-copy={copied || 'ready'}
+      >
+        {copied === 'ok' ? <Check size={13} className="text-ok" aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+        <span className="text-xs">{copied === 'ok' ? 'Copied' : copied === 'failed' ? 'Copy failed' : 'Copy'}</span>
+      </Button>
+    </div>
+  )
+}
+
+// How to update by hand, for the way this copy was installed (the server
+// says which; the person can pick another). Matches docs/updates.md.
+function ManualSteps({ install, latest }) {
+  const [picked, setPicked] = useState(INSTALL_TYPES.some((type) => type.id === install) ? install : 'npm')
+  return (
+    <div className="space-y-2" data-sw-update-steps={picked}>
+      <p className="font-medium text-fg">How to update</p>
+      <ToggleGroup
+        label="How Shapewall is installed"
+        options={INSTALL_TYPES}
+        value={picked}
+        onChange={setPicked}
+        className="w-full"
+        itemClassName="flex-1 px-2"
+      />
+      {updateSteps(picked, latest).map((step, index) =>
+        step.command ? (
+          <CommandRow key={index} command={step.command} />
+        ) : (
+          <p key={index} className="text-xs text-muted">
+            {step.text}
+          </p>
+        ),
+      )}
+    </div>
+  )
+}
 
 export default function AppUpdateDialog({ open, onClose, onCloseAutoFocus, transport = api }) {
   const [status, setStatus] = useState(null)
@@ -32,6 +114,7 @@ export default function AppUpdateDialog({ open, onClose, onCloseAutoFocus, trans
     setError(null)
     try {
       const result = await transport.get(ENDPOINT)
+      shareUpdateStatus(result)
       if (alive.current) setStatus(result)
     } catch (err) {
       if (alive.current)
@@ -71,6 +154,7 @@ export default function AppUpdateDialog({ open, onClose, onCloseAutoFocus, trans
       if (!alive.current) return
       setConfirmAsk(null)
       setTyped('')
+      shareUpdateStatus(result)
       setStatus(result)
       while (
         alive.current &&
@@ -83,6 +167,7 @@ export default function AppUpdateDialog({ open, onClose, onCloseAutoFocus, trans
           result = await transport.get(ENDPOINT)
           if (!alive.current) return
           setReconnecting(false)
+          shareUpdateStatus(result)
           setStatus(result)
           // A restarted service has a new build and no in-memory job.
           if (nextAction === 'apply' && atTarget(result)) {
@@ -114,6 +199,37 @@ export default function AppUpdateDialog({ open, onClose, onCloseAutoFocus, trans
       }
     }
   }
+
+  // The background check (src/update/signal.js): only the installation owner gets `release`.
+  const release = status?.release || null
+  const signal = updateSignal(status)
+  // The owner of an install without an update helper: the steps to run by hand.
+  const manual = Boolean(release) && !(status?.supported && status?.canUpdate)
+  const releaseMessage = signal
+    ? null
+    : release?.state === 'up-to-date'
+      ? 'You are up to date.'
+      : release?.state === 'checking'
+        ? 'Looking for a newer version…'
+        : release?.state === 'error'
+          ? 'Could not check for a newer version. Shapewall tries again tomorrow.'
+          : null
+
+  // Opened while the server's check runs: read once more when it has had time to answer.
+  const releaseState = release?.state
+  useEffect(() => {
+    if (!open || releaseState !== 'checking') return
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await transport.get(ENDPOINT)
+        shareUpdateStatus(result)
+        if (alive.current) setStatus(result)
+      } catch {
+        // The next open reads it again.
+      }
+    }, 4000)
+    return () => window.clearTimeout(timer)
+  }, [open, releaseState, transport])
 
   const running = action || status?.job?.state === 'running'
   const hasActions = updated || (status?.canUpdate && status?.supported) || error || status?.job?.state === 'running'
@@ -196,25 +312,63 @@ export default function AppUpdateDialog({ open, onClose, onCloseAutoFocus, trans
           </p>
         ) : (
           <>
-            <p className="text-muted">Updates are manual. Shapewall checks and installs only when you ask.</p>
+            {signal ? (
+              <div className="rounded-md border border-line bg-surface-2 p-3" data-sw-update-whats-new>
+                <p className="font-medium text-fg">Update available</p>
+                <p className="mt-1 text-fg tabular-nums" data-sw-update-jump>
+                  <span className="sr-only">From </span>
+                  {signal.current} <span aria-hidden="true">→</span>
+                  <span className="sr-only"> to</span> {signal.latest}
+                </p>
+                <a
+                  href={RELEASES_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 inline-flex min-h-11 items-center gap-1 text-accent underline-offset-2 hover:underline lg:min-h-8"
+                  data-sw-update-notes
+                >
+                  What’s new <ExternalLink size={12} aria-hidden="true" />
+                </a>
+              </div>
+            ) : null}
+            <p className="text-muted">Shapewall never installs an update by itself.</p>
             {status?.current && VERSION(status.current) !== VERSION(BUILD) ? (
               <p className="text-xs text-muted">Server: {VERSION(status.current)}. Reload this page to load its current interface.</p>
             ) : null}
             {loading ? (
-              <p className="flex items-center gap-2 text-muted" role="status">
+              <p className="flex items-start gap-2 text-muted" role="status">
                 <Spinner /> Reading installation details…
               </p>
             ) : status ? (
               <>
-                <p className="flex items-start gap-2 text-fg" role="status" data-sw-app-update-status>
-                  {action ? <Spinner /> : null}
-                  <span>{message}</span>
-                </p>
-                {!status.supported || !status.canUpdate ? (
-                  <p className="text-muted">{status.reason || 'Updates are managed by the person who installed Shapewall.'}</p>
-                ) : null}
-                {status.checkedAt ? (
+                {manual ? (
+                  releaseMessage ? (
+                    <p className="flex items-start gap-2 text-fg" role="status" data-sw-app-update-status>
+                      {release.state === 'checking' ? <Spinner /> : null}
+                      <span>{releaseMessage}</span>
+                    </p>
+                  ) : null
+                ) : (
+                  <>
+                    <p className="flex items-start gap-2 text-fg" role="status" data-sw-app-update-status>
+                      {action ? <Spinner /> : null}
+                      <span>{message}</span>
+                    </p>
+                    {!status.supported || !status.canUpdate ? (
+                      <p className="text-muted">{status.reason || 'Updates are managed by the person who installed Shapewall.'}</p>
+                    ) : null}
+                  </>
+                )}
+                {signal && manual ? <ManualSteps install={release.install} latest={signal.latest} /> : null}
+                {!manual && status.checkedAt ? (
                   <p className="text-xs text-muted">Last checked: {new Date(status.checkedAt).toLocaleString()}</p>
+                ) : null}
+                {release ? (
+                  <p className="text-xs text-muted" data-sw-update-privacy>
+                    {release.state === 'off'
+                      ? `Update checks are off (${CHECK_ENV}=off).`
+                      : `Shapewall asks npm once a day for the latest version number, nothing else. Turn this off with ${CHECK_ENV}=off.`}
+                  </p>
                 ) : null}
               </>
             ) : null}
