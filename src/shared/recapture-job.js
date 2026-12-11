@@ -154,6 +154,10 @@ export function step(job, event, input = {}, at = Date.now(), limits = RECAPTURE
     next.lease = null
   } else if (event === 'expire') {
     next.error = job.state === 'queued' ? 'No agent picked it up.' : 'The agent stopped answering.'
+    // Pages that did not land failed, with why (a page already captured stays done).
+    next.pages = Object.fromEntries(
+      Object.entries(job.pages).map(([id, page]) => [id, PAGE_ORDER[page.state] < 2 ? { state: 'failed', error: next.error } : page]),
+    )
     next.endedAt = iso
     next.lease = null
   }

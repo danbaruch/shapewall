@@ -111,7 +111,9 @@ test('after cancel or expiry every late report is refused, never applied', () =>
       assert.equal(result.ok, false)
       assert.equal(result.code, 'job_ended')
     }
-    assert.equal(ended.pages.home.state, 'waiting')
+    // Never "done" from a late report: cancelled pages stay as they were; expired ones failed, with why.
+    assert.equal(ended.pages.home.state, end === 'cancel' ? 'waiting' : 'failed')
+    if (end === 'expire') assert.equal(ended.pages.home.error, 'The agent stopped answering.')
   }
 })
 

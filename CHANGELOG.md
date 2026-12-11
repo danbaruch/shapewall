@@ -5,6 +5,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- **Recapture from the board:** One Recapture menu in the board's top bar (in More on a phone) recaptures all pages, the focused group, pages you tick in the sidebar, or pages with open comments, each with its page count. On a local board it captures right away and can run Checks after. On a hosted board a machine running `shapewall watch --remote` with a push token takes the job and pushes just those pages; the board shows each page capturing, "Recapturing 3 of 12" with Cancel, and any failures. With no machine connected it shows the `shapewall push --pages ... --capture` command to copy.
+
 ### Changed
 
 - **Console on phones: one section picker:** Workspace pages and Account and security pick the section from one button that names where you are and opens the full list, grouped like the sidebar. The sideways row of pills that showed three sections and hid the rest is gone.

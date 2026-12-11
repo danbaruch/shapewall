@@ -85,7 +85,11 @@ export function createRecaptureJobs({ now = () => new Date(), limits = RECAPTURE
 
   function markReady(ws, project, tokenId, name, boards) {
     const id = key(ws, project)
-    if (!ready.has(id)) ready.set(id, new Map())
+    if (!ready.has(id)) {
+      ready.set(id, new Map())
+      // Bounded like the jobs: the project that asked longest ago goes first.
+      if (ready.size > PROJECTS_MAX) ready.delete(ready.keys().next().value)
+    }
     const list = ready.get(id)
     list.delete(tokenId)
     list.set(tokenId, { name: String(name || 'agent').slice(0, 80), boards, at: at() })

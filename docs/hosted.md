@@ -81,6 +81,16 @@ shapewall push --page home,pricing  # upload only changed pages
 shapewall push --include-checks     # include local Page Checks reports
 ```
 
+### Recapture from the board <a id="recapture-from-the-board"></a>
+
+Members can ask for new captures from the board: the camera button in the top bar (in **More** on a phone) offers **All pages**, **This group**, **Selected pages** and **Pages with open comments**, with their page counts. A machine that keeps `shapewall watch --remote` running in the project folder, with a token that has the `push` scope, takes the job, captures just those pages and pushes them. The board shows each page capturing, "Recapturing 3 of 12" with **Cancel**, and the pages that failed.
+
+- **No machine connected:** the board shows the command for the pages you picked, with a Copy button: `npx shapewall push --remote <url> --board <id> --pages "home,pricing" --capture`.
+- **One at a time:** a project has one recapture running at once. Asking again while it waits for a machine adds the pages to it; once a machine has it, a new one waits until it ends or is cancelled.
+- **Leases:** a machine holds a job for 60 seconds at a time and renews it while it captures. A job nobody takes in 10 minutes, or whose machine goes quiet, ends and says why. Reports after a cancel or an expiry are refused.
+- **Who can:** members, admins and owners ask and cancel; viewers and share-link guests cannot. Machines need a token with `push`. Requests, claims, ends and cancels are in the audit log.
+- **Opt out:** `shapewall watch --remote <url> --no-board-recapture`.
+
 <a id="agents-on-a-hosted-board"></a>
 <a id="from-your-coding-agent"></a>
 Your coding agent can also read and answer comments on a hosted server using the same `SHAPEWALL_REMOTE` and `SHAPEWALL_TOKEN` environment variables (or `shapewall login --remote <url>` + `shapewall agent setup --remote <url>`):

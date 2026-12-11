@@ -49,7 +49,8 @@ function menuNote(recapture, blocked) {
   if (recapture.otherBoard) return `A recapture is running on board "${recapture.otherBoard.board}".`
   if (!recapture.loaded) return null
   if (!recapture.agents.length) return 'No agent is connected. Pick pages to get the command.'
-  return `${recapture.agents[0].name} recaptures and pushes the pages.`
+  const names = recapture.agents.map((agent) => `"${agent.name}"`).join(', ')
+  return `Connected: ${names}. It captures the pages and pushes them here.`
 }
 
 export function RecaptureMenu({ recapture, scopes, blocked = null, boxed = '', enterSelection }) {
@@ -59,8 +60,9 @@ export function RecaptureMenu({ recapture, scopes, blocked = null, boxed = '', e
   const note = menuNote(recapture, blocked)
   return (
     <DropdownMenu>
+      {/* Disabled while this machine's capture or a board job runs (the tooltip says which). */}
       <Tooltip content={blocked || 'Recapture pages'} side="bottom">
-        <DropdownMenuTrigger asChild>
+        <DropdownMenuTrigger asChild disabled={Boolean(blocked)}>
           <Button
             variant="ghost"
             size="icon-sm"
