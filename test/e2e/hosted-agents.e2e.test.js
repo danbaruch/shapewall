@@ -284,7 +284,7 @@ test('Agents and API tokens: each project has its own, and Workspace-wide lists 
   assert.match(await row.locator('[data-sw-overview-owner]').textContent(), /Ada\s*\(you\)/)
   assert.match(await row.textContent(), /Only Ada/)
   assert.match(await row.textContent(), /Offline/)
-  assert.match(await page.locator('[data-sw-overview-agent="Builder"]').textContent(), /Everyone this project's guardrails trust/)
+  assert.match(await page.locator('[data-sw-overview-agent="Builder"]').textContent(), /Trusted members/)
   // A project nobody serves is listed too, with the way to connect one.
   assert.equal(await page.locator('[data-sw-agents-without] [data-sw-overview-connect="Docs"]').count(), 1)
   await shot(page, 'console-overview-1440-light')

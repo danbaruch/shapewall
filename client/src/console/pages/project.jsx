@@ -270,7 +270,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
           wide ? ` · Created ${formatDate(project.createdAt)}` : ''
         }`}
         actions={
-          <Button asChild size="touch" variant="default" className="lg:h-9">
+          <Button asChild size="touch" variant="secondary" className="lg:h-9">
             <a href={project.boardUrl}>
               Open board <ArrowUpRight size={15} aria-hidden="true" />
             </a>
@@ -356,7 +356,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
               )}
               {canRemoveBoards && project.boards.length ? (
                 <p className="border-t border-line px-4 py-3 text-xs text-muted sm:px-5" data-sw-remove-board-hint>
-                  To remove a board, go to{' '}
+                  Remove a board in{' '}
                   <Link
                     to={`/w/${workspaceId}/projects/${projectId}?tab=settings`}
                     className="font-medium text-accent underline-offset-2 hover:underline"
@@ -536,7 +536,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                 <div className={detailRow}>
                   <dt className="text-muted">Project ID</dt>
                   <dd className="min-w-0">
-                    <CopyField value={project.id} testId="project-id" className="w-fit max-w-full" />
+                    <CopyField value={project.id} testId="project-id" className="w-fit max-w-full" quiet />
                   </dd>
                 </div>
                 <div className={detailRow}>

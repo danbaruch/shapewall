@@ -307,7 +307,7 @@ export function Time({ value, empty = 'Never', prefix = '' }) {
 
 // A secret shown once (an invite or share link, a token) with a copy button.
 // `command`: a command to run, which wraps at its spaces (a secret wraps anywhere).
-export function CopyField({ value, label = 'Copy', className, testId, command = false }) {
+export function CopyField({ value, label = 'Copy', className, testId, command = false, quiet = false }) {
   const [copied, setCopied] = useState(false)
   // The browser refused the clipboard: the text is selected instead.
   const [selected, setSelected] = useState(false)
@@ -348,7 +348,7 @@ export function CopyField({ value, label = 'Copy', className, testId, command = 
         >
           {command ? <CommandWords text={value} /> : value}
         </code>
-        <Button size="touch" variant={copied ? 'secondary' : 'default'} onClick={copy} className="lg:h-auto" data-sw-copy={testId}>
+        <Button size="touch" variant={copied || quiet ? 'secondary' : 'default'} onClick={copy} className="lg:h-auto" data-sw-copy={testId}>
           {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
           {copied ? 'Copied' : label}
         </Button>

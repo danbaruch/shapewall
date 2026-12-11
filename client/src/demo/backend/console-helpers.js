@@ -2,6 +2,7 @@
 // links and audit actors, and what goes when someone or something leaves.
 
 import { grantsToRevoke, tokenCreatorOk } from '../../../../src/shared/permissions.js'
+import { usageAgents } from '../usage/world.js'
 
 export function consoleHelpers(ctx) {
   const { state, location, iso, userById, roleOf, audit } = ctx
@@ -71,8 +72,19 @@ export function consoleHelpers(ctx) {
           createdBy: creator
             ? { userId: creator.id, handle: creator.handle, displayName: creator.displayName, left: !roleOf(creator.id, ws) }
             : null,
+          agent: agentOfToken(item.id),
         }
       })
+  }
+
+  // The connected agent that uses a token, as the server says it (its list
+  // names the agent, and the console offers Manage agent instead of Rename).
+  function agentOfToken(tokenId) {
+    const items =
+      state.hostedAgents?.items || usageAgents().map((seed) => ({ id: seed.id, name: seed.name, tokenId: seed.token.id }))
+    const found = items.find((item) => item.tokenId === tokenId && !item.revokedAt)
+    if (!found) return null
+    return { id: found.id, name: state.agents?.identity?.[found.id]?.name || found.name }
   }
 
   function publicShare(share) {

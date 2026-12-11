@@ -721,7 +721,7 @@ function NotificationsCard({ workspaceId, projectId = null, boards = [] }) {
           description={
             isWorkspace
               ? 'They get events from every project in this workspace. A chat bot or email channel here can also message members directly.'
-              : 'Send board comments, @mentions, and agent updates to Slack, Discord, Buzz, Telegram, Email (BYO SMTP/Resend), or webhooks. Add as many platforms as you want.'
+              : 'Where this project\'s comments, @mentions and agent updates go: Slack, Discord, Buzz, Telegram, email or a webhook, as many as you like.'
           }
           actions={
             <Button
@@ -849,7 +849,7 @@ function NotificationsCard({ workspaceId, projectId = null, boards = [] }) {
                   ? 'Add Slack, Discord, Buzz, Telegram, Email, or webhooks once here to cover every project in this workspace.'
                   : workspaceChannels.length
                     ? 'This project already inherits the workspace channels below. Add project-specific channels here if you want extra destinations.'
-                    : 'Connect Slack, Discord, Buzz, Telegram, Email (BYO SMTP/Resend), or webhooks so board updates and @mentions reach your team.'}
+                    : 'Connect Slack, Discord, Buzz, Telegram, email or a webhook so board updates and @mentions reach your team.'}
               </EmptyState>
             )}
 

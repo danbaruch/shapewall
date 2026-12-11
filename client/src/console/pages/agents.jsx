@@ -373,22 +373,23 @@ export function AgentsOverview() {
                       </div>
                       <div className="min-w-0 text-xs text-muted" data-sw-overview-audience={agent.audience.kind}>
                         <span className="mr-1 md:hidden">Who can use it:</span>
-                        <span className="text-fg">{agent.audience.text}</span>
+                        <span className="text-fg">{audienceShort(agent.audience)}</span>
                       </div>
                       <div className="min-w-0 truncate text-xs text-muted" data-sw-overview-owner>
                         <span className="mr-1 md:hidden">Owner:</span>
                         <span className="font-medium text-fg">{personName(agent.createdBy)}</span>
                         {isOwn ? <span className="ml-1 text-muted">(you)</span> : null}
                       </div>
-                      <div className="md:w-20 md:text-right">
-                        <Link
-                          to={`/w/${workspaceId}/projects/${agent.projectId}?tab=agents&agent=${agent.id}`}
-                          className="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
-                          aria-label={`Manage ${agent.name} in ${agent.projectName}`}
-                          data-sw-overview-manage={agent.name}
-                        >
-                          Manage
-                        </Link>
+                      <div className="md:w-24 md:text-right">
+                        <Button asChild size="touch" variant="secondary" className="lg:h-8">
+                          <Link
+                            to={`/w/${workspaceId}/projects/${agent.projectId}?tab=agents&agent=${agent.id}`}
+                            aria-label={`Manage ${agent.name} in ${agent.projectName}`}
+                            data-sw-overview-manage={agent.name}
+                          >
+                            Manage <ChevronRight size={14} aria-hidden="true" />
+                          </Link>
+                        </Button>
                       </div>
                     </li>
                   )
@@ -432,6 +433,11 @@ export function AgentsOverview() {
     </>
   )
 }
+
+// Who may use an agent, short enough for a list row: the usual case (the
+// project's guardrails decide) in two words; a narrower one by its names.
+// The agent's Manage page says it in full.
+const audienceShort = (audience) => (audience.kind === 'trusted' ? 'Trusted members' : audience.text)
 
 // ---- One project's agents (list view at /agents/:pid, focused Manage view at /agents/:pid/:aid) ----
 
@@ -524,7 +530,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                <span className="text-fg">{agent.audience.text}</span> ·{' '}
+                <span className="text-fg">{audienceShort(agent.audience)}</span> ·{' '}
                 {agent.link?.connected ? MODE_TITLE[modeOf(agent)] : 'Asks before each command'}
                 {agent.counts.working || agent.counts.queued
                   ? ` · ${[
@@ -538,7 +544,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button asChild size="touch" variant="default" className="lg:h-8">
+            <Button asChild size="touch" variant="secondary" className="lg:h-8">
               <Link to={`/w/${workspaceId}/projects/${projectId}?tab=agents&agent=${agent.id}`} data-sw-agent-manage={agent.name}>
                 Manage <ChevronRight size={14} aria-hidden="true" />
               </Link>

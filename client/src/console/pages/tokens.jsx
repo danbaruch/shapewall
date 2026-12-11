@@ -60,7 +60,11 @@ export function TokensSection() {
   const [filter, setFilter] = useState('active')
   const [creating, setCreating] = useState(false)
   const list = tokens.data?.tokens || []
-  const shown = list.filter((item) => (filter === 'all' ? true : filter === 'active' ? item.status === 'active' : item.status !== 'active'))
+  // Active, Stopped (its maker is no longer an admin: it works again if they
+  // come back), Ended (revoked or expired, for good), All.
+  const group = (item) => (item.status === 'active' ? 'active' : item.status === 'inactive' ? 'inactive' : 'ended')
+  const shown = list.filter((item) => filter === 'all' || group(item) === filter)
+  const count = (id) => (counted ? list.filter((item) => group(item) === id).length : undefined)
   // A token works only while its maker is an admin here: these stopped.
   const orphans = list.filter((item) => item.status === 'inactive')
   const counted = Boolean(tokens.data) && !tokens.error
@@ -93,8 +97,9 @@ export function TokensSection() {
           className="mb-4"
           title={`${orphans.length} ${orphans.length === 1 ? 'token stopped' : 'tokens stopped'} working`}
         >
-          A token works only while the person who made it is an admin or owner here. These were kept when their maker left or lost the admin
-          role, and work again only if they come back as an admin. Revoke them, and make new ones where needed.
+          {orphans.length === 1 ? 'It was' : 'They were'} made by someone who is no longer an admin or owner here, and{' '}
+          {orphans.length === 1 ? 'works' : 'work'} again only if they come back as one. Revoke{' '}
+          {orphans.length === 1 ? 'it, and make a new one' : 'them, and make new ones'} where needed.
         </Notice>
       ) : null}
       <div className="mb-3">
@@ -105,10 +110,11 @@ export function TokensSection() {
           className="w-full sm:inline-flex sm:w-auto"
           itemClassName="h-11 px-3 lg:h-8"
           options={[
-            // Counts on every option, so "Not working" matches the notice above;
+            // Counts on every option, so "Stopped" matches the notice above;
             // none while the list has not loaded (a count of 0 would be a claim).
-            { id: 'active', label: 'Active', count: counted ? list.filter((item) => item.status === 'active').length : undefined },
-            { id: 'inactive', label: 'Not working', count: counted ? list.filter((item) => item.status !== 'active').length : undefined },
+            { id: 'active', label: 'Active', count: count('active') },
+            ...(orphans.length ? [{ id: 'inactive', label: 'Stopped', count: count('inactive') }] : []),
+            { id: 'ended', label: 'Revoked or expired', count: count('ended') },
             { id: 'all', label: 'All', count: counted ? list.length : undefined },
           ]}
         />
@@ -338,9 +344,10 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
                 <Time value={token.createdAt} prefix="Made " />
               </p>
             </div>
-            <div className="text-xs text-muted max-md:flex max-md:flex-wrap max-md:gap-x-1.5">
+            {/* Two short lines everywhere: on a phone, beside the buttons, one line wrapped with a stray dot. */}
+            <div className="text-xs text-muted">
               <p>{token.lastUsedAt ? <Time value={token.lastUsedAt} prefix="Last used " /> : 'Never used'}</p>
-              <p className="mt-0.5 max-md:mt-0 max-md:before:mr-1.5 max-md:before:content-['·']">
+              <p className="mt-0.5">
                 {/* A revoked token says when it stopped, not when it would have expired. */}
                 {token.status === 'revoked' && token.revokedAt ? (
                   <Time value={token.revokedAt} prefix="Revoked " />
