@@ -215,11 +215,11 @@ section.bg-night {
    keep the draggable area wider than the visible thumb. */
 @media (pointer: fine) and (forced-colors: none) {
   .docs-scroll {
-    --thumb: color-mix(in srgb, var(--color-faint) 30%, transparent);
+    --thumb: color-mix(in srgb, var(--color-paper) 55%, var(--color-line));
     scrollbar-gutter: stable;
   }
-  .docs-scroll:is(:hover, :focus-within) {
-    --thumb: color-mix(in srgb, var(--color-faint) 50%, transparent);
+  .docs-scroll:focus-within {
+    --thumb: var(--color-line);
   }
   @supports selector(::-webkit-scrollbar) {
     .docs-scroll::-webkit-scrollbar {
@@ -239,10 +239,10 @@ section.bg-night {
     }
     .docs-scroll::-webkit-scrollbar-thumb:hover {
       border-width: 4px;
-      background-color: color-mix(in srgb, var(--color-faint) 75%, transparent);
+      background-color: var(--color-line);
     }
     .docs-scroll::-webkit-scrollbar-thumb:active {
-      background-color: var(--color-faint);
+      background-color: var(--color-line-strong);
     }
   }
   @supports not selector(::-webkit-scrollbar) {
