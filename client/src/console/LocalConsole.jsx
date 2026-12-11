@@ -92,6 +92,7 @@ export default function LocalConsole({ account = null, onSignOut = null }) {
       name={account?.user?.displayName || info.data?.user?.name || info.data?.localUser?.name || null}
       avatarUrl={account?.user?.avatarUrl || info.data?.user?.avatarUrl}
       detail={account?.user ? `@${account.user.handle}` : 'Local installation'}
+      updates
       side={inRail ? 'right' : undefined}
       showName={named}
       triggerClassName={inRail ? (named ? 'w-full justify-start' : 'w-10 min-w-10 px-0') : undefined}

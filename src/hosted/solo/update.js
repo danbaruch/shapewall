@@ -78,6 +78,10 @@ export function mountSoloUpdate(app, deps) {
       soloOwner(deps.db, req) && localRequest(req, { ownHost: deps.localGate?.host }) && (!deps.localGate || deps.localGate.admits(req)),
     // Fails closed: without the core's check no session applies.
     confirmApply: (req) => freshRefusal(deps, req),
+    // The update steps the dialog shows are a hosted server's (back up first).
+    install: 'hosted',
+    // The server's one background check (src/hosted/app.js), shared with its Console.
+    releaseCheck: deps.releaseCheck || null,
   })
   deps.boardApi.use('/app-update', updates)
   // As on a local server (src/server/app.js): whoever stops the engine can

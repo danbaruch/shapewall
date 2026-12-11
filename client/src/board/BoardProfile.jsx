@@ -66,6 +66,9 @@ export function BoardProfile({
         ...(demo ? [demo.resetItem] : []),
       ]}
       viewAs={demo?.viewAs || null}
+      // A local board's server says who the owner is; on a hosted board only the workspace's owners
+      // and admins ask (a team server answers them, the solo engine its owner).
+      updates={Boolean(info) && !demo && !info.guest && !info.public && (!info.hosted || ['owner', 'admin'].includes(info.role))}
       side={side}
       align={align}
       showName={showName}

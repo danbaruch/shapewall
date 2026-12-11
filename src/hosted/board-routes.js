@@ -78,6 +78,9 @@ export function mountBoardRoutes(
     // Live config sync shared from the owner's solo app to its team listener (F19).
     syncBoards = null,
     notifier = null,
+    // More session board routes that must answer before the catch-all: (boardApi) => void
+    // (a team server's "update available" status, src/hosted/app-update.js).
+    extraBoardRoutes = null,
   },
 ) {
   const pageTitleOf = (board, pageId) => board?.pages?.find((item) => item.id === pageId)?.title || pageId || ''
@@ -484,6 +487,7 @@ export function mountBoardRoutes(
   // Batch fixes on the chat (G14a): off until the solo engine turns them on (src/hosted/solo/batch.js).
   if (soloBoardApi && chatApi) soloBoardApi.chatBatch = chatApi.batchFixes
   mountCheckRoutes(boardApi, { handle, boardContext })
+  extraBoardRoutes?.(boardApi)
   mountCheckRoutes(shareApi, { handle, boardContext, guest: true })
   boardRoutes(boardApi)
   boardRoutes(shareApi)
