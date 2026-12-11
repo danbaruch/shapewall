@@ -137,11 +137,11 @@ function EditBox({ comment, busy, onSave, onCancel, touch, people }) {
         actions={
           <>
             <DictationButton dictation={dictation} touch={touch} disabled={busy} />
-            <Button size={touch ? 'touch' : 'xs'} variant="secondary" onClick={onCancel} disabled={busy} data-sw-edit-cancel={comment.id}>
+            <Button size={touch ? 'touch' : 'sm'} variant="secondary" onClick={onCancel} disabled={busy} data-sw-edit-cancel={comment.id}>
               Cancel
             </Button>
             <Button
-              size={touch ? 'touch' : 'xs'}
+              size={touch ? 'touch' : 'sm'}
               variant="default"
               type="submit"
               disabled={busy || (!body.trim() && !wordless)}

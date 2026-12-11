@@ -333,7 +333,8 @@ export function Composer({
               ) : (
                 <IconButton
                   size="icon"
-                  className={cn(iconSize, 'rounded-full')}
+                  // A quiet filled circle, Send's size: the pair reads as one.
+                  className={cn(iconSize, 'rounded-full bg-surface-2 text-muted hover:bg-line hover:text-fg')}
                   variant="ghost"
                   label="Speak your message"
                   disabled={running}

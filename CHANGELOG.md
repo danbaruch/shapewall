@@ -19,7 +19,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Steady panel tabs:** Comments, Agent and Checks in the top bar keep their size and place; only the panel under them resizes.
 - **Hover on every control:** Segmented controls, tabs and filter pills show a light background (or a faint underline) on hover.
 - **Simpler agent chat:** Thumbs up and down rate an answer in one tap, with no reasons form or note. Prompt chips are shown in the demo only; a real agent gets an empty box. Read aloud uses your browser's voices: pick a voice and a speed. The downloadable natural voices are off for now.
-- **Dictating a comment:** While it listens, the microphone in a comment or reply box turns into a stop button, in the same place and size, so it shows what a tap does.
+- **Microphone and Send as a pair:** In the agent chat and in comment and reply boxes the microphone is a quiet grey circle the same size as Send (32 px on a desktop, 44 px on touch), and Post, Save and Cancel beside it are 32 px tall. While it listens it turns into a grey Stop with a pulsing ring, in the same place, so only Send is filled with the accent colour.
 - **Agent rows on phones:** On a project's Agents tab, the agent's details and its Manage button line up with the agent's name.
 - **Account and security:** Notification copy says what each field is for and how to find your chat IDs; chat ID fields fold away when chat messages are off. A personal destination is removed with a labelled Remove button, and signing out a device is no longer a red button.
 

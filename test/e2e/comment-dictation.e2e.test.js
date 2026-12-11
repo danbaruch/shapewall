@@ -4,8 +4,8 @@
 // started, words still being heard, settled words, errors, the end. Real
 // recognition against a real microphone is not covered here.
 //
-// What it checks: the microphone sits inside the field's corner (28 px on a
-// desktop, a 44 px target on a phone) and text never runs under it; one press
+// What it checks: the microphone sits inside the field's corner (32 px on a
+// desktop, 44 px on a phone: the send button's size) and text never runs under it; one press
 // listens; the words land at the caret, live, and settle in place; typing
 // while listening carries on; nothing posts by itself; starting, listening and
 // failing never move the field, the name, the buttons or the tools row by a
@@ -274,7 +274,7 @@ test('desktop 1440: the microphone is in the field; one press listens; words lan
     assert.equal(await page.locator(`${composer} [data-sw-composer-media] [data-sw-dictate]`).count(), 0)
     const idle = await settledLayout(page, `${composer} [data-sw-composer]`)
     const face = await assertMicInField(page, `${composer} [data-sw-composer]`)
-    assert.ok(Math.abs(face.face.width - 28) < 0.5, `a 28 px button on desktop, got ${face.face.width}`)
+    assert.ok(Math.abs(face.face.width - 32) < 0.5, `a 32 px button on desktop, got ${face.face.width}`)
     // The tooltip says who hears the audio.
     await page.hover(mic)
     await page.waitForSelector('[role="tooltip"]')
@@ -503,6 +503,22 @@ test('desktop 1440: the reply box and the edit box dictate in their fields, one 
     const idle = await settledLayout(page, reply)
     await page.click(replyMic)
     await page.waitForSelector(`${replyMic}[aria-pressed="true"]`)
+    // Stop and Send are one pair: the same circle, centred on one line, but
+    // not the same colour (Send alone wears the accent). After the press settles.
+    await page.waitForTimeout(500)
+    const pair = await page.$eval(reply, (form) => {
+      const face = form.querySelector('[data-sw-dictate-face]')
+      const send = form.querySelector('[data-sw-reply-send]')
+      const a = face.getBoundingClientRect()
+      const b = send.getBoundingClientRect()
+      return {
+        stop: [a.width, a.height, a.top + a.height / 2],
+        send: [b.width, b.height, b.top + b.height / 2],
+        colours: [getComputedStyle(face).backgroundColor, getComputedStyle(send).backgroundColor],
+      }
+    })
+    pair.stop.forEach((value, i) => assert.ok(Math.abs(value - pair.send[i]) < 0.5, `Stop and Send match: ${JSON.stringify(pair)}`))
+    assert.notEqual(pair.colours[0], pair.colours[1], `Stop is not Send's colour: ${JSON.stringify(pair.colours)}`)
     assert.equal(await placeholder(page, `${popover} [data-sw-reply-input]`), 'Listening...')
     await page.waitForTimeout(250)
     assertSameLayout(idle, await settledLayout(page, reply), 'reply listening')
@@ -601,7 +617,7 @@ test('phone 390: the microphone is a 44 px target inside the field; nothing move
     const box = await page.locator(button).boundingBox()
     assert.ok(box.width >= 43.99 && box.height >= 43.99, `44 px target, got ${box.width}x${box.height}`)
     const where = await assertMicInField(page, sheet)
-    assert.ok(Math.abs(where.face.width - 32) < 0.5, `a 32 px circle drawn in the 44 px target, got ${where.face.width}`)
+    assert.ok(Math.abs(where.face.width - 44) < 0.5, `a 44 px circle, the send button's size, got ${where.face.width}`)
     const row = await page.$eval(`${sheet} [data-sw-composer-media]`, (element) => ({
       overflow: element.scrollWidth - element.clientWidth,
       right: element.getBoundingClientRect().right,
