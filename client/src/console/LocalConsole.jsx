@@ -12,6 +12,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import { AppRail, useSidebarExpanded } from '../components/app-rail'
+import { WorkspaceSwitcher } from '../components/workspace-switcher'
 import { api } from '../lib/api'
 import { setAgentEventsOwner, useAgentsChanged } from '../lib/agentEvents'
 import { setSettingsCommand } from '../settings/SettingsHint'
@@ -103,10 +104,49 @@ export default function LocalConsole({ account = null, onSignOut = null }) {
     />
   )
   // Desktop: the app rail, the same as on the board (components/app-rail.jsx).
-  const railItems = [
-    { id: 'board', label: 'Board', icon: LayoutDashboard, href: '/' },
-    { id: 'workspace', label: 'Workspace', icon: Building2, href: '/console', active: true },
-  ]
+  // The switcher at its top holds this installation (its boards, home and
+  // settings), the profile menu your account: the one row is the board.
+  const railItems = [{ id: 'board', label: 'Board', icon: LayoutDashboard, href: '/' }]
+  const switcher = (variant) => (
+    <WorkspaceSwitcher
+      variant={variant}
+      workspace="Local"
+      title={name}
+      logo={<Logo />}
+      menu={{
+        heading: { name: 'This computer', detail: 'Local installation' },
+        lists: [
+          {
+            id: 'boards',
+            label: 'Boards',
+            items: boards.map((board) => ({
+              id: `board-${board.id}`,
+              label: board.title,
+              icon: LayoutDashboard,
+              href: `/?board=${encodeURIComponent(board.id)}`,
+              'data-sw-switcher-board': board.id,
+            })),
+          },
+        ],
+        places: [
+          {
+            id: 'workspace-home',
+            label: 'Workspace home',
+            icon: Building2,
+            onSelect: () => navigate('projects'),
+            current: section === 'projects',
+          },
+          {
+            id: 'workspace-settings',
+            label: 'Workspace settings',
+            icon: Settings,
+            onSelect: () => navigate('settings'),
+            current: section === 'settings',
+          },
+        ],
+      }}
+    />
+  )
   const go = (id) => (event) => {
     if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       event.preventDefault()
@@ -148,6 +188,7 @@ export default function LocalConsole({ account = null, onSignOut = null }) {
             home="/console"
             homeLabel="Shapewall console"
             title={name}
+            switcher={(open) => switcher(open ? 'rail' : 'icon')}
             logo={<Logo />}
             items={railItems}
             sections={railSections}
@@ -180,10 +221,14 @@ export default function LocalConsole({ account = null, onSignOut = null }) {
                   </span>
                 </>
               )}
-              {/* Beside the sidebar, flush with the page heading below. */}
-              <span className={cn('min-w-0 flex-1 truncate text-sm font-semibold text-fg', !wide && 'px-1')} data-sw-local-console-title>
-                {name}
-              </span>
+              {/* A desktop has the switcher at the top of the sidebar. */}
+              {wide ? (
+                <span className="min-w-0 flex-1" />
+              ) : (
+                <div className="flex min-w-0 flex-1" data-sw-local-console-title>
+                  {switcher('bar')}
+                </div>
+              )}
               <Badge className="hidden sm:inline-flex">Local</Badge>
               {wide ? null : profile(false, false)}
             </div>

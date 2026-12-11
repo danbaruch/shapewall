@@ -1,5 +1,6 @@
 import { Building2, Flag, Settings, UserRound } from 'lucide-react'
 import { leavePage } from '../lib/hooks'
+import { accountUrlFor } from './railLinks'
 import { ProfileMenu } from '../components/profile-menu'
 
 // Under the name in the profile menu: the account, a share link guest, or a
@@ -12,8 +13,8 @@ function profileDetail(info) {
 }
 const roleLabel = (role) => (role ? role[0].toUpperCase() + role.slice(1) : null)
 
-// You: the profile menu, with the ways out of the board (settings, the
-// console, sharing) for this kind of board. In the compact toolbar on a phone,
+// You: the profile menu, with your account (or this board's settings) and
+// sharing for this kind of board. In the compact toolbar on a phone,
 // at the bottom of the app rail on a desktop.
 export function BoardProfile({
   info,
@@ -39,25 +40,17 @@ export function BoardProfile({
         ...(info?.buzzAvailable === true
           ? [{ id: 'buzz', label: 'Existing Buzz conversation', icon: Settings, onSelect: onOpenBuzz, 'data-sw-buzz-open': 'true' }]
           : []),
-        // The local console is available even when agent chat is off.
-        ...(localSettingsAvailable
-          ? [
-              { id: 'account', label: 'Account and security', icon: UserRound, onSelect: () => leavePage('/account') },
-              {
-                id: 'console',
-                label: 'Workspace Console',
-                icon: Building2,
-                onSelect: () => leavePage('/console'),
-              },
-            ]
-          : settingsAvailable
-            ? [{ id: 'settings', label: 'Settings', icon: Settings, onSelect: openSettings, 'data-sw-settings-open': 'profile' }]
-            : []),
+        // Your account. The workspace (its console, projects, people,
+        // settings) is the switcher's, at the top of the sidebar or the bar.
+        ...(info?.consoleUrl && !info?.guest
+          ? [{ id: 'account', label: 'Account and security', icon: UserRound, onSelect: () => leavePage(accountUrlFor(info.consoleUrl)) }]
+          : localSettingsAvailable
+            ? [{ id: 'account', label: 'Account and security', icon: UserRound, onSelect: () => leavePage('/account') }]
+            : settingsAvailable
+              ? [{ id: 'settings', label: 'Settings', icon: Settings, onSelect: openSettings, 'data-sw-settings-open': 'profile' }]
+              : []),
         ...(info?.shareEnabled
           ? [{ id: 'share', label: 'Share with your team...', icon: Building2, onSelect: () => setShareOpen(true) }]
-          : []),
-        ...(info?.consoleUrl && !info?.guest
-          ? [{ id: 'console', label: 'Workspace Console', icon: Building2, onSelect: () => leavePage(info.consoleUrl) }]
           : []),
         // A public board: tell the server's operator about it (a mailto: link).
         ...(info?.public && typeof info.reportUrl === 'string' && info.reportUrl.startsWith('mailto:')

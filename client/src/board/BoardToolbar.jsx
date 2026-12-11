@@ -23,6 +23,7 @@ import { ViewsMenu } from './ViewsMenu'
 import { CaptureStatus } from './CaptureStatus'
 import { boardJobLabel, captureBlocked } from '../lib/boardJob'
 import { BoardProfile } from './BoardProfile'
+import { BoardSwitcher } from './BoardSwitcher'
 import { viewportIcon } from './viewports'
 import { useSidePanelWidth } from './sidePanelWidth'
 import { FIT_STEPS, TOOLBAR, collapsed, fitToolbar, toolbarItems } from './toolbarFit'
@@ -502,7 +503,13 @@ export function BoardToolbar({
     return (
       <header className="flex shrink-0 items-center gap-1 border-b border-line bg-surface px-2 py-1.5" data-sw-toolbar="compact">
         <h1 className="sr-only">Shapewall</h1>
-        {picker}
+        <BoardSwitcher
+          variant="bar"
+          className="flex-1"
+          {...{ info, localSettingsAvailable, boards, boardId, onPickBoard }}
+          title={boardTitle}
+          fallback={picker}
+        />
         {viewer ? <ViewerNote compact /> : null}
         <Button
           size="touch"
