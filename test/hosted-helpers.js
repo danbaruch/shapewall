@@ -169,6 +169,8 @@ export async function startHostedServer(name, options = {}) {
     ...(options.claimHeartbeat ? { claimHeartbeat: options.claimHeartbeat } : {}),
     // The solo profile (src/hosted/solo/index.js).
     ...(options.solo ? { solo: options.solo } : {}),
+    // The "update available" check's environment (a fixture registry; src/hosted/app-update.js).
+    ...(options.updateEnv ? { updateEnv: options.updateEnv } : {}),
   })
   holder.app.locals.presence.attach(server)
   return {

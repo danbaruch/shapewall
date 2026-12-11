@@ -258,8 +258,12 @@ test('serve --team: the same engine on the tailnet; invites need team mode, the 
   const ownerInfo = await owner.get(`/w/${ws}/p/${project}/api/info`)
   assert.equal(ownerInfo.json.solo, true)
   // The solo-only routes do not exist there.
-  for (const route of ['app-update', 'capture', 'journeys'])
-    assert.notEqual((await ben.get(`/w/${ws}/p/${project}/api/${route}`)).status, 200, route)
+  for (const route of ['capture', 'journeys']) assert.notEqual((await ben.get(`/w/${ws}/p/${project}/api/${route}`)).status, 200, route)
+  // The team listener's boards answer the read-only update status like a team server's: nothing for a member.
+  const update = await ben.get(`/w/${ws}/p/${project}/api/app-update`)
+  assert.equal(update.json?.release ?? null, null)
+  assert.equal(update.json?.canUpdate ?? false, false)
+  assert.notEqual((await ben.post(`/w/${ws}/p/${project}/api/app-update/apply`, {})).status, 202)
   assert.equal((await ben.get('/solo/team')).status, 404)
 
   // What the team listener refuses: invites, new workspaces and projects, deleting the project.

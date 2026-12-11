@@ -1,7 +1,6 @@
 import { Building2, Flag, Settings, UserRound } from 'lucide-react'
 import { leavePage } from '../lib/hooks'
 import { ProfileMenu } from '../components/profile-menu'
-import { hostedOrSolo } from './solo'
 
 // Under the name in the profile menu: the account, a share link guest, or a
 // board on this machine (no accounts).
@@ -67,8 +66,9 @@ export function BoardProfile({
         ...(demo ? [demo.resetItem] : []),
       ]}
       viewAs={demo?.viewAs || null}
-      // A local board or the solo engine's answers api/app-update (a team server's does not).
-      updates={Boolean(info) && !demo && hostedOrSolo(info, 'appUpdates')}
+      // A local board's server says who the owner is; on a hosted board only the workspace's owners
+      // and admins ask (a team server answers them, the solo engine its owner).
+      updates={Boolean(info) && !demo && !info.guest && !info.public && (!info.hosted || ['owner', 'admin'].includes(info.role))}
       side={side}
       align={align}
       showName={showName}

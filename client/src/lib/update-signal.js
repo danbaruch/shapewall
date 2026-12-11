@@ -25,11 +25,11 @@ export function shareUpdateStatus(next) {
   for (const listener of listeners) listener()
 }
 
-async function read(tries) {
+async function read(transport, tries) {
   try {
-    const next = await api.get(ENDPOINT)
+    const next = await transport.get(ENDPOINT)
     shareUpdateStatus(next)
-    if (next?.release?.state === 'checking' && tries < RETRIES) window.setTimeout(() => void read(tries + 1), RETRY_MS)
+    if (next?.release?.state === 'checking' && tries < RETRIES) window.setTimeout(() => void read(transport, tries + 1), RETRY_MS)
   } catch {
     // No update status here (an older server, a team server): no signal.
   }
@@ -41,8 +41,10 @@ function subscribe(listener) {
 }
 
 // enabled: this page's server answers api/app-update (a local board or
-// console, or the solo engine's board). Returns { latest, current } or null.
-export function useUpdateSignal(enabled) {
+// console, a team server's board or Console, or the solo engine's).
+// transport: how this page asks its server (the board's api by default; the
+// hosted Console passes its own). Returns { latest, current } or null.
+export function useUpdateSignal(enabled, transport = api) {
   const current = useSyncExternalStore(
     subscribe,
     () => status,
@@ -51,7 +53,7 @@ export function useUpdateSignal(enabled) {
   useEffect(() => {
     if (!enabled || started || STATIC || DEMO) return
     started = true
-    void read(0)
-  }, [enabled])
+    void read(transport, 0)
+  }, [enabled, transport])
   return enabled ? updateSignal(current) : null
 }

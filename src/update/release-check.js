@@ -4,7 +4,7 @@
 // public npm registry for the latest published version number of the
 // `shapewall` package: no cookies, no query, nothing about the user or the
 // project, only a generic User-Agent ("shapewall/<version>"). At most once a
-// day (a failed check waits a day too), and only after an installation owner
+// day (a failed check is tried again after an hour), and only after an installation owner
 // reads the update status, so an install nobody manages never asks. The
 // answer is kept in memory for this process.
 //
@@ -18,6 +18,8 @@ import { CHECK_ENV, isVersion, nextReleaseCheck } from './signal.js'
 
 export const REGISTRY_URL = 'https://registry.npmjs.org/shapewall/latest'
 export const CHECK_EVERY_MS = 24 * 3_600_000
+// After a failed check (offline, a timeout, a bad answer): the next try.
+export const RETRY_AFTER_FAILURE_MS = 3_600_000
 const TIMEOUT_MS = 5000
 const MAX_BYTES = 256 * 1024
 
@@ -84,7 +86,10 @@ export function createReleaseCheck({
   let running = null
   const userAgent = `shapewall/${isVersion(current) ? current : 'unknown'}`
 
-  const due = () => enabled && !running && (attemptedAt === null || now() - attemptedAt >= CHECK_EVERY_MS)
+  const due = () =>
+    enabled &&
+    !running &&
+    (attemptedAt === null || now() - attemptedAt >= (check.state === 'error' ? RETRY_AFTER_FAILURE_MS : CHECK_EVERY_MS))
 
   // Starts a check when one is due; never waits for it. Returns the promise of
   // the check it started (or the one running), for tests.

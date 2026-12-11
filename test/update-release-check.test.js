@@ -6,7 +6,13 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import http from 'node:http'
 import { compareVersions, nextReleaseCheck, updateSignal, updateSteps } from '../src/update/signal.js'
-import { CHECK_EVERY_MS, REGISTRY_URL, createReleaseCheck, releaseCheckEnabled } from '../src/update/release-check.js'
+import {
+  CHECK_EVERY_MS,
+  REGISTRY_URL,
+  RETRY_AFTER_FAILURE_MS,
+  createReleaseCheck,
+  releaseCheckEnabled,
+} from '../src/update/release-check.js'
 import { createApp, stopChildren } from '../src/server/app.js'
 import { request, sampleConfig, tempDir } from './helpers.js'
 
@@ -138,14 +144,40 @@ test('asks the registry with a generic User-Agent only, at most once a day', asy
   assert.equal(check.view().state, 'up-to-date')
 })
 
+test('a failed check is tried again after an hour; a good answer then waits a day', async () => {
+  let clock = Date.parse('2026-12-11T10:00:00Z')
+  let fail = true
+  const { impl, calls } = fakeFetch(() => (fail ? new Error('offline') : { version: '1.5.0' }))
+  const check = createReleaseCheck({ env: {}, processEnv: LIVE, current: '1.4.0', fetchImpl: impl, now: () => clock })
+  await check.refresh()
+  assert.equal(check.view().state, 'error')
+  clock += RETRY_AFTER_FAILURE_MS - 1
+  await check.refresh()
+  assert.equal(calls.length, 1, 'not before the hour')
+  clock += 1
+  fail = false
+  await check.refresh()
+  assert.equal(calls.length, 2)
+  assert.equal(check.view().state, 'available')
+  clock += RETRY_AFTER_FAILURE_MS
+  await check.refresh()
+  assert.equal(calls.length, 2, 'a success waits the day')
+  clock += CHECK_EVERY_MS
+  fail = true
+  await check.refresh()
+  assert.equal(check.view().state, 'error', 'a failed re-check hides the earlier answer')
+  assert.equal(check.view().latest, null)
+})
+
 test('a failed, slow or malformed answer leaves the status quiet (no "available")', async () => {
   for (const answer of [new Error('offline'), 'not json', { version: 'latest' }, { nope: true }]) {
-    const { impl } = fakeFetch(answer)
+    const { impl, calls } = fakeFetch(answer)
     const check = createReleaseCheck({ env: {}, processEnv: LIVE, current: '1.4.0', fetchImpl: impl })
     await check.refresh()
     assert.deepEqual([check.view().state, check.view().latest], ['error', null], JSON.stringify(String(answer)))
-    // And a failure waits a day like a success: no retry storm.
+    // And no retry storm: the next request waits.
     await check.refresh()
+    assert.equal(calls.length, 1)
   }
   const notFound = createReleaseCheck({
     env: {},

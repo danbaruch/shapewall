@@ -3,7 +3,7 @@
 // only), Appearance (light, dark or system, and a theme), remembered in this
 // browser for every Shapewall page, About Shapewall and updates, and Contact.
 // With `updates` (this page's server answers api/app-update), the installation
-// owner also sees a dot on the avatar and "Update available" at the top of the
+// owner (on a team server: a workspace owner or admin) also sees a dot on the avatar and "Update available" at the top of the
 // menu when a newer Shapewall is out (lib/update-signal.js).
 
 import { Fragment, useRef } from 'react'
@@ -47,6 +47,8 @@ export function ProfileMenu({
   label = 'Profile and appearance',
   about = true,
   updates = false,
+  // How this page asks its server for the update status (default: the board's api).
+  updatesTransport,
   triggerClassName,
   // Where the menu opens: under the trigger (the top bars) or beside it (the app rail).
   side = 'bottom',
@@ -55,7 +57,7 @@ export function ProfileMenu({
 }) {
   const [appearance, setAppearance] = useAppearance()
   const trigger = useRef(null)
-  const update = useUpdateSignal(about && updates)
+  const update = useUpdateSignal(about && updates, updatesTransport)
   const triggerLabel = (name ? `${label}: ${name}` : label) + (update ? ', update available' : '')
   return (
     <DropdownMenu>

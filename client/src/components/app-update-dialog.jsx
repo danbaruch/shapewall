@@ -45,7 +45,7 @@ function CommandRow({ command }) {
   }
   return (
     <div className="flex items-center gap-1 rounded-md border border-line bg-sunken pl-2.5" data-sw-update-command={command}>
-      <code className="min-w-0 flex-1 py-2 font-mono text-xs break-all whitespace-pre-wrap text-fg">{command}</code>
+      <code className="min-w-0 flex-1 py-2 font-mono text-xs [overflow-wrap:anywhere] whitespace-pre-wrap text-fg">{command}</code>
       <Button
         variant="ghost"
         size="touch"
