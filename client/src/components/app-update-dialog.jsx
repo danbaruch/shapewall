@@ -74,7 +74,7 @@ function ManualSteps({ install, latest }) {
         value={picked}
         onChange={setPicked}
         className="w-full"
-        itemClassName="flex-1 px-2"
+        itemClassName="flex-1 px-2 max-lg:h-11"
       />
       {updateSteps(picked, latest).map((step, index) =>
         step.command ? (
@@ -315,10 +315,13 @@ export default function AppUpdateDialog({ open, onClose, onCloseAutoFocus, trans
             {signal ? (
               <div className="rounded-md border border-line bg-surface-2 p-3" data-sw-update-whats-new>
                 <p className="font-medium text-fg">Update available</p>
-                <p className="mt-1 text-fg tabular-nums" data-sw-update-jump>
-                  <span className="sr-only">From </span>
-                  {signal.current} <span aria-hidden="true">→</span>
-                  <span className="sr-only"> to</span> {signal.latest}
+                <p className="mt-1 text-fg tabular-nums">
+                  <span aria-hidden="true" data-sw-update-jump>
+                    {signal.current} → {signal.latest}
+                  </span>
+                  <span className="sr-only">
+                    From {signal.current} to {signal.latest}
+                  </span>
                 </p>
                 <a
                   href={RELEASES_URL}
