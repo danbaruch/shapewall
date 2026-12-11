@@ -203,6 +203,7 @@ section.bg-night {
     transform: translateY(8px);
   }
 }
+.preview-rise,
 .hero-rise {
   animation: hero-rise 240ms cubic-bezier(0.2, 0, 0, 1) both;
 }
@@ -317,5 +318,13 @@ section.bg-night {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Without the router, keep all feature text reachable from its fragment. */
+@media (scripting: none) {
+  [data-preview][hidden] {
+    display: block !important;
+    margin-top: 3rem;
   }
 }

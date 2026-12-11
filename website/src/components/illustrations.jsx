@@ -34,6 +34,8 @@ import login from '../assets/shots/page-login.webp'
 import dashboard from '../assets/shots/page-dashboard.webp'
 import homePhone from '../assets/shots/page-home-phone.webp'
 import pricingPhone from '../assets/shots/page-pricing-phone.webp'
+import loginPhone from '../assets/shots/page-login-phone.webp'
+import dashboardPhone from '../assets/shots/page-dashboard-phone.webp'
 import before from '../assets/shots/before.webp'
 import after from '../assets/shots/after.webp'
 
@@ -103,14 +105,14 @@ export function MapIllustration() {
 
 // Journeys: a named path through real pages, stepped through one page at a time.
 const STEPS = [
-  { src: home, title: 'Home', link: 'Start free' },
-  { src: pricing, title: 'Pricing', link: 'Try Plus free' },
-  { src: login, title: 'Sign in', link: 'Continue' },
-  { src: dashboard, title: 'Dashboard', link: null },
+  { src: home, phone: homePhone, title: 'Home', link: 'Start free' },
+  { src: pricing, phone: pricingPhone, title: 'Pricing', link: 'Try Plus free' },
+  { src: login, phone: loginPhone, title: 'Sign in', link: 'Continue' },
+  { src: dashboard, phone: dashboardPhone, title: 'Dashboard', link: null },
 ]
 
 export function JourneyIllustration() {
-  const [step, setStep] = useState(1)
+  const [step, setStep] = useState(2)
   const last = STEPS.length - 1
   return (
     <div className="wall-dots-dark rounded-2xl border border-night-line p-4 sm:p-6">
@@ -141,43 +143,53 @@ export function JourneyIllustration() {
           </IconButton>
         </div>
       </div>
-      <ol className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] sm:items-center sm:gap-2">
-        {STEPS.map((item, index) => (
-          <li key={item.title} className="contents">
-            <button
-              type="button"
-              onClick={() => setStep(index)}
-              className="group block text-left"
-              aria-current={index === step ? 'step' : undefined}
-            >
-              <span className="mb-1.5 flex items-center gap-2 text-[12px] font-medium whitespace-nowrap text-zinc-400">
+      <div className="mt-5 grid items-center gap-5 md:grid-cols-[1fr_1.7fr] md:gap-10">
+        <ol className="grid grid-cols-2 gap-2 md:grid-cols-1 md:gap-3">
+          {STEPS.map((item, index) => (
+            <li key={item.title}>
+              <button
+                type="button"
+                onClick={() => setStep(index)}
+                aria-current={index === step ? 'step' : undefined}
+                className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-white/15 bg-night-2 px-2 py-2 text-left text-xs font-semibold text-zinc-300 transition-colors hover:border-white/50 aria-[current=step]:border-pin aria-[current=step]:text-white sm:text-sm md:gap-4 md:p-3"
+              >
                 <span
                   className={cx(
-                    'grid size-5 place-items-center rounded-full text-[11px] font-bold',
-                    index === step ? 'bg-pin text-night' : 'bg-white/10 text-zinc-300',
+                    'grid size-6 shrink-0 place-items-center rounded-full text-xs',
+                    index === step ? 'bg-pin text-night' : 'bg-white/10',
                   )}
                 >
                   {index + 1}
                 </span>
-                {item.title}
-              </span>
-              <Tile src={item.src} highlight={index === step} dim={index !== step} />
-            </button>
-            {index < last ? (
-              <span
-                className={cx(
-                  'hidden items-center justify-center gap-1.5 text-[11px] font-medium sm:flex sm:flex-col sm:pt-6',
-                  index < step ? 'text-pin' : 'text-zinc-500',
-                )}
-                aria-hidden="true"
-              >
-                <ArrowRight className="size-4" />
-                <span className="max-w-20 truncate sm:text-center">{item.link}</span>
-              </span>
-            ) : null}
-          </li>
-        ))}
-      </ol>
+                <img src={item.src} alt="" width="640" height="489" loading="lazy" className="hidden w-16 rounded-md md:block lg:w-24" />
+                <span>
+                  {item.title}
+                  {item.link && (
+                    <span className="mt-1 hidden items-center gap-1 text-xs font-normal text-zinc-400 lg:flex">
+                      {item.link}
+                      <ArrowRight className="size-3" aria-hidden="true" />
+                    </span>
+                  )}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <picture key={step} className="preview-rise mx-auto w-full max-w-[640px]">
+          <source media="(max-width: 639px)" srcSet={STEPS[step].phone} />
+          <img
+            src={STEPS[step].src}
+            alt={`Lumen Notes • ${STEPS[step].title}`}
+            width="640"
+            height="489"
+            loading="lazy"
+            className={cx(
+              'w-full rounded-xl shadow-xl max-sm:aspect-[4/5] max-sm:object-cover',
+              STEPS[step].src === login ? 'object-[center_55%]' : 'object-top',
+            )}
+          />
+        </picture>
+      </div>
     </div>
   )
 }

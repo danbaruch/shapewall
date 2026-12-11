@@ -1,30 +1,13 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  ArrowRight,
-  Bot,
-  Camera,
-  FolderOpen,
-  GitCompare,
-  KeyRound,
-  LayoutGrid,
-  Link2,
-  MapPin,
-  MousePointerClick,
-  Play,
-  Radio,
-  ShieldCheck,
-  Smartphone,
-  Users,
-} from 'lucide-react'
+import { ArrowRight, Bot, GitCompare, LayoutGrid, MapPin, Play } from 'lucide-react'
 import { AgentSetupLine, Badge, Button, Container, GetStarted, LiveDemo, Quickstart, SectionHead, Shot } from '../components/ui.jsx'
-import { BeforeAfter, CaptureIllustration, JourneyIllustration, MapIllustration } from '../components/illustrations.jsx'
-import { AgentTerminal } from '../components/terminal.jsx'
-import { Reveal, stagger } from '../components/motion.jsx'
+import { BeforeAfter, JourneyIllustration } from '../components/illustrations.jsx'
+import { Reveal } from '../components/motion.jsx'
 import { Faq } from '../components/faq.jsx'
 import { FilmOverlay } from '../components/video.jsx'
 import { FILMS, MEDIA, clock } from '../videos.js'
-import { LAUNCHED, LICENSE_SUMMARY } from '../launch.js'
+import { LAUNCHED } from '../launch.js'
 import { DEMO_APP, HERO_FILM, HERO_NOTES } from '../demo.js'
 import boardOverview960 from '../assets/shots/board-overview-960.webp'
 import boardOverview1440 from '../assets/shots/board-overview-1440.webp'
@@ -64,15 +47,10 @@ export default function Home() {
   return (
     <>
       <Hero />
-      <HowItWorks />
       <Journeys />
-      <AgentLoop />
-      <FeatureGrid />
-      <BeforeAfterSection />
-      <Teams />
-      <OpenSourceSection />
+      <ReviewChange />
       <FaqSection />
-      <FinalCta />
+      <FinalCta showSetup />
     </>
   )
 }
@@ -210,191 +188,29 @@ function Hero() {
             </div>
           </div>
         </div>
-        <div className="order-4 mx-auto mt-14 max-w-3xl text-center">
-          <p className="text-[13.5px] text-pretty text-slate">
-            Try the board with {DEMO_APP} in your browser, or capture your own app locally.
-          </p>
-          <div className="mt-6 flex flex-col items-center gap-2">
-            <Quickstart where="hero" />
-            {LAUNCHED ? (
-              <>
-                <p className="text-[13px] text-faint">
-                  Needs Node.js 22.19 or newer.{' '}
-                  <Link to="/docs/getting-started#install" className="font-medium text-wall hover:text-wall-deep">
-                    Install steps
-                  </Link>
-                </p>
-                <AgentSetupLine where="hero" className="mt-1" />
-              </>
-            ) : null}
-          </div>
+        <div className="order-4 mx-auto mt-5 md:mt-12 max-w-3xl text-center">
+          <p className="text-[13.5px] text-pretty text-slate">The live demo opens {DEMO_APP} in your browser.</p>
         </div>
       </Container>
     </section>
   )
 }
 
-const STEPS = [
-  {
-    icon: Camera,
-    title: 'Capture',
-    text: 'Run shapewall capture to save a screenshot and an HTML snapshot of each page at desktop and phone widths.',
-    art: <CaptureIllustration />,
-  },
-  {
-    icon: LayoutGrid,
-    title: 'See the whole app and its flows',
-    text: 'Screens are laid out in sections, with arrows for the flows between them. Zoom out to see 10 screens or 500 at once, zoom in to read a single button.',
-    art: <MapIllustration />,
-  },
-  {
-    icon: MousePointerClick,
-    title: 'Give your agent a task',
-    text: 'Pin a request to an element. Your agent edits the code, captures the updated screen and replies on the same thread.',
-    art: (
-      <div className="wall-dots flex aspect-[4/3] items-center rounded-2xl p-4 sm:p-5">
-        <Shot
-          src={liveComment960}
-          srcSet={`${liveComment960} 960w, ${liveComment1440} 1440w`}
-          sizes="(min-width: 768px) 360px, 100vw"
-          width="1440"
-          height="900"
-          bar={false}
-          alt="Live HTML of a pricing page with a new instruction on the Growth plan's Start free trial button: the comment box holds image and drawing tools, a microphone and Post"
-        />
-      </div>
-    ),
-  },
-]
-
-function HowItWorks() {
+function ReviewChange() {
   return (
-    <section className="py-16 sm:py-28" aria-labelledby="how">
-      <Container>
-        <SectionHead eyebrow="How it works" title={<span id="how">From a running app to your first change</span>}>
-          Start with a local server or a preview URL. Bring the coding agent you already use.
-        </SectionHead>
-        <ol className="mt-14 grid gap-10 md:grid-cols-3 md:gap-6 lg:gap-8">
-          {STEPS.map((step, index) => (
-            <Reveal as="li" key={step.title} delay={stagger(index)}>
-              {step.art}
-              <div className="mt-6 flex items-center gap-3">
-                <span className="grid size-8 place-items-center rounded-lg bg-ink text-[14px] font-bold text-card">{index + 1}</span>
-                <h3 className="text-[19px] font-semibold tracking-tight text-ink">{step.title}</h3>
-              </div>
-              <p className="mt-3 text-[15.5px] leading-7 text-slate">{step.text}</p>
-            </Reveal>
-          ))}
-        </ol>
-      </Container>
-    </section>
-  )
-}
-
-const FEATURES = [
-  {
-    icon: Smartphone,
-    title: 'Desktop, tablet and phone',
-    text: 'Every screen at each width you set, side by side, so a broken phone layout is as obvious as a broken desktop one.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Live HTML, safely inert',
-    text: 'Zoom in and the screenshot becomes the captured page, with text you can select. Three independent safeguards keep it from running code.',
-  },
-  {
-    icon: MapPin,
-    title: 'Comments are instructions',
-    text: 'A pin stores the selector and text of what you clicked, so it follows the element through the next capture. Type, dictate, attach images or draw on the screen.',
-  },
-  {
-    icon: Bot,
-    title: 'Works with your agent',
-    text: 'Claude Code, Codex or any agent reads comments as JSON or through the MCP server, and shapewall watch hands it each new one.',
-  },
-  {
-    icon: GitCompare,
-    title: 'Before and after, with history',
-    text: 'Every recapture keeps the old shot. See a change around its pin, compare any earlier capture with changed pixels in red, or put staging beside production and comment on either side.',
-  },
-  {
-    icon: FolderOpen,
-    title: 'Everything in your project',
-    text: 'Captures and comments stay in .shapewall/ in your project, with no account to make. Export a static, read-only copy any host can serve.',
-  },
-]
-
-function FeatureGrid() {
-  return (
-    <section className="border-y border-line bg-band py-16 sm:py-28" aria-labelledby="features">
-      <Container>
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-          <SectionHead eyebrow="Features" title={<span id="features">Built for apps with a lot of screens</span>}>
-            Every comment carries what an agent needs to build the change, and the wall shows you the result on every screen.
+    <section id="features" aria-labelledby="before-after" className="wall-dots-dark py-14 text-white sm:py-20">
+      <Container className="grid items-center gap-8 lg:grid-cols-[1fr_1.35fr] lg:gap-16">
+        <div>
+          <SectionHead dark eyebrow="Before and after" title={<span id="before-after">Did your agent get it right?</span>}>
+            Open the original request and check the result where you pinned it. Try switching between the two versions of this pricing page.
           </SectionHead>
-          <Link
-            to="/features"
-            className="inline-flex shrink-0 items-center gap-1.5 text-[15px] font-semibold text-wall hover:text-wall-deep"
-          >
-            All features <ArrowRight className="size-4" aria-hidden="true" />
+          <Link to="/features" className="mt-6 inline-flex items-center gap-2 font-semibold text-wall-bright hover:text-white">
+            Explore all features <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </div>
-        <Reveal as="ul" className="mt-12 grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((feature) => (
-            <li key={feature.title} className="bg-card p-6">
-              <div className="flex items-center justify-between">
-                <feature.icon className="size-5 text-wall" aria-hidden="true" />
-                {feature.badge ? <Badge tone="amber">{feature.badge}</Badge> : null}
-              </div>
-              <h3 className="mt-4 text-[16px] font-semibold tracking-tight text-ink">{feature.title}</h3>
-              <p className="mt-2 text-[14.5px] leading-6 text-slate">{feature.text}</p>
-            </li>
-          ))}
-        </Reveal>
-      </Container>
-    </section>
-  )
-}
-
-function AgentLoop() {
-  const loop = [
-    { title: 'You point', text: 'at the exact element on the wall and say what to build, in plain words.' },
-    {
-      title: 'Your agent gets the full context:',
-      text: 'screen, viewport, CSS selector, element text, screenshot and any drawings or attached images.',
-    },
-    { title: 'It builds and recaptures', text: 'only the screens it touched, then replies on the thread with what changed.' },
-    { title: 'You verify in place', text: 'with before and after. Resolve it, or reopen it with the next instruction.' },
-  ]
-  return (
-    <section className="wall-dots-dark py-16 text-white sm:py-28" aria-labelledby="loop">
-      <Container className="grid items-center gap-12 lg:grid-cols-[1fr_1.15fr] lg:gap-16">
-        <div>
-          <SectionHead dark eyebrow="Steer your agents" title={<span id="loop">Your agents write the code. You steer from the wall.</span>}>
-            Bring the coding agent you already use. <code>shapewall watch</code> hands it each new instruction, and{' '}
-            <code>shapewall mcp</code> gives it the same workflow over MCP.
-          </SectionHead>
-          <ol className="mt-10 space-y-5">
-            {loop.map((item, index) => (
-              <Reveal as="li" key={item.title} className="flex gap-4" delay={stagger(index)}>
-                <span className="grid size-8 shrink-0 place-items-center rounded-full border border-wall-bright/40 text-[13px] font-bold text-wall-bright">
-                  {index + 1}
-                </span>
-                <p className="pt-1 text-[16px] leading-6 text-zinc-300">
-                  <strong className="font-semibold text-white">{item.title}</strong> {item.text}
-                </p>
-              </Reveal>
-            ))}
-          </ol>
-          <div className="mt-10 flex flex-wrap gap-3">
-            <Button to="/docs/agents" variant="light">
-              Read the agents guide <ArrowRight className="size-4" aria-hidden="true" />
-            </Button>
-          </div>
+        <div className="min-w-0">
+          <BeforeAfter />
         </div>
-        <Reveal className="min-w-0">
-          <AgentTerminal />
-        </Reveal>
       </Container>
     </section>
   )
@@ -402,12 +218,11 @@ function AgentLoop() {
 
 function Journeys() {
   return (
-    <section className="py-16 sm:py-28" aria-labelledby="journeys">
+    <section className="border-t border-line bg-band py-12 sm:py-16" aria-labelledby="journeys">
       <Container>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <SectionHead eyebrow="Journeys" title={<span id="journeys">See the flows, not just the screens</span>}>
-            Shapewall draws arrows between screens from the real links in your app. Name the flows that matter, such as sign up to first
-            project, highlight one, and step through it screen by screen, telling your agent what to change as you go.
+          <SectionHead eyebrow="Journeys" title={<span id="journeys">Walk through a signup flow</span>}>
+            Shapewall follows links between screens. Select a step to inspect it in this Lumen Notes example.
           </SectionHead>
           <Link
             to="/docs/journeys"
@@ -416,7 +231,7 @@ function Journeys() {
             How journeys work <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </div>
-        <Reveal className="mt-12">
+        <Reveal className="mt-7">
           <JourneyIllustration />
         </Reveal>
       </Container>
@@ -424,180 +239,21 @@ function Journeys() {
   )
 }
 
-function BeforeAfterSection() {
-  return (
-    <section className="border-y border-line bg-band py-16 sm:py-28" aria-labelledby="before-after">
-      <Container className="grid items-center gap-12 lg:grid-cols-[1fr_1.3fr] lg:gap-16">
-        <div>
-          <SectionHead eyebrow="Before and after" title={<span id="before-after">Every change, checked where you asked for it</span>}>
-            A resolved comment keeps the capture it was made on, so you flip between before and after right on the pin. Put staging beside
-            production, or a branch preview beside the screen it changes.
-          </SectionHead>
-          <ul className="mt-8 space-y-3 text-[15.5px] text-slate">
-            {[
-              'Before and after on every resolved wall comment',
-              'Staging beside production, screen by screen, with changed pixels in red',
-              'Branch variants: try a direction beside the screen instead of replacing it',
-              'One GitHub PR summary per pull request, with every screen that changed',
-            ].map((item) => (
-              <li key={item} className="flex gap-3">
-                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-pin" aria-hidden="true" />
-                {item}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <Reveal className="min-w-0">
-          <BeforeAfter />
-        </Reveal>
-      </Container>
-    </section>
-  )
-}
-
-const TEAM_POINTS = [
-  {
-    icon: KeyRound,
-    title: 'Passkey accounts and roles',
-    text: 'Each person signs in with their own passkey, or, on your tailnet, just their tailnet login. Four roles: owner, admin, member and viewer.',
-  },
-  {
-    icon: Link2,
-    title: 'Expiring share links',
-    text: 'Share one project read-only, or with guest comments, with an expiry date and an optional passcode.',
-  },
-  { icon: Radio, title: 'Live presence', text: 'See who is on the wall, follow their cursor, comment together.' },
-  {
-    icon: Bot,
-    title: 'Agents on the shared wall',
-    text: 'A project token lets your agent read, reply to and resolve the shared comments.',
-  },
-]
-
-function Teams() {
-  return (
-    <section className="py-16 sm:py-28" aria-labelledby="teams">
-      <Container className="grid gap-12 lg:grid-cols-[1fr_1.2fr] lg:gap-16">
-        <div>
-          <SectionHead
-            eyebrow="Teams"
-            title={
-              <>
-                <span id="teams">Start alone, invite when ready</span>{' '}
-                <span className="align-middle">
-                  <Badge tone="amber">Beta</Badge>
-                </span>
-              </>
-            }
-          >
-            <code>shapewall serve</code> is your board, on your machine. When people should see it, <code>shapewall serve --team</code>{' '}
-            invites them over your tailnet to the same board, with nothing copied. When the wall should stay on, run{' '}
-            <code>shapewall hosted</code> on a machine you control and the whole team steers its agents from it.
-          </SectionHead>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button to="/features#teams" variant="secondary">
-              <Users className="size-4" aria-hidden="true" /> How teams work
-            </Button>
-            <Button to="/docs/hosted" variant="ghost">
-              Team server guide <ArrowRight className="size-4" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-        <dl className="grid gap-x-8 gap-y-8 sm:grid-cols-2">
-          {TEAM_POINTS.map((point, index) => (
-            <Reveal key={point.title} delay={stagger(index)}>
-              <dt className="flex items-center gap-2.5 text-[15.5px] font-semibold text-ink">
-                <point.icon className="size-[18px] text-wall" aria-hidden="true" />
-                {point.title}
-              </dt>
-              <dd className="mt-2 text-[14.5px] leading-6 text-slate">{point.text}</dd>
-            </Reveal>
-          ))}
-        </dl>
-      </Container>
-    </section>
-  )
-}
-
-function OpenSourceSection() {
-  return (
-    <section className="border-t border-line py-16 sm:py-28" aria-labelledby="open-source">
-      <Container className="grid gap-12 lg:grid-cols-2 lg:gap-16">
-        <div>
-          <SectionHead eyebrow="Licenses and self-hosting" title={<span id="open-source">Your screens stay on machines you control</span>}>
-            Captures, comments and journeys stay in <code>.shapewall/</code> in your project, or on the team server you run.{' '}
-            {LICENSE_SUMMARY}
-          </SectionHead>
-          <dl className="mt-10 grid gap-6 sm:grid-cols-2">
-            {[
-              ['No account', 'Nothing to sign up for. No telemetry.'],
-              ['Local by default', 'The board listens on 127.0.0.1 and checks the Host header.'],
-              ['Share safely', 'Invite people over your tailnet, host the team server, or export a read-only copy.'],
-              ['Hackable', 'Built on Node.js, Playwright, Express, SQLite and React Flow.'],
-            ].map(([term, text]) => (
-              <div key={term}>
-                <dt className="text-[15px] font-semibold text-ink">{term}</dt>
-                <dd className="mt-1 text-[14.5px] leading-6 text-slate">{text}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="mt-10 flex flex-wrap gap-3">
-            <Button to="/open-source" variant="secondary">
-              Licenses and self-hosting <ArrowRight className="size-4" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-        <div className="self-center overflow-hidden rounded-2xl bg-night text-[13.5px] leading-7 ring-1 ring-code-edge shadow-xl shadow-black/10">
-          <div className="flex items-center gap-1.5 border-b border-night-line px-4 py-2.5" aria-hidden="true">
-            <span className="size-2.5 rounded-full bg-white/15" />
-            <span className="size-2.5 rounded-full bg-white/15" />
-            <span className="size-2.5 rounded-full bg-white/15" />
-            <span className="ml-2 font-sans text-[12px] text-zinc-400">Terminal</span>
-          </div>
-          <pre tabIndex={0} aria-label="Quickstart in a terminal" className="overflow-x-auto px-5 py-4 font-mono text-zinc-300">
-            <code>
-              <span className="text-zinc-400"># in your app&apos;s folder, with the app running</span>
-              {'\n'}
-              <span className="text-wall-bright">$</span> npx shapewall init --base-url http://localhost:3000
-              {'\n'}
-              <span className="text-wall-bright">$</span> npx shapewall capture
-              {'\n'}
-              <span className="text-zinc-400">Capturing 7 pages (14 shots) from http://localhost:3000</span>
-              {'\n'}
-              <span className="text-zinc-400"> ok home desktop 1840 ms</span>
-              {'\n'}
-              <span className="text-zinc-400"> ok home phone 1215 ms</span>
-              {'\n'}
-              <span className="text-zinc-400"> ...</span>
-              {'\n'}
-              <span className="text-wall-bright">$</span> npx shapewall serve --open
-              {'\n'}
-              <span className="text-zinc-400">
-                Shapewall is serving 1 board at http://lumen-notes-k3x7q2mvw9a4bd.shapewall.localhost:4600 (the solo engine)
-              </span>
-            </code>
-          </pre>
-        </div>
-      </Container>
-    </section>
-  )
-}
-
 function FaqSection() {
   return (
-    <section className="border-y border-line bg-band py-16 sm:py-28" aria-labelledby="faq">
+    <section className="border-y border-line bg-band py-16" aria-labelledby="faq">
       <Container className="grid gap-12 lg:grid-cols-[1fr_1.6fr] lg:gap-16">
         <div>
           <SectionHead eyebrow="FAQ" title={<span id="faq">Frequently asked questions</span>}>
-            More in the{' '}
+            Browse the{' '}
             <Link to="/docs/faq" className="font-semibold text-wall hover:text-wall-deep">
-              docs FAQ
+              full FAQ
             </Link>
             .
           </SectionHead>
           <p className="mt-4 text-[17px] leading-7 text-slate">
             <Link to="/contact" className="font-semibold text-wall hover:text-wall-deep">
-              Questions or feature requests? Contact us
+              Contact us
             </Link>
           </p>
         </div>
@@ -607,7 +263,7 @@ function FaqSection() {
   )
 }
 
-export function FinalCta() {
+export function FinalCta({ showSetup = false }) {
   return (
     <section className="wall-dots-dark py-20 text-white sm:py-24">
       <Container className="flex flex-col items-center text-center">
@@ -621,6 +277,20 @@ export function FinalCta() {
         </p>
         <div className="mt-8 flex w-full flex-col items-center gap-6">
           <Quickstart dark where="footer-cta" />
+          {showSetup && LAUNCHED && (
+            <div className="text-sm text-zinc-300">
+              <p>
+                Requires Node.js 22.19 or newer.{' '}
+                <Link to="/docs/getting-started#install" className="font-semibold text-wall-bright hover:underline">
+                  Install steps
+                </Link>
+              </p>
+              <AgentSetupLine
+                where="footer-cta"
+                className="mt-2 text-zinc-300 [&_button]:text-wall-bright [&_a]:text-zinc-200 [&_svg]:text-wall-bright [&_button:hover]:text-white [&_a:hover]:text-white"
+              />
+            </div>
+          )}
           <div className="flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
             <GetStarted where="footer-cta" variant="light" />
             <LiveDemo where="footer-cta" variant="ghost-dark" label="Try the live demo" />
