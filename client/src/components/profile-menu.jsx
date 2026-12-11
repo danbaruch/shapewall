@@ -73,9 +73,24 @@ export function ProfileMenu({
             {detail ? <span className="block truncate text-xs font-normal tracking-normal text-muted">{detail}</span> : null}
           </DropdownMenuLabel>
         ) : null}
-        {items.length ? (
+        {/* First under your name: where you work is what the menu is most
+            often opened for (each row opens that workspace's projects). */}
+        {workspaces?.list?.length ? (
           <>
             {name || detail ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuLabel>{workspaces.list.length > 1 ? 'Workspaces' : 'Workspace'}</DropdownMenuLabel>
+            {workspaces.list.map((item) => (
+              <DropdownMenuItem key={item.id} onSelect={() => workspaces.onPick(item.id)} data-sw-profile-workspace={item.id}>
+                <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                {item.roleLabel ? <span className="text-xs text-faint">{item.roleLabel}</span> : null}
+                {item.id === workspaces.current ? <Check size={14} className="!text-accent" aria-label="Current" /> : null}
+              </DropdownMenuItem>
+            ))}
+          </>
+        ) : null}
+        {items.length ? (
+          <>
+            {name || detail || workspaces?.list?.length ? <DropdownMenuSeparator /> : null}
             <DropdownMenuGroup>
               {items.map(({ id, label: itemLabel, icon: Icon, onSelect, tone, hint, ...rest }) => (
                 <Fragment key={id}>
@@ -97,19 +112,6 @@ export function ProfileMenu({
                 </Fragment>
               ))}
             </DropdownMenuGroup>
-          </>
-        ) : null}
-        {workspaces?.list?.length ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>Workspace</DropdownMenuLabel>
-            {workspaces.list.map((item) => (
-              <DropdownMenuItem key={item.id} onSelect={() => workspaces.onPick(item.id)} data-sw-profile-workspace={item.id}>
-                <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                {item.roleLabel ? <span className="text-xs text-faint">{item.roleLabel}</span> : null}
-                {item.id === workspaces.current ? <Check size={14} className="!text-accent" aria-label="Current" /> : null}
-              </DropdownMenuItem>
-            ))}
           </>
         ) : null}
         {viewAs ? (

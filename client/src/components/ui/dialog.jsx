@@ -90,6 +90,11 @@ export function Dialog({
   // header): the panel keeps only the sheet's drag handle, and the title is
   // named for assistive tech only.
   headerless = false,
+  // The content scrolls itself (the Agent sheet: its message list scrolls
+  // and its composer stays at the foot), so the body never scrolls: a drag,
+  // or the browser bringing the text box into view over the keyboard, could
+  // otherwise carry the header and composer away and leave a gap below.
+  fixedBody = false,
 }) {
   // Sticky dialogs (shown-once secrets) must never be dismissed by browser Back.
   useOverlayEntry(open && !sticky, onClose)
@@ -116,6 +121,7 @@ export function Dialog({
       className={className}
       maxHeight={maxHeight}
       headerless={headerless}
+      fixedBody={fixedBody}
       sticky={sticky}
       back={back}
       title={title}
@@ -153,6 +159,7 @@ function DialogPanel({
   className,
   maxHeight,
   headerless,
+  fixedBody,
   sticky,
   back,
   title,
@@ -288,7 +295,20 @@ function DialogPanel({
         <div
           ref={body}
           data-sw-dialog-body="true"
-          className={cn('min-h-0 flex-1 overflow-y-auto', overKeyboard && 'flex flex-col [&>*]:min-h-0')}
+          className={cn(
+            'min-h-0 flex-1',
+            // overflow: clip where supported (it cannot be scrolled even by
+            // script); hidden elsewhere, with onScroll putting it back.
+            fixedBody ? 'flex flex-col overflow-hidden [overflow:clip] [&>*]:min-h-0' : 'overflow-y-auto',
+            overKeyboard && 'flex flex-col [&>*]:min-h-0',
+          )}
+          onScroll={
+            fixedBody
+              ? (event) => {
+                  if (event.currentTarget.scrollTop) event.currentTarget.scrollTop = 0
+                }
+              : undefined
+          }
           data-sw-keyboard={overKeyboard ? 'true' : undefined}
           onFocus={keyboard ? () => requestAnimationFrame(() => revealFocused(body.current)) : undefined}
           // A headerless sheet's own title row (marked data-sw-sheet-drag)

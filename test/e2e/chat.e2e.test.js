@@ -740,6 +740,46 @@ for (const width of [390, 320]) {
   })
 }
 
+test('phone Agent sheet: only the message list scrolls, the composer stays at the foot', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  const page = await context.newPage()
+  try {
+    await page.goto(boardUrl)
+    await page.click('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
+    await page.locator('[data-sw-chat-input]').waitFor()
+    await page.waitForTimeout(800)
+    const layout = () =>
+      page.evaluate(() => {
+        const body = document.querySelector('[data-sw-agent-sheet]').closest('[data-sw-dialog-body]')
+        const box = (node) => node.getBoundingClientRect()
+        return {
+          overflow: getComputedStyle(body).overflowY,
+          scrollTop: body.scrollTop,
+          body: box(body).bottom,
+          header: box(document.querySelector('[data-sw-chat-header]')).top - box(body).top,
+          composer: box(document.querySelector('[data-sw-chat-input]').closest('form')).bottom,
+        }
+      })
+    const before = await layout()
+    // What a drag or the browser revealing the text box over the keyboard
+    // does: try to scroll the sheet's body itself.
+    await page.evaluate(() => {
+      const body = document.querySelector('[data-sw-agent-sheet]').closest('[data-sw-dialog-body]')
+      body.scrollTop = 300
+      document.querySelector('[data-sw-chat-input]').scrollIntoView({ block: 'start' })
+    })
+    await page.waitForTimeout(100)
+    const after = await layout()
+    assert.ok(['clip', 'hidden'].includes(after.overflow), `sheet body overflow is ${after.overflow}`)
+    assert.equal(after.scrollTop, 0)
+    assert.equal(after.header, before.header)
+    assert.equal(after.composer, before.composer)
+    assert.ok(after.composer <= after.body + 1, `composer ${after.composer} sits inside the sheet (${after.body})`)
+  } finally {
+    await context.close()
+  }
+})
+
 for (const width of [1440, 390, 320]) {
   test(`composer geometry ${width}px stays stable through dictation and reply states`, async () => {
     const touch = width < 600

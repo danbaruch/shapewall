@@ -10,9 +10,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Console on phones: one section picker:** Workspace pages and Account and security pick the section from one button that names where you are and opens the full list, grouped like the sidebar. The sideways row of pills that showed three sections and hid the rest is gone.
 - **Workspace console tidy-up:** Pages keep the same left edge as you move between them. API tokens made for an agent say which agent and offer Manage agent; the filters read Active, Stopped, Revoked or expired and All, and agree with the stopped-token notice. One filled button per page for its main action, the rest outlined. The workspace is renamed with a Rename button and dialog, like a project. The Audit log sits beside Activity under Usage & activity. People has Invite people on every tab. Token and share link rows line up in columns. Workspace settings and agent lists use shorter copy ("Trusted members").
 - **Phone layouts:** On a phone the board has an Agent button beside Comments, carrying the agent activity mark; the More menu keeps screen size, pages and journeys. Member rows put the role picker beside the name, Access shows a person's level beside the name, and an agent's details read as label and value with Edit and Revoke on the same left edge. Agent safety toggles show the project default and what the setting does on one line, and a row keeps its height when a setting turns Custom.
+- **Getting around the console:** On a phone a project page leads with an All projects back link. The account menu lists your workspaces first, right under your name.
 - **Account and security:** Notification copy says what each field is for and how to find your chat IDs; chat ID fields fold away when chat messages are off. A personal destination is removed with a labelled Remove button, and signing out a device is no longer a red button.
 
 - **Videos with music:** The product tour on the home page now opens with a new animated logo intro and plays over a soft music bed, and is 1:45 long (was 1:40). The Getting started video in the docs has music under the narration too. The narration and the subtitle text are the same.
+
+### Fixed
+
+- **Phone Agent sheet:** The composer stays at the foot of the sheet. Only the conversation scrolls; a drag or the keyboard opening no longer scrolls the whole sheet and leaves a gap under the composer.
 
 ## 1.4.0 - 2026-12-10
 
