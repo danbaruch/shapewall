@@ -31,6 +31,34 @@ import boardOverview1440 from '../assets/shots/board-overview-1440.webp'
 import boardOverview2048 from '../assets/shots/board-overview-2048.webp'
 import liveComment960 from '../assets/shots/live-comment-960.webp'
 import liveComment1440 from '../assets/shots/live-comment-1440.webp'
+import compare960 from '../assets/shots/compare-comment-960.webp'
+import compare1440 from '../assets/shots/compare-comment-1440.webp'
+import compare2048 from '../assets/shots/compare-comment-2048.webp'
+import liveComment2048 from '../assets/shots/live-comment-2048.webp'
+
+const PREVIEWS = [
+  {
+    label: 'Whole app',
+    icon: LayoutGrid,
+    images: [boardOverview960, boardOverview1440, boardOverview2048],
+    alt: 'Brackwell screens grouped by feature, with pins showing open instructions.',
+    caption: 'See every screen grouped by feature.',
+  },
+  {
+    label: 'Pin a task',
+    icon: MapPin,
+    images: [liveComment960, liveComment1440, liveComment2048],
+    alt: 'A request pinned to the Growth plan button asks the agent to put “14 days free, no card needed” below it.',
+    caption: 'Your agent gets the exact button, its selector and a screenshot.',
+  },
+  {
+    label: 'Compare',
+    icon: GitCompare,
+    images: [compare960, compare1440, compare2048],
+    alt: 'The pricing page on staging and production side by side, with changed pixels highlighted in red.',
+    caption: 'Spot changes between staging and production.',
+  },
+]
 
 export default function Home() {
   return (
@@ -54,6 +82,9 @@ function Hero() {
   // screenshot stays the poster and the largest paint; the film loads only after a button is pressed. Every control that
   // starts it is described by the same line: narrated, with English subtitles (the player's captions button turns them on).
   // Which film, and the notes over the screenshot, live in src/demo.js so new media only changes that file.
+  const [view, setView] = useState(0)
+  const preview = PREVIEWS[view]
+  const [small, medium, large] = preview.images
   const [filmPlaying, setFilmPlaying] = useState(false)
   const [filmRequest, setFilmRequest] = useState(0)
   const watchFilm = () => setFilmRequest((n) => n + 1)
@@ -68,28 +99,24 @@ function Hero() {
       />
       {/* Phone: the headline, then the wall, then the words and buttons, so the product shows on the first screen. From sm up
           the wall follows the buttons. One DOM order (headline, words, wall, notes); only the phone reorders. */}
-      <Container className="relative flex flex-col pt-10 pb-8 sm:pt-12 lg:pt-14">
+      <Container className="relative flex flex-col pt-7 pb-8 sm:pt-10">
         <div className="order-1 mx-auto max-w-4xl text-center">
           <p className="inline-flex items-center gap-2 rounded-full border border-line bg-card py-1 pr-3 pl-1 text-[13px] font-medium text-slate shadow-sm shadow-black/[0.03]">
             <Badge>{LAUNCHED ? 'Free & local-first' : 'Private early access'}</Badge>
-            For building with coding agents
+            No signup
           </p>
-          <h1 className="mt-6 text-[40px] leading-[1.04] font-extrabold tracking-[-0.035em] text-balance text-ink sm:text-6xl lg:text-[68px]">
-            See your whole app. <span className="text-wall">Steer your agents from it.</span>
+          <h1 className="mt-4 text-[clamp(1.8rem,9vw,2.35rem)] leading-[1.04] font-extrabold tracking-[-0.035em] text-balance text-ink sm:text-6xl lg:text-[64px]">
+            See your whole app. <span className="block text-wall">Steer your agents from it.</span>
           </h1>
         </div>
         <div className="order-3 mx-auto max-w-3xl text-center sm:order-2">
-          <p className="mx-auto mt-8 max-w-2xl text-[17px] leading-7 text-pretty text-slate sm:mt-6 sm:text-[19px] sm:leading-8">
-            Coding agents read your code, not your screens. Shapewall captures every screen of your app on desktop and phone, maps the flows
-            between them, and lets you point at anything and tell your agent what to build. 10 screens or 500.
+          <p className="mx-auto mt-5 max-w-2xl text-[17px] leading-7 text-pretty text-slate sm:text-[19px]">
+            Shapewall maps desktop and phone screens on one board. Pin a task for your coding agent, then compare the result with the
+            original.
           </p>
-          <p className="mx-auto mt-4 max-w-2xl text-[15px] leading-6 text-pretty text-ink">
-            {LAUNCHED ? 'Free to use. ' : ''}Start alone on your machine, invite people when you are ready, or host the team server
-            yourself.
-          </p>
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <GetStarted where="hero" />
-            <LiveDemo where="hero" label="Try the live demo" />
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <LiveDemo where="hero" variant="primary" label="Try the live demo" />
+            <GetStarted where="hero" variant="secondary" />
             <span className="hidden sm:contents">
               <Button
                 variant="ghost"
@@ -119,49 +146,73 @@ function Hero() {
             Narrated, with English subtitles.
           </span>
         </div>
-        <div className="relative order-2 mx-auto mt-8 w-full max-w-5xl sm:order-3 sm:mt-10">
-          <Shot
-            src={boardOverview1440}
-            srcSet={`${boardOverview960} 960w, ${boardOverview1440} 1440w, ${boardOverview2048} 2048w`}
-            sizes="(min-width: 1100px) 1024px, 100vw"
-            width="1440"
-            height="900"
-            eager
-            className="hero-rise"
-            alt="The Shapewall wall: all 146 screens of a demo app, grouped into sections such as Marketing, Work orders, Invoices and Technician app, with instruction pins"
-          >
-            <FilmOverlay
-              id={HERO_FILM}
-              title={FILMS[HERO_FILM].name}
-              cta="Watch the tour"
-              describedBy={filmNote}
-              inset="inset-x-0 top-7 bottom-0"
-              onActiveChange={setFilmPlaying}
-              playRequest={filmRequest}
-            />
-          </Shot>
-          <div
-            hidden={filmPlaying}
-            className="hero-note absolute -bottom-6 -left-3 hidden w-72 rounded-xl border border-line bg-card p-3.5 shadow-xl shadow-black/10 md:block lg:-left-10"
-          >
-            <p className="flex items-center gap-2 text-[12px] font-semibold text-wall">
-              <Bot className="size-4" aria-hidden="true" /> {HERO_NOTES.resolved.title}
-            </p>
-            <p className="mt-1.5 text-[13.5px] leading-snug text-ink">{HERO_NOTES.resolved.text}</p>
+        <div className="order-2 mx-auto mt-6 w-full max-w-5xl sm:order-3 sm:mt-6">
+          <div role="group" aria-label="Product screenshots" className="mx-auto flex w-fit rounded-xl border border-line bg-sunk p-1">
+            {PREVIEWS.map(({ label, icon: Icon }, index) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={view === index}
+                disabled={filmPlaying}
+                onClick={() => setView(index)}
+                className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-[13px] font-semibold text-slate hover:text-ink focus-visible:outline-2 focus-visible:outline-wall disabled:opacity-60 aria-pressed:bg-card aria-pressed:text-wall aria-pressed:shadow-sm sm:px-5 sm:text-sm"
+              >
+                <Icon className="hidden size-4 sm:block" aria-hidden="true" />
+                {label}
+              </button>
+            ))}
           </div>
-          <div
-            hidden={filmPlaying}
-            className="hero-note absolute -top-5 -right-3 hidden items-center gap-2 rounded-full border border-line bg-card py-1.5 pr-3.5 pl-2 text-[13px] font-medium text-ink shadow-lg shadow-black/10 md:flex lg:-right-8"
-          >
-            <span className="grid size-6 place-items-center rounded-full bg-pin text-[11px] font-bold text-night">
-              {HERO_NOTES.open.count}
-            </span>
-            {HERO_NOTES.open.text}
+          <p aria-live="polite" className="mx-auto mt-3 min-h-10 text-center text-sm leading-5 text-slate sm:min-h-10 lg:min-h-5">
+            {preview.caption}
+          </p>
+          <div className="relative mt-3 sm:mt-7">
+            <Shot
+              src={medium}
+              srcSet={`${small} 960w, ${medium} 1440w, ${large} 2048w`}
+              sizes="(min-width: 1100px) 1024px, 100vw"
+              width="1440"
+              height="900"
+              eager
+              className={
+                view === 0
+                  ? 'hero-rise [&_.film-play]:items-end [&_.film-play]:pb-3 sm:[&_.film-play]:pb-8'
+                  : 'hero-rise [&_.film-play:not(:focus-visible)]:sr-only'
+              }
+              alt={preview.alt}
+            >
+              <FilmOverlay
+                id={HERO_FILM}
+                title={FILMS[HERO_FILM].name}
+                cta="Watch the tour"
+                describedBy={filmNote}
+                inset="inset-x-0 top-7 bottom-0"
+                onActiveChange={setFilmPlaying}
+                playRequest={filmRequest}
+              />
+            </Shot>
+            <div
+              hidden={filmPlaying || view !== 0}
+              className="hero-note absolute -bottom-6 -left-3 hidden w-72 rounded-xl border border-line bg-card p-3.5 shadow-xl shadow-black/10 md:block lg:-left-10"
+            >
+              <p className="flex items-center gap-2 text-[12px] font-semibold text-wall">
+                <Bot className="size-4" aria-hidden="true" /> {HERO_NOTES.resolved.title}
+              </p>
+              <p className="mt-1.5 text-[13.5px] leading-snug text-ink">{HERO_NOTES.resolved.text}</p>
+            </div>
+            <div
+              hidden={filmPlaying || view !== 0}
+              className="hero-note absolute -top-5 -right-3 hidden items-center gap-2 rounded-full border border-line bg-card py-1.5 pr-3.5 pl-2 text-[13px] font-medium text-ink shadow-lg shadow-black/10 md:flex lg:-right-8"
+            >
+              <span className="grid size-6 place-items-center rounded-full bg-pin text-[11px] font-bold text-night">
+                {HERO_NOTES.open.count}
+              </span>
+              {HERO_NOTES.open.text}
+            </div>
           </div>
         </div>
         <div className="order-4 mx-auto mt-14 max-w-3xl text-center">
           <p className="text-[13.5px] text-pretty text-slate">
-            The live demo is {DEMO_APP} on the wall, with comments, the agent chat and the team console, in your browser.
+            Try the board with {DEMO_APP} in your browser, or capture your own app locally.
           </p>
           <div className="mt-6 flex flex-col items-center gap-2">
             <Quickstart where="hero" />
@@ -187,7 +238,7 @@ const STEPS = [
   {
     icon: Camera,
     title: 'Capture',
-    text: 'Run shapewall capture and every screen of your app is shot at desktop and phone width, or any sizes you add, with a live HTML copy you can zoom into.',
+    text: 'Run shapewall capture to save a screenshot and an HTML snapshot of each page at desktop and phone widths.',
     art: <CaptureIllustration />,
   },
   {
@@ -198,8 +249,8 @@ const STEPS = [
   },
   {
     icon: MousePointerClick,
-    title: 'Point at it, your agent builds it',
-    text: 'Click anything and say what to build or change. The comment is an instruction: your coding agent edits the code, recaptures the screen and reports back.',
+    title: 'Give your agent a task',
+    text: 'Pin a request to an element. Your agent edits the code, captures the updated screen and replies on the same thread.',
     art: (
       <div className="wall-dots flex aspect-[4/3] items-center rounded-2xl p-4 sm:p-5">
         <Shot
@@ -220,9 +271,8 @@ function HowItWorks() {
   return (
     <section className="py-16 sm:py-28" aria-labelledby="how">
       <Container>
-        <SectionHead eyebrow="How it works" title={<span id="how">From a running app to one wall in three steps</span>}>
-          Stop describing UI changes in prose or clicking through thirty routes to see what broke. Put every screen in front of you and work
-          straight from the app you ship.
+        <SectionHead eyebrow="How it works" title={<span id="how">From a running app to your first change</span>}>
+          Start with a local server or a preview URL. Bring the coding agent you already use.
         </SectionHead>
         <ol className="mt-14 grid gap-10 md:grid-cols-3 md:gap-6 lg:gap-8">
           {STEPS.map((step, index) => (
