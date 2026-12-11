@@ -282,10 +282,10 @@ export const DOC_GROUPS = [
         path: '/docs/updates',
         file: 'updates',
         repo: 'updates',
-        nav: 'Manual installation updates',
-        title: 'Manual installation updates | Shapewall',
+        nav: 'Updating Shapewall',
+        title: 'Updating Shapewall | Shapewall',
         description:
-          'See which version is running, update a clone or a project install by hand, and optionally let the board apply releases through your own update helper.',
+          'See which version is running, how the update available signal works and what its daily check sends, update a project install, a clone or a hosted server, and the optional update helper.',
         og: 'docs-self-hosting',
       },
       {

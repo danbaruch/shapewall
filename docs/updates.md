@@ -1,11 +1,28 @@
-# Manual installation updates
+# Updating Shapewall
 
-Shapewall never auto-updates in the background. You decide when to upgrade.
+Shapewall never installs an update by itself. It tells you when a newer version is out, and you decide when to upgrade.
 
 ## Check your running version
 
 - **CLI:** `npx shapewall --version`
-- **Board / Console:** Open **About Shapewall** from your profile menu (or the Console footer) to see the running version -- and, when an operator has configured `SHAPEWALL_UPDATE_HELPER`, check for or apply an update.
+- **Board / Console:** Open **About Shapewall and updates** from your profile menu (or the Console footer) to see the running version.
+
+## Update available
+
+When a newer version is published, the person who runs Shapewall sees a small dot on their avatar and an **Update available** row at the top of the profile menu, on the board and in the local Console. On a local `shapewall serve` board that is whoever opened the owner link; on the solo engine (`serve --engine hosted`), the workspace owner on its board. Nobody else sees it, and nothing shows when you are up to date or the check has not answered. A static export or the public demo makes no update requests at all.
+
+The row opens **About Shapewall and updates** on what changed: the version jump, a **What's new** link to the [release notes](https://github.com/danbaruch/shapewall/releases), and either **Update now** (when an update helper is set up, below) or the commands to run for your install type, each with a Copy button.
+
+### What the check sends
+
+The Shapewall server (never your browser) asks the public npm registry for the latest published version number: one `GET https://registry.npmjs.org/shapewall/latest`, with no cookies, no query and a generic `User-Agent: shapewall/<version>`. Nothing about you, your boards or your project is sent. It asks at most once a day, only after the owner opens a page that reads the update status, and keeps the answer in memory. A failed or slow check (5 second limit) shows nothing and waits a day before trying again.
+
+| Variable                        | Default                                       | What it does                                                                            |
+| ------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `SHAPEWALL_UPDATE_CHECK`        | on                                            | `off` (or `0`, `false`, `no`) turns the check off. Nothing is sent and no signal shows. |
+| `SHAPEWALL_UPDATE_REGISTRY_URL` | `https://registry.npmjs.org/shapewall/latest` | Where to ask (http or https), for a registry mirror or a test fixture.                  |
+
+Under `node --test` or `NODE_ENV=test` the check is off unless `SHAPEWALL_UPDATE_REGISTRY_URL` is set, so tests never reach the network.
 
 ## Update a project install
 
@@ -13,19 +30,30 @@ Shapewall never auto-updates in the background. You decide when to upgrade.
 npm install --save-dev shapewall@latest
 ```
 
-If you run Shapewall ad-hoc with `npx`, clear the cached version with `npx shapewall@latest <command>`.
+Then restart `shapewall serve`. If you run Shapewall ad-hoc with `npx`, clear the cached version with `npx shapewall@latest <command>`.
 
-## Update a git clone or self-hosted server
+## Update a git clone
 
 ```sh
 git fetch origin --tags
-git checkout v1.4.0          # pick the release tag you want
+git checkout v1.4.0          # the release tag you want
 npm ci
 npm run build
 ```
 
-Then restart your `shapewall serve` or `shapewall hosted` process (for hosted servers, always take a backup first with `shapewall hosted backup --to DIR`).
+Then restart your `shapewall serve` process.
+
+## Update a hosted server
+
+Always take a backup first:
+
+```sh
+npx shapewall hosted backup --to ./shapewall-backups
+npm install shapewall@latest
+```
+
+Then restart `shapewall hosted` (or rebuild its container and restart it). A git clone of a hosted server updates as above, after the backup.
 
 ## Optional update helper
 
-Operators of managed `shapewall serve` installations can wire an explicit update script via `SHAPEWALL_UPDATE_HELPER` (and optional `SHAPEWALL_UPDATE_RESTART` / `SHAPEWALL_UPDATE_TOKEN`) so **About Shapewall and updates** can trigger your controlled deployment script on demand (not used by `shapewall hosted`, which is updated by installing the new version or rebuilding its container and restarting). Without `SHAPEWALL_UPDATE_HELPER` set, the board stays strictly read-only about updates.
+Operators of managed `shapewall serve` installations can wire an explicit update script via `SHAPEWALL_UPDATE_HELPER` (and optional `SHAPEWALL_UPDATE_RESTART` / `SHAPEWALL_UPDATE_TOKEN`) so **About Shapewall and updates** can check for and apply an update on demand through your controlled deployment script (not used by `shapewall hosted`, which is updated by installing the new version or rebuilding its container and restarting). Without `SHAPEWALL_UPDATE_HELPER` set, the dialog shows the commands above instead of an install button.

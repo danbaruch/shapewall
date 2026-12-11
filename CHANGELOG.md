@@ -5,6 +5,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- **Update available:** When a newer Shapewall is out, the person who runs it sees a dot on their avatar and an Update available row at the top of the profile menu. It opens About and updates on the version jump, a What's new link to the release notes, and the commands to update for an npm project, a git clone or a hosted server, each with a Copy button (or Update now where an update helper is set up). Nobody else sees it, and a static export or the public demo shows none. To find out, the server asks the npm registry for the latest version number once a day, nothing else; the browser never does. Turn it off with `SHAPEWALL_UPDATE_CHECK=off`.
+
 ### Changed
 
 - **Console on phones: one section picker:** Workspace pages and Account and security pick the section from one button that names where you are and opens the full list, grouped like the sidebar. The sideways row of pills that showed three sections and hid the rest is gone.
