@@ -3,7 +3,7 @@
 // resolve check, previous / next thread and a menu, and an inline reply box.
 // The same view is the desktop popover at the pin and the phone sheet. The
 // composer for a new comment is CommentComposer.jsx.
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   ArrowUp,
   Bot,
@@ -251,29 +251,6 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
   const page = canDraw && touch ? media.pageImage?.(comment.pageId, comment.viewport, side) : null
   const input = useRef(null)
   const dictation = useCommentDictation({ value: body, setValue: setBody, inputRef: input, max: COMMENT_MAX })
-  // A phone's reply box is one line (ComposerBox `inline`) until the reply
-  // needs room: once its text wraps, or an image is added, the text takes the
-  // box's whole width with the buttons on a row under it, and stays so until
-  // the box is empty again (no jumping back and forth while typing).
-  const [roomy, setRoomy] = useState(false)
-  const pictures = images.images.length
-  useLayoutEffect(() => {
-    if (!touch) return
-    if (!body && !pictures) {
-      setRoomy(false)
-      return
-    }
-    if (pictures) {
-      setRoomy(true)
-      return
-    }
-    const element = input.current
-    if (!element) return
-    const style = getComputedStyle(element)
-    const line = parseFloat(style.lineHeight) || 24
-    const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
-    if (element.scrollHeight - padding > line * 1.5) setRoomy(true)
-  }, [body, pictures, touch])
   const submit = async (event) => {
     event?.preventDefault()
     dictation.cancel()
@@ -329,7 +306,6 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
       <ComposerBox
         touch={touch}
         listening={dictation.active}
-        inline={touch && !roomy}
         className="w-full"
         toolsProps={{ 'data-sw-reply-media': comment.id }}
         tools={
@@ -346,8 +322,7 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
               <AttachButton draft={images} touch={touch} disabled={busy} />
             ) : null}
             {canDraw && touch && page ? (
-              // One icon on the reply's single line; the count of shapes
-              // drawn rides on it.
+              // One icon in the reply's row; the count of shapes drawn rides on it.
               <IconButton
                 size="icon"
                 variant="ghost"
