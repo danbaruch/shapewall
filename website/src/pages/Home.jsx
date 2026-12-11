@@ -221,8 +221,9 @@ function Journeys() {
     <section className="border-t border-line bg-band py-12 sm:py-16" aria-labelledby="journeys">
       <Container>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <SectionHead eyebrow="Journeys" title={<span id="journeys">Walk through a signup flow</span>}>
-            Shapewall follows links between screens. Select a step to inspect it in this Lumen Notes example.
+          <SectionHead eyebrow="Journeys" title={<span id="journeys">See how your screens connect</span>}>
+            Shapewall draws arrows between linked screens. Switch between signed-out and signed-in visitors to trace each path, or select a
+            screen to inspect it.
           </SectionHead>
           <Link
             to="/docs/journeys"

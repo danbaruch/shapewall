@@ -243,8 +243,7 @@ test('early access (SHAPEWALL_LAUNCHED=0): said in the hero badge and the instal
   checkLinks()
 })
 
-// Shapewall itself is past early access (1.0): no Beta tag in any page's header lockup and no early access note on the
-// home page. The team server keeps its own "beta" label where it is described (checked below).
+// The shared header owns the badge. Keep it outside the accessible home link.
 function checkBetaTag() {
   for (const route of [...ROUTES.filter((r) => !r.path.startsWith('/demo')), NOT_FOUND]) {
     const file = route === NOT_FOUND ? path.join(DIST, '404.html') : fileFor(route.path)
@@ -253,7 +252,8 @@ function checkBetaTag() {
     const home = header.match(/<a [^>]*aria-label="([^"]*)"[^>]*href="\/"[^>]*>([\s\S]*?)<\/a>/)
     assert.ok(home, `${route.path}: the header has a home link`)
     assert.equal(home[1], 'Shapewall home', `${route.path}: the home link is not labelled beta`)
-    assert.doesNotMatch(header, /data-beta-tag/, `${route.path}: no Beta tag in the header`)
+    assert.match(header, /<\/a><span[^>]*>Beta<\/span>/, `${route.path}: Beta beside the home link`)
+    assert.equal((read(file).match(/>Beta<\/span>/g) || []).length, 1, `${route.path}: one Beta badge`)
   }
   const homePage = read(fileFor('/'))
   assert.doesNotMatch(homePage, /data-early-access-note|still working out the mechanics/, 'no early access note on the home page')
@@ -286,8 +286,8 @@ test('launched: install command, plain GitHub links, a free Offer, no early acce
   assert.match(read(fileFor('/docs')), /data-agent-setup=""/)
   assert.match(home, /data-agent-setup=""/)
   assert.match(home, /href="\/setup\.md"/)
-  for (const route of ['/', '/features', '/open-source', '/docs', '/docs/hosted', '/docs/faq']) {
-    assert.match(read(fileFor(route)), /\bbeta\b/i, `${route}: self-hosted multiplayer is labelled beta`)
+  for (const route of ['/docs/hosted', '/docs/faq']) {
+    assert.match(read(fileFor(route)).replace(/<header[\s\S]*?<\/header>/, ''), /\bbeta\b/i, `${route}: team server status is documented`)
   }
   // One sentence explains what beta means, on the Licenses page only; everywhere else it is a badge or a label.
   for (const route of ROUTES) {

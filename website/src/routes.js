@@ -140,8 +140,7 @@ export const DOC_GROUPS = [
         // The quickstart video above the steps (src/media.json, components/video.jsx).
         video: 'docs-quickstart',
         title: 'Getting started: install, capture, serve | Shapewall',
-        description:
-          'Install Shapewall, create a config with shapewall init, capture every screen of your app at desktop and phone width, and open the wall with serve.',
+        description: 'Open your first board with Node.js 22.19 or newer and a running web app.',
       },
       {
         path: '/docs/config',

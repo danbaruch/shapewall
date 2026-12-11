@@ -1,5 +1,3 @@
-Start with your app running, then capture every screen and open the wall. Four commands get you there.
-
 <!-- prelaunch -->
 
 **Private early access:** the GitHub repository is invite only, so the commands below need a GitHub account with access. The [live demo](/demo/) needs no access.
@@ -8,7 +6,7 @@ Start with your app running, then capture every screen and open the wall. Four c
 
 ## Quickstart
 
-With your app running, open its project folder and run:
+Run these commands in your project folder. Replace `http://localhost:3000` with the URL of your running app.
 
 ```sh
 npx shapewall doctor --install-browser
