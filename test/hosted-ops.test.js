@@ -356,8 +356,16 @@ test('backup: where hard links fail, files are copied straight into the backup, 
 test('backup: a capture its manifest names but the board lacks fails the drill', async () => {
   const { hosted, ws, project } = await fixture('ops-backup-missing-png')
   try {
+    const to = tempDir('backups-missing-png')
+    const previous = await backup({ dataDir: hosted.dataDir, to, now: new Date(Date.now() - 7 * 86400000) })
     fs.rmSync(path.join(hosted.dataDir, 'files', ws, project.id, 'sample', 'captures', 'pricing.phone.png'))
-    const saved = await backup({ dataDir: hosted.dataDir, to: tempDir('backups-missing-png') })
+    const saved = await backup({ dataDir: hosted.dataDir, to, keepDays: 1 })
+    assert.equal(saved.manifest.complete, false)
+    assert.ok(fs.existsSync(previous.dir))
+    const legacy = { ...saved.manifest, complete: true }
+    delete legacy.files.skipped
+    fs.writeFileSync(path.join(saved.dir, 'backup.json'), JSON.stringify(legacy))
+    await assert.rejects(restore({ from: saved.dir, data: tempDir('missing-image') }), /incomplete/)
     const lines = []
     const drill = await restoreDrill({ from: saved.dir, out: (line) => lines.push(line) })
     assert.equal(drill.ok, false)
@@ -385,6 +393,7 @@ test('backup: a backup that left files out is not a recovery point, also one fro
     manifest.files.files -= 1
     manifest.files.skipped = { vanished: [], changed: [], missing: [`${rel}/sample/captures/pricing.phone.png`] }
     fs.writeFileSync(path.join(saved.dir, 'backup.json'), JSON.stringify(manifest))
+    await assert.rejects(restore({ from: saved.dir, data: tempDir('legacy-incomplete') }), /incomplete/)
     const drill = await restoreDrill({ from: saved.dir, out: () => {} })
     assert.equal(drill.ok, false)
     assert.equal(drill.checks.find((check) => check.name === 'recovery point complete').ok, false)
@@ -397,13 +406,20 @@ test('backup: a backup that left files out is not a recovery point, also one fro
 test('backup: a missing board folder whose row is still live is listed as missing and fails the drill', async () => {
   const { hosted, ws, project } = await fixture('ops-backup-orphan')
   try {
+    const to = tempDir('backups-orphan')
+    const previous = await backup({ dataDir: hosted.dataDir, to, now: new Date(Date.now() - 7 * 86400000) })
     hosted.db
       .prepare(
         `INSERT INTO boards (workspace_id, project_id, board_id, definition, pushed_at, push_count, bytes, created_at)
          SELECT workspace_id, project_id, 'orphan', definition, pushed_at, push_count, bytes, created_at FROM boards WHERE board_id = 'sample'`,
       )
       .run()
-    const saved = await backup({ dataDir: hosted.dataDir, to: tempDir('backups-orphan') })
+    const saved = await backup({ dataDir: hosted.dataDir, to, keepDays: 1 })
+    assert.deepEqual(saved.pruned, [])
+    assert.ok(fs.existsSync(previous.dir))
+    const target = path.join(tempDir('incomplete'), 'new')
+    await assert.rejects(restore({ from: to, data: target }), /incomplete/)
+    assert.ok(!fs.existsSync(target))
     const rel = `${ws}/${project.id}`
     assert.deepEqual(saved.manifest.files.skipped, { vanished: [], changed: [], missing: [`${rel}/orphan/`] })
     assert.equal(saved.manifest.complete, false)
