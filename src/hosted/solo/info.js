@@ -10,7 +10,7 @@ import { invocation } from '../../invocation.js'
 import { lookupProgram } from '../../which.js'
 export function mountSoloInfo(deps, features) {
   if (!deps.boardApi) return
-  // Presence on PATH says nothing about sign-in. Never start a CLI from a web request.
+  // Presence on PATH says nothing about sign-in. Discovery never starts a CLI.
   const clients = Object.entries({ codex: 'codex', claude: 'claude', antigravity: 'agy', goose: 'goose' })
     .filter(([, bin]) => lookupProgram(bin)?.runnable)
     .map(([key]) => key)

@@ -51,6 +51,7 @@ import { mountSoloCapture } from './capture.js'
 import { mountSoloChecks } from './checks.js'
 import { createSoloBoards } from './config.js'
 import { mountSoloEvents } from './events.js'
+import { mountPinEditor } from './pin-editor.js'
 import { mountSoloInfo } from './info.js'
 import { mountSoloJourneys } from './journeys.js'
 import { ensureSoloOwner, mountSoloSignIn } from './signin.js'
@@ -156,6 +157,11 @@ export function mountSolo(app, deps) {
   // In-process capture and recapture_pages on /mcp (G3): sets features.capture.
   const capture = mountSoloCapture(app, soloDeps, features)
   if (capture) closers.push(() => capture.close())
+  const editor = mountPinEditor(soloDeps, capture)
+  if (editor) {
+    app.locals.pinEditor = editor
+    closers.push(() => editor.close())
+  }
   // Checks run control and the SEO tab's previews (G6): sets features.checksRun.
   const checks = mountSoloChecks(app, soloDeps, features)
   if (checks) closers.push(() => checks.close())

@@ -106,7 +106,7 @@ npx shapewall agent setup
 
 1. With your app and local board running, pin a short text request to a page.
 2. Open **Fix with a local agent**. Pick Codex, Claude Code, Antigravity or goose. Install and sign in to its CLI first.
-3. Copy the command into a second terminal in the project. Check the pin and project path before confirming. The agent edits this checkout using your account.
+3. Select **Review fix** on the machine running the board. Check the request and project folder, then click **Run** with your chosen agent. The agent edits this checkout using your account.
 4. Shapewall recaptures the page and replies on the pin. Compare **Before** and **After**, then **Resolve** if the change looks right.
 
 For other MCP or ACP clients, choose **Copy request** and paste it into your agent. See [Steering coding agents](/docs/agents) for permissions, retries and direct board chat.

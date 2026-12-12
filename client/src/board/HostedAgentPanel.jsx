@@ -264,6 +264,7 @@ export function HostedAgentPanel({
   agents = null,
   listening = null,
   localClients = null,
+  localPinEditor = false,
   activity,
   approvals = 0,
   titleOf = () => '',
@@ -304,7 +305,8 @@ export function HostedAgentPanel({
           <section className="space-y-1 rounded-lg border border-line bg-surface-2 p-3 text-xs text-muted" data-sw-local-agents>
             <h3 className="font-semibold text-fg text-sm">Fix a pin in your project</h3>
             <p>
-              Open a comment, choose <strong>Fix with a local agent</strong> and run the copied command in your project terminal.
+              Open a comment, choose <strong>Fix with a local agent</strong> and{' '}
+              {localPinEditor ? 'review the request before starting the edit.' : 'run the copied command in your project terminal.'}
             </p>
             <p>
               {localClients.length
