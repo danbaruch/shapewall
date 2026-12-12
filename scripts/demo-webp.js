@@ -4,6 +4,7 @@
 // comment attachments stay PNG, and comments.json (whose images are those
 // attachments) is left alone. Encoded by Chromium, so no image library is
 // needed. Used by scripts/demo-brackwell.js and scripts/demo-lumen-board.js.
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { chromium } from 'playwright'
@@ -27,16 +28,31 @@ export async function toWebp(dir) {
   })
   const encoder = await chromium.launch()
   try {
-    const page = await encoder.newPage()
-    await page.setContent('<!doctype html><title>webp</title>')
-    for (const file of files) {
-      const quality = file.endsWith('.thumb.png') ? 0.8 : 0.88
+    // Identical captures are common across environments and versions.
+    // Keep one encoded file per source and quality, with bounded browser memory.
+    const encoded = new Map()
+    const queue = files.values()
+    async function worker() {
+      const page = await encoder.newPage()
+      for (const file of queue) {
+        const quality = file.endsWith('.thumb.png') ? 0.8 : 0.88
+        const bytes = fs.readFileSync(file)
+        const key = quality + ':' + createHash('sha256').update(bytes).digest('hex')
+        const destination = file.replace(/\.png$/, '.webp')
+        if (!encoded.has(key)) encoded.set(key, encode(page, bytes, quality, destination))
+        const source = await encoded.get(key)
+        if (source !== destination) fs.copyFileSync(source, destination)
+        fs.rmSync(file)
+      }
+    }
+    async function encode(page, bytes, quality, destination) {
       const data = await page.evaluate(
         async ({ png, quality: q }) => {
           const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0))
           const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
           const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
           canvas.getContext('2d').drawImage(bitmap, 0, 0)
+          bitmap.close()
           const blob = await canvas.convertToBlob({ type: 'image/webp', quality: q })
           if (blob.type !== 'image/webp') throw new Error('no WebP encoder')
           const buffer = new Uint8Array(await blob.arrayBuffer())
@@ -44,11 +60,12 @@ export async function toWebp(dir) {
           for (let i = 0; i < buffer.length; i += 0x8000) text += String.fromCharCode(...buffer.subarray(i, i + 0x8000))
           return btoa(text)
         },
-        { png: fs.readFileSync(file).toString('base64'), quality },
+        { png: bytes.toString('base64'), quality },
       )
-      fs.writeFileSync(file.replace(/\.png$/, '.webp'), Buffer.from(data, 'base64'))
-      fs.rmSync(file)
+      fs.writeFileSync(destination, Buffer.from(data, 'base64'))
+      return destination
     }
+    await Promise.all(Array.from({ length: Math.min(files.length, 3) }, worker))
   } finally {
     await encoder.close()
   }

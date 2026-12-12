@@ -9,10 +9,9 @@
 // Needs "npm run build:demo" first. SHAPEWALL_SHOTS=<dir> keeps screenshots.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
+import { prepareDemo } from './prepare-demo.js'
 import fs from 'node:fs'
 import path from 'node:path'
-import { promisify } from 'node:util'
 import express from 'express'
 import { chromium } from 'playwright'
 import { SANDBOX_ID, WORKSPACE_ID } from '../../client/src/demo/fixtures.js'
@@ -33,10 +32,7 @@ let base
 before(async () => {
   assert.ok(fs.existsSync(path.join(ROOT_DIR, 'dist', 'demo-app', 'console.html')), 'run "npm run build:demo" before the switcher e2e test')
   const out = path.join(ROOT_DIR, 'test', '.output', 'nav-switcher-e2e', 'demo')
-  await promisify(execFile)(process.execPath, [path.join(ROOT_DIR, 'scripts', 'demo-export.js'), out, '--app', 'lumen'], {
-    cwd: ROOT_DIR,
-    maxBuffer: 16 * 1024 * 1024,
-  })
+  await prepareDemo(out)
   const app = express()
   app.use('/demo', express.static(out))
   server = await listen(app)
@@ -187,6 +183,16 @@ test('console: the switcher lists the projects, the workspace places, the other 
       assert.equal(await page.locator(`${MENU} [data-sw-switcher-item="${id}"]`).count(), 1, id)
     assert.deepEqual(await ids(page, `${MENU} [data-sw-workspace]`, 'data-sw-workspace'), [WORKSPACE_ID, SANDBOX_ID])
     await shot(page, 'console-open')
+    await page.click('[data-sw-switcher-item="all-workspaces"]')
+    await page.waitForSelector('[data-sw-new-workspace]')
+    await trigger.click()
+    await page.click('[data-sw-switcher-item="new-workspace"]')
+    await page.waitForSelector('[role="dialog"]')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[role="dialog"]', { state: 'hidden' })
+    await page.goto(`${base}console.html#/w/${WORKSPACE_ID}`)
+    await trigger.click()
+    await page.waitForSelector(`${MENU} [data-sw-switcher-project]`)
     // A project: its page, and the switcher names it under the workspace.
     const project = page.locator(`${MENU} [data-sw-switcher-project]`).first()
     const name = (await project.textContent()).trim()

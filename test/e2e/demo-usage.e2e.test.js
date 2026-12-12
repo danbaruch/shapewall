@@ -12,10 +12,9 @@
 // Set SHAPEWALL_SHOTS=<dir> to keep screenshots of each step.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
+import { prepareDemo } from './prepare-demo.js'
 import fs from 'node:fs'
 import path from 'node:path'
-import { promisify } from 'node:util'
 import express from 'express'
 import { chromium } from 'playwright'
 import { DEMO_AGENT_IDS, USERS, WORKSPACE_ID } from '../../client/src/demo/fixtures.js'
@@ -38,10 +37,7 @@ const userId = (handle) => USERS.find((item) => item.handle === handle).id
 before(async () => {
   assert.ok(fs.existsSync(path.join(ROOT_DIR, 'dist', 'demo-app', 'console.html')), 'run "npm run build:demo" before the demo e2e test')
   const out = path.join(ROOT_DIR, 'test', '.output', 'demo-usage-e2e', 'demo')
-  await promisify(execFile)(process.execPath, [path.join(ROOT_DIR, 'scripts', 'demo-export.js'), out, '--app', 'lumen'], {
-    cwd: ROOT_DIR,
-    maxBuffer: 16 * 1024 * 1024,
-  })
+  await prepareDemo(out)
   const app = express()
   app.use('/demo', (req, res, next) => {
     const live = /^\/data\/.*\.html$/.test(req.path)

@@ -30,17 +30,25 @@ const PHONE_ROUTES = new Set([
 test('every prerendered site route renders cleanly on desktop and key routes fit on phone without console or network errors', async (t) => {
   const server = createServer()
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  t.after(() => new Promise((resolve) => server.close(resolve)))
+  let browser
+  t.after(async () => {
+    try {
+      await browser?.close()
+    } finally {
+      await new Promise((resolve) => {
+        server.close(resolve)
+        server.closeAllConnections()
+      })
+    }
+  })
   const origin = `http://127.0.0.1:${server.address().port}`
 
-  const browser = await chromium.launch()
-  t.after(() => browser.close())
+  browser = await chromium.launch()
 
   const failures = []
 
   // Desktop crawl of all routes in a single reused context for speed.
   const desktopContext = await browser.newContext({ viewport: { width: 1440, height: 900 } })
-  t.after(() => desktopContext.close())
   const desktopPage = await desktopContext.newPage()
 
   let consoleErrors = []
@@ -75,6 +83,7 @@ test('every prerendered site route renders cleanly on desktop and key routes fit
     consoleErrors = []
     pageErrors = []
     badResponses = []
+    if (process.env.CI) console.log('desktop', route.path)
     const res = await desktopPage.goto(`${origin}${route.path}`, { waitUntil: 'networkidle' })
     if (!res || res.status() !== 200) {
       failures.push(`desktop ${route.path}: HTTP ${res ? res.status() : 'none'}`)
@@ -91,7 +100,7 @@ test('every prerendered site route renders cleanly on desktop and key routes fit
         if (img.complete && img.naturalWidth > 0) continue
         if (img.loading === 'lazy' && src) {
           try {
-            const r = await fetch(img.currentSrc || src, { method: 'HEAD' })
+            const r = await fetch(img.currentSrc || src, { method: 'HEAD', signal: AbortSignal.timeout(5000) })
             if (r.ok) continue
           } catch {
             // fall through to broken
@@ -114,7 +123,6 @@ test('every prerendered site route renders cleanly on desktop and key routes fit
     isMobile: true,
     hasTouch: true,
   })
-  t.after(() => phoneContext.close())
   const phonePage = await phoneContext.newPage()
   attachListeners(phonePage)
 
@@ -122,6 +130,7 @@ test('every prerendered site route renders cleanly on desktop and key routes fit
     consoleErrors = []
     pageErrors = []
     badResponses = []
+    if (process.env.CI) console.log('phone', routePath)
     const res = await phonePage.goto(`${origin}${routePath}`, { waitUntil: 'networkidle' })
     if (!res || res.status() !== 200) {
       failures.push(`phone ${routePath}: HTTP ${res ? res.status() : 'none'}`)

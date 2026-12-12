@@ -14,10 +14,9 @@
 // Nothing may log an error. Set SHAPEWALL_SHOTS=<dir> to keep screenshots.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
+import { prepareDemo } from './prepare-demo.js'
 import fs from 'node:fs'
 import path from 'node:path'
-import { promisify } from 'node:util'
 import express from 'express'
 import { chromium } from 'playwright'
 import { normalizeConfig } from '../../src/config.js'
@@ -46,10 +45,7 @@ before(async () => {
   assert.ok(fs.existsSync(path.join(ROOT_DIR, 'dist', 'client', 'index.html')), 'run "npm run build" before the e2e tests')
   assert.ok(fs.existsSync(path.join(ROOT_DIR, 'dist', 'demo-app', 'console.html')), 'run "npm run build:demo" before the e2e tests')
   const out = path.join(ROOT_DIR, 'test', '.output', 'chat-refs-demo', 'demo')
-  await promisify(execFile)(process.execPath, [path.join(ROOT_DIR, 'scripts', 'demo-export.js'), out, '--app', 'lumen'], {
-    cwd: ROOT_DIR,
-    maxBuffer: 16 * 1024 * 1024,
-  })
+  await prepareDemo(out)
   const demo = express()
   demo.use('/demo', express.static(out))
   demoServer = await listen(demo)
