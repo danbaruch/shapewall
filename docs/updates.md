@@ -36,7 +36,7 @@ Then restart `shapewall serve`. If you run Shapewall ad-hoc with `npx`, clear th
 
 ```sh
 git fetch origin --tags
-git checkout v1.4.0          # the release tag you want
+git checkout v1.5.0          # the release tag you want
 npm ci
 npm run build
 ```

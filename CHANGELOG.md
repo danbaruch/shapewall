@@ -5,8 +5,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.5.0 - 2026-12-12
+
 ### Added
 
+- **Fix a pin with a local coding agent.** Open your own text pin, select Codex, Claude Code, Antigravity or goose, and review the request and project folder. When you approve, the agent can edit that checkout. Review the recaptured page before resolving the pin. From the terminal, use `shapewall agent fix ID --agent NAME`.
 - **Recapture from the board:** One Recapture menu in the board's top bar (in More on a phone) recaptures all pages, the focused group, pages you tick in the sidebar, or pages with open comments, each with its page count. On a local board it captures right away and can run Checks after. On a hosted board a machine running `shapewall watch --remote` with a push token takes the job and pushes just those pages; the board shows each page capturing, "Recapturing 3 of 12" with Cancel, and any failures. With no machine connected it shows the `shapewall push --pages ... --capture` command to copy. This is on by default for `shapewall watch --remote`: when its token has the `push` scope and a `shapewall.config.json` is in the folder, members of the project can ask that machine to recapture pages from its config and push them. It says so when it starts; turn it off with `--no-board-recapture`. These pushes are paid for by the job and do not count against the token's hourly push limit.
 - **Update available:** When a newer Shapewall is out, the person who runs it (on a team server, each workspace's owners and admins) sees a dot on their avatar and an Update available row at the top of the profile menu. It opens About and updates on the version jump, a What's new link to the release notes, and the commands to update for an npm project, a git clone or a hosted server, each with a Copy button (or Update now where an update helper is set up). Nobody else sees it, and a static export or the public demo shows none. To find out, the server asks the npm registry for the latest version number once a day, nothing else; the browser never does. Turn it off with `SHAPEWALL_UPDATE_CHECK=off`.
 
@@ -29,7 +32,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Agent rows on phones:** On a project's Agents tab, the agent's details and its Manage button line up with the agent's name.
 - **Account and security:** Notification copy says what each field is for and how to find your chat IDs; chat ID fields fold away when chat messages are off. A personal destination is removed with a labelled Remove button, and signing out a device is no longer a red button.
 
-- **Videos with music:** The product tour on the home page now opens with a new animated logo intro and plays over a soft music bed, and is 1:45 long (was 1:40). The Getting started video in the docs has music under the narration too. The narration and the subtitle text are the same.
+- **Product tour and guides.** The new tour and four captioned walkthroughs cover setup, a local Codex edit, signed-in captures and team access.
 
 ### Removed
 
@@ -37,6 +40,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Typing on a phone.** The reply and agent chat controls stay above the on-screen keyboard as the viewport changes.
 - **Dictation in the chat:** Starting and stopping dictation no longer shifts the buttons: Cancel, Stop and Send sit exactly where attach, the microphone and Send were.
 - **Phone Agent sheet:** The composer stays at the foot of the sheet. Only the conversation scrolls; a drag or the keyboard opening no longer scrolls the whole sheet and leaves a gap under the composer.
 
