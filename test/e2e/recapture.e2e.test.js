@@ -80,7 +80,7 @@ async function openMenu(page) {
 }
 // Back to no job on the board: whatever runs is cancelled, and the ended one is dismissed.
 async function clear() {
-  await owner.browser.post(`${jobUrl()}/cancel`, {})
+  await owner.browser.post(`${jobUrl()}/cancel`, { id: (await owner.browser.get(jobUrl())).json.job?.id })
   clock += RECAPTURE.keepMs + 1000
 }
 

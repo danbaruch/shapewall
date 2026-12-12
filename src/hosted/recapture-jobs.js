@@ -139,9 +139,11 @@ export function createRecaptureJobs({ now = () => new Date(), limits = RECAPTURE
       return { job: publicJob(entry.active), merged: false }
     },
 
-    cancel(ws, project, board, by) {
+    cancel(ws, project, board, id, by) {
       const entry = settle(slot(ws, project))
       if (!entry.active || entry.active.board !== board) throw new HttpError(404, 'no_recapture', 'No recapture is running on this board.')
+      if (entry.active.id !== id || entry.active.committed)
+        throw new HttpError(409, 'job_ended', 'That recapture has already ended. Refresh to see the latest status.')
       const result = apply(entry, 'cancel', { by })
       if (!result.ok) refuse(result)
       return publicJob(result.job)
@@ -189,6 +191,17 @@ export function createRecaptureJobs({ now = () => new Date(), limits = RECAPTURE
       if (job?.id !== jobId || job.pushed || !leaseCheck(job, { tokenId, lease }, at()).ok) return false
       entry.active = { ...job, pushed: true }
       return true
+    },
+
+    // A lease belongs to one job for its entire life. Never store the lease on disk.
+    // Both checks and the board swap run synchronously, so Cancel cannot interleave.
+    commitPush(ws, project, id, board, tokenId, commit) {
+      const job = settle(slot(ws, project)).active
+      if (job?.id !== id || !job.pushed || job.committed || job.board !== board || job.claimedBy?.tokenId !== tokenId)
+        throw new HttpError(409, 'job_ended', 'This recapture is no longer active. Nothing was published.')
+      const result = commit()
+      job.committed = true
+      return result
     },
 
     // Tests and the close of the server.

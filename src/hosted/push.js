@@ -521,8 +521,9 @@ export function createPushStore(
       expire(row.id, now)
   }
 
-  function start({ projectId, tokenId, raw, now = new Date() }) {
-    if (isObject(raw) && raw.mode === 'pages') return startPages({ projectId, tokenId, raw, now })
+  function start({ projectId, tokenId, raw, recaptureId, now = new Date() }) {
+    if (recaptureId && raw?.mode !== 'pages') throw new PushError(400, 'invalid_push', 'A recapture requires a page push.')
+    if (isObject(raw) && raw.mode === 'pages') return startPages({ projectId, tokenId, raw, now, recaptureId })
     const solo = soloProject(projectId)
     const definition = cleanDefinition(raw, { environments: solo })
     // The solo engine, pushed by a CLI that did not send the environments
@@ -828,7 +829,7 @@ export function createPushStore(
   // one sent, so an older capture never replaces a newer one, whichever
   // machine pushed it. The capture it replaces becomes a version (history and
   // comments made on it keep working); retention trims versions as usual.
-  function startPages({ projectId, tokenId, raw, now }) {
+  function startPages({ projectId, tokenId, raw, now, recaptureId }) {
     const boardId = String(raw.board || '')
     if (!ID_RE.test(boardId)) throw new PushError(400, 'invalid_board', 'Send { mode: "pages", board, pages }.')
     refuseBoardJob(projectId, boardId)
@@ -849,7 +850,7 @@ export function createPushStore(
         project: projectId,
         board: boardId,
         token: tokenId || null,
-        definition: JSON.stringify({ ...definition, mode: 'pages', pairs }),
+        definition: JSON.stringify({ ...definition, mode: 'pages', pairs, recaptureId }),
         at: now.toISOString(),
       },
     )
@@ -1014,9 +1015,14 @@ export function createPushStore(
   // and records the board definition.
   // `environments`: { <env id>: manifest } of the other environments' captures
   // this push sent (start() lists which it takes; ignored on a team server).
-  function commit({ pushId, projectId, manifest, variants, checks, environments = null, now = new Date(), credential }) {
+  function commit({ pushId, projectId, commitRecapture, manifest, variants, checks, environments = null, now = new Date(), credential }) {
     const push = openPush(pushId, projectId, now)
-    if (push.definition.mode === 'pages') return commitPages({ push, projectId, manifest, credential, now })
+    if (push.definition.mode === 'pages') {
+      const commit = () => commitPages({ push, projectId, manifest, credential, now })
+      if (!push.definition.recaptureId) return commit()
+      if (!commitRecapture) throw new PushError(409, 'job_ended', 'No recapture is running.')
+      return commitRecapture(push.definition.recaptureId, push.board_id, commit)
+    }
     const { board, viewports } = push.definition
     const staging = stagingDir(push.id)
     let cleanChecks = { schemaVersion: 1, reports: [] }
