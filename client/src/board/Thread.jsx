@@ -270,11 +270,21 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
       ...(drawn.length ? { drawing: drawingPayload(drawn) } : {}),
       onImageError: images.setError,
     }
+    const submitted = replyDrafts.get(draftKey)
     if (await onReply(comment, text, extra)) {
-      setBodyState('')
-      images.clear()
-      drawing.set({ shapes: [], tool: null })
-      replyDrafts.clear(draftKey)
+      // The person can already be writing the next reply or drawing on a different thread.
+      const current = replyDrafts.get(draftKey)
+      if (current === submitted) {
+        setBodyState('')
+        images.clear()
+        if (drawing.get()?.owner === owner) drawing.set({ shapes: [], tool: null })
+        replyDrafts.clear(draftKey)
+      } else if (current.shapes === submitted.shapes && current.images === submitted.images) {
+        // Text changed during the request. Retire only the media already sent.
+        images.clear()
+        if (drawing.get()?.owner === owner) drawing.set({ shapes: [], tool: null })
+        replyDrafts.save(draftKey, { images: [], shapes: [] })
+      }
       if (signed) setAsking(false)
     }
   }

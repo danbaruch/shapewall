@@ -6,19 +6,20 @@ import { Button, Dialog, EmptyState, Input, Spinner, initials } from '../../comp
 import { Card, Field, FormError, PageHeader, RoleBadge } from '../components'
 import { TailnetInvites } from './tailnet'
 import { api } from '../lib/api'
-import { Link, currentHash, navigate, navigateSoon } from '../lib/router'
+import { Link, useHash, navigate, navigateSoon } from '../lib/router'
 import { useAction, useSession } from '../state'
 
 export function Home() {
   const { me, refresh } = useSession()
   const [open, setOpen] = useState(false)
+  const hash = useHash()
   useEffect(() => {
-    if (currentHash() === '#new') {
+    if (hash === '#new') {
       // Through the router: in the demo the route lives in the fragment.
       navigate('/', { replace: true })
       setOpen(true)
     }
-  }, [])
+  }, [hash])
   return (
     <>
       <PageHeader

@@ -231,6 +231,7 @@ export function CommentComposer({
             autoFocus
             placeholder={dictationPlaceholder(dictation, 'Add a comment. @ to mention')}
             aria-describedby={describedBy.length ? describedBy.join(' ') : undefined}
+            readOnly={busy || dictation.fieldProps.readOnly}
             data-sw-comment-input="true"
           />
         </label>

@@ -1,5 +1,6 @@
 // The small pieces of a card's header: live, changed, steps, agent at work,
 // open comments, checks and history.
+import { useStore } from '@xyflow/react'
 import { useContext } from 'react'
 import { Bot, Diff, Flag, History, MessageSquare } from 'lucide-react'
 import { cn } from '../lib/utils'
@@ -42,7 +43,8 @@ export function useLiveSingleFrame(targetId, frames, files) {
 // Compare: the page's most changed viewport, named (each frame's label has
 // its own share), as a chip on the card's top right corner that keeps its
 // size on screen, so changed pages read at any zoom.
-export function ChangeBadge({ change, named }) {
+export function ChangeBadge({ change, named, width }) {
+  const compact = useStore((state) => width * state.transform[2] < (named ? 128 : 78))
   if (!change) return null
   const { changed, text: share, viewport } = change
   const text = changed ? `${share}${named ? ` ${viewport}` : ''}` : 'Same'
@@ -52,6 +54,7 @@ export function ChangeBadge({ change, named }) {
         tabIndex={-1}
         className={cn(
           badgeVariants({ shape: 'count' }),
+          compact && 'size-3 justify-center p-0!',
           'tabular pointer-events-auto absolute -top-2.5 -right-2.5 z-20 origin-top-right shadow-pop',
           changed ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted',
         )}
@@ -60,7 +63,7 @@ export function ChangeBadge({ change, named }) {
         data-sw-changed={changed ? 'true' : 'false'}
         data-sw-change-viewport={viewport}
       >
-        <Diff size={10} aria-hidden="true" /> {text}
+        <Diff size={10} aria-hidden="true" /> <span className={compact ? 'sr-only' : undefined}>{text}</span>
       </span>
     </CardTip>
   )
