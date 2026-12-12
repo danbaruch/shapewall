@@ -55,7 +55,7 @@ function setupHint(line) {
     return 'Sign in again with `claude auth login` on this computer.'
   if (
     (/\b429\b/.test(line) && /quota/i.test(line)) ||
-    /quota exceeded|resource_exhausted|rate.limit exceeded|(?:status|http)[^0-9]{0,12}429\b/i.test(line)
+    /individual quota reached|quota exceeded|resource_exhausted|rate.limit exceeded|(?:status|http)[^0-9]{0,12}429\b/i.test(line)
   )
     return 'The agent hit a usage limit. Check its quota before retrying.'
   if (/failed to authenticate|not logged in|please run \/login|authentication required/i.test(line))

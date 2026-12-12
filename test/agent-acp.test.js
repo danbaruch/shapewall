@@ -613,6 +613,11 @@ test('errors: auth needed, no answer, a crash; the panel gets a clear message', 
   assert.equal(rejected.error.code, 'agent_model')
   assert.match(rejected.error.message, /no other model was tried/)
 
+  const limited = (await send(unavailable, 'board', 'quota warning')).done
+  assert.equal(limited.status, 'error')
+  assert.equal(limited.error.code, 'agent_rate_limited')
+  assert.equal((await send(unavailable, 'board', 'hi')).done.status, 'done')
+
   const missing = await board('acp-missing', { acp: 'no-such-agent-cli-xyz' })
   const refused = await send(missing, 'board', 'hi')
   assert.equal(refused.status, 409)
