@@ -237,6 +237,8 @@ Commands
       --no-claim            hand out every open comment once without claiming it (no agent status, beside other watchers)
                             a command that exits 0 must reply or set a status itself, else the
                             comment becomes needs-human (https://shapewall.com/docs/agents)
+  agent fix ID --agent NAME review a local pin, edit with codex, claude, antigravity or goose and recapture it
+      --retry               retry capture and reporting without running the editor
   agent setup               register the shapewall MCP server with Claude Code and Codex (each one on PATH),
                             so an agent opened in this project has the board's tools. Shows what changes and
                             asks first; backs up each file it changes; touches only the shapewall entry

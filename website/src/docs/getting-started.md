@@ -104,10 +104,12 @@ npx shapewall agent setup
 
 ## Fix a comment with your agent
 
-1. Open the **Agent** panel and click **Connect** next to Claude Code, Codex, Gemini CLI, Antigravity, or goose ([Steering coding agents](/docs/agents)).
-2. Local fixes edit your current checkout by default. For isolation, enable **Work on a branch** in project agent settings before clicking **Fix with <agent>** on a pinned comment.
-3. Review the requested edits before approving them.
-4. Review **Before** and **After** right where you pinned the comment, then click **Resolve**.
+1. With your app and local board running, pin a short text request to a page.
+2. Open **Fix with a local agent**. Pick Codex, Claude Code, Antigravity or goose. Install and sign in to its CLI first.
+3. Copy the command into a second terminal in the project. Check the pin and project path before confirming. The agent edits this checkout using your account.
+4. Shapewall recaptures the page and replies on the pin. Compare **Before** and **After**, then **Resolve** if the change looks right.
+
+For other MCP or ACP clients, choose **Copy request** and paste it into your agent. See [Steering coding agents](/docs/agents) for permissions, retries and direct board chat.
 
 ## Share the board
 

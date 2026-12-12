@@ -51,6 +51,7 @@ import { frameKey } from './commentSide'
 import { useResolvedAnchorName } from './anchorNames'
 import SendToAgent from './SendToAgent'
 import FixWithAgent, { useAgentWork } from './FixWithAgent'
+import LocalFix from './LocalFix'
 import HostedFix from './HostedFix'
 import { isInteractiveAgent } from './hostedAgents'
 import { deliveryAgents, mentionDelivery, tokenAuthorHandles } from '../chat/delivery'
@@ -485,6 +486,8 @@ export function ThreadView({
   denial = null,
   role = null,
   hosted = null,
+  localClients = null,
+  localUseNpx = false,
   // Hosted: the project's agents as this person may use them (null: not
   // known yet), for "Send to <agent>" (SendToAgent.jsx).
   agents = null,
@@ -571,6 +574,15 @@ export function ThreadView({
     element?.scrollIntoView?.({ block: 'nearest' })
     element?.querySelector('[data-sw-compare-handle], [role="tab"]')?.focus?.()
   }
+  const localPin =
+    localClients &&
+    comment.status === 'open' &&
+    !comment.authorGuest &&
+    !comment.authorAgent &&
+    !comment.waitsForOk &&
+    comment.body?.trim() &&
+    (!comment.environment || comment.environment === 'default') &&
+    !comment.imported
   const hostedAgentBlocks = (
     <>
       {actions.onHostedFix ? (
@@ -583,7 +595,7 @@ export function ThreadView({
           onOpenChat={actions.onAskAgent || null}
         />
       ) : null}
-      {actions.onSendToAgent && comment.status === 'open' ? (
+      {actions.onSendToAgent && comment.status === 'open' && !(localPin && comment.agentStatus === 'done') ? (
         <SendToAgent
           comment={comment}
           list={agents}
@@ -597,6 +609,7 @@ export function ThreadView({
       {actions.onHostedFix || actions.onClearAgent ? (
         <HostedFix
           slot="status"
+          hideReason={Boolean(localPin)}
           comment={comment}
           list={agents}
           busy={busy}
@@ -865,21 +878,22 @@ export function ThreadView({
             <FixRef value={comment.fixRef} touch={touch} />
             <GithubLinks github={comment.github} touch={touch} />
           </Message>
-          {sheet && (actions.onHostedFix || actions.onSendToAgent || actions.onClearAgent) ? (
+          <li className="empty:hidden">
+            {' '}
+            {localPin && !agentWork && !['done', 'branch-ready'].includes(comment.agentStatus) ? (
+              <LocalFix
+                useNpx={localUseNpx}
+                key={comment.id}
+                clients={localClients}
+                id={comment.id}
+                board={media?.boardId}
+                retry={comment.agentStatus === 'needs-human'}
+              />
+            ) : null}
+          </li>
+          {sheet && (localPin || actions.onHostedFix || actions.onSendToAgent || actions.onClearAgent) ? (
             <li className="empty:hidden" data-sw-thread-agent-actions="true">
               {hostedAgentBlocks}
-            </li>
-          ) : null}
-          {hasBeforeAfter ? (
-            <li className="py-2" data-sw-before-after-item="true">
-              <BeforeAfter
-                comment={comment}
-                pair={beforeAfterPair}
-                native={beforeAfterNative}
-                urlFor={beforeAfter.urlFor}
-                onImageError={beforeAfter.onImageError}
-                touch={touch}
-              />
             </li>
           ) : null}
           {(comment.replies || []).length ? (
@@ -913,6 +927,18 @@ export function ThreadView({
                   </Message>
                 ))}
               </ol>
+            </li>
+          ) : null}
+          {hasBeforeAfter ? (
+            <li className="py-2" data-sw-before-after-item="true">
+              <BeforeAfter
+                comment={comment}
+                pair={beforeAfterPair}
+                native={beforeAfterNative}
+                urlFor={beforeAfter.urlFor}
+                onImageError={beforeAfter.onImageError}
+                touch={touch}
+              />
             </li>
           ) : null}
         </ol>

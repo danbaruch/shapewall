@@ -117,7 +117,7 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null, showRole =
           ) : null}
         </p>
         <p className={cn('text-xs', waiting ? 'text-fg' : 'text-muted')} data-sw-hosted-agent-state>
-          {stateWords(agent)}
+          {interactive && agent.state === 'online' ? 'Link connected · Sign-in unverified' : stateWords(agent)}
           {agent.machine ? ` · ${agent.machine}` : ''}
         </p>
         {modeLine ? (
@@ -263,6 +263,7 @@ const lowerFirst = (text) => (/^(Only|Everyone)/.test(text) ? text.charAt(0).toL
 export function HostedAgentPanel({
   agents = null,
   listening = null,
+  localClients = null,
   activity,
   approvals = 0,
   titleOf = () => '',
@@ -299,6 +300,24 @@ export function HostedAgentPanel({
         />
       ) : null}
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto border-t border-line p-3">
+        {localClients ? (
+          <section className="space-y-1 rounded-lg border border-line bg-surface-2 p-3 text-xs text-muted" data-sw-local-agents>
+            <h3 className="font-semibold text-fg text-sm">Fix a pin in your project</h3>
+            <p>
+              Open a comment, choose <strong>Fix with a local agent</strong> and run the copied command in your project terminal.
+            </p>
+            <p>
+              {localClients.length
+                ? 'CLI found · ' +
+                  localClients
+                    .map((id) => ({ codex: 'Codex', claude: 'Claude Code', antigravity: 'Antigravity', goose: 'goose' })[id])
+                    .join(', ')
+                : 'No supported CLI found on PATH.'}{' '}
+              Sign-in is checked by the agent when it runs.
+            </p>
+            <p>Other MCP and ACP clients can use the copied request.</p>
+          </section>
+        ) : null}
         {list.length ? (
           <section className="space-y-1.5" data-sw-hosted-agent-listening={online ? 'online' : 'none'}>
             <div className="flex items-center gap-2">

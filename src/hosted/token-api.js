@@ -833,6 +833,20 @@ export function mountTokenApi({
     }),
   )
   const v1Json = express.json({ limit: '64kb' })
+  // Compare in the same transaction as each write, including the reply.
+  function checkRevision(req, row) {
+    const expected = req.body?.expected
+    if (expected === undefined) return
+    if (
+      row.status !== 'open' ||
+      (row.agent_status_at ?? null) !== expected?.at ||
+      (expected.request &&
+        (row.body !== expected.request.body ||
+          (row.edited_at ?? null) !== expected.request.editedAt ||
+          (row.reopen_count || 0) !== expected.request.reopenCount))
+    )
+      throw new HttpError(409, 'claim_ended', 'The pin changed. Review the latest request.')
+  }
   const v1Item = (req, ctx, comment) => remoteItem(req, ctx, contextFor(ctx), comment)
   v1.post(
     '/boards/:bid/comments/:cid/replies',
@@ -841,6 +855,7 @@ export function mountTokenApi({
     v1Comment((req, res, ctx) => {
       const { comment, reply, commentAuthorUserId, participantUserIds } = transaction(db, () => {
         const beforeRow = ctx.comments.get(req.params.cid)
+        checkRevision(req, beforeRow)
         const made = ctx.comments.reply(req.params.cid, { body: req.body?.body }, { ...tokenAuthor(req), tokenId: req.token.id }, now())
         return { ...made, commentAuthorUserId: beforeRow.author_user_id || null, participantUserIds: participantsOf(beforeRow) }
       })
@@ -976,6 +991,7 @@ export function mountTokenApi({
       const result = transaction(db, () => {
         const row = ctx.comments.get(req.params.cid)
         requireNoRunningFix(hub, req.t.workspaceId, req.project.id, ctx.board.id, row.number)
+        checkRevision(req, row)
         const taking = ['queued', 'working'].includes(agentStatus) && !['queued', 'working'].includes(row.agent_status)
         // A deliberate new take (a compare-and-set from what the comment says
         // now, as a watcher claims) is a fresh decision; anything else from

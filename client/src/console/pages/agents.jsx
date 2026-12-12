@@ -244,7 +244,7 @@ const AS_NOTE =
   "Several connections from one folder on its machine? Add --as and this agent's name to these commands. shapewall agent status there prints the same lines."
 
 const STATE_TIP = {
-  online: 'Connected and listening for new chat messages or comments.',
+  online: 'The link is connected. This does not verify provider sign-in or edit access.',
   busy: 'Currently running a chat turn or fixing a comment.',
   offline: 'Not currently connected; queued comments wait until its machine reconnects.',
   revoked: 'Permanently disconnected; its token no longer works and cannot be restored.',
@@ -258,7 +258,7 @@ export function StateBadge({ agent }) {
         className="px-2 py-0.5 text-[11px] max-lg:text-xs"
         data-sw-agent-state={agent.state}
       >
-        {STATE_LABEL[agent.state] || agent.state}
+        {agent.state === 'online' && agent.kind !== 'watcher' ? 'Link connected' : STATE_LABEL[agent.state] || agent.state}
       </Badge>
     </TapTip>
   )
@@ -1142,7 +1142,8 @@ function ConnectAgentBody({ isAdmin = true, inDialog = false }) {
       <div className={cn('space-y-2 px-4 py-4 text-sm text-muted sm:px-5', isAdmin && 'border-b border-line')} data-sw-connect-agent-chat>
         <p className="font-medium text-fg">Chat with your coding agent on the board</p>
         <p>
-          Run this in the project's folder, on the machine that has Claude Code, Codex or goose. It shows a code; approve it on{' '}
+          Direct board chat supports Claude Code with its ACP adapter. For Codex, Antigravity or goose on a local board, open a pin and
+          choose Fix with a local agent. For Claude Code, run this in the project folder and approve the code on{' '}
           <Link to="/device" className="font-medium text-accent underline-offset-2 hover:underline">
             the approval page
           </Link>

@@ -244,9 +244,7 @@ export async function watchRemote({
         : result.error
           ? `the agent command could not start (${result.error.code || result.error.message})`
           : result.code === 0
-            ? passToken
-              ? 'the agent command exited 0 without a reply or a status change, so nothing says what it did'
-              : 'the agent command exited 0 without a reply, so nothing says what it did (it can reply only with --pass-token)'
+            ? 'the command exited successfully but this run did not confirm completion. Check the thread and your files before retrying'
             : `the agent command exited with ${result.code === null ? `signal ${result.signal}` : `code ${result.code}`}`
     await remote.reply(boardId, item.id, { body: `Needs a person: ${why}. The log is on the machine that ran it.`, ...reportOptions })
     await remote.setAgentStatus(boardId, item.id, 'needs-human', reportOptions)
