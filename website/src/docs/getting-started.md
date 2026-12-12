@@ -104,6 +104,10 @@ npx shapewall agent setup
 
 ## Fix a comment with your agent
 
+**Using npm version 1.4.0?** Open **Agent**, connect your coding agent and choose **Fix with** that agent on the pin. Review the changes on its branch. To refresh the board from the terminal, run `npx shapewall capture`.
+
+If your board shows **Fix with a local agent**, you can work directly in the current checkout.
+
 1. With your app and local board running, pin a short text request to a page.
 2. Open **Fix with a local agent**. Pick Codex, Claude Code, Antigravity or goose. Install and sign in to its CLI first.
 3. Select **Review fix** on the machine running the board. Check the request and project folder, then click **Run** with your chosen agent. The agent edits this checkout using your account.

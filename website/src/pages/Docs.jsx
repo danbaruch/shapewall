@@ -342,6 +342,8 @@ function GuideOptions({ doc }) {
           {id === 'docs-agent-loop' && (
             <p className="mt-2 text-sm text-slate">
               A local fix can edit your current checkout. Check the project folder before you approve it.
+              <br />
+              Using npm version 1.4.0? Open Agent, connect Codex, then choose Fix with Codex on the pin.
             </p>
           )}
         </div>
