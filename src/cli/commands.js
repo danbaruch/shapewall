@@ -98,7 +98,8 @@ export async function mcp(flags, err) {
     const { runRemoteMcp } = await import('../remote/remote-mcp.js')
     const readOnly = Boolean(flags['read-only'])
     const allowCapture = !readOnly && !flags['no-capture']
-    const board = typeof flags.board === 'string' ? flags.board : null
+    const board =
+      typeof flags.board === 'string' ? flags.board : process.env.SHAPEWALL_WATCH_CHILD === '1' ? process.env.SHAPEWALL_BOARD : null
     // On this project's solo engine (src/cli/engine-mode.js) the tools keep the 1.x `author` argument.
     const settings = remoteSettings(flags)
     await runRemoteMcp({

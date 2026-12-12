@@ -214,7 +214,7 @@ function mentionOf(value) {
 }
 
 // The board on the hosted project: --board, else the only/first one pushed.
-export async function remoteBoard(remote, wanted) {
+export async function remoteBoard(remote, wanted = process.env.SHAPEWALL_WATCH_CHILD === '1' ? process.env.SHAPEWALL_BOARD : undefined) {
   const project = await remote.project()
   if (!project.boards.length) throw new Error(`Nothing is pushed to ${project.project.name} yet. Run "shapewall push".`)
   if (wanted) {

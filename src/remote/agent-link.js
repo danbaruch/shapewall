@@ -1298,7 +1298,8 @@ export async function runAgentLink({
           } catch (error) {
             if (fatalLinkError(error)) throw error
             failedComments.set(key, Date.now())
-            if (!error.status || error.status >= 500) retryAfter(limit.commentRetryMs)
+            if (!error.status || error.status >= 500 || error.status === 429)
+              retryAfter(Math.max(limit.commentRetryMs, error.retryAfterMs || 0))
             log(`comment #${id}: ${error.message}`)
             // Refused (busy, the day's turns used up, the comment changed): the
             // comment is let go, so it is not left queued under a claim that
@@ -1324,7 +1325,8 @@ export async function runAgentLink({
       if (fatalLinkError(error)) fatal = error
       else {
         log(`comments: ${error.message}`)
-        if (!error.status || error.status >= 500) retryAfter(limit.commentRetryMs)
+        if (!error.status || error.status >= 500 || error.status === 429)
+          retryAfter(Math.max(limit.commentRetryMs, error.retryAfterMs || 0))
       }
     } finally {
       scanning = false
@@ -1367,15 +1369,18 @@ export async function runAgentLink({
       // The instruction files a chat session reads: names, sizes and short hashes, never content.
       instructions: instructions?.current() || [],
       // What each trust tier may do here, as line states only (no commands, handles or paths).
-      capabilitySummary: capabilitySummary({
-        machine: policy,
-        config: capabilities?.config || fix?.config || null,
-        // The same object every turn is resolved with.
-        platform,
-        // What the agent config folder holds: only each line state reaches the server, never the names.
-        extensions: extensions?.names || null,
-        agent: agentShape,
-      }),
+      capabilitySummary:
+        backend.id === 'endpoint'
+          ? null
+          : capabilitySummary({
+              machine: policy,
+              config: capabilities?.config || fix?.config || null,
+              // The same object every turn is resolved with.
+              platform,
+              // What the agent config folder holds: only each line state reaches the server, never the names.
+              extensions: extensions?.names || null,
+              agent: agentShape,
+            }),
       // Counts up with every hello of this process: the server keeps the newest list.
       seq: (helloSeq += 1),
       ...(take ? { takeover: true } : {}),
