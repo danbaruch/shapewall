@@ -52,24 +52,24 @@
       "kind": "film",
       "width": 1920,
       "height": 1080,
-      "duration": 105.33,
+      "duration": 55.53,
       "audio": true,
       "sources": [
         {
-          "file": "tour-1080.84af6eef9e.mp4",
-          "bytes": 18230176,
+          "file": "tour-1080.1827766dbb.mp4",
+          "bytes": 7560403,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 1080
         },
         {
-          "file": "tour-720.df2b449a31.webm",
-          "bytes": 10381986,
+          "file": "tour-720.ab30b361e7.webm",
+          "bytes": 4869449,
           "type": "video/webm; codecs=\"vp9, opus\"",
           "height": 720
         },
         {
-          "file": "tour-720.03b00e6aac.mp4",
-          "bytes": 9482090,
+          "file": "tour-720.3242c4f2bb.mp4",
+          "bytes": 4856277,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 720
         }
@@ -77,26 +77,26 @@
       "poster": {
         "webp": [
           {
-            "file": "tour-poster-1920.c5ec73fdfc.webp",
-            "bytes": 41810,
+            "file": "tour-poster-1920.9aad4b1507.webp",
+            "bytes": 39856,
             "width": 1920
           },
           {
-            "file": "tour-poster-960.ea6811e13c.webp",
-            "bytes": 17982,
+            "file": "tour-poster-960.662aefb8a3.webp",
+            "bytes": 18840,
             "width": 960
           }
         ],
         "jpg": {
-          "file": "tour-poster.a6c048e1ab.jpg",
-          "bytes": 114656,
+          "file": "tour-poster.a04875f077.jpg",
+          "bytes": 101806,
           "width": 1920
         }
       },
       "tracks": [
         {
-          "file": "tour-captions-en.876f8f179b.vtt",
-          "bytes": 2504,
+          "file": "tour-captions-en.df513416c0.vtt",
+          "bytes": 1625,
           "kind": "subtitles",
           "srclang": "en",
           "label": "English"
@@ -107,24 +107,24 @@
       "kind": "film",
       "width": 1920,
       "height": 1080,
-      "duration": 84.5,
+      "duration": 50.83,
       "audio": true,
       "sources": [
         {
-          "file": "docs-quickstart-1080.3d1b005f88.mp4",
-          "bytes": 7375061,
+          "file": "docs-quickstart-1080.d6cf74ff71.mp4",
+          "bytes": 3611680,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 1080
         },
         {
-          "file": "docs-quickstart-720.df8e199497.webm",
-          "bytes": 4334771,
+          "file": "docs-quickstart-720.de16ec7bfa.webm",
+          "bytes": 2642810,
           "type": "video/webm; codecs=\"vp9, opus\"",
           "height": 720
         },
         {
-          "file": "docs-quickstart-720.5c4de66075.mp4",
-          "bytes": 4531422,
+          "file": "docs-quickstart-720.14cca62216.mp4",
+          "bytes": 2548585,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 720
         }
@@ -132,26 +132,26 @@
       "poster": {
         "webp": [
           {
-            "file": "docs-quickstart-poster-1920.f1228ec5f6.webp",
-            "bytes": 44880,
+            "file": "docs-quickstart-poster-1920.c55266d239.webp",
+            "bytes": 48400,
             "width": 1920
           },
           {
-            "file": "docs-quickstart-poster-960.855d617d6b.webp",
-            "bytes": 19664,
+            "file": "docs-quickstart-poster-960.4331a6de21.webp",
+            "bytes": 19686,
             "width": 960
           }
         ],
         "jpg": {
-          "file": "docs-quickstart-poster.a6a9d1eb30.jpg",
-          "bytes": 100755,
+          "file": "docs-quickstart-poster.e5c639fe92.jpg",
+          "bytes": 109990,
           "width": 1920
         }
       },
       "tracks": [
         {
-          "file": "docs-quickstart-captions-en.fbae1355f5.vtt",
-          "bytes": 2168,
+          "file": "docs-quickstart-captions-en.75c040907f.vtt",
+          "bytes": 1549,
           "kind": "subtitles",
           "srclang": "en",
           "label": "English"
@@ -162,24 +162,24 @@
       "kind": "film",
       "width": 1920,
       "height": 1080,
-      "duration": 56.9,
+      "duration": 57.6,
       "audio": true,
       "sources": [
         {
-          "file": "docs-agent-loop-1080.6eafcbd2b5.mp4",
-          "bytes": 3986759,
+          "file": "docs-agent-loop-1080.fa39aae80e.mp4",
+          "bytes": 4716830,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 1080
         },
         {
-          "file": "docs-agent-loop-720.84fa755ab3.webm",
-          "bytes": 2252014,
+          "file": "docs-agent-loop-720.812f6b3126.webm",
+          "bytes": 3385644,
           "type": "video/webm; codecs=\"vp9, opus\"",
           "height": 720
         },
         {
-          "file": "docs-agent-loop-720.52bc7ce709.mp4",
-          "bytes": 2398493,
+          "file": "docs-agent-loop-720.ad6bc5eddd.mp4",
+          "bytes": 3271753,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 720
         }
@@ -187,26 +187,26 @@
       "poster": {
         "webp": [
           {
-            "file": "docs-agent-loop-poster-1920.90baa0b5a9.webp",
-            "bytes": 49688,
+            "file": "docs-agent-loop-poster-1920.16bac69f82.webp",
+            "bytes": 54298,
             "width": 1920
           },
           {
-            "file": "docs-agent-loop-poster-960.cd2c25e099.webp",
-            "bytes": 18392,
+            "file": "docs-agent-loop-poster-960.54ac54a3b0.webp",
+            "bytes": 25668,
             "width": 960
           }
         ],
         "jpg": {
-          "file": "docs-agent-loop-poster.5f1942d532.jpg",
-          "bytes": 123458,
+          "file": "docs-agent-loop-poster.60d34a6325.jpg",
+          "bytes": 119334,
           "width": 1920
         }
       },
       "tracks": [
         {
-          "file": "docs-agent-loop-captions-en.335818f3ad.vtt",
-          "bytes": 1325,
+          "file": "docs-agent-loop-captions-en.129c25fd6c.vtt",
+          "bytes": 1711,
           "kind": "subtitles",
           "srclang": "en",
           "label": "English"
@@ -217,24 +217,24 @@
       "kind": "film",
       "width": 1920,
       "height": 1080,
-      "duration": 53.7,
+      "duration": 48.1,
       "audio": true,
       "sources": [
         {
-          "file": "docs-auth-states-1080.d20f0bce27.mp4",
-          "bytes": 3806980,
+          "file": "docs-auth-states-1080.884a439ff7.mp4",
+          "bytes": 3427745,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 1080
         },
         {
-          "file": "docs-auth-states-720.1a8cc7acad.webm",
-          "bytes": 2192739,
+          "file": "docs-auth-states-720.3f213796a2.webm",
+          "bytes": 2453162,
           "type": "video/webm; codecs=\"vp9, opus\"",
           "height": 720
         },
         {
-          "file": "docs-auth-states-720.1d5a67d8ca.mp4",
-          "bytes": 2401445,
+          "file": "docs-auth-states-720.b64e2ef5c8.mp4",
+          "bytes": 2387149,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 720
         }
@@ -242,26 +242,26 @@
       "poster": {
         "webp": [
           {
-            "file": "docs-auth-states-poster-1920.13017e2a62.webp",
-            "bytes": 49366,
+            "file": "docs-auth-states-poster-1920.fba3bec447.webp",
+            "bytes": 36664,
             "width": 1920
           },
           {
-            "file": "docs-auth-states-poster-960.3d1f400f65.webp",
-            "bytes": 20090,
+            "file": "docs-auth-states-poster-960.266f5f24b5.webp",
+            "bytes": 16954,
             "width": 960
           }
         ],
         "jpg": {
-          "file": "docs-auth-states-poster.cf95d73898.jpg",
-          "bytes": 102541,
+          "file": "docs-auth-states-poster.a9a952d46b.jpg",
+          "bytes": 81586,
           "width": 1920
         }
       },
       "tracks": [
         {
-          "file": "docs-auth-states-captions-en.5c57c602dc.vtt",
-          "bytes": 1318,
+          "file": "docs-auth-states-captions-en.2f9ed12a12.vtt",
+          "bytes": 1358,
           "kind": "subtitles",
           "srclang": "en",
           "label": "English"
@@ -272,24 +272,24 @@
       "kind": "film",
       "width": 1920,
       "height": 1080,
-      "duration": 54.3,
+      "duration": 42.43,
       "audio": true,
       "sources": [
         {
-          "file": "docs-team-mode-1080.f3223b4c1c.mp4",
-          "bytes": 3587425,
+          "file": "docs-team-mode-1080.38c575f5fc.mp4",
+          "bytes": 2659116,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 1080
         },
         {
-          "file": "docs-team-mode-720.3b02aebead.webm",
-          "bytes": 1923287,
+          "file": "docs-team-mode-720.127d139463.webm",
+          "bytes": 1958658,
           "type": "video/webm; codecs=\"vp9, opus\"",
           "height": 720
         },
         {
-          "file": "docs-team-mode-720.96cbdb874f.mp4",
-          "bytes": 2212558,
+          "file": "docs-team-mode-720.ddd5160fee.mp4",
+          "bytes": 1907761,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 720
         }
@@ -297,26 +297,26 @@
       "poster": {
         "webp": [
           {
-            "file": "docs-team-mode-poster-1920.a20210f7f1.webp",
-            "bytes": 40140,
+            "file": "docs-team-mode-poster-1920.f556b4a1f5.webp",
+            "bytes": 45422,
             "width": 1920
           },
           {
-            "file": "docs-team-mode-poster-960.d45fe158e8.webp",
-            "bytes": 14112,
+            "file": "docs-team-mode-poster-960.978302eb75.webp",
+            "bytes": 19578,
             "width": 960
           }
         ],
         "jpg": {
-          "file": "docs-team-mode-poster.95674c0bd3.jpg",
-          "bytes": 102072,
+          "file": "docs-team-mode-poster.44be4306ad.jpg",
+          "bytes": 106796,
           "width": 1920
         }
       },
       "tracks": [
         {
-          "file": "docs-team-mode-captions-en.3970d84b74.vtt",
-          "bytes": 1328,
+          "file": "docs-team-mode-captions-en.5cbea9b007.vtt",
+          "bytes": 1176,
           "kind": "subtitles",
           "srclang": "en",
           "label": "English"

@@ -6,7 +6,7 @@ import manifest from './media.json' with { type: 'json' }
 export const MEDIA = manifest.videos
 export const mediaUrl = (file) => manifest.base + file
 
-// The two films with structured data. uploadDate: the day the film was first published on the site.
+// Structured data for each film. The upload date belongs to the current cut.
 export const FILMS = {
   'launch-film': {
     name: 'Shapewall launch film',
@@ -17,36 +17,32 @@ export const FILMS = {
   tour: {
     name: 'Shapewall product tour',
     description:
-      'A narrated tour of Shapewall: capturing every screen of an app, the whole wall, pinning instructions for your coding agent, the agent asking first and building, journeys, staging vs production, checks on every screen, and the self-hosted team server.',
-    uploadDate: '2026-11-18',
+      'Follow a work order across linked screens, pin a request to an invoice button, review an agent’s edit and compare staging with production.',
+    uploadDate: '2026-12-12',
   },
   'docs-quickstart': {
     name: 'Shapewall quickstart',
     cta: 'Watch the quickstart',
-    description:
-      'Install Shapewall, capture every screen of a running app, open the wall and hand an instruction to your agent, step by step.',
+    description: 'Run four commands to capture a running app, open a local board and pin your first request to a screen.',
     uploadDate: '2026-12-12',
   },
   'docs-agent-loop': {
     name: 'Steering coding agents from Shapewall',
     cta: 'Watch the agent loop',
-    description:
-      'Connect Claude Code, Codex, Antigravity or goose, pin an instruction, choose where local edits land, and compare the results.',
+    description: 'Review a local Codex fix, connect Claude Code for board chat and see how to approve an edit and compare captures.',
     uploadDate: '2026-12-12',
   },
   'docs-auth-states': {
     name: 'Capturing signed-in apps and page states',
     cta: 'Watch auth and actions',
-    description:
-      'Record a browser sign-in with auth record, configure groups, waitFor and click actions in shapewall.config.json, and compare builds.',
-    uploadDate: '2026-12-03',
+    description: 'Record a browser session, add its storage state to shapewall.config.json and capture a billing tab with a click action.',
+    uploadDate: '2026-12-12',
   },
   'docs-team-mode': {
-    name: 'Solo to team in one command',
+    name: 'Sharing a local board with your team',
     cta: 'Watch solo to team',
-    description:
-      'Start alone on localhost with serve, switch to tailnet team mode with --team, invite teammates with roles, and scale to shapewall hosted.',
-    uploadDate: '2026-12-03',
+    description: 'Share a local board over Tailscale, invite a teammate, choose a role and switch back to local access.',
+    uploadDate: '2026-12-12',
   },
 }
 

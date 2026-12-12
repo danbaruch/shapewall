@@ -84,6 +84,7 @@ function jsonLd(route) {
           author: { '@type': 'Person', name: AUTHOR },
           publisher: organization,
           isPartOf: website,
+          ...(route.video ? { video: videoObject(route.video, SITE_URL) } : {}),
         },
         breadcrumbs(route, url),
       ],

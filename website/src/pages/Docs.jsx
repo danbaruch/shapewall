@@ -1,7 +1,7 @@
 import { AgentTerminal } from '../components/terminal.jsx'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Bot, ChevronDown, FileText, Pencil, PlayCircle, Search } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, FileText, Pencil, Search } from 'lucide-react'
 import { AgentSetupPrompt, Container, cx } from '../components/ui.jsx'
 import { track } from '../analytics.js'
 import { DOCS, DOC_GROUPS, GITHUB_URL } from '../routes.js'
@@ -307,59 +307,46 @@ function useCodeCopy(article, md) {
 }
 
 function GuideOptions({ doc }) {
+  const id = doc.video
+  if (!id) return null
   const agent = LAUNCHED && (doc.path === '/docs' || doc.path === '/docs/getting-started')
-  if (!agent && !doc.video) return null
-  const summary =
-    'flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold text-ink hover:bg-wall-wash [&::-webkit-details-marker]:hidden'
+  const film = FILMS[id]
   return (
-    <div className="mt-6 max-w-3xl divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
-      {agent && (
-        <details name="guide" className="group">
-          <summary className={summary}>
-            <Bot className="size-4 text-wall" aria-hidden="true" />
-            Set up with a coding agent
-            <ChevronDown className="ml-auto size-4 group-open:rotate-180" aria-hidden="true" />
-          </summary>
-          <AgentSetupPrompt
-            where={doc.path === '/docs' ? 'docs-intro' : 'getting-started'}
-            className="rounded-none border-0 pt-2 shadow-none [&_p:first-child]:hidden"
-          />
-        </details>
-      )}
-      {doc.video && (
-        <details
-          name="guide"
-          className="group"
-          onToggle={(event) => {
-            if (!event.currentTarget.open) event.currentTarget.querySelector('video')?.pause()
-          }}
+    <div className="mt-6 max-w-3xl @container">
+      <div className={cx('grid items-center gap-4', agent && '@min-[590px]:not-has-[video]:grid-cols-[2fr_3fr] @min-[590px]:gap-6')}>
+        <div
+          data-doc-video={id}
+          className={cx('min-w-0', agent && 'group/film grid items-center gap-2.5 @max-[590px]:not-has-[video]:grid-cols-[104px_1fr]')}
         >
-          <summary className={summary}>
-            <PlayCircle className="size-4 shrink-0 text-wall" aria-hidden="true" />
-            {FILMS[doc.video].cta || 'Watch the walkthrough'}
-            <span className="text-xs font-medium text-slate">{clock(MEDIA[doc.video].duration)}</span>
-            <ChevronDown className="ml-auto size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
-          </summary>
-          <div className="p-3 pt-1" data-doc-video={doc.video}>
-            {['docs-quickstart', 'docs-agent-loop'].includes(doc.video) && (
-              <p className="mb-3 text-sm text-slate">
-                Before following the branch workflow in this video, enable <strong>Work on a branch</strong> in project agent settings.
-                Local fixes edit your current checkout by default.
-              </p>
-            )}
-            <FilmFrame
-              id={doc.video}
-              title={FILMS[doc.video].name}
-              cta={FILMS[doc.video].cta || 'Watch the walkthrough'}
-              sizes="(min-width: 1024px) 768px, 100vw"
-              alt=""
-            />
-            <p className="mt-3 text-sm text-slate">
-              {MEDIA[doc.video].audio ? 'Narrated, with English subtitles.' : 'Silent walkthrough.'}
+          <FilmFrame
+            id={id}
+            title={film.name}
+            cta={film.cta || 'Watch the tour'}
+            compact={agent}
+            sizes="(min-width: 1024px) 768px, 100vw"
+          />
+          {agent ? (
+            <label
+              htmlFor={`play-${id}`}
+              className="flex cursor-pointer flex-col gap-1 px-0.5 text-sm group-has-[video]/film:hidden hover:text-wall @min-[590px]:flex-row @min-[590px]:justify-between"
+            >
+              <span className="font-semibold">{film.cta || 'Watch the tour'}</span>
+              <span className="text-slate tabular-nums">
+                {clock(MEDIA[id].duration)}
+                <span className="sr-only"> Narrated, with English subtitles.</span>
+              </span>
+            </label>
+          ) : (
+            <p className="mt-2 text-sm text-slate">Narrated, with English subtitles.</p>
+          )}
+          {id === 'docs-agent-loop' && (
+            <p className="mt-2 text-sm text-slate">
+              A local fix can edit your current checkout. Check the project folder before you approve it.
             </p>
-          </div>
-        </details>
-      )}
+          )}
+        </div>
+        {agent && <AgentSetupPrompt where={doc.path === '/docs' ? 'docs-intro' : 'getting-started'} />}
+      </div>
     </div>
   )
 }

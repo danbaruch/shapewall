@@ -3,6 +3,7 @@
 // Search phrase first, brand last. Titles are at most 60 characters and descriptions 70 to 160, each unique
 // (test/build.test.js checks).
 
+import { HERO_FILM } from './demo.js'
 import { GITHUB_URL, LAUNCHED } from './launch.js'
 import { OG_VERSIONS } from './og-versions.js'
 
@@ -129,9 +130,10 @@ export const DOC_GROUPS = [
         path: '/docs',
         file: 'index',
         nav: 'Introduction',
+        video: HERO_FILM,
         title: 'Docs: how it works and where to start | Shapewall',
         description:
-          'How Shapewall works in a few minutes: capture every screen, see the whole app and its flows on one wall, and steer your coding agent from it.',
+          'See how Shapewall maps your app, connects screens into journeys and turns pinned comments into instructions for your coding agent.',
       },
       {
         path: '/docs/getting-started',
