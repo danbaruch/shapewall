@@ -107,7 +107,7 @@ jobs:
       # The agent browser inside the OS sandbox (Linux): real Chromium under bubblewrap, its egress through srt's proxy.
       - name: Playwright Chromium for the sandboxed agent browser
         if: runner.os == 'Linux'
-        run: npx playwright install --with-deps chromium
+        run: bash scripts/ci-install-browsers.sh chromium
       - name: Agent browser inside the OS sandbox
         if: runner.os == 'Linux'
         run: node --test --test-concurrency=1 --test-timeout=300000 test/e2e/agent-browser-sandbox.e2e.test.js test/e2e/agent-browser.e2e.test.js
@@ -125,7 +125,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-browsers.sh chromium
       - run: npm ci
         working-directory: website
       - run: npm test
@@ -161,7 +161,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-browsers.sh chromium
       - name: Verify sandboxed audit Chromium startup
         run: bash scripts/ci-chrome-sandbox.sh
       - run: npm run build
@@ -198,7 +198,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-browsers.sh chromium
       - run: npm run build
       - run: bash scripts/fresh-install.sh
 
@@ -219,6 +219,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
+      - run: bash scripts/ci-install-browsers.sh chromium webkit
       - run: npm run build
       - run: npm run test:webkit
