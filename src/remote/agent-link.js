@@ -1322,7 +1322,10 @@ export async function runAgentLink({
       more = boardCursor !== 0
     } catch (error) {
       if (fatalLinkError(error)) fatal = error
-      else log(`comments: ${error.message}`)
+      else {
+        log(`comments: ${error.message}`)
+        if (!error.status || error.status >= 500) retryAfter(limit.commentRetryMs)
+      }
     } finally {
       scanning = false
       if (scanAgain && !stopping) {
