@@ -1009,6 +1009,20 @@ test('desktop 1440: in the static demo a click at the starting zoom pins a comme
   }
 })
 
+test('member names and actions fit beside the tablet sidebar', async () => {
+  const { context, page } = await open({ viewport: { width: 768, height: 1024 } })
+  try {
+    await page.goto(consoleUrl('/members'))
+    await page.waitForSelector('[data-sw-member]')
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    assert.ok(await page.locator('[data-sw-member-activity]').first().isVisible())
+    await page.setViewportSize({ width: 1440, height: 900 })
+    assert.ok(await page.locator('[data-sw-member-activity]').first().isHidden())
+  } finally {
+    await context.close()
+  }
+})
+
 test('phone 390: the board and console fit, the profile menu opens', async () => {
   const { context, page, errors } = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
