@@ -345,7 +345,7 @@ export default function BeforeAfter({ comment, pair, native, urlFor, touch, onIm
           <span className="flex-1" />
           <Tooltip content="Open full-size side-by-side or slider compare">
             <Button size={touch ? 'touch' : 'xs'} variant="secondary" onClick={() => setExpanded(true)} data-sw-before-after-expand="true">
-              <Maximize2 size={12} aria-hidden="true" /> Expand
+              <Maximize2 size={12} aria-hidden="true" /> Review
             </Button>
           </Tooltip>
         </div>

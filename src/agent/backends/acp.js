@@ -1282,6 +1282,15 @@ class AcpProcess {
                 : undefined,
           })
         queue.push({ type: 'done', finishReason: result?.stopReason || 'end_turn' })
+        // Antigravity can return a quota warning as a successful end_turn.
+        if (
+          /^(?:⚠️?\s*)?Individual quota reached\. Please upgrade your subscription to increase your limits\.(?:\s+Resets in [0-9dhms .]+)?$/i.test(
+            turn.text.trim(),
+          )
+        )
+          return queue.end(
+            new AgentError('agent_rate_limited', 'The agent reached its usage limit. Check when your quota resets before retrying.'),
+          )
         // A turn whose whole answer is "please log in": say how, as an error.
         queue.end(
           authAnswer(turn.text)

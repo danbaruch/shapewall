@@ -64,7 +64,7 @@ export function ProfilePhoto({ name, avatarUrl, transport, onSaved }) {
     }
   }
   return (
-    <div className="space-y-2 border-b border-line px-4 py-4 sm:px-5" data-sw-profile-photo>
+    <div className="space-y-2 border-b border-line px-4 py-4 sm:px-5 lg:border-0" data-sw-profile-photo>
       <div className="flex flex-wrap items-center gap-3">
         <Avatar name={name} src={avatarUrl} className="h-16 w-16 text-lg" />
         <div className="min-w-0 space-y-2">

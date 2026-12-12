@@ -9,10 +9,9 @@
 // Set SHAPEWALL_SHOTS=<dir> to keep screenshots of each step.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
+import { prepareDemo } from './prepare-demo.js'
 import fs from 'node:fs'
 import path from 'node:path'
-import { promisify } from 'node:util'
 import express from 'express'
 import { chromium } from 'playwright'
 import { PNG } from 'pngjs'
@@ -36,10 +35,7 @@ let base
 before(async () => {
   assert.ok(fs.existsSync(path.join(ROOT_DIR, 'dist', 'demo-app', 'console.html')), 'run "npm run build:demo" before the demo e2e test')
   const out = path.join(ROOT_DIR, 'test', '.output', 'demo-e2e', 'demo')
-  await promisify(execFile)(process.execPath, [path.join(ROOT_DIR, 'scripts', 'demo-export.js'), out, '--app', 'lumen'], {
-    cwd: ROOT_DIR,
-    maxBuffer: 16 * 1024 * 1024,
-  })
+  await prepareDemo(out)
   const app = express()
   app.use('/demo', (req, res, next) => {
     const live = /^\/data\/.*\.html$/.test(req.path)
@@ -156,7 +152,7 @@ test('view as: each role sees what it may do, on the board and in the console', 
     assert.match(await page.textContent('[data-sw-demo-banner]'), /Viewer/)
     assert.equal(await page.locator('[data-sw-comment-mode]').count(), 0, 'a viewer cannot comment')
     assert.equal(await page.locator('[data-sw-tool="draw"]').count(), 0, 'nor draw')
-    // A viewer moves around: Select and Hand, live page or not (Select text is on the page bar).
+    // A viewer moves around: Select and Hand, live page or not.
     assert.deepEqual(
       await page.$$eval('[data-sw-tools] [data-sw-tool]', (nodes) => nodes.map((node) => node.getAttribute('data-sw-tool'))),
       ['select', 'hand'],
@@ -172,10 +168,7 @@ test('view as: each role sees what it may do, on the board and in the console', 
       await page.$$eval('[data-sw-tools] [data-sw-tool]', (nodes) => nodes.map((node) => node.getAttribute('data-sw-tool'))),
       ['select', 'hand'],
     )
-    assert.ok(
-      (await page.locator('[data-sw-frame-bar] [data-sw-select-text], [data-sw-frame-more], [data-sw-frame-bar-toggle]').count()) > 0,
-      'Select text is on the page bar (or its More menu, or its folded button)',
-    )
+    assert.equal(await page.locator('[data-sw-select-text]').count(), 0, 'a live page has no live-text action on its bar')
     await shot(page, '2-viewer-live')
     await page.click('.react-flow__controls-fitview')
     await shot(page, '2-viewer')
@@ -199,10 +192,11 @@ test('view as: each role sees what it may do, on the board and in the console', 
     await page.waitForSelector('[data-sw-members]')
     assert.match(page.url(), /#\/w\/ws_[a-f0-9]{24}\/members$/)
     nav = await navSections(page)
-    assert.ok(nav.includes('notifications') && nav.includes('audit') && !nav.includes('agents') && !nav.includes('tokens'), nav.join(','))
+    // The Audit log is a tab of Usage & activity, beside Activity, not a rail item of its own.
+    assert.ok(nav.includes('notifications') && !nav.includes('audit') && !nav.includes('agents') && !nav.includes('tokens'), nav.join(','))
     // Consolidated workspace rail order (per-project Agents & API tokens live inside each Project).
-    const order = [...new Set(nav)].filter((id) => ['members', 'notifications', 'usage', 'audit', 'settings'].includes(id))
-    assert.deepEqual(order, ['members', 'notifications', 'usage', 'audit', 'settings'], nav.join(','))
+    const order = [...new Set(nav)].filter((id) => ['members', 'notifications', 'usage', 'settings'].includes(id))
+    assert.deepEqual(order, ['members', 'notifications', 'usage', 'settings'], nav.join(','))
 
     // The guest has no console.
     await page.click('[data-sw-account-menu]')
@@ -276,10 +270,10 @@ test('an invite shows up on the invites, access and audit pages; a share link op
   const { context, page, errors } = await open()
   try {
     await openBoard(page)
-    // The board's profile menu leads to the console.
-    await page.click('[data-sw-profile-menu]')
-    assert.equal((await page.locator('[data-sw-profile-item="console"]').textContent()).trim(), 'Workspace Console')
-    await page.click('[data-sw-profile-item="console"]')
+    // The board's workspace switcher leads to the console.
+    await page.click('[data-sw-workspace-switcher]')
+    assert.equal((await page.locator('[data-sw-switcher-item="members"]').textContent()).trim(), 'Members')
+    await page.click('[data-sw-switcher-item="members"]')
     await page.waitForSelector('[data-sw-nav="members"]')
 
     await page.goto(consoleUrl('/access'))
@@ -355,8 +349,9 @@ test('an invite shows up on the invites, access and audit pages; a share link op
     await page.waitForSelector('[data-sw-comment-hint]', { state: 'detached' })
     await page.click('[data-sw-frame-bar-close]')
     await page.waitForSelector('[data-sw-frame-bar]', { state: 'detached' })
+    assert.equal(await page.locator('[data-sw-workspace-switcher]').count(), 0, 'a guest has no workspace switcher')
     await page.click('[data-sw-profile-menu]')
-    assert.equal(await page.locator('[data-sw-profile-item="console"]').count(), 0, 'a guest has no console')
+    assert.equal(await page.locator('[data-sw-profile-item="account"]').count(), 0, 'a guest has no account here')
     await page.keyboard.press('Escape')
     // A guest replies in a thread but does not resolve, react, edit or delete.
     const thread = await openFirstThread(page)
@@ -411,16 +406,17 @@ test('the scripted agent streams with its steps, asks before it edits, and stops
     assert.match(await summary.textContent(), /^Worked for \d+s, 2 steps$/)
     await summary.locator('[data-sw-chat-activity-toggle]').click()
     assert.equal(await summary.locator('[data-sw-chat-card="list_comments"]').getAttribute('data-state'), 'done')
-    // Natural voices are offered in the demo too, and say they run in this browser (nothing is downloaded here).
+    // Read aloud is the browser's voice and a speed: no natural-voice download.
     await page.click('[data-sw-chat-settings]')
     // Chat options clearly separate Agent settings, Project setting (branch mode), Read aloud, and This chat.
     assert.match(
       await page.locator('[data-sw-chat-agent-settings]').getAttribute('href'),
       /^console\.html#\/w\/ws_[a-f0-9]+\/projects\/pr_[a-f0-9]+\?tab=agents$/,
     )
-    await page.click('[data-sw-tts-engine] [data-sw-option="natural"]')
-    assert.match(await page.locator('[data-sw-tts-where]').textContent(), /^Natural voices run on this device, in your browser\./)
-    await page.click('[data-sw-tts-engine] [data-sw-option="system"]')
+    assert.equal(await page.locator('[data-sw-tts-engine]').getAttribute('data-sw-tts-engine'), 'system')
+    assert.equal(await page.locator('[data-sw-tts-engine] [data-sw-option]').count(), 0, 'no voice-type switch')
+    assert.equal(await page.locator('[data-sw-chat-voice]').count(), 1)
+    assert.equal(await page.locator('[data-sw-tts-speed] [data-sw-option]').count(), 4)
     await page.keyboard.press('Escape')
 
     await page.fill('[data-sw-chat-input]', 'Fix the next @agent comment')
@@ -793,6 +789,35 @@ async function everyRowGoesSomewhere(page, { tap = false }) {
   return { rows, dead, moved, notices, on }
 }
 
+test('Recapture: the demo agent takes the job and works through the pages, with no request leaving the demo', async () => {
+  const { context, page, errors } = await open()
+  const outside = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (/^https?:$/.test(url.protocol) && url.origin !== new URL(base).origin) outside.push(request.url())
+  })
+  try {
+    await openBoard(page)
+    await page.click('[data-sw-toolbar-zone] [data-sw-recapture-menu]')
+    const comments = page.locator('[data-sw-recapture-content] [data-sw-recapture-scope="comments"]')
+    await comments.waitFor()
+    assert.ok(Number(await comments.getAttribute('data-sw-recapture-count')) > 0)
+    await page.locator('[data-sw-recapture-content] [data-sw-recapture-note]:has-text("Demo agent")').waitFor()
+    await page.click('[data-sw-recapture-content] [data-sw-recapture-scope="all"]')
+    const status = page.locator('[data-sw-recapture-status]').first()
+    await page.waitForSelector('[data-sw-recapture-status="capturing"]', { timeout: 10000 })
+    assert.match(await status.textContent(), /Recapturing \d+ of \d+/)
+    await page.locator('[data-sw-recapture-badge="capturing"]').first().waitFor()
+    await shot(page, 'recapture-demo-1440')
+    await page.click('[data-sw-recapture-cancel]')
+    await page.waitForSelector('[data-sw-recapture-status="cancelled"]')
+    assert.deepEqual(outside, [])
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
+
 test('a compare link with a camera keeps that camera once the changed pages arrive', async () => {
   const { context, page, errors } = await open()
   try {
@@ -802,6 +827,32 @@ test('a compare link with a camera keeps that camera once the changed pages arri
     await page.waitForSelector('[data-sw-compare-bar]')
     await page.waitForTimeout(1500)
     assert.match(await cameraAt(page), /scale\(1\.3\)/)
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
+
+test('returning to Comments restores the camera, scroll and keyboard focus', async () => {
+  const { context, page, errors } = await open({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+  try {
+    await openBoard(page, `${base}?v=40,72,0.469`)
+    await page.click('[data-sw-panel-toggle]')
+    const list = page.locator('[data-sw-comment-list]')
+    const row = list.locator('[data-sw-comment]').nth(4)
+    await row.scrollIntoViewIfNeeded()
+    await row.focus()
+    const id = await row.getAttribute('data-sw-comment')
+    const scrollTop = await list.evaluate((element) => element.scrollTop)
+    const camera = await cameraAt(page)
+    await page.keyboard.press('Enter')
+    await page.waitForSelector(`[data-sw-thread-sheet="${id}"]`)
+    await page.waitForSelector('[data-sw-frame-selected]')
+    await page.waitForFunction((previous) => document.querySelector('.react-flow__viewport')?.style.transform !== previous, camera)
+    await page.click('[data-sw-dialog-back]')
+    await page.waitForFunction((id) => document.activeElement?.getAttribute('data-sw-comment') === id, id)
+    assert.equal(await cameraAt(page), camera)
+    assert.equal(await list.evaluate((element) => element.scrollTop), scrollTop)
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
@@ -958,6 +1009,20 @@ test('desktop 1440: in the static demo a click at the starting zoom pins a comme
   }
 })
 
+test('member names and actions fit beside the tablet sidebar', async () => {
+  const { context, page } = await open({ viewport: { width: 768, height: 1024 } })
+  try {
+    await page.goto(consoleUrl('/members'))
+    await page.waitForSelector('[data-sw-member]')
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    assert.ok(await page.locator('[data-sw-member-activity]').first().isVisible())
+    await page.setViewportSize({ width: 1440, height: 900 })
+    assert.ok(await page.locator('[data-sw-member-activity]').first().isHidden())
+  } finally {
+    await context.close()
+  }
+})
+
 test('phone 390: the board and console fit, the profile menu opens', async () => {
   const { context, page, errors } = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
@@ -1062,7 +1127,18 @@ test('phone 412: with the keyboard over the page, the thread and Agent sheets st
   const HEIGHT = 915
   const KEYBOARD = 400
   const VISIBLE = HEIGHT - KEYBOARD
+  const CLEARANCE = 32
   const { context, page, errors } = await open({ viewport: { width: WIDTH, height: HEIGHT }, isMobile: true, hasTouch: true })
+  // Android can resize the layout instead of overlaying the keyboard.
+  async function resizeKeyboard(selector) {
+    for (const height of [VISIBLE, HEIGHT]) {
+      await page.setViewportSize({ width: WIDTH, height })
+      await page.waitForFunction(
+        ({ selector, clearance, up }) => innerHeight - document.querySelector(selector).getBoundingClientRect().bottom >= clearance === up,
+        { selector, clearance: CLEARANCE, up: height === VISIBLE },
+      )
+    }
+  }
   try {
     await openBoard(page)
     assert.match(await page.locator('meta[name="viewport"]').getAttribute('content'), /interactive-widget=resizes-content/)
@@ -1076,6 +1152,7 @@ test('phone 412: with the keyboard over the page, the thread and Agent sheets st
     const reply = page.locator('[data-sw-thread-sheet] textarea').first()
     await reply.tap()
     await reply.fill('test')
+    await resizeKeyboard('[data-sw-reply-send]')
     await layKeyboard(page, KEYBOARD)
     await shot(page, '10-phone-thread-keyboard')
     assert.equal(await sheetBottom(sheet), VISIBLE, 'the sheet stands on the keyboard')
@@ -1085,7 +1162,7 @@ test('phone 412: with the keyboard over the page, the thread and Agent sheets st
       .locator('[data-sw-thread-sheet] form')
       .last()
       .evaluate((form) => [...form.querySelectorAll('button')].map((button) => button.getBoundingClientRect().bottom))
-    assert.ok(row.length && row.every((bottom) => bottom <= VISIBLE + 0.5), `the composer's buttons clear the keyboard: ${row}`)
+    assert.ok(row.length && row.every((bottom) => bottom <= VISIBLE - CLEARANCE), `the composer's buttons clear the keyboard: ${row}`)
     await layKeyboard(page, 0)
     assert.equal(await sheetBottom(sheet), HEIGHT, 'keyboard gone: the sheet is back on the bottom edge')
     await page.locator('[data-sw-dialog-back], [role="dialog"] [data-dialog-close]').first().tap()
@@ -1095,38 +1172,21 @@ test('phone 412: with the keyboard over the page, the thread and Agent sheets st
       await page.waitForSelector('[role="dialog"]', { state: 'detached' })
     }
 
-    // The Agent sheet: a rating's note with its Cancel / Save rating, then the
-    // main composer with its whole button row.
-    await page.tap('[data-sw-menu]')
-    await page.tap('[data-sw-chat-toggle]')
+    // The Agent sheet: the main composer with its whole button row.
+    await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
     await page.waitForSelector('[data-sw-chat-composer], [data-sw-chat-send]')
     // It reopens the visitor's latest private chat (its answer is rated up): wait for it.
     await page.locator('[data-sw-chat-rate]').first().waitFor()
-    if (!(await page.locator('[data-sw-chat-feedback-add-note]').count())) await page.locator('[data-sw-chat-rate="down"]').first().tap()
-    if (await page.locator('[data-sw-chat-feedback-add-note]').count()) await page.locator('[data-sw-chat-feedback-add-note]').first().tap()
-    const note = page.locator('[data-sw-chat-feedback-note]')
-    await note.waitFor()
-    await note.focus()
-    await layKeyboard(page, KEYBOARD)
-    await shot(page, '11-phone-agent-rating-keyboard')
-    for (const part of [
-      '[data-sw-chat-feedback-note]',
-      '[data-sw-chat-feedback-cancel]',
-      '[data-sw-chat-feedback-send]',
-      '[data-sw-chat-send]',
-    ]) {
-      const at = await aboveKeyboard(page, part, VISIBLE)
-      assert.ok(at.fits && at.drawn, `${part} is in view above the keyboard: ${JSON.stringify(at)}`)
-    }
-    await layKeyboard(page, 0)
-    await page.tap('[data-sw-chat-feedback-cancel]')
+    // A thumb rates in one tap: no note to type above the keyboard.
+    assert.equal(await page.locator('[data-sw-chat-feedback-note], [data-sw-chat-feedback-add-note]').count(), 0)
     const ask = page.locator('[data-sw-chat] form textarea').last()
     await ask.tap()
     await ask.fill('hello')
+    await resizeKeyboard('[data-sw-chat-send]')
     await layKeyboard(page, KEYBOARD)
     await shot(page, '12-phone-agent-composer-keyboard')
     for (const part of ['[data-sw-chat-attach]', '[data-sw-chat-mic]', '[data-sw-chat-send]']) {
-      const at = await aboveKeyboard(page, part, VISIBLE)
+      const at = await aboveKeyboard(page, part, VISIBLE - CLEARANCE)
       assert.ok(at.fits && at.drawn, `${part} is in view above the keyboard: ${JSON.stringify(at)}`)
     }
     await layKeyboard(page, 0)

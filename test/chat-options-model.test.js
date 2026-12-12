@@ -14,7 +14,6 @@ import {
   hostedAgentLines,
   modelSections,
   currentLabel,
-  footerLayout,
   isOptionNote,
   keepChoices,
   loadOptionPrefs,
@@ -120,17 +119,6 @@ test('labels: real names, never "Default (recommended) · ..."', () => {
   assert.equal(valueLabel(model, { name: 'Default (currently Sonnet 5.5)' }), 'Sonnet 5.5')
   assert.equal(valueLabel(model, { name: 'Default', description: 'Uses the default model (currently Opus 5.5)' }), 'Opus 5.5')
   assert.equal(valueLabel({ category: 'thought_level', name: 'Effort' }, { name: 'Default' }), 'Default effort')
-})
-
-test('footer layout: a menu per option with room, one combined control when narrow, the usage ring shrinks first', () => {
-  assert.deepEqual(footerLayout({ width: 0, options: [] }), { layout: 'none', usage: 'full' })
-  assert.equal(footerLayout({ width: 0, options: OPTIONS }).layout, 'split', 'before it is measured')
-  assert.equal(footerLayout({ width: 341, options: OPTIONS }).layout, 'split', 'the default panel (a 384 px rail)')
-  assert.equal(footerLayout({ width: 277, options: OPTIONS }).layout, 'combined', 'a 320 px panel')
-  assert.deepEqual(footerLayout({ width: 320, options: OPTIONS, usage: true }), { layout: 'split', usage: 'ring' })
-  assert.deepEqual(footerLayout({ width: 477, options: OPTIONS, usage: true }), { layout: 'split', usage: 'full' })
-  // Touch targets are larger, so a phone collapses sooner.
-  assert.equal(footerLayout({ width: 341, options: OPTIONS, touch: true }).layout, 'combined')
 })
 
 test('the meta line: the model and level an answer ran with, from its record or its older notes', () => {
@@ -273,4 +261,31 @@ test('a hosted agent says what it really does from the chat and from Fix with (B
   assert.match(runs.chat, /can run commands on its computer/)
   assert.doesNotMatch(runs.chat, /run commands from here/)
   assert.match(hostedAgentLines({ label: 'Harry', chatCan: { lines: lines({ shell: 'ask' }) } }).chat, /can ask to run commands/)
+})
+
+test('an answer repeats its model line only when it changed, and the box names the agent', async () => {
+  const { composerPrompt, optionsBefore } = await import('../client/src/chat/composerModel.js')
+  const answer = (model, level) => ({
+    role: 'assistant',
+    options: [
+      { category: 'model', name: 'Model', value: model },
+      { category: 'thought_level', name: 'Thinking', value: level },
+    ],
+  })
+  const list = [
+    { role: 'user' },
+    answer('Fast', 'Medium'),
+    { role: 'user' },
+    answer('Fast', 'Medium'),
+    { role: 'user' },
+    answer('Deep', 'High'),
+  ]
+  assert.equal(optionsBefore(list, 1), '', 'the first answer always says it')
+  assert.equal(optionsBefore(list, 3), 'Fast · Medium')
+  assert.equal(optionsBefore(list, 5), 'Fast · Medium', 'a change shows against the one before')
+
+  assert.equal(composerPrompt({ agentName: 'Demo agent' }), 'Message Demo agent, @ to mention, / for commands')
+  assert.equal(composerPrompt({ agentName: 'Demo agent', touch: true }), 'Message Demo agent')
+  assert.equal(composerPrompt({ comment: true, touch: true }), 'Ask about this comment')
+  assert.equal(composerPrompt({}), 'Ask about this board, @ to mention, / for commands')
 })

@@ -6,7 +6,7 @@ import manifest from './media.json' with { type: 'json' }
 export const MEDIA = manifest.videos
 export const mediaUrl = (file) => manifest.base + file
 
-// The two films with structured data. uploadDate: the day the film was first published on the site.
+// Structured data for each film. The upload date belongs to the current cut.
 export const FILMS = {
   'launch-film': {
     name: 'Shapewall launch film',
@@ -17,36 +17,33 @@ export const FILMS = {
   tour: {
     name: 'Shapewall product tour',
     description:
-      'A narrated tour of Shapewall: capturing every screen of an app, the whole wall, pinning instructions for your coding agent, the agent asking first and building, journeys, staging vs production, checks on every screen, and the self-hosted team server.',
-    uploadDate: '2026-11-18',
+      'Map your app across desktop and mobile, follow linked screens, send pinned comments to a coding agent and review changes with your team.',
+    uploadDate: '2026-12-12',
   },
   'docs-quickstart': {
     name: 'Shapewall quickstart',
     cta: 'Watch the quickstart',
-    description:
-      'Install Shapewall, capture every screen of a running app, open the wall and hand an instruction to your agent, step by step.',
-    uploadDate: '2026-12-03',
+    description: 'Set up Shapewall with a coding agent or the terminal, capture your app and pin your first request.',
+    uploadDate: '2026-12-12',
   },
   'docs-agent-loop': {
     name: 'Steering coding agents from Shapewall',
-    cta: 'Watch the agent loop',
-    description:
-      'Connect Claude Code, Codex, Antigravity or goose, pin an instruction on a live screen, approve branch edits, and review before and after.',
-    uploadDate: '2026-12-03',
+    cta: 'Watch a Codex fix',
+    description: 'Follow one pinned request through a local Codex edit, check the project folder before approval and compare the result.',
+    uploadDate: '2026-12-12',
   },
   'docs-auth-states': {
-    name: 'Capturing signed-in apps and page states',
-    cta: 'Watch auth and actions',
+    name: 'Capturing signed-in pages',
+    cta: 'Watch signed-in captures',
     description:
-      'Record a browser sign-in with auth record, configure groups, waitFor and click actions in shapewall.config.json, and compare builds.',
-    uploadDate: '2026-12-03',
+      'Record a signed-in session, add its storage state to shapewall.config.json and check that each page shows the right content.',
+    uploadDate: '2026-12-12',
   },
   'docs-team-mode': {
-    name: 'Solo to team in one command',
-    cta: 'Watch solo to team',
-    description:
-      'Start alone on localhost with serve, switch to tailnet team mode with --team, invite teammates with roles, and scale to shapewall hosted.',
-    uploadDate: '2026-12-03',
+    name: 'Sharing a local board with your team',
+    cta: 'Watch team setup',
+    description: 'Share a local board over Tailscale, invite a teammate, choose a role and switch back to local access.',
+    uploadDate: '2026-12-12',
   },
 }
 

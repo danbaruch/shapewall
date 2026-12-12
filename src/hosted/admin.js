@@ -528,7 +528,21 @@ export function mountAdmin(router, deps) {
     '/workspaces/:ws/tokens',
     inWorkspace(NEEDS.tokens),
     handle(async (req, res) => {
-      res.json({ tokens: listTokens(req.t, { now: iso() }), projects: req.projects.list().map((p) => ({ id: p.id, name: p.name })) })
+      // A token a connected agent uses names that agent (Manage it in the
+      // project's Agents tab), the same as each project's own list.
+      const agents = deps.agentsFor ? deps.agentsFor(req.t) : null
+      const unlistedBy = new Map()
+      const unlisted = (projectId) => {
+        if (!unlistedBy.has(projectId)) unlistedBy.set(projectId, new Set(agents.claimTokens(projectId).map((token) => token.id)))
+        return unlistedBy.get(projectId)
+      }
+      const tokens = listTokens(req.t, { now: iso() }).map((token) => {
+        if (!agents) return token
+        if (unlisted(token.projectId).has(token.id)) return { ...token, agent: null, unlisted: true }
+        const row = agents.forToken(token.projectId, token.id, { create: false })
+        return { ...token, agent: row ? { id: row.id, name: row.name } : null, unlisted: false }
+      })
+      res.json({ tokens, projects: req.projects.list().map((p) => ({ id: p.id, name: p.name })) })
     }),
   )
 

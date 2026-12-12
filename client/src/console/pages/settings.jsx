@@ -2,9 +2,9 @@
 // workspace asks for a passkey again (owners, ./step-up.jsx), leaving,
 // and deleting the workspace (the owner, with the name typed back).
 
-import { useEffect, useState } from 'react'
-import { Bot, DoorOpen, Download, Globe, Link2, PencilLine, Trash2 } from 'lucide-react'
-import { Button, Input, Spinner, Tooltip } from '../../components/ui'
+import { useState } from 'react'
+import { Bot, DoorOpen, Download, Globe, Link2, Pencil, PencilLine, Trash2 } from 'lucide-react'
+import { Button, Dialog, Input, Spinner, Tooltip } from '../../components/ui'
 import {
   Card,
   CardHeader,
@@ -30,8 +30,8 @@ export function SettingsSection() {
   const { data, isAdmin, isOwner, workspaceId, reload } = useWorkspace()
   const { me, refresh } = useSession()
   const toast = useToast()
-  const [name, setName] = useState(data.workspace.name)
-  useEffect(() => setName(data.workspace.name), [data.workspace.name])
+  // The name being typed in the Rename dialog (null: closed), as for a project.
+  const [renaming, setRenaming] = useState(null)
   const rename = useAction()
   const share = useAction()
   const memberAgentsSwitch = useAction()
@@ -75,73 +75,106 @@ export function SettingsSection() {
       toast(next ? 'Public projects are on' : 'Public projects are off. Every public URL was cleared.')
     })
 
-  const save = (event) => {
-    event.preventDefault()
-    if (rename.busy || !isAdmin || !name.trim() || name === data.workspace.name) return
+  const renamedTo = (renaming || '').replace(/\s+/g, ' ').trim()
+  const renameProblem = renamedTo ? (renamedTo.length > 80 ? 'At most 80 characters.' : null) : 'Give it a name.'
+  const saveRename = () =>
     rename.run(async () => {
-      await api.patch(wsUrl(workspaceId), { name })
+      await api.patch(wsUrl(workspaceId), { name: renamedTo })
       await Promise.all([reload(), refresh()])
-      toast('Workspace renamed')
+      setRenaming(null)
+      toast(`Renamed the workspace to ${renamedTo}`)
     })
-  }
-
-  // What this page holds for this person on this server, and nothing it does not show.
-  const settingsDescription = (() => {
-    const parts = ['The workspace name']
-    if (isAdmin) parts.push('sharing and member-connected agents')
-    parts.push(me?.passkeysOff ? 'how changes are confirmed' : 'when a passkey is asked for again')
-    if (isAdmin) parts.push('export')
-    const last = isOwner && deletable ? 'leaving or deleting the workspace' : 'leaving the workspace'
-    return `${parts.join(', ')}, and ${last}.`
-  })()
 
   return (
     <>
-      <PageHeader title="Workspace settings" badge={<WorkspaceBadge />} description={settingsDescription} />
-      {isAdmin ? (
-        <p className="-mt-2 mb-4 text-xs text-muted" data-sw-settings-save-note>
-          Switches save as soon as you change them, and turning one off asks first. The name saves with its Save button.
-        </p>
-      ) : null}
+      <PageHeader
+        title="Workspace settings"
+        badge={<WorkspaceBadge />}
+        description="What applies to everyone in this workspace. A switch saves at once; turning one off asks first."
+      />
       <div className="grid gap-5">
         <Card>
-          <CardHeader icon={PencilLine} title="Name" description="Shown to members, in invites and to guests of share links." />
-          <form onSubmit={save} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-end sm:px-5">
-            <Field
-              label="Workspace name"
-              className="flex-1"
-              hint={isAdmin ? undefined : 'Only admins and owners can rename the workspace.'}
-            >
-              {(props) => (
-                <Input
-                  {...props}
+          <CardHeader
+            icon={PencilLine}
+            title="Name"
+            description={
+              isAdmin ? 'Shown to members, in invites and to guests of share links.' : 'Only admins and owners can rename the workspace.'
+            }
+            actions={
+              isAdmin ? (
+                <Button
                   size="touch"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
+                  className="lg:h-9"
+                  onClick={() => {
+                    rename.setError(null)
+                    setRenaming(data.workspace.name)
+                  }}
+                  data-sw-rename-workspace
+                >
+                  <Pencil size={13} aria-hidden="true" /> Rename
+                </Button>
+              ) : null
+            }
+          />
+          <p className="px-4 py-4 text-sm font-medium text-fg sm:px-5" data-sw-settings-name>
+            {data.workspace.name}
+          </p>
+        </Card>
+        <Dialog
+          open={renaming !== null}
+          onClose={() => (rename.busy ? null : setRenaming(null))}
+          title="Rename workspace"
+          description="Its projects, members, tokens and links stay the same."
+          wrapDescription
+          size="md"
+          footer={
+            <>
+              <Button size="touch" className="lg:h-9" onClick={() => setRenaming(null)} disabled={rename.busy}>
+                Cancel
+              </Button>
+              <Button
+                size="touch"
+                variant="default"
+                className="lg:h-9"
+                onClick={saveRename}
+                disabled={rename.busy || Boolean(renameProblem) || renamedTo === data.workspace.name}
+                data-sw-rename-workspace-save
+              >
+                {rename.busy ? <Spinner /> : null} Save
+              </Button>
+            </>
+          }
+        >
+          <form
+            className="space-y-3 p-5"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (!rename.busy && !renameProblem && renamedTo !== data.workspace.name) saveRename()
+            }}
+          >
+            <Field label="Workspace name" error={renaming !== null && renameProblem ? renameProblem : null}>
+              {(field) => (
+                <Input
+                  {...field}
+                  size="touch"
+                  className="lg:h-9"
+                  value={renaming || ''}
                   maxLength={80}
-                  disabled={!isAdmin}
-                  data-sw-settings-name
+                  autoComplete="off"
+                  onChange={(event) => setRenaming(event.target.value)}
+                  data-sw-rename-workspace-input
                 />
               )}
             </Field>
-            {isAdmin ? (
-              <Button type="submit" size="touch" variant="secondary" disabled={rename.busy || !name.trim() || name === data.workspace.name}>
-                {rename.busy ? <Spinner /> : null} Save
-              </Button>
-            ) : null}
+            <FormError error={rename.error} />
           </form>
-          {rename.error ? (
-            <div className="px-4 pb-4 sm:px-5">
-              <FormError error={rename.error} />
-            </div>
-          ) : null}
-        </Card>
+        </Dialog>
 
         <Card data-sw-settings-shares>
           <CardHeader
             icon={Link2}
             title="Share links"
-            info="Allows admins to create expiring guest links per project; turning this off pauses all active links at once."
+            info="Each link reaches one project, expires, can have a passcode and can be revoked."
             description="Let admins share a project's boards with people outside the workspace, view-only or with guest comments."
             actions={
               isAdmin ? (
@@ -161,7 +194,7 @@ export function SettingsSection() {
           <div className="space-y-2 px-4 py-4 text-sm text-muted sm:px-5">
             <p>
               {shareOn
-                ? 'On. Each link reaches one project, expires, can have a passcode and can be revoked. Turning this off stops every link at once; turning it back on restores the ones that are not revoked or expired.'
+                ? 'On. Turning this off stops every link at once; turning it back on restores the ones still valid.'
                 : isAdmin
                   ? 'Off. No share link works in this workspace.'
                   : 'Off. No share link works in this workspace. An admin can turn them on.'}
@@ -175,7 +208,7 @@ export function SettingsSection() {
             <CardHeader
               icon={Globe}
               title="Public projects"
-              info="Allows owners to publish read-only projects on the open web; turning this off permanently clears all public URLs."
+              info="Public boards are view-only and not indexed by search engines."
               description="Let the owner put a project on the open web: anyone with its URL can view the boards and comments, and change nothing."
               actions={
                 isOwner || (isAdmin && publicOn) ? (
@@ -195,7 +228,7 @@ export function SettingsSection() {
             <div className="space-y-2 px-4 py-4 text-sm text-muted sm:px-5">
               <p>
                 {publicOn
-                  ? 'On. An owner makes a project public on its page. Public boards are view-only and not indexed. Turning this off clears every public URL for good.'
+                  ? 'On. An owner makes a project public on its page. Turning this off clears every public URL for good.'
                   : isOwner
                     ? 'Off. Each project still stays private until you make it public.'
                     : 'Off. Only an owner can turn public projects on.'}
@@ -209,8 +242,8 @@ export function SettingsSection() {
           <CardHeader
             icon={Bot}
             title="Member-connected agents"
-            info="Allows regular members to connect their own machine's coding agent; turning this off immediately pauses all member-connected agents."
-            description="Let workspace members connect their own machine's coding agent. Each agent starts locked to its connector and obeys every project's guardrails."
+            info="Each agent starts usable only by the person who connected it and obeys every project's guardrails. Only that person can widen who may use it; admins and owners can always narrow or revoke it."
+            description={demoNote("Let members connect their own machine's coding agent.")}
             actions={
               isOwner ? (
                 <Tooltip content={DEMO ? 'Not available in the demo; requires a real Shapewall server.' : null}>
@@ -232,7 +265,7 @@ export function SettingsSection() {
           <div className="space-y-2 px-4 py-4 text-sm text-muted sm:px-5">
             <p>
               {memberAgentsOn
-                ? 'On. Members can connect an agent from their own machine and manage only their own agents. Only the person who connected an agent can widen who may use it; admins and owners can always narrow or revoke it.'
+                ? 'On. Members manage only their own agents. Turning this off pauses them at once.'
                 : isOwner
                   ? 'Off. Only admins and owners can connect agents in this workspace.'
                   : 'Off. Only admins and owners can connect agents in this workspace. An owner can turn this on.'}

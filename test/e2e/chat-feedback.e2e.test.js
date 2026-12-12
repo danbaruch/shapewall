@@ -7,8 +7,7 @@ import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
+import { prepareDemo } from './prepare-demo.js'
 import express from 'express'
 import { chromium } from 'playwright'
 import { WORKSPACE_ID } from '../../client/src/demo/fixtures.js'
@@ -84,7 +83,7 @@ async function ask(page, text, { tap = false } = {}) {
   return answers(page).last()
 }
 
-test('desktop: copy, rate with reasons and a note, toggle, regenerate with versions, owner review and export', async () => {
+test('desktop: copy, rate in one tap, toggle, regenerate with versions, owner review and export', async () => {
   const { context, page, errors } = await open(`${base}#settings-token=${TOKEN}`)
   try {
     await page.waitForSelector('[data-sw-node="home"]')
@@ -105,18 +104,13 @@ test('desktop: copy, rate with reasons and a note, toggle, regenerate with versi
     await row.locator('[data-sw-chat-rate="up"]').click()
     await page.waitForSelector('[data-sw-chat-rate="up"][aria-pressed="true"]')
     await page.waitForSelector('[data-sw-chat-feedback-saved]')
-    // Thumbs down opens the form: reasons and a note.
+    // No note to add after a thumbs up.
+    assert.equal(await page.locator('[data-sw-chat-feedback-add-note]').count(), 0)
+    // Thumbs down counts at once too: no reasons form, no note.
     await row.locator('[data-sw-chat-rate="down"]').click()
-    const form = page.locator('[data-sw-chat-feedback-form="down"]')
-    await form.waitFor()
-    await form.locator('[data-sw-chat-reason="ignored"]').click()
-    assert.equal(await form.locator('[data-sw-chat-reason="ignored"]').getAttribute('aria-pressed'), 'true')
-    await form.locator('[data-sw-chat-feedback-note]').fill('It should have listed the open comments.')
-    assert.equal(await form.locator('[data-sw-chat-feedback-note]').getAttribute('maxlength'), '1000')
-    await shot(page, 'feedback-desktop-form', page.locator('[data-sw-chat]'))
-    await form.locator('[data-sw-chat-feedback-send]').click()
     await page.waitForSelector('[data-sw-chat-rate="down"][aria-pressed="true"]')
-    assert.equal(await form.count(), 0)
+    assert.equal(await page.locator('[data-sw-chat-feedback-form], [data-sw-chat-feedback-note], [data-sw-chat-reason]').count(), 0)
+    await shot(page, 'feedback-desktop-rated', page.locator('[data-sw-chat]'))
 
     // After a reload the rating is still there (one per answer per person).
     await page.reload()
@@ -151,8 +145,6 @@ test('desktop: copy, rate with reasons and a note, toggle, regenerate with versi
     await answers(page).first().locator('[data-sw-chat-rate="down"]').click()
     await page.waitForSelector('[data-sw-chat-rate="down"][aria-pressed="true"]', { state: 'detached' })
     await answers(page).first().locator('[data-sw-chat-rate="down"]').click()
-    await page.locator('[data-sw-chat-reason="wrong"]').click()
-    await page.locator('[data-sw-chat-feedback-send]').click()
     await page.waitForSelector('[data-sw-chat-rate="down"][aria-pressed="true"]')
 
     // The owner's review in the same tab (it holds the settings token).
@@ -160,7 +152,7 @@ test('desktop: copy, rate with reasons and a note, toggle, regenerate with versi
     await page.waitForSelector('[data-sw-agent-feedback-totals="1/1"]')
     assert.equal(await page.locator('[data-sw-section-tab="feedback"][aria-current="page"]').count(), 1)
     assert.equal(await page.locator('[data-sw-nav="agents"][aria-current="page"]').count(), 1)
-    assert.match(await page.locator('[data-sw-agent-feedback-item="down"]').textContent(), /Wrong[\s\S]*Hi there[\s\S]*Hello from the stub/)
+    assert.match(await page.locator('[data-sw-agent-feedback-item="down"]').textContent(), /Hi there[\s\S]*Hello from the stub/)
     await shot(page, 'feedback-console-desktop')
     await page.click('[data-sw-agent-feedback-filters] [data-sw-option="down"]')
     await page.waitForFunction(() => document.querySelectorAll('[data-sw-agent-feedback-item]').length === 1)
@@ -200,10 +192,7 @@ test('without the owner link the review is refused and the nav hides it', async 
 test('public demo: the workspace console has Agent ratings with fictional ratings, for admins only', async () => {
   assert.ok(fs.existsSync(path.join(ROOT_DIR, 'dist', 'demo-app', 'console.html')), 'run "npm run build:demo" first')
   const out = path.join(ROOT_DIR, 'test', '.output', 'chat-feedback-demo', 'demo')
-  await promisify(execFile)(process.execPath, [path.join(ROOT_DIR, 'scripts', 'demo-export.js'), out, '--app', 'lumen'], {
-    cwd: ROOT_DIR,
-    maxBuffer: 16 * 1024 * 1024,
-  })
+  await prepareDemo(out)
   const app = express()
   app.use('/demo', express.static(out))
   const demoServer = await listen(app)
@@ -225,7 +214,7 @@ test('public demo: the workspace console has Agent ratings with fictional rating
   }
 })
 
-test('phone 390 (dark): the row always shows with 44 px targets, and the form fits', async () => {
+test('phone 390 (dark): the row always shows with 44 px targets, and a thumb rates in one tap', async () => {
   const { context, page, errors } = await open(`${base}#settings-token=${TOKEN}`, {
     colorScheme: 'dark',
     viewport: { width: 390, height: 844 },
@@ -235,8 +224,7 @@ test('phone 390 (dark): the row always shows with 44 px targets, and the form fi
   })
   try {
     await page.waitForSelector('[data-sw-node="home"]')
-    await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
-    await page.tap('[role="dialog"] [data-sw-chat-toggle]')
+    await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
     await page.waitForSelector('[role="dialog"] [data-sw-chat]')
     await ask(page, 'Hello on a phone', { tap: true })
     const rows = page.locator('[role="dialog"] [data-sw-chat-answer-actions] [role="toolbar"]')
@@ -247,20 +235,11 @@ test('phone 390 (dark): the row always shows with 44 px targets, and the form fi
       assert.ok(box.height >= 43.99 && box.width >= 43.99, `${selector} is ${box.width}x${box.height}`)
     }
     await last.locator('[data-sw-chat-rate="down"]').tap()
-    await page.locator('[data-sw-chat-feedback-form="down"]').waitFor()
-    // The form scrolls into view above the composer.
-    await page.waitForFunction(() => {
-      const form = document.querySelector('[data-sw-chat-feedback-form]').getBoundingClientRect()
-      return form.bottom <= document.querySelector('[data-sw-chat-composer]').getBoundingClientRect().top + 1
-    })
-    const chip = await page.locator('[data-sw-chat-reason="wrong"]').boundingBox()
-    assert.ok(chip.height >= 43.99, `a reason chip is ${chip.height} tall`)
+    await last.locator('[data-sw-chat-rate="down"][aria-pressed="true"]').waitFor()
+    assert.equal(await page.locator('[data-sw-chat-feedback-form], [data-sw-chat-reason]').count(), 0)
     const overflow = await page.evaluate(() => document.querySelector('[role="dialog"]').scrollWidth > window.innerWidth)
     assert.equal(overflow, false)
-    await shot(page, 'feedback-phone-form')
-    await page.locator('[data-sw-chat-reason="slow"]').tap()
-    await page.locator('[data-sw-chat-feedback-send]').tap()
-    await last.locator('[data-sw-chat-rate="down"][aria-pressed="true"]').waitFor()
+    await shot(page, 'feedback-phone-rated')
     await page.goto(`${base}console?section=feedback`)
     await page.waitForSelector('[data-sw-agent-feedback-totals]')
     await shot(page, 'feedback-console-phone')

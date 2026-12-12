@@ -95,7 +95,10 @@ test('recapture_pages is offered only with a config, capture allowed, not read-o
   ]) {
     const off = await toolNames(options)
     assert.ok(!off.names.includes('recapture_pages'), why)
-    assert.match(off.instructions, /shapewall push/, why)
+    if (options.server.readOnly) {
+      assert.match(off.instructions, /read-only mode/)
+      assert.doesNotMatch(off.instructions, /shapewall push|reply_to_comment|set_comment_status/)
+    } else assert.match(off.instructions, /shapewall push/, why)
   }
 })
 
@@ -333,4 +336,16 @@ test('against a hosted server: recapture_pages through MCP replaces the capture 
   const home = await remote.download(`${hosted.origin}/api/v1/boards/sample/files/captures/home.desktop.png`)
   assert.equal(home.readUInt32BE(16), 8, 'the other pages keep their captures')
   await client.close()
+})
+
+test('the local pin editor has read-only board tools without prohibiting an approved local file edit', async () => {
+  const options = { readOnly: true, localAuthor: true }
+  const env = { SHAPEWALL_PIN_EDITOR: '1' }
+  const ordinary = await toolNames({ server: { ...options, env: {} } })
+  const editor = await toolNames({ server: { ...options, env } })
+  const remote = await toolNames({ server: { readOnly: true, env } })
+  assert.deepEqual(editor.names, ordinary.names)
+  assert.ok(editor.names.includes('get_comment'))
+  assert.match(editor.instructions, /Only edit local files as explicitly authorized/)
+  for (const other of [ordinary, remote]) assert.match(other.instructions, /without changing the project or board/)
 })

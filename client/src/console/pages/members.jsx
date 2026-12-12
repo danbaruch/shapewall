@@ -110,13 +110,8 @@ export function MembersSection() {
         description={`${data.members.length} ${data.members.length === 1 ? 'person' : 'people'} in ${data.workspace.name}. Roles apply to every project.`}
         actions={
           <>
-            {isAdmin ? (
-              <Button asChild size="touch" variant="secondary" className="lg:h-9">
-                <Link to={`/w/${workspaceId}/access#roles`}>
-                  <ShieldCheck size={15} aria-hidden="true" /> Roles and permissions
-                </Link>
-              </Button>
-            ) : (
+            {/* Admins have the People tabs: roles are under Access > Roles, one way in. */}
+            {isAdmin ? null : (
               <Button
                 size="touch"
                 variant="secondary"
@@ -152,7 +147,7 @@ export function MembersSection() {
         }}
       />
       {isAdmin ? <TailnetVisitors onInvited={bumpTeam} /> : null}
-      <Card>
+      <Card className="@container/members">
         <div className="border-b border-line p-3 sm:px-5">
           <Input
             size="touch"
@@ -164,7 +159,7 @@ export function MembersSection() {
             className="lg:h-9 lg:text-sm"
           />
         </div>
-        <div className="hidden grid-cols-[minmax(0,2fr)_10rem_8rem_8rem_3rem] gap-3 border-b border-line px-5 py-2 text-[11px] max-lg:text-xs font-medium tracking-wide text-faint uppercase md:grid">
+        <div className="hidden grid-cols-[minmax(0,2fr)_10rem_8rem_8rem_3rem] gap-3 border-b border-line px-5 py-2 text-[11px] max-lg:text-xs font-medium tracking-wide text-faint uppercase @min-[46rem]/members:grid">
           <span>Person</span>
           <span>Role</span>
           <span>Joined</span>
@@ -182,7 +177,7 @@ export function MembersSection() {
               return (
                 <li
                   key={member.userId}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5 md:grid-cols-[minmax(0,2fr)_10rem_8rem_8rem_3rem]"
+                  className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 px-4 py-3 sm:gap-x-3 sm:px-5 @min-[46rem]/members:grid-cols-[minmax(0,2fr)_10rem_8rem_8rem_3rem]"
                   data-sw-member={member.handle}
                 >
                   <div className="flex min-w-0 items-center gap-3">
@@ -193,9 +188,12 @@ export function MembersSection() {
                         {self ? <span className="shrink-0 text-xs font-normal text-faint">(you)</span> : null}
                       </p>
                       <p className="truncate text-xs text-muted">@{member.handle}</p>
+                      <p className="truncate text-xs text-faint @min-[46rem]/members:hidden" data-sw-member-activity>
+                        Active <Time value={member.lastActiveAt} empty="not yet" />
+                      </p>
                     </div>
                   </div>
-                  <div className="col-start-1 row-start-2 md:col-start-auto md:row-start-auto">
+                  <div>
                     {options.length && !(lastOwner && self) ? (
                       <Select
                         value={member.role}
@@ -207,7 +205,7 @@ export function MembersSection() {
                       >
                         <SelectTrigger
                           size="touch"
-                          className="w-36 lg:h-8"
+                          className="w-28 sm:w-36 lg:h-8"
                           aria-label={`Role of ${member.displayName}`}
                           data-sw-role-select={member.handle}
                         >
@@ -225,18 +223,13 @@ export function MembersSection() {
                       <RoleBadge role={member.role} />
                     )}
                   </div>
-                  <div className="hidden text-xs text-muted md:block">
+                  <div className="hidden text-xs text-muted @min-[46rem]/members:block">
                     <Time value={member.joinedAt} />
                   </div>
-                  <div className="col-start-1 row-start-3 text-xs text-muted md:col-start-auto md:row-start-auto">
-                    <span className="md:hidden">Active </span>
+                  <div className="hidden text-xs text-muted @min-[46rem]/members:block">
                     <Time value={member.lastActiveAt} empty="Not yet" />
-                    <span className="md:hidden">
-                      {' '}
-                      · joined <Time value={member.joinedAt} />
-                    </span>
                   </div>
-                  <div className="col-start-2 row-span-3 row-start-1 self-start md:col-start-auto md:row-span-1 md:row-start-auto md:self-center">
+                  <div className="flex w-10 justify-end @min-[46rem]/members:w-auto @min-[46rem]/members:justify-start">
                     {removable || self ? (
                       <DropdownMenu>
                         <Tooltip content="Member actions">

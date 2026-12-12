@@ -164,9 +164,9 @@ test('desktop 1440: Claude Code found, Connect, chatting; no file edit, no resta
     )
     await shot(page, 'connect-desktop-chatting')
 
-    // The console's Agents page is in the profile menu too (Workspace Console).
-    await avatar.click()
-    await page.click('[data-sw-profile-item="console"]')
+    // The console's Agents page is a click away in the workspace switcher (Workspace home).
+    await page.click('[data-sw-app-rail] [data-sw-workspace-switcher]')
+    await page.click('[data-sw-switcher-item="workspace-home"]')
     await page.locator('[data-sw-nav="agents"]').click()
     await page.waitForSelector('[data-sw-local-console-agents] [data-sw-agent-row="claude"][data-sw-agent-row-state="connected"]')
     await page.waitForSelector('[data-sw-agent-row="claude"] [data-sw-agent-default]')
@@ -208,8 +208,8 @@ test('without the link: the chat and the console Agents page explain how to unlo
     assert.equal(await page.locator('[data-sw-chat-files-setup]').getAttribute('open'), null)
     await shot(page, 'connect-desktop-locked')
 
-    await page.click('[data-sw-profile-menu]')
-    const item = page.locator('[data-sw-profile-item="console"]')
+    await page.click('[data-sw-app-rail] [data-sw-workspace-switcher]')
+    const item = page.locator('[data-sw-switcher-item="workspace-home"]')
     await item.waitFor()
     assert.equal(await item.getAttribute('data-disabled'), null)
     await item.click()
@@ -245,9 +245,8 @@ test('phone 390: detected agents and Connect fit the sheet and work', { skip: !P
     deviceScaleFactor: 2,
   })
   try {
-    // On a phone the agent is in the More menu, and the chat is a sheet.
-    await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
-    await page.tap('[role="dialog"] [data-sw-chat-toggle]')
+    // On a phone the agent has its own toolbar button, and the chat is a sheet.
+    await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
     const connect = page.locator('[role="dialog"] [data-sw-chat-connect-agent="claude"]')
     await connect.waitFor()
     const box = await connect.boundingBox()
@@ -286,8 +285,7 @@ for (const width of [1440, 390])
     const { context, page, errors } = await openBoard(withToken(url), { viewport: { width, height: 900 }, reducedMotion: 'reduce' })
     try {
       if (width < 1024) {
-        await page.locator('[data-sw-toolbar="compact"] [data-sw-menu]').click()
-        await page.locator('[role="dialog"] [data-sw-chat-toggle]').click()
+        await page.locator('[data-sw-toolbar="compact"] [data-sw-chat-toggle]').click()
       } else await page.locator('[data-sw-chat-toggle]').click()
       const select = page.locator('[data-sw-agent-profile]')
       await select.click()
@@ -559,8 +557,7 @@ test('phone 390: the Connect name field and the icon picker are touch sized and 
     colorScheme: 'dark',
   })
   try {
-    await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
-    await page.tap('[role="dialog"] [data-sw-chat-toggle]')
+    await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
     await page.locator('[role="dialog"] [data-sw-chat-connect-agent="claude"]').tap()
     const name = page.locator('[data-sw-connect-identity] [data-sw-agent-name-input]')
     await name.waitFor()

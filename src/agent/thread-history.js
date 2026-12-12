@@ -220,6 +220,7 @@ export function threadSummary(thread, needle = '') {
     updatedAt: thread.messages.at(-1)?.createdAt || null,
     archived: thread.archived === true,
     shared: kind !== 'chat',
+    ...(thread.profileId && thread.profileId !== 'default' ? { profileId: thread.profileId } : {}),
     ...(match ? { match } : {}),
   }
 }

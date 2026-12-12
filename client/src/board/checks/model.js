@@ -3,10 +3,13 @@
 import { viewRuns } from '../../../../src/checks/comparison.js'
 import { findingSeverity } from '../../../../src/checks/seo-analysis.js'
 
+// In the order they matter on a big product (thousands of app pages, not a
+// marketing site): speed and accessibility first, then whether pages load
+// and behave, SEO last. The summary cards and the issue list follow it.
 export const CATEGORIES = [
-  { id: 'reliability', label: 'Reliability', match: ['reliability', 'semantics'] },
   { id: 'performance', label: 'Performance', match: ['performance'] },
   { id: 'accessibility', label: 'Accessibility', match: ['accessibility'] },
+  { id: 'reliability', label: 'Reliability', match: ['reliability', 'semantics'] },
   { id: 'seo', label: 'SEO', match: ['seo'] },
 ]
 export const categoryOf = (finding) => CATEGORIES.find((c) => c.match.includes(finding.category))?.id || 'reliability'
@@ -57,8 +60,12 @@ export function collectIssues(views, environmentCaptured = true) {
       }
     }
   }
+  // SEO after everything else, even a warning after another category's note:
+  // on a product with many pages it would otherwise fill the top of the list.
+  const late = (row) => (row.category === 'seo' ? 1 : 0)
   return [...rows.values()].sort(
     (a, b) =>
+      late(a) - late(b) ||
       (a.severity === 'warning' ? 0 : 1) - (b.severity === 'warning' ? 0 : 1) ||
       CATEGORIES.findIndex((c) => c.id === a.category) - CATEGORIES.findIndex((c) => c.id === b.category) ||
       a.pageId.localeCompare(b.pageId),

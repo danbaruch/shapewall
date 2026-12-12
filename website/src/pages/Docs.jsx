@@ -1,3 +1,4 @@
+import { AgentTerminal } from '../components/terminal.jsx'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ChevronDown, FileText, Pencil, Search } from 'lucide-react'
@@ -7,7 +8,7 @@ import { DOCS, DOC_GROUPS, GITHUB_URL } from '../routes.js'
 import { LAUNCHED } from '../launch.js'
 import { hashId, routerHref } from '../links.js'
 import { FilmFrame } from '../components/video.jsx'
-import { FILMS, MEDIA } from '../videos.js'
+import { FILMS, MEDIA, clock } from '../videos.js'
 
 import { loadDoc, loadSearchIndex, loadedDoc } from '../docs-content.js'
 
@@ -184,8 +185,10 @@ export function DocsLayout() {
   return (
     <Container className="max-w-7xl lg:grid lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[230px_minmax(0,1fr)_200px]">
       <aside className="hidden lg:block" aria-label="Docs navigation">
-        <div className="sticky top-16 max-h-[calc(100dvh-4rem)] space-y-7 overflow-y-auto py-10 pr-2">
-          <DocsSearch />
+        <div className="sticky top-16 max-h-[calc(100dvh-4rem)] space-y-7 overflow-y-auto pb-10 pr-2 docs-scroll scroll-pt-24">
+          <div className="sticky top-0 z-10 bg-paper pt-9 pb-2">
+            <DocsSearch />
+          </div>
           <Sidebar />
         </div>
       </aside>
@@ -216,13 +219,137 @@ export function DocsLayout() {
         <div
           id="docs-mobile-nav"
           hidden={!open}
-          className="absolute inset-x-0 top-full max-h-[min(65dvh,calc(100dvh-11rem))] overflow-y-auto border-b border-line bg-paper px-5 pt-3 pb-4 shadow-2xl shadow-black/20 sm:px-8"
+          className="docs-scroll absolute inset-x-0 top-full max-h-[min(65dvh,calc(100dvh-11rem))] overflow-y-auto border-b border-line bg-paper px-5 pt-3 pb-4 shadow-2xl shadow-black/20 sm:px-8"
         >
           <Sidebar onPick={() => setOpen(false)} />
         </div>
       </div>
       <Outlet />
     </Container>
+  )
+}
+
+// Keep scroll updates local to the outline, away from the rendered Markdown.
+function Outline({ headings }) {
+  const [active, setActive] = useState(null)
+  useEffect(() => {
+    const nodes = headings.map(({ id }) => document.getElementById(id)).filter(Boolean)
+    const update = () => {
+      const current = nodes.findLast((node) => node.getBoundingClientRect().top <= 180) ?? nodes[0]
+      setActive(current?.id ?? null)
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    const observer = new ResizeObserver(update)
+    observer.observe(document.body)
+    return () => {
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+      observer.disconnect()
+    }
+  }, [headings])
+  return (
+    <ul className="mt-3 space-y-1 border-l border-line">
+      {headings.map((heading) => (
+        <li key={heading.id}>
+          <a
+            href={'#' + heading.id}
+            aria-current={active === heading.id ? 'location' : undefined}
+            className="-ml-px block border-l-2 border-transparent py-1 pl-3 text-[13.5px] leading-5 text-slate hover:text-ink aria-[current=location]:border-wall aria-[current=location]:font-semibold aria-[current=location]:text-wall"
+          >
+            {heading.text}
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// Add a control only when JavaScript can service it. Copy the source verbatim.
+function useCodeCopy(article, md) {
+  useEffect(() => {
+    if (!md) return
+    const cleanups = []
+    for (const block of article.current.querySelectorAll('.code[data-label]')) {
+      const code = block.querySelector('pre code')
+      if (!code) continue
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className =
+        'absolute top-0 right-1 rounded-md px-3 py-1 font-sans text-xs font-semibold leading-6 text-zinc-200 hover:bg-white/10 focus-visible:outline-wall-bright'
+      button.textContent = 'Copy'
+      button.setAttribute('aria-live', 'polite')
+      let timer
+      button.onclick = async () => {
+        clearTimeout(timer)
+        button.disabled = true
+        try {
+          await navigator.clipboard.writeText(code.textContent)
+          button.textContent = 'Copied'
+        } catch {
+          button.textContent = 'Copy manually'
+        }
+        if (!button.isConnected) return
+        button.disabled = false
+        timer = setTimeout(() => {
+          button.textContent = 'Copy'
+        }, 2200)
+      }
+      block.append(button)
+      cleanups.push(() => {
+        clearTimeout(timer)
+        button.remove()
+      })
+    }
+    return () => cleanups.forEach((remove) => remove())
+  }, [article, md])
+}
+
+function GuideOptions({ doc }) {
+  const id = doc.video
+  if (!id) return null
+  const agent = LAUNCHED && (doc.path === '/docs' || doc.path === '/docs/getting-started')
+  const film = FILMS[id]
+  return (
+    <div className="mt-6 max-w-3xl @container">
+      <div className={cx('grid items-center gap-4', agent && '@min-[590px]:not-has-[video]:grid-cols-[2fr_3fr] @min-[590px]:gap-6')}>
+        <div
+          data-doc-video={id}
+          className={cx('min-w-0', agent && 'group/film grid items-center gap-2.5 @max-[590px]:not-has-[video]:grid-cols-[104px_1fr]')}
+        >
+          <FilmFrame
+            id={id}
+            title={film.name}
+            cta={film.cta || 'Watch the tour'}
+            compact={agent}
+            sizes="(min-width: 1024px) 768px, 100vw"
+          />
+          {agent ? (
+            <label
+              htmlFor={`play-${id}`}
+              className="flex cursor-pointer flex-col gap-1 px-0.5 text-sm group-has-[video]/film:hidden hover:text-wall @min-[590px]:flex-row @min-[590px]:justify-between"
+            >
+              <span className="font-semibold">{film.cta || 'Watch the tour'}</span>
+              <span className="text-slate tabular-nums">
+                {clock(MEDIA[id].duration)}
+                <span className="sr-only"> Narrated, with English subtitles.</span>
+              </span>
+            </label>
+          ) : (
+            <p className="mt-2 text-sm text-slate">Narrated, with English subtitles.</p>
+          )}
+          {id === 'docs-agent-loop' && (
+            <p className="mt-2 text-sm text-slate">
+              A local fix can edit your current checkout. Check the project folder before you approve it.
+              <br />
+              Using npm version 1.4.0? Open Agent, connect Codex, then choose Fix with Codex on the pin.
+            </p>
+          )}
+        </div>
+        {agent && <AgentSetupPrompt where={doc.path === '/docs' ? 'docs-intro' : 'getting-started'} />}
+      </div>
+    </div>
   )
 }
 
@@ -272,40 +399,29 @@ export function DocPage({ doc }) {
     node.addEventListener('click', onClick)
     return () => node.removeEventListener('click', onClick)
   }, [navigate, md])
-  const toc = md ? md.headings.filter((heading) => heading.depth === 2) : []
+  useCodeCopy(article, md)
+  const toc = useMemo(() => md?.headings.filter((heading) => heading.depth === 2) ?? [], [md])
   return (
     <>
-      <article className="min-w-0 py-10 lg:py-12">
-        <p className="text-[13px] font-semibold tracking-wide text-wall uppercase">{doc.group}</p>
+      <article className="min-w-0 py-6 lg:py-9">
+        <p className="hidden text-[13px] font-semibold tracking-wide text-wall uppercase lg:block">{doc.group}</p>
         <h1 className="mt-2 text-[32px] leading-tight font-extrabold tracking-[-0.025em] text-ink sm:text-[40px]">
           {doc.path === '/docs' ? 'Shapewall docs' : doc.nav}
         </h1>
-        <p className="mt-4 max-w-2xl text-[17px] leading-7 text-slate">{doc.description}</p>
-        {doc.path === '/docs' || doc.path === '/docs/getting-started' ? (
-          <AgentSetupPrompt where={doc.path === '/docs' ? 'docs-intro' : 'getting-started'} className="mt-7 max-w-3xl" />
-        ) : null}
-        {doc.video ? (
-          <div className="mt-8 max-w-3xl" data-doc-video={doc.video}>
-            <FilmFrame
-              id={doc.video}
-              title={FILMS[doc.video].name}
-              cta={FILMS[doc.video].cta || 'Watch the walkthrough'}
-              sizes="(min-width: 1024px) 768px, 100vw"
-              // The poster is this page's largest paint: load it at once, not lazily.
-              eager
-              alt=""
-            />
-            <p className="mt-3 text-[14px] text-slate">
-              {MEDIA[doc.video]?.audio
-                ? 'Narrated, with English subtitles. Shows the same steps as the text below.'
-                : 'The video is silent and shows the same steps as the text below.'}
-            </p>
-          </div>
-        ) : null}
+        <p className="mt-3 max-w-2xl text-base leading-6 text-slate sm:text-[17px] sm:leading-7">{doc.description}</p>
+        <GuideOptions key={doc.path} doc={doc} />
         {md ? (
           <div ref={article} className="prose-docs mt-8 max-w-3xl" dangerouslySetInnerHTML={{ __html: md.html }} />
         ) : (
           <div ref={article} className="mt-8 min-h-[60vh] max-w-3xl" aria-busy="true" />
+        )}
+        {doc.path === '/docs/agents' && (
+          <section className="mt-10 max-w-3xl" aria-labelledby="agent-example">
+            <h2 id="agent-example" className="mb-4 scroll-mt-28 text-2xl font-bold tracking-tight">
+              What the agent receives
+            </h2>
+            <AgentTerminal />
+          </section>
         )}
         <div className="mt-14 grid max-w-3xl gap-3 border-t border-line pt-8 sm:grid-cols-2">
           {prev ? (
@@ -346,20 +462,9 @@ export function DocPage({ doc }) {
       </article>
       <aside className="hidden xl:block" aria-label="On this page">
         {toc.length ? (
-          <div className="sticky top-16 max-h-[calc(100vh-4rem)] overflow-y-auto py-12">
+          <div className="sticky top-16 max-h-[calc(100vh-4rem)] overflow-y-auto py-10 docs-scroll">
             <h2 className="text-[12px] font-semibold tracking-wide text-faint uppercase">On this page</h2>
-            <ul className="mt-3 space-y-2 border-l border-line">
-              {toc.map((heading) => (
-                <li key={heading.id}>
-                  <a
-                    href={`#${heading.id}`}
-                    className="-ml-px block border-l border-transparent pl-3 text-[13.5px] leading-5 text-slate hover:border-wall hover:text-ink"
-                  >
-                    {heading.text}
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <Outline headings={toc} />
           </div>
         ) : null}
       </aside>

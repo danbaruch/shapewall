@@ -239,7 +239,7 @@ export function Quickstart({ where, className, dark = false }) {
 }
 
 // Ready-to-paste prompt pointing a coding agent at /setup.md. Hidden before launch (SHAPEWALL_LAUNCHED=0).
-export function AgentSetupPrompt({ where, className }) {
+export function AgentSetupPrompt({ where }) {
   const [copied, setCopied] = useState(false)
   const timer = useRef(null)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -256,36 +256,30 @@ export function AgentSetupPrompt({ where, className }) {
     }
   }
   return (
-    <div data-agent-setup="" className={cx('rounded-2xl border border-wall/30 bg-card p-5 shadow-sm shadow-black/[0.03]', className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="inline-flex items-center gap-2 text-[14.5px] font-semibold text-ink">
-          <Bot className="size-4 text-wall" aria-hidden="true" /> Set up with your coding agent
+    <div data-agent-setup="" className="min-w-0 rounded-xl border border-line bg-card px-3 py-2 sm:px-4 sm:py-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="inline-flex items-center gap-2 text-sm font-semibold text-ink">
+          <Bot className="size-4 shrink-0 text-wall" aria-hidden="true" /> Agent setup prompt
         </p>
-        <div className="flex items-center gap-3 text-[13px]">
-          <a href="/setup.md" className="font-medium text-wall hover:text-wall-deep">
-            Read setup.md
-          </a>
-          <a href="/llms.txt" className="text-faint hover:text-ink">
-            llms.txt
-          </a>
-        </div>
-      </div>
-      <p className="mt-1.5 text-[14px] leading-6 text-slate">
-        Paste this into Claude Code, Codex, Cursor or Antigravity. It inspects your repo, asks what is not obvious, configures Shapewall and
-        opens the wall.
-      </p>
-      <div className="mt-3 flex flex-col gap-2.5 rounded-xl border border-line bg-sunk px-3.5 py-2.5 sm:flex-row sm:items-start sm:gap-3">
-        <code className="min-w-0 flex-1 font-mono text-[13px] leading-6 break-words text-ink select-all">{AGENT_SETUP_PROMPT}</code>
         <Button
           variant="secondary"
           size="md"
           onClick={copy}
-          className="h-9 w-full shrink-0 px-3 text-[13px] sm:w-auto"
+          className="h-9 shrink-0 px-3 text-[13px]"
           aria-label={copied ? 'Copied agent setup prompt' : 'Copy agent setup prompt'}
         >
           {copied ? <Check className="size-3.5 text-wall" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
           <span>{copied ? 'Copied' : 'Copy'}</span>
         </Button>
+      </div>
+      <code className="my-2 block font-mono text-[13px] leading-5 break-words text-slate select-all">{AGENT_SETUP_PROMPT}</code>
+      <div className="flex items-center gap-4 text-[13px]">
+        <a href="/setup.md" className="font-medium text-wall hover:text-wall-deep">
+          Read setup.md
+        </a>
+        <a href="/llms.txt" className="text-slate hover:text-ink">
+          llms.txt
+        </a>
       </div>
     </div>
   )

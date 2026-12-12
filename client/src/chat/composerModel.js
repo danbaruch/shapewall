@@ -633,30 +633,6 @@ export function optionGroups(options) {
   return { model, effort, more: list.filter((option) => option !== model && option !== effort) }
 }
 
-// Whether the footer has room for a control per option ("split") or takes
-// the single combined one ("combined"), and whether the usage ring keeps its
-// number ("full") or shows the ring alone ("ring"; the number is in its
-// tooltip). `width`: the footer row in px. Room for the ring is kept even
-// before the first answer, so the controls do not change shape once it
-// appears. The widths are measured from the rendered controls (text-caption,
-// px-1 with a pointer, a 12 px chevron), rounded up. `reach`: with a pointer
-// the options take the 6px transparent edges of the 44px buttons beside them.
-const FOOTER = {
-  pointer: { button: 44, gap: 8, reach: 12, chip: 22, char: 6, more: 28, ring: 26, usage: 56 },
-  touch: { button: 44, gap: 8, reach: 0, chip: 40, char: 7, more: 44, ring: 44, usage: 64 },
-}
-export function footerLayout({ width, options, usage = false, touch = false }) {
-  const { model, effort, more } = optionGroups(options)
-  const size = touch ? FOOTER.touch : FOOTER.pointer
-  const room = width ? width - 3 * size.button - 3 * size.gap + size.reach : Infinity
-  const chips =
-    [model, effort].filter(Boolean).reduce((sum, option) => sum + size.chip + Math.ceil(currentLabel(option).length * size.char) + 2, 0) +
-    (more.length ? size.more + 2 : 0)
-  const layout = !model && !effort && !more.length ? 'none' : chips + size.ring <= room ? 'split' : 'combined'
-  const used = layout === 'split' ? chips : layout === 'combined' ? Math.min(chips, 160) : 0
-  return { layout, usage: !usage || used + size.usage <= room ? 'full' : 'ring' }
-}
-
 // The answer's meta line: the model and thinking level it ran with, from
 // the turn's own record, or (older answers) its "Configured model" notes.
 const LEGACY_NOTE_RE = /^Configured (model|reasoning effort): (.+)$/
@@ -670,4 +646,18 @@ export function turnOptionsLine(message) {
         return valueLabel({ category: kind === 'model' ? 'model' : 'thought_level', name: 'effort' }, { name: value })
       })
   return items.filter(Boolean).join(' · ')
+}
+
+// The model and level line of the last answer before `index`, so an answer
+// says what it ran with only when that changed.
+export function optionsBefore(list, index) {
+  const before = list.slice(0, index).findLast((item) => item.role === 'assistant')
+  return before ? turnOptionsLine(before) : ''
+}
+
+// The box's empty line: who the message goes to (the agent's name, when the
+// chat sends to it), and on a keyboard the @ and / hints.
+export function composerPrompt({ agentName = null, comment = false, touch = false }) {
+  const lead = agentName ? `Message ${agentName}` : comment ? 'Ask about this comment' : 'Ask about this board'
+  return touch ? lead : `${lead}, @ to mention, / for commands`
 }

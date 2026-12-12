@@ -86,10 +86,17 @@ export function signInHint(loginHint) {
   return `Sign in: ${String(loginHint).split(/, or /)[0]}`
 }
 
+export function healthText(state, agent) {
+  if (state === 'login' && (agent?.loginHint?.includes('goose configure') || agent?.label === 'goose')) return 'Check provider'
+  return STATE_TEXT[state] || STATE_TEXT.ready
+}
+
 // The one line under an agent's name.
 export function stateLine(option) {
   if (option?.line) return option.line
-  const text = STATE_TEXT[option?.state] || STATE_TEXT.ready
+  const text = healthText(option?.state, option)
+  if (option?.state === 'login' && option.loginHint?.includes('goose configure'))
+    return text + '. ' + option.loginHint.replace(/^run /, 'Run ')
   if (option?.state === 'login' && option.loginHint) return `${text}. ${signInHint(option.loginHint)}`
   return text
 }

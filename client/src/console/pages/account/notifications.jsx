@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
+  TapTip,
   Tooltip,
 } from '../../../components/ui'
 import { AnimatePresence, m, rise } from '../../../lib/animate'
@@ -193,7 +194,7 @@ export function AccountNotifications() {
       <CardHeader
         icon={Bell}
         title="Notifications"
-        description="Personal alerts just for you across Slack, Discord, Buzz, Telegram, webhooks, or optional email. Shared team channels live in Workspace or Project Notifications."
+        description="What reaches you, and where. A project's team channels are set on its Notifications tab."
       />
       {loaded.loading && !loaded.data ? (
         <div className="p-4">
@@ -208,139 +209,141 @@ export function AccountNotifications() {
       {loaded.data && !loaded.error ? (
         <div className="divide-y divide-line">
           <form onSubmit={save} className="space-y-5 px-4 py-4 sm:px-5">
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-fg">Notify me when</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <CheckToggle
-                  checked={triggers.mentions}
-                  onChange={(v) => setTriggers((t) => ({ ...t, mentions: v }))}
-                  data-sw-acct-trigger="mentions"
-                >
-                  Someone @mentions me on a comment
-                </CheckToggle>
-                <CheckToggle
-                  checked={triggers.replies}
-                  onChange={(v) => setTriggers((t) => ({ ...t, replies: v }))}
-                  data-sw-acct-trigger="replies"
-                >
-                  Someone replies in a thread I am in
-                </CheckToggle>
-                <CheckToggle
-                  checked={triggers.agentNeedsOk}
-                  onChange={(v) => setTriggers((t) => ({ ...t, agentNeedsOk: v }))}
-                  data-sw-acct-trigger="agentNeedsOk"
-                >
-                  My agent needs approval or a person
-                </CheckToggle>
-                <CheckToggle
-                  checked={triggers.agentDone}
-                  onChange={(v) => setTriggers((t) => ({ ...t, agentDone: v }))}
-                  data-sw-acct-trigger="agentDone"
-                >
-                  My agent finishes work on a comment
-                </CheckToggle>
-              </div>
-            </fieldset>
+            <div className="grid gap-5">
+              <fieldset className="min-w-0 space-y-2">
+                <legend className="text-sm font-semibold text-fg">Notify me when</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <CheckToggle
+                    checked={triggers.mentions}
+                    onChange={(v) => setTriggers((t) => ({ ...t, mentions: v }))}
+                    data-sw-acct-trigger="mentions"
+                  >
+                    Someone @mentions me on a comment
+                  </CheckToggle>
+                  <CheckToggle
+                    checked={triggers.replies}
+                    onChange={(v) => setTriggers((t) => ({ ...t, replies: v }))}
+                    data-sw-acct-trigger="replies"
+                  >
+                    Someone replies in a thread I am in
+                  </CheckToggle>
+                  <CheckToggle
+                    checked={triggers.agentNeedsOk}
+                    onChange={(v) => setTriggers((t) => ({ ...t, agentNeedsOk: v }))}
+                    data-sw-acct-trigger="agentNeedsOk"
+                  >
+                    My agent needs approval or a person
+                  </CheckToggle>
+                  <CheckToggle
+                    checked={triggers.agentDone}
+                    onChange={(v) => setTriggers((t) => ({ ...t, agentDone: v }))}
+                    data-sw-acct-trigger="agentDone"
+                  >
+                    My agent finishes work on a comment
+                  </CheckToggle>
+                </div>
+              </fieldset>
 
-            <div className="space-y-3 border-t border-line pt-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-medium text-fg">Chat IDs &amp; direct messages</div>
-                  <div className="text-xs text-muted">
-                    Fill in as many platforms as you use. Every connected platform notifies you in parallel when a project has a matching
-                    bot.
+              <section aria-label="Delivery channels" className="min-w-0 space-y-4 border-t border-line pt-4">
+                <h3 className="text-sm font-semibold text-fg">Delivery channels</h3>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-medium text-fg">Chat IDs &amp; direct messages</div>
+                      <div className="text-xs text-muted">
+                        A direct message on each chat app you fill in, when the project has that app connected.
+                      </div>
+                    </div>
+                    <Switch checked={dmEnabled} onChange={setDmEnabled} label="Chat IDs and direct messages" />
+                  </div>
+                  {/* Off: the IDs stay saved, out of the way, like the email address. */}
+                  <div className={dmEnabled ? 'grid gap-4 sm:grid-cols-2' : 'hidden'} data-sw-acct-dm-fields>
+                    <Field label="Slack member ID" hint="In Slack: your profile, then Copy member ID. Starts with U.">
+                      {(props) => (
+                        <Input
+                          {...props}
+                          size="touch"
+                          value={handles.slack}
+                          onChange={(e) => setHandles((h) => ({ ...h, slack: e.target.value }))}
+                          placeholder="e.g. U0ABCDEFGHI"
+                          autoComplete="off"
+                          data-1p-ignore
+                          data-sw-acct-handle-slack
+                        />
+                      )}
+                    </Field>
+                    <Field label="Discord user ID" hint="In Discord: turn on Developer Mode, then Copy User ID on your name.">
+                      {(props) => (
+                        <Input
+                          {...props}
+                          size="touch"
+                          value={handles.discord}
+                          onChange={(e) => setHandles((h) => ({ ...h, discord: e.target.value }))}
+                          placeholder="e.g. 111122223333444455"
+                          autoComplete="off"
+                          data-1p-ignore
+                          data-sw-acct-handle-discord
+                        />
+                      )}
+                    </Field>
+                    <Field label="Telegram user ID" hint="A number: message @userinfobot to get it. Start your team's bot first.">
+                      {(props) => (
+                        <Input
+                          {...props}
+                          size="touch"
+                          value={handles.telegram}
+                          onChange={(e) => setHandles((h) => ({ ...h, telegram: e.target.value }))}
+                          placeholder="e.g. 111222333"
+                          autoComplete="off"
+                          data-1p-ignore
+                          data-sw-acct-handle-telegram
+                        />
+                      )}
+                    </Field>
+                    <Field label="Buzz handle" hint="Your handle on Buzz.">
+                      {(props) => (
+                        <Input
+                          {...props}
+                          size="touch"
+                          value={handles.buzz}
+                          onChange={(e) => setHandles((h) => ({ ...h, buzz: e.target.value }))}
+                          placeholder="e.g. your-handle"
+                          autoComplete="off"
+                          data-1p-ignore
+                          data-sw-acct-handle-buzz
+                        />
+                      )}
+                    </Field>
                   </div>
                 </div>
-                <Switch checked={dmEnabled} onChange={setDmEnabled} label="Chat IDs and direct messages" />
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Slack member ID" hint="Profile -> Copy member ID (starts with U).">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      size="touch"
-                      value={handles.slack}
-                      onChange={(e) => setHandles((h) => ({ ...h, slack: e.target.value }))}
-                      placeholder="e.g. U0ABCDEFGHI"
-                      autoComplete="off"
-                      data-1p-ignore
-                      data-sw-acct-handle-slack
-                    />
-                  )}
-                </Field>
-                <Field label="Discord user ID" hint="Numeric user ID (Developer Mode -> Copy User ID).">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      size="touch"
-                      value={handles.discord}
-                      onChange={(e) => setHandles((h) => ({ ...h, discord: e.target.value }))}
-                      placeholder="e.g. 111122223333444455"
-                      autoComplete="off"
-                      data-1p-ignore
-                      data-sw-acct-handle-discord
-                    />
-                  )}
-                </Field>
-                <Field label="Telegram user ID" hint="Numeric ID from @userinfobot (start your team's bot first).">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      size="touch"
-                      value={handles.telegram}
-                      onChange={(e) => setHandles((h) => ({ ...h, telegram: e.target.value }))}
-                      placeholder="e.g. 111222333"
-                      autoComplete="off"
-                      data-1p-ignore
-                      data-sw-acct-handle-telegram
-                    />
-                  )}
-                </Field>
-                <Field label="Buzz handle" hint="Your handle on Buzz.">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      size="touch"
-                      value={handles.buzz}
-                      onChange={(e) => setHandles((h) => ({ ...h, buzz: e.target.value }))}
-                      placeholder="e.g. your-handle"
-                      autoComplete="off"
-                      data-1p-ignore
-                      data-sw-acct-handle-buzz
-                    />
-                  )}
-                </Field>
-              </div>
-            </div>
 
-            <div className="space-y-3 border-t border-line pt-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-medium text-fg">Email notifications</div>
-                  <div className="text-xs text-muted">
-                    Off by default. Sent through the project&apos;s email channel, or the server&apos;s own mail settings.
+                <div className="space-y-3 border-t border-line pt-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-medium text-fg">Email notifications</div>
+                      <div className="text-xs text-muted">Sent with the project&apos;s email settings, or the server&apos;s.</div>
+                    </div>
+                    <Switch checked={emailEnabled} onChange={setEmailEnabled} label="Email notifications" />
                   </div>
+                  {emailEnabled ? (
+                    <Field label="Notification email">
+                      {(props) => (
+                        <Input
+                          {...props}
+                          type="email"
+                          size="touch"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="you@example.com"
+                          autoComplete="email"
+                          data-sw-acct-notify-email
+                        />
+                      )}
+                    </Field>
+                  ) : null}
                 </div>
-                <Switch checked={emailEnabled} onChange={setEmailEnabled} label="Email notifications" />
-              </div>
-              {emailEnabled ? (
-                <Field label="Notification email">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      type="email"
-                      size="touch"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      autoComplete="email"
-                      data-sw-acct-notify-email
-                    />
-                  )}
-                </Field>
-              ) : null}
+              </section>
             </div>
-
             <FormError error={saveAction.error || testAction.error} />
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div>
@@ -385,7 +388,7 @@ export function AccountNotifications() {
                   disabled={saveAction.busy || !dirty}
                   data-sw-acct-notify-save
                 >
-                  {saveAction.busy ? <Spinner /> : null} Save preferences
+                  {saveAction.busy ? <Spinner /> : null} Save
                 </Button>
               </div>
             </div>
@@ -401,8 +404,7 @@ export function AccountNotifications() {
               <div>
                 <div className="text-sm font-medium text-fg">Personal destinations</div>
                 <div className="text-xs text-muted">
-                  Add one or more personal endpoints (e.g. Buzz DM + Slack + Discord + WhatsApp bridge). Saved independently; all active
-                  destinations fire together.
+                  Your own webhooks or Buzz DM, used on top of the above. Each one saves as you add it.
                 </div>
               </div>
               {!addingEndpoint ? (
@@ -436,7 +438,11 @@ export function AccountNotifications() {
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium text-fg">{ep.label || meta.label}</span>
                           <Badge tone="neutral">{meta.label}</Badge>
-                          {ep.hasSigningSecret ? <Badge tone="neutral">Signed</Badge> : null}
+                          {ep.hasSigningSecret ? (
+                            <TapTip content="Each message carries a signature made with the secret you set, so your endpoint can check it came from Shapewall.">
+                              <Badge tone="neutral">Signed</Badge>
+                            </TapTip>
+                          ) : null}
                         </div>
                         <div className="truncate text-xs text-muted">{ep.hostHint}</div>
                       </div>
@@ -453,7 +459,7 @@ export function AccountNotifications() {
                         aria-label={`Remove ${ep.label || meta.label}`}
                         data-sw-acct-endpoint-remove={ep.id}
                       >
-                        <Trash2 size={13} aria-hidden="true" />
+                        <Trash2 size={15} aria-hidden="true" /> <span className="hidden sm:inline">Remove</span>
                       </Button>
                     </li>
                   )
@@ -461,8 +467,7 @@ export function AccountNotifications() {
               </ul>
             ) : !addingEndpoint ? (
               <div className="rounded-lg border border-dashed border-line px-3.5 py-3 text-xs text-muted">
-                No personal endpoints added yet. Add Buzz DM, a personal Slack or Discord webhook, or a signed webhook to get pinged across
-                multiple platforms.
+                None yet. Add a Buzz DM, your own Slack or Discord webhook, or any webhook.
               </div>
             ) : null}
 

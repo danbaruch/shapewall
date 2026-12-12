@@ -5,7 +5,6 @@
 // inside each Project. Every legacy deep URL (/agents, /tokens, /feedback) stays valid.
 
 import { Suspense, createContext, useContext, useEffect } from 'react'
-import { useEdgeFade } from '../../lib/edgeFade'
 import {
   Activity,
   BarChart3,
@@ -23,8 +22,7 @@ import {
   Users,
 } from 'lucide-react'
 import { fade, m } from '../../lib/animate'
-import { cn } from '../../lib/utils'
-import { Card, HubHeaderContext, LoadError, Loading, WorkspaceBadge } from '../components'
+import { Card, HubHeaderContext, LoadError, Loading, SectionMenu, WorkspaceBadge } from '../components'
 import { api, wsUrl } from '../lib/api'
 import { ROLE_LABEL, roleAtLeast } from '../lib/format'
 import { Link, navigate } from '../lib/router'
@@ -67,7 +65,8 @@ const ALL_ROUTES = {
   notifications: { title: 'Notifications', least: 'admin', navId: 'notifications' },
   usage: { title: 'Usage', least: 'member', navId: 'usage' },
   activity: { title: 'Activity', least: 'viewer', navId: 'usage' },
-  audit: { title: 'Audit log', least: 'admin', navId: 'audit' },
+  // The complete record sits beside Activity (the readable feed of the same events), not in a menu item of its own.
+  audit: { title: 'Audit log', least: 'admin', navId: 'usage' },
   settings: { title: 'Settings', least: 'viewer', navId: 'settings' },
 }
 
@@ -87,7 +86,15 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
   const detail = useLoad(wsUrl(workspaceId))
   // A desktop has the app sidebar, which lists the sections (shell.jsx).
   const wide = useMediaQuery(DESKTOP_LAYOUT_QUERY)
-  const loaded = detail.data
+  const refresh = detail.reload
+  useEffect(() => {
+    const onFocus = () => {
+      void refresh()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [refresh])
+  const loaded = [401, 403, 404].includes(detail.error?.status) ? null : detail.data
   const projectName = projectId ? loaded?.projects.find((item) => item.id === projectId)?.name || 'Project' : null
   // The section this URL names, if this workspace shows it to this person at all (null: unknown, or a
   // feature that is off here): the page and its tab title are then the projects page's, at its own URL.
@@ -102,8 +109,8 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
   useEffect(() => {
     if (unknown && section !== 'projects') navigate(`/w/${workspaceId}`, { replace: true })
   }, [unknown, section, workspaceId])
-  if (detail.loading && !detail.data) return <Loading />
-  if (!detail.data) {
+  if (detail.loading && !loaded) return <Loading />
+  if (!loaded) {
     return detail.error?.status === 404 ? (
       <Card className="p-8 text-center">
         <h1 className="text-lg font-semibold text-fg">Workspace not found</h1>
@@ -120,7 +127,7 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
     )
   }
 
-  const data = detail.data
+  const data = loaded
   const role = data.role
   const isAdmin = roleAtLeast(role, 'admin')
   const isMember = roleAtLeast(role, 'member')
@@ -176,7 +183,6 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
       show: roleAtLeast(role, agentsRule.least),
     },
     { id: 'all-tokens', label: 'API tokens', icon: KeyRound, group: 'Workspace-wide', to: `/w/${workspaceId}/tokens`, show: isAdmin },
-    { id: 'audit', label: 'Audit log', icon: ScrollText, group: 'Workspace-wide', to: `/w/${workspaceId}/audit`, show: isAdmin },
     { id: 'settings', label: 'Settings', icon: Settings, group: 'Workspace-wide', to: `/w/${workspaceId}/settings`, show: true },
   ].filter((item) => item.show)
 
@@ -210,6 +216,8 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
       group: 'Projects',
       to: `/w/${workspaceId}/projects/${proj.id}`,
       active: projectId === proj.id,
+      // Collapsed, the rail has no row per project: the switcher lists them.
+      expandedOnly: true,
       'data-sw-nav-project': proj.id,
     })),
     ...workspaceItems.map((item) => ({
@@ -237,7 +245,7 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
           { id: 'access', label: 'Access', icon: ShieldCheck, to: `/w/${workspaceId}/access` },
         ],
       }
-    } else if (['usage', 'activity', 'feedback'].includes(current) && isMember) {
+    } else if (['usage', 'activity', 'feedback', 'audit'].includes(current) && isMember) {
       hubHeader = {
         title: 'Usage & activity',
         badge: <WorkspaceBadge />,
@@ -248,6 +256,7 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
           ...(isAdmin && hasFeedback
             ? [{ id: 'feedback', label: 'Agent ratings', icon: MessageSquareText, to: `/w/${workspaceId}/feedback` }]
             : []),
+          ...(isAdmin ? [{ id: 'audit', label: 'Audit log', icon: ScrollText, to: `/w/${workspaceId}/audit` }] : []),
         ],
       }
     }
@@ -281,29 +290,17 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
       {/* The workspace's name is in the switcher at the top of the page (shell.jsx); each section brings its own h1. */}
       <SidebarSections sections={sidebarSections} />
       <div>
-        {wide ? null : (
-          <nav aria-label="Workspace" className="-mx-3 mb-5">
-            <NavPills active={active}>
-              {navItems.map((item) => {
-                const Icon = item.icon
-                return (
-                  <li key={item.id} className="shrink-0">
-                    <Link
-                      to={item.to}
-                      aria-current={active === item.id ? 'page' : undefined}
-                      className={cn(
-                        'flex h-11 items-center gap-2.5 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:outline-accent',
-                        active === item.id ? 'border-accent/40 bg-accent/10 text-fg' : 'border-line bg-surface text-muted hover:text-fg',
-                      )}
-                      data-sw-nav={item.id}
-                    >
-                      <Icon size={16} aria-hidden="true" className={active === item.id ? 'text-accent' : ''} />
-                      {item.label}
-                    </Link>
-                  </li>
-                )
-              })}
-            </NavPills>
+        {wide || projectId ? null : (
+          <nav aria-label="Workspace" className="mb-4">
+            <SectionMenu
+              items={navItems}
+              active={active}
+              label="workspace sections"
+              onPick={(item) => navigate(item.to)}
+              itemAttr="data-sw-nav"
+              current="page"
+              data-sw-section-menu
+            />
           </nav>
         )}
         <HubHeaderContext.Provider value={hubHeader}>
@@ -313,26 +310,6 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
         </HubHeaderContext.Provider>
       </div>
     </WorkspaceContext.Provider>
-  )
-}
-
-// Below the desktop sidebar's width only. The section pills scroll sideways: a fade at the edge with more
-// to see says so, and the current one scrolls into view clear of the fades
-// (scroll padding as wide as each fade).
-function NavPills({ active, children }) {
-  const strip = useEdgeFade(active, { current: true })
-  return (
-    <div data-sw-nav-pills>
-      <ul
-        ref={strip.ref}
-        onScroll={strip.onScroll}
-        style={strip.style}
-        className="sw-scroll-x flex scroll-pr-10 scroll-pl-8 gap-1 overflow-x-auto px-3"
-        data-sw-nav-more={strip.edges.end ? '' : undefined}
-      >
-        {children}
-      </ul>
-    </div>
   )
 }
 

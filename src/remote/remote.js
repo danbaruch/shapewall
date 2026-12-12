@@ -64,7 +64,7 @@ export function remoteSettings(flags = {}, env = process.env) {
     token = fs.readFileSync(flags['token-file'], 'utf8').trim()
     source = 'file'
   }
-  if (!token) {
+  if (!token && env.SHAPEWALL_WATCH_CHILD !== '1') {
     const saved = readCredential(origin, env)
     if (saved) {
       token = saved.token
@@ -124,10 +124,13 @@ export function createRemote({
   maxResponseBytes = RESPONSE_MAX,
   engine = null,
   verifyEngine = undefined,
+  watcher = false,
 }) {
   const fetchImpl = engine ? guardEngineFetch(baseFetch, engine, verifyEngine ? { verify: verifyEngine } : {}) : baseFetch
-  async function call(method, pathname, { json, body, contentType, signal } = {}) {
-    const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+  // A watcher renews only the specific pins it is still processing.
+  const watchHeaders = watcher ? { 'X-Shapewall-Watch': 'scoped' } : {}
+  async function call(method, pathname, { json, body, contentType, signal, extraHeaders = null } = {}) {
+    const headers = { ...watchHeaders, Authorization: `Bearer ${token}`, Accept: 'application/json', ...extraHeaders }
     let payload
     if (json !== undefined) {
       headers['Content-Type'] = 'application/json'
@@ -146,11 +149,16 @@ export function createRemote({
         data = null
       }
       if (response.status === 401) throw new RemoteError(401, data?.error?.code || 'bad_token', badTokenMessage(origin, source))
-      throw new RemoteError(
+      const failure = new RemoteError(
         response.status,
         data?.error?.code || 'http_error',
         terminalSafe(data?.error?.message || `${method} ${pathname} failed (${response.status})`),
       )
+      if (response.status === 429) {
+        const seconds = Number(response.headers.get('retry-after'))
+        if (Number.isFinite(seconds) && seconds > 0) failure.retryAfterMs = Math.min(2147483647, seconds * 1000)
+      }
+      throw failure
     }
     const bytes = await readBounded(response, maxResponseBytes)
     return type.includes('json') ? JSON.parse(bytes.toString('utf8')) : bytes
@@ -199,14 +207,14 @@ export function createRemote({
     comment: (boardId, id, { guests = false, signal } = {}) => call('GET', one(boardId, id, '', guests), { signal }),
     // Replies are signed with the token's name on the server. `author`: the label of an agent's reply on the solo
     // engine (the 1.x MCP and CLI `author`, still marked as an agent there); a team server ignores it.
-    reply: (boardId, id, { body, author, guests = false, signal }) =>
-      call('POST', one(boardId, id, '/replies', guests), { json: { body, ...(author ? { author } : {}) }, signal }),
+    reply: (boardId, id, { body, author, expected, guests = false, signal }) =>
+      call('POST', one(boardId, id, '/replies', guests), { json: { body, expected, ...(author ? { author } : {}) }, signal }),
     // A new comment ({ page, body, viewport?, x?, y?, anchor?, author? }), signed with the token's name on the server
     // (`author` as for reply: the solo engine only).
     addComment: (boardId, { page, body, viewport, x, y, anchor, author }) =>
       call('POST', `${board(boardId)}/comments`, { json: { page, body, viewport, x, y, anchor, ...(author ? { author } : {}) } }),
-    setAgentStatus: (boardId, id, agentStatus, { onlyFrom = null, guests = false, signal } = {}) =>
-      call('POST', one(boardId, id, '/agent-status', guests), { json: { agentStatus, onlyFrom }, signal }),
+    setAgentStatus: (boardId, id, agentStatus, { onlyFrom = null, expected, guests = false, signal } = {}) =>
+      call('POST', one(boardId, id, '/agent-status', guests), { json: { agentStatus, onlyFrom, expected }, signal }),
     resolve: (boardId, id, { note, fixRef, agentStatus, guests = false } = {}) =>
       call('POST', one(boardId, id, '/resolve', guests), { json: { note, fixRef, agentStatus } }),
     reopen: (boardId, id, { guests = false } = {}) => call('POST', one(boardId, id, '/reopen', guests), { json: {} }),
@@ -224,7 +232,12 @@ export function createRemote({
     sendWaitingOk: (boardId, comments) => call('POST', `${board(boardId)}/waiting-ok/send`, { json: { comments } }),
     startPush: (definition) => call('POST', '/api/v1/pushes', { json: definition }),
     // A push of only these pages and viewports ({ <page>: [<viewport>] }) to a board already pushed.
-    startPagePush: (boardId, pages) => call('POST', '/api/v1/pushes', { json: { mode: 'pages', board: boardId, pages } }),
+    // `recaptureJob` ({ id, lease }): the board's recapture job this push is for, which pays for it.
+    startPagePush: (boardId, pages, { recaptureJob = null } = {}) =>
+      call('POST', '/api/v1/pushes', {
+        json: { mode: 'pages', board: boardId, pages },
+        extraHeaders: recaptureJob ? { 'X-Shapewall-Recapture': `${recaptureJob.id}.${recaptureJob.lease}` } : null,
+      }),
     pushFile: (pushId, area, name, bytes) =>
       call('PUT', `/api/v1/pushes/${enc(pushId)}/files/${enc(area)}/${enc(name)}`, {
         body: bytes,
@@ -234,6 +247,13 @@ export function createRemote({
       call('POST', `/api/v1/pushes/${enc(pushId)}/commit`, {
         json: { manifest, variants, ...(checks !== undefined ? { checks } : {}), ...(environments ? { environments } : {}) },
       }),
+    // Recapture jobs from the board (src/hosted/board-recapture.js, the push scope): ask for one,
+    // naming the boards this machine can capture; report pages; end it.
+    claimRecapture: (boards, { signal } = {}) => call('POST', '/api/v1/recapture/claim', { json: { boards }, signal }),
+    recaptureProgress: (id, { lease, pages = {} }, { signal } = {}) =>
+      call('POST', `/api/v1/recapture/${enc(id)}/progress`, { json: { lease, pages }, signal }),
+    finishRecapture: (id, { lease, pages = {}, error = null }, { signal } = {}) =>
+      call('POST', `/api/v1/recapture/${enc(id)}/finish`, { json: { lease, pages, ...(error ? { error } : {}) }, signal }),
     requestApproval: (boardId, id, { command, reason, signal }) =>
       call('POST', one(boardId, id, '/approvals', false), { json: { command, reason }, signal }),
     approval: (boardId, id, { signal } = {}) => call('GET', `${board(boardId)}/approvals/${enc(id)}`, { signal }),
@@ -266,7 +286,7 @@ export function createRemote({
       let timer = setTimeout(abort, connectTimeoutMs)
       try {
         const response = await fetchImpl(`${origin}/api/v1/events`, {
-          headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+          headers: { ...watchHeaders, Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
           redirect: 'error',
           signal: controller.signal,
         })

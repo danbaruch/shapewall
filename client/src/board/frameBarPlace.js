@@ -109,8 +109,7 @@ export function placeFrameBar({ card, canvas, bar, avoid = null, gap = 8, zoom =
 // is too narrow for everything:
 //   1. the screen size chip goes, then the page's name
 //   2. the secondary actions move, one at a time, into a More (…) menu, the
-//      least needed first: Select text, Capture, History, Checks, Open live.
-//      (Done, while text is being selected, stays: it ends a mode.)
+//      least needed first: Capture, History, Checks, Open live.
 // Close is always the last button. Open in a new tab sits beside it as an
 // icon while nothing overflows on a mouse screen; once there is a More menu
 // it moves into it. A touch screen always gets the compact bar: Comment, More
@@ -124,16 +123,14 @@ export function placeFrameBar({ card, canvas, bar, avoid = null, gap = 8, zoom =
 // button takes whichever is wider: its BAR size or its chrome plus the word.
 
 // The order the secondary actions leave the bar in, first to go first.
-export const OVERFLOW_ORDER = ['select', 'capture', 'history', 'checks', 'open']
+export const OVERFLOW_ORDER = ['capture', 'history', 'checks', 'open']
 // The order they sit in, on the bar and in the menu.
-export const ACTION_ORDER = ['open', 'select', 'done', 'checks', 'history', 'capture']
+export const ACTION_ORDER = ['open', 'checks', 'history', 'capture']
 
 // The words on the bar's buttons (FrameBar.jsx renders these).
 export const BAR_WORDS = {
   comment: 'Comment',
   open: 'Open live',
-  select: 'Select text',
-  done: 'Done',
   checks: 'Checks',
   history: 'History',
   capture: 'Capture',
@@ -151,7 +148,7 @@ export const BAR = {
     title: 160, // the room the name and its screen size get when everything fits
     titleMin: 88, // and the least it keeps before it goes
     titleChip: 140, // below this the screen size chip goes (the name stays)
-    label: { comment: 100, open: 104, select: 103, done: 74, checks: 84, history: 88, capture: 90 },
+    label: { comment: 100, open: 104, checks: 84, history: 88, capture: 90 },
   },
   touch: {
     font: 13,
@@ -164,11 +161,11 @@ export const BAR = {
     title: 0, // phones show no title: the card's own header names the page
     titleMin: 0,
     titleChip: 0,
-    label: { comment: 108, open: 112, select: 118, done: 82, checks: 98, history: 102, capture: 106 },
+    label: { comment: 108, open: 112, checks: 98, history: 102, capture: 106 },
   },
 }
 
-// `items`: { comment, live: 'open' | 'select' | 'done' | null, checks,
+// `items`: { comment, live: 'open' | null, checks,
 // history, capture, link, checksCount, historyCount } (what this page's bar
 // has; Close is always there; the counts: whether Checks or History show a
 // number after their word). Returns { step, title, chip, bar, menu, link,
@@ -205,13 +202,9 @@ export function fitFrameBar({ canvasWidth, touch = false, items = {}, margin = 1
     return { title, bar: onBar, menu: actions.filter((id) => menu.includes(id)), link, more, fixed }
   }
   // A phone's bar is compact, at any width: Comment, then More (every other
-  // action, Open live included, and Open in a new tab), then Close. Done,
-  // while text is being selected, stays on the bar: it ends a mode.
+  // action, Open live included, and Open in a new tab), then Close.
   if (touch) {
-    const compact = layout(
-      actions.filter((id) => id !== 'done'),
-      false,
-    )
+    const compact = layout(actions, false)
     return {
       step: 'compact',
       title: false,

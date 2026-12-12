@@ -18,11 +18,14 @@ import { STATUS, useChartTheme } from './theme'
 
 // The public demo says once, under a page's title, that what it shows is
 // made up (client/src/demo/usage). Nothing outside the demo build.
-export function DemoNote({ children, testId }) {
+export function DemoNote({ children, testId, compact = false }) {
   if (!DEMO) return null
   return (
     <p
-      className="mb-4 flex items-start gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2.5 text-xs text-muted print:hidden"
+      className={cn(
+        'flex items-start gap-2 text-xs text-muted print:hidden',
+        !compact && 'mb-4 rounded-md border border-line bg-surface-2/60 px-3 py-2.5',
+      )}
       role="note"
       data-sw-demo-numbers={testId}
     >

@@ -84,7 +84,7 @@ export function AuditSection() {
       <PageHeader
         title="Audit log"
         badge={<WorkspaceBadge />}
-        description="The complete record for admins: every membership, invite, project, token, share link, push and moderation entry, with filters and CSV export."
+        description="The security record Activity is read from, entry by entry as stored, to search and export. Activity adds members' sign-ins and reads more easily."
         actions={
           <Tooltip content={DEMO ? 'Disabled in the demo.' : 'Download matching audit entries as a CSV file.'}>
             <Button

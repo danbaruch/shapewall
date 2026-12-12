@@ -43,6 +43,7 @@ import { createPushStore } from './push.js'
 import { LIMITS } from './ratelimit.js'
 import { findApiToken, tenant } from './tenancy.js'
 import { mountTokenEvents } from './token-events.js'
+import { mountRecaptureTokenRoutes } from './board-recapture.js'
 import { boardLink, hostedBoardBase } from '../board-links.js'
 
 export function mountTokenApi({
@@ -80,6 +81,8 @@ export function mountTokenApi({
   // Live config sync shared from the owner's solo app to its team listener (F19).
   syncBoards = null,
   notifier = null,
+  // Recapture jobs a machine with the push scope takes (src/hosted/board-recapture.js).
+  recaptureJobs = null,
 }) {
   const pageTitleOf = (board, pageId) => board?.pages?.find((item) => item.id === pageId)?.title || pageId || ''
   const participantsOf = (rawRow) => {
@@ -150,7 +153,7 @@ export function mountTokenApi({
       // no longer an admin) lets go of what it held before this one looks.
       transaction(db, () => agents.releaseGone(row.project_id, said))
     } else req.agent = null
-    if (req.agent) agentsFor(req.t).seen(req.agent)
+    if (req.agent) agentsFor(req.t).seen(req.agent, { renew: req.headers['x-shapewall-watch'] !== 'scoped' })
     next()
   }
   v1.use(tokenAuth)
@@ -400,6 +403,7 @@ export function mountTokenApi({
   }
 
   mountTokenEvents(v1, { db, iso, events, streams, scope, agentsFor })
+  if (recaptureJobs) mountRecaptureTokenRoutes(v1, { jobs: recaptureJobs, scope, handle, auditOf })
   if (chatFor && hub && links && chat)
     mountAgentLink(v1, {
       db,
@@ -480,6 +484,16 @@ export function mountTokenApi({
     '/pushes',
     scope('push'),
     (req, res, next) => {
+      // A recapture asked for on the board pays for its own page push (one per job, by the machine holding
+      // its lease: recapture-jobs.js spendPush), so it never uses up the token's hourly pushes. Storage and
+      // file quotas apply as to any push.
+      const [jobId, lease] = String(req.get('x-shapewall-recapture') || '').split('.')
+      if (req.get('x-shapewall-recapture') !== undefined) {
+        if (!jobId || !recaptureJobs?.spendPush(req.t.workspaceId, req.project.id, jobId, { tokenId: req.token.id, lease }))
+          return fail(res, 409, 'job_ended', 'This recapture has ended or already started its upload.')
+        req.recaptureId = jobId
+        return next()
+      }
       const result = rateLimiter.hit('push', req.token.id, { ...LIMITS.push, limit: quotas.of(req.t.workspaceId).pushesPerHour })
       if (result.ok) return next()
       res.setHeader('Retry-After', String(result.retryAfter))
@@ -488,7 +502,9 @@ export function mountTokenApi({
     pushJson,
     handle(async (req, res) => {
       const pushes = createPushStore(req.t, pushOptions(req.t))
-      res.status(201).json(pushes.start({ projectId: req.project.id, tokenId: req.token.id, raw: req.body, now: now() }))
+      res
+        .status(201)
+        .json(pushes.start({ projectId: req.project.id, tokenId: req.token.id, raw: req.body, recaptureId: req.recaptureId, now: now() }))
     }),
   )
   v1.put(
@@ -518,6 +534,8 @@ export function mountTokenApi({
     handle(async (req, res) => {
       const pushes = createPushStore(req.t, pushOptions(req.t))
       const result = pushes.commit({
+        commitRecapture: (id, board, results, commit) =>
+          recaptureJobs.commitPush(req.t.workspaceId, req.project.id, id, board, req.token.id, results, commit),
         pushId: req.params.pushId,
         projectId: req.project.id,
         manifest: req.body?.manifest,
@@ -540,7 +558,7 @@ export function mountTokenApi({
         projectName: req.project.name,
         boardId: result.board,
         boardTitle: result.board,
-        quote: result.mode === 'pages' ? `${result.pages?.length || 0} page(s) updated` : `${result.files || 0} file(s) pushed`,
+        quote: result.mode === 'pages' ? `${result.pages || 0} page(s) updated` : `${result.files || 0} file(s) pushed`,
       })
       res.json({
         ...result,
@@ -695,6 +713,8 @@ export function mountTokenApi({
     scope('read'),
     v1Comment((req, res, ctx) => {
       const row = ctx.comments.get(req.params.cid)
+      if (req.agent && req.headers['x-shapewall-watch'] === 'scoped')
+        agentsFor(req.t).touchClaims(req.agent, ctx.board.id, Number(req.params.cid))
       res.json({
         board: boardRef(ctx.board),
         comment: remoteItem(req, ctx, contextFor(ctx), dispatchView(req.t, req.project.id, ctx.board.id, rowToComment(row))),
@@ -815,6 +835,20 @@ export function mountTokenApi({
     }),
   )
   const v1Json = express.json({ limit: '64kb' })
+  // Compare in the same transaction as each write, including the reply.
+  function checkRevision(req, row) {
+    const expected = req.body?.expected
+    if (expected === undefined) return
+    if (
+      row.status !== 'open' ||
+      (row.agent_status_at ?? null) !== expected?.at ||
+      (expected.request &&
+        (row.body !== expected.request.body ||
+          (row.edited_at ?? null) !== expected.request.editedAt ||
+          (row.reopen_count || 0) !== expected.request.reopenCount))
+    )
+      throw new HttpError(409, 'claim_ended', 'The pin changed. Review the latest request.')
+  }
   const v1Item = (req, ctx, comment) => remoteItem(req, ctx, contextFor(ctx), comment)
   v1.post(
     '/boards/:bid/comments/:cid/replies',
@@ -823,6 +857,7 @@ export function mountTokenApi({
     v1Comment((req, res, ctx) => {
       const { comment, reply, commentAuthorUserId, participantUserIds } = transaction(db, () => {
         const beforeRow = ctx.comments.get(req.params.cid)
+        checkRevision(req, beforeRow)
         const made = ctx.comments.reply(req.params.cid, { body: req.body?.body }, { ...tokenAuthor(req), tokenId: req.token.id }, now())
         return { ...made, commentAuthorUserId: beforeRow.author_user_id || null, participantUserIds: participantsOf(beforeRow) }
       })
@@ -958,6 +993,7 @@ export function mountTokenApi({
       const result = transaction(db, () => {
         const row = ctx.comments.get(req.params.cid)
         requireNoRunningFix(hub, req.t.workspaceId, req.project.id, ctx.board.id, row.number)
+        checkRevision(req, row)
         const taking = ['queued', 'working'].includes(agentStatus) && !['queued', 'working'].includes(row.agent_status)
         // A deliberate new take (a compare-and-set from what the comment says
         // now, as a watcher claims) is a fresh decision; anything else from

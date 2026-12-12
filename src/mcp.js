@@ -220,6 +220,7 @@ export function createMcpServer({
     { name: 'shapewall', version: VERSION },
     {
       instructions: mcpInstructions({
+        readOnly,
         handIn: allowCapture ? 'local' : 'push',
         github: !readOnly && Boolean(githubSettings(config, env).repo),
       }),

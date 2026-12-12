@@ -120,8 +120,7 @@ test(
         }
       }
       await page.goto(origin + '/?board=' + setup.config.boards[0].id)
-      await page.locator('[data-sw-toolbar="compact"] [data-sw-menu]').click()
-      await page.locator('[role="dialog"] [data-sw-chat-toggle]').click()
+      await page.locator('[data-sw-toolbar="compact"] [data-sw-chat-toggle]').click()
       await page.locator('[data-sw-chat-input]').fill('permission')
       await page.locator('[data-sw-chat-send]').click()
       await page.locator('[data-sw-chat-card="permission"][data-state="pending"] [data-sw-chat-permission-option="allow"]').click()

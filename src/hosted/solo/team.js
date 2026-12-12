@@ -450,6 +450,7 @@ export function createSoloTeam({
           links: ownerApp.locals.chat.links,
           chat: ownerApp.locals.chat.service,
           agentPresence: ownerApp.locals.agentPresence,
+          recaptureJobs: ownerApp.locals.recaptureJobs,
           syncBoards: ownerApp.locals.solo?.boards
             ? (projectId) => {
                 if (!projectId || projectId === ownerApp.locals.solo.owner.projectId) ownerApp.locals.solo.boards.sync()

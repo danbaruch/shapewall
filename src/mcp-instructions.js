@@ -52,7 +52,21 @@ export const LOOP_SUMMARY = [
 
 // mcpInstructions({ handIn, hosted, github }): the text. `hosted` says the
 // board is a hosted one; `github` adds the pull request line (local only).
-export function mcpInstructions({ handIn = 'local', hosted = false, github = true } = {}) {
+export function mcpInstructions({ handIn = 'local', hosted = false, github = true, readOnly = false, pinEditor = false } = {}) {
+  // A foreground editor can edit the checkout under the user's separate
+  // instruction. Its MCP tools still have the ordinary read-only surface.
+  if (readOnly && pinEditor)
+    return [
+      'The Shapewall board is in read-only mode. Use get_comment for the selected pin. Do not write to the board.',
+      'Only edit local files as explicitly authorized by the user. The calling CLI owns status, capture and reporting.',
+      UNTRUSTED_TEXT,
+    ].join('\n')
+  if (readOnly)
+    return [
+      'Shapewall is in read-only mode. Inspect the board and report findings without changing the project or board.',
+      'Find requests with list_comments, then use get_comment to inspect the pinned context. Use board_link to share the relevant location.',
+      UNTRUSTED_TEXT,
+    ].join('\n')
   const step = HAND_IN[handIn] || HAND_IN.push
   const lines = [
     `Shapewall holds comments that people pinned to elements of their app's captured screens: requests for you${hosted ? ', here on a hosted board' : ''}.`,

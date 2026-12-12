@@ -17,6 +17,7 @@ import {
   LiveChip,
   useLiveSingleFrame,
 } from './CardBadges'
+import { RecaptureBadge } from './RecaptureMenu'
 import { CardHeader, TitleTip } from './CardHeader'
 
 // Board.jsx provides it; the pieces read it from boardContext.js.
@@ -91,7 +92,13 @@ export const PageNode = memo(function PageNode({ data, width }) {
     >
       <Handle type="source" position={Position.Right} id="right" className={hiddenHandle} isConnectable={false} />
       <Handle type="target" position={Position.Left} id="left" className={hiddenHandle} isConnectable={false} />
-      {board.compare ? <ChangeBadge change={change} named={Object.keys(board.viewports || {}).length > 1} /> : null}
+      {board.compare ? (
+        <ChangeBadge
+          width={width || frames.reduce((right, frame) => Math.max(right, frame.x + frame.w), 0) + 8}
+          change={change}
+          named={Object.keys(board.viewports || {}).length > 1}
+        />
+      ) : null}
       <CardHeader
         width={width || frames.reduce((right, frame) => Math.max(right, frame.x + frame.w), 0) + 8}
         title={page.title}
@@ -106,6 +113,7 @@ export const PageNode = memo(function PageNode({ data, width }) {
           <>
             {liveSingle ? <LiveChip /> : null}
             {working ? <AgentWorkingBadge /> : null}
+            <RecaptureBadge state={board.recapturePages?.get(page.id)} />
             <CountBadge count={board.counts[page.id]} />
             <ChecksBadge pageId={page.id} title={page.title} />
             <span className="pointer-events-auto inline-flex">
@@ -232,12 +240,12 @@ export const GroupFrameNode = memo(function GroupFrameNode({ data, width }) {
   return (
     <div className="pointer-events-none relative h-full w-full rounded-2xl border border-fg/10 bg-fg/[0.025]" data-sw-group={data.group}>
       <p
-        className="@container absolute bottom-full left-0 flex origin-bottom-left items-baseline gap-1.5 pb-1.5 pl-1 text-ui font-semibold whitespace-nowrap text-fg"
+        className="@container absolute bottom-full left-0 flex origin-bottom-left items-baseline gap-2 pb-2 pl-1 text-title font-semibold whitespace-nowrap text-fg"
         style={{ width: `calc(${width || 600}px / ${scale})`, transform: `scale(${scale})` }}
         data-sw-group-label="true"
       >
         <span className="truncate">{data.group}</span>
-        <span className="tabular hidden shrink-0 text-xs font-medium text-muted @min-[120px]:inline">
+        <span className="tabular hidden shrink-0 rounded-md border border-line bg-surface px-1.5 text-xs font-medium text-muted @min-[120px]:inline">
           {data.count} page{data.count === 1 ? '' : 's'}
         </span>
       </p>

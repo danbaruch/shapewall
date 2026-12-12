@@ -464,3 +464,20 @@ test('rev57 RR1-3: a long-running command asks the proof again after a connectio
   assert.equal(verified, 1, 'an abort of our own is no sign the engine went')
   assert.deepEqual(fetched, ['a', 'b', 'c', 'd'])
 })
+
+test('a trusted solo watcher replies as the claimant in the project passed with --config', async (t) => {
+  const config = project('engine-watch-reply')
+  const handle = await serveEngine({ engine: 'hosted', config: config.file, port: 0 }, () => {}, { env: ENV, start: noExit })
+  t.after(() => handle.stop())
+  const id = await ownerComment(handle, 'Update headline')
+  const command =
+    JSON.stringify(process.execPath) + ' ' + JSON.stringify(path.resolve('bin/shapewall.js')) + ' comments reply ' + id + ' --body Updated'
+  const result = await cli(['watch', '--once', '--config', config.file, '--pass-token', '--exec', command])
+  assert.equal(result.code, 0)
+  const { comment } = JSON.parse((await cli(['comments', 'get', String(id), '--config', config.file, '--json'])).out)
+  assert.equal(comment.agentStatus, 'done')
+  assert.deepEqual(
+    comment.replies.map((r) => r.body),
+    ['Updated'],
+  )
+})

@@ -3,7 +3,7 @@
 // resolve check, previous / next thread and a menu, and an inline reply box.
 // The same view is the desktop popover at the pin and the phone sheet. The
 // composer for a new comment is CommentComposer.jsx.
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   ArrowUp,
   Bot,
@@ -51,6 +51,7 @@ import { frameKey } from './commentSide'
 import { useResolvedAnchorName } from './anchorNames'
 import SendToAgent from './SendToAgent'
 import FixWithAgent, { useAgentWork } from './FixWithAgent'
+import LocalFix from './LocalFix'
 import HostedFix from './HostedFix'
 import { isInteractiveAgent } from './hostedAgents'
 import { deliveryAgents, mentionDelivery, tokenAuthorHandles } from '../chat/delivery'
@@ -137,11 +138,11 @@ function EditBox({ comment, busy, onSave, onCancel, touch, people }) {
         actions={
           <>
             <DictationButton dictation={dictation} touch={touch} disabled={busy} />
-            <Button size={touch ? 'touch' : 'xs'} variant="secondary" onClick={onCancel} disabled={busy} data-sw-edit-cancel={comment.id}>
+            <Button size={touch ? 'touch' : 'sm'} variant="secondary" onClick={onCancel} disabled={busy} data-sw-edit-cancel={comment.id}>
               Cancel
             </Button>
             <Button
-              size={touch ? 'touch' : 'xs'}
+              size={touch ? 'touch' : 'sm'}
               variant="default"
               type="submit"
               disabled={busy || (!body.trim() && !wordless)}
@@ -251,29 +252,6 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
   const page = canDraw && touch ? media.pageImage?.(comment.pageId, comment.viewport, side) : null
   const input = useRef(null)
   const dictation = useCommentDictation({ value: body, setValue: setBody, inputRef: input, max: COMMENT_MAX })
-  // A phone's reply box is one line (ComposerBox `inline`) until the reply
-  // needs room: once its text wraps, or an image is added, the text takes the
-  // box's whole width with the buttons on a row under it, and stays so until
-  // the box is empty again (no jumping back and forth while typing).
-  const [roomy, setRoomy] = useState(false)
-  const pictures = images.images.length
-  useLayoutEffect(() => {
-    if (!touch) return
-    if (!body && !pictures) {
-      setRoomy(false)
-      return
-    }
-    if (pictures) {
-      setRoomy(true)
-      return
-    }
-    const element = input.current
-    if (!element) return
-    const style = getComputedStyle(element)
-    const line = parseFloat(style.lineHeight) || 24
-    const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
-    if (element.scrollHeight - padding > line * 1.5) setRoomy(true)
-  }, [body, pictures, touch])
   const submit = async (event) => {
     event?.preventDefault()
     dictation.cancel()
@@ -293,11 +271,21 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
       ...(drawn.length ? { drawing: drawingPayload(drawn) } : {}),
       onImageError: images.setError,
     }
+    const submitted = replyDrafts.get(draftKey)
     if (await onReply(comment, text, extra)) {
-      setBodyState('')
-      images.clear()
-      drawing.set({ shapes: [], tool: null })
-      replyDrafts.clear(draftKey)
+      // The person can already be writing the next reply or drawing on a different thread.
+      const current = replyDrafts.get(draftKey)
+      if (current === submitted) {
+        setBodyState('')
+        images.clear()
+        if (drawing.get()?.owner === owner) drawing.set({ shapes: [], tool: null })
+        replyDrafts.clear(draftKey)
+      } else if (current.shapes === submitted.shapes && current.images === submitted.images) {
+        // Text changed during the request. Retire only the media already sent.
+        images.clear()
+        if (drawing.get()?.owner === owner) drawing.set({ shapes: [], tool: null })
+        replyDrafts.save(draftKey, { images: [], shapes: [] })
+      }
       if (signed) setAsking(false)
     }
   }
@@ -329,7 +317,6 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
       <ComposerBox
         touch={touch}
         listening={dictation.active}
-        inline={touch && !roomy}
         className="w-full"
         toolsProps={{ 'data-sw-reply-media': comment.id }}
         tools={
@@ -346,8 +333,7 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
               <AttachButton draft={images} touch={touch} disabled={busy} />
             ) : null}
             {canDraw && touch && page ? (
-              // One icon on the reply's single line; the count of shapes
-              // drawn rides on it.
+              // One icon in the reply's row; the count of shapes drawn rides on it.
               <IconButton
                 size="icon"
                 variant="ghost"
@@ -500,6 +486,9 @@ export function ThreadView({
   denial = null,
   role = null,
   hosted = null,
+  localClients = null,
+  localPinEditor = false,
+  localUseNpx = false,
   // Hosted: the project's agents as this person may use them (null: not
   // known yet), for "Send to <agent>" (SendToAgent.jsx).
   agents = null,
@@ -586,6 +575,15 @@ export function ThreadView({
     element?.scrollIntoView?.({ block: 'nearest' })
     element?.querySelector('[data-sw-compare-handle], [role="tab"]')?.focus?.()
   }
+  const localPin =
+    localClients &&
+    comment.status === 'open' &&
+    !comment.authorGuest &&
+    !comment.authorAgent &&
+    !comment.waitsForOk &&
+    comment.body?.trim() &&
+    (!comment.environment || comment.environment === 'default') &&
+    !comment.imported
   const hostedAgentBlocks = (
     <>
       {actions.onHostedFix ? (
@@ -598,7 +596,7 @@ export function ThreadView({
           onOpenChat={actions.onAskAgent || null}
         />
       ) : null}
-      {actions.onSendToAgent && comment.status === 'open' ? (
+      {actions.onSendToAgent && comment.status === 'open' && !(localPin && comment.agentStatus === 'done') ? (
         <SendToAgent
           comment={comment}
           list={agents}
@@ -612,6 +610,7 @@ export function ThreadView({
       {actions.onHostedFix || actions.onClearAgent ? (
         <HostedFix
           slot="status"
+          hideReason={Boolean(localPin)}
           comment={comment}
           list={agents}
           busy={busy}
@@ -880,21 +879,23 @@ export function ThreadView({
             <FixRef value={comment.fixRef} touch={touch} />
             <GithubLinks github={comment.github} touch={touch} />
           </Message>
-          {sheet && (actions.onHostedFix || actions.onSendToAgent || actions.onClearAgent) ? (
+          <li className="empty:hidden">
+            {' '}
+            {localPin && !agentWork && !['done', 'branch-ready'].includes(comment.agentStatus) ? (
+              <LocalFix
+                direct={localPinEditor}
+                useNpx={localUseNpx}
+                key={comment.id}
+                clients={localClients}
+                id={comment.id}
+                board={media?.boardId}
+                retry={comment.agentStatus === 'needs-human'}
+              />
+            ) : null}
+          </li>
+          {sheet && (localPin || actions.onHostedFix || actions.onSendToAgent || actions.onClearAgent) ? (
             <li className="empty:hidden" data-sw-thread-agent-actions="true">
               {hostedAgentBlocks}
-            </li>
-          ) : null}
-          {hasBeforeAfter ? (
-            <li className="py-2" data-sw-before-after-item="true">
-              <BeforeAfter
-                comment={comment}
-                pair={beforeAfterPair}
-                native={beforeAfterNative}
-                urlFor={beforeAfter.urlFor}
-                onImageError={beforeAfter.onImageError}
-                touch={touch}
-              />
             </li>
           ) : null}
           {(comment.replies || []).length ? (
@@ -928,6 +929,18 @@ export function ThreadView({
                   </Message>
                 ))}
               </ol>
+            </li>
+          ) : null}
+          {hasBeforeAfter ? (
+            <li className="py-2" data-sw-before-after-item="true">
+              <BeforeAfter
+                comment={comment}
+                pair={beforeAfterPair}
+                native={beforeAfterNative}
+                urlFor={beforeAfter.urlFor}
+                onImageError={beforeAfter.onImageError}
+                touch={touch}
+              />
             </li>
           ) : null}
         </ol>

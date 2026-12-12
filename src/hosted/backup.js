@@ -317,7 +317,9 @@ export async function backup({
           try {
             schema = copy.prepare('PRAGMA user_version').get().user_version
             rows = counts(copy)
-            boards = copy.prepare('SELECT workspace_id, project_id, board_id FROM boards ORDER BY workspace_id, project_id, board_id').all()
+            boards = copy
+              .prepare('SELECT workspace_id, project_id, board_id, definition FROM boards ORDER BY workspace_id, project_id, board_id')
+              .all()
           } finally {
             copy.close()
           }
@@ -392,6 +394,8 @@ export async function backup({
     }
     // The pin makes vanished and changed boards impossible; the keys stay
     // for readers of older backups.
+    // A pinned folder can still lack a capture referenced by its manifest.
+    missing.push(...snapshotProblems(partial, boards, true))
     if (missing.length) stats.skipped = { vanished: [], changed: [], missing }
     const { loadCredentials } = await import('./server.js')
     loadCredentials()
@@ -422,7 +426,7 @@ export async function backup({
     }
     fs.writeFileSync(path.join(partial, 'backup.json'), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 })
     fs.renameSync(partial, dir)
-    const pruned = keepDays ? pruneBackups(root, { keepDays, now, keep: dir }) : []
+    const pruned = manifest.complete && keepDays ? pruneBackups(root, { keepDays, now, keep: dir }) : []
     return { dir, manifest, pruned }
   } catch (error) {
     fs.rmSync(partial, { recursive: true, force: true })
@@ -471,7 +475,32 @@ export function findBackup(from) {
   return path.join(dir, names.sort().at(-1))
 }
 
-export async function restore({ from, data }) {
+function snapshotProblems(root, boards, foldersChecked = false) {
+  const problems = []
+  for (const row of boards) {
+    const rel = `${row.workspace_id}/${row.project_id}/${row.board_id}`
+    if (!ID_PATTERNS.workspace.test(row.workspace_id) || !ID_PATTERNS.project.test(row.project_id) || !ID_RE.test(row.board_id)) continue
+    const dir = path.join(root, 'files', rel)
+    if (!fs.existsSync(dir)) {
+      if (!foldersChecked) problems.push(rel + '/')
+      continue
+    }
+    problems.push(...boardProblems(dir, rel, row.definition))
+  }
+  return problems
+}
+
+function skippedFiles(manifest) {
+  const skipped = manifest.files.skipped || {}
+  return ['missing', 'vanished', 'changed'].flatMap((key) => (Array.isArray(skipped[key]) ? skipped[key] : []))
+}
+
+export async function restore(options) {
+  return restoreSnapshot(options, false)
+}
+
+// Only a drill into disposable scratch space may inspect a partial snapshot.
+async function restoreSnapshot({ from, data }, drill) {
   const dir = findBackup(from)
   const manifest = readManifest(dir)
   const target = path.resolve(data)
@@ -480,6 +509,8 @@ export async function restore({ from, data }) {
     throw new BackupError(`${target} is not empty: restore into a new folder, then point the server at it`)
   if (manifest.db?.file !== 'shapewall.db' || !manifest.files || manifest.version !== 1)
     throw new BackupError('unsupported backup manifest')
+  if (!drill && (manifest.complete === false || skippedFiles(manifest).length))
+    throw new BackupError('This backup is incomplete. Choose an earlier complete backup folder or inspect this one with --check.')
   if (manifest.hashes) {
     const actual = fileDigests(dir)
     if (JSON.stringify(Object.entries(actual).sort()) !== JSON.stringify(Object.entries(manifest.hashes).sort()))
@@ -488,6 +519,15 @@ export async function restore({ from, data }) {
   const dbCopy = path.join(dir, 'shapewall.db')
   if (sha256File(dbCopy) !== manifest.db.sha256)
     throw new BackupError('the database in this backup does not match its backup.json (damaged copy)')
+  if (!drill) {
+    const copy = await openRaw(dbCopy, { readOnly: true })
+    try {
+      const boards = copy.prepare('SELECT workspace_id, project_id, board_id, definition FROM boards').all()
+      if (snapshotProblems(dir, boards).length) throw new BackupError('This backup is incomplete. Run --check for missing board files.')
+    } finally {
+      copy.close()
+    }
+  }
   fs.mkdirSync(target, { recursive: true, mode: 0o700 })
   fs.chmodSync(target, 0o700)
   try {
@@ -577,7 +617,7 @@ export async function restoreDrill({ from, scratch = null, out = () => {} }) {
   let app = null
   let conn = null
   try {
-    const restored = await restore({ from: dir, data: scratchDir })
+    const restored = await restoreSnapshot({ from: dir, data: scratchDir }, true)
     check('restore', true, `${restored.files.files} files, schema ${restored.schema}`)
     for (const table of COUNTED) {
       const expected = restored.manifest.counts?.[table]
@@ -589,8 +629,7 @@ export async function restoreDrill({ from, scratch = null, out = () => {} }) {
     // What backing up could not take (a board with no folder; in backups from
     // before the pin, boards deleted, re-pushed or pruned while copying): the
     // restored data is not the snapshot's, so this is not a recovery point.
-    const skipped = restored.manifest.files.skipped || {}
-    const left = ['missing', 'vanished', 'changed'].flatMap((key) => (Array.isArray(skipped[key]) ? skipped[key] : []))
+    const left = skippedFiles(restored.manifest)
     check(
       'recovery point complete',
       restored.manifest.complete !== false && !left.length,
@@ -600,14 +639,7 @@ export async function restoreDrill({ from, scratch = null, out = () => {} }) {
     check('board folders', !missing.length, missing.length ? `${missing.length} of ${boards.length} missing` : `${boards.length} present`)
     // Each board's files against its row: the captures its manifest names
     // are there, and the manifest is of the generation the row describes.
-    const problems = []
-    for (const row of boards) {
-      const rel = `${row.workspace_id}/${row.project_id}/${row.board_id}`
-      if (!ID_PATTERNS.workspace.test(row.workspace_id) || !ID_PATTERNS.project.test(row.project_id) || !ID_RE.test(row.board_id)) continue
-      const dir = path.join(scratchDir, 'files', rel)
-      if (!fs.existsSync(dir)) continue
-      problems.push(...boardProblems(dir, rel, row.definition))
-    }
+    const problems = snapshotProblems(scratchDir, boards, true)
     check(
       'board files',
       !problems.length,

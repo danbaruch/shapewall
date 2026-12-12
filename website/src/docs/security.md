@@ -22,7 +22,7 @@ When Shapewall captures a screen, it saves a sanitized HTML snapshot alongside t
 
 ## Agent safety
 
-Comments, replies, and captured page text are untrusted input. Shapewall wraps all board content as data, requires explicit human triggers (`Fix with agent` or `@mention`), isolates code changes on git branches with approval prompts, and blocks private/metadata IPs in agent browser checks. See [Agent security and sandbox](/docs/agent-security).
+Comments, replies, and captured page text are untrusted input. Shapewall wraps all board content as data, requires explicit human triggers (`Fix with agent` or `@mention`), and blocks private/metadata IPs in agent browser checks. Local fixes edit the current checkout unless you enable **Work on a branch**. See [Agent security and sandbox](/docs/agent-security).
 
 ## Known limits <a id="known-limits"></a>
 

@@ -11,7 +11,8 @@ import { publishSidePanelWidth } from './sidePanelWidth'
 import { SIDE_PANEL } from './toolbarFit'
 import { CommentComposer } from './CommentComposer'
 import { ThreadView } from './Thread'
-import { viewportIcon } from './viewports'
+import { useOverlayEntry } from '../lib/hooks'
+import { viewportIcon, viewportLabel } from './viewports'
 // Each loads on its own; one that fails shows a retry in its place (PanelBoundary).
 const ChecksPanel = lazyPanel(() => import('./ChecksPanel'))
 const BoardChat = lazyPanel(() => import('../chat/BoardChat'))
@@ -197,6 +198,51 @@ function ThreadSheetTitle({ comment, title }) {
   )
 }
 
+function PhoneChecks({ close, checks }) {
+  const [preview, setPreview] = useState(null)
+  const opener = useRef(null)
+  const content = useRef(null)
+  const resultsScroll = useRef(0)
+  const back = () => setPreview(null)
+  useOverlayEntry(Boolean(preview), back)
+  useLayoutEffect(() => {
+    if (preview) content.current?.closest('[role="dialog"]')?.querySelector('[data-sw-dialog-back]')?.focus({ preventScroll: true })
+    else if (opener.current) {
+      const body = content.current?.closest('[data-sw-dialog-body]')
+      if (body) body.scrollTop = resultsScroll.current
+      opener.current.focus({ preventScroll: true })
+    }
+  }, [preview])
+  const view = (pageId, viewport) => {
+    opener.current = document.activeElement
+    resultsScroll.current = content.current?.closest('[data-sw-dialog-body]')?.scrollTop || 0
+    setPreview({ title: checks.pages.find((page) => page.id === pageId)?.title || pageId, viewport })
+    checks.onView(pageId, viewport)
+  }
+  return (
+    <Dialog
+      open
+      onClose={preview ? back : close}
+      title={preview?.title || 'Checks'}
+      description={preview && viewportLabel(preview.viewport)}
+      back={preview && 'Checks'}
+      size="md"
+      overlayClassName={preview && 'bg-transparent'}
+      className={preview && 'sm:inset-x-0 sm:top-auto sm:bottom-0 sm:left-0 sm:max-w-none sm:translate-x-0 sm:translate-y-0'}
+    >
+      <div ref={content} hidden={Boolean(preview)}>
+        <div className="flex min-h-[74dvh] flex-col">
+          <PanelBoundary retry={ChecksPanel}>
+            <Suspense fallback={<p>Loading checks…</p>}>
+              <ChecksPanel {...checks} onView={view} />
+            </Suspense>
+          </PanelBoundary>
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
 // The same on a phone, as sheets: checks, the agent chat, the comments, the
 // open thread and the comment being written.
 export function PhoneSheets({
@@ -242,19 +288,12 @@ export function PhoneSheets({
   // takes what the sheet has above the keyboard (lib/keyboard.js).
   keyboardUp = false,
 }) {
+  // A phone keyboard's suggestion strip can cover the last part of the
+  // reported viewport. Keep both composer rows clear without moving the sheet.
+  const composerClearance = keyboardUp ? { paddingBottom: 'max(28px, env(safe-area-inset-bottom, 0px))' } : undefined
   return (
     <>
-      {checksOpen ? (
-        <Dialog open onClose={closeChecks} title="Checks" size="md">
-          <div className="flex h-[78dvh] min-h-0 flex-col">
-            <PanelBoundary retry={ChecksPanel}>
-              <Suspense fallback={<p>Loading checks…</p>}>
-                <ChecksPanel {...checksProps} />
-              </Suspense>
-            </PanelBoundary>
-          </div>
-        </Dialog>
-      ) : null}
+      {checksOpen && <PhoneChecks close={closeChecks} checks={checksProps} />}
       {chatAvailable ? (
         // The chat's own header is the sheet's title row (the agent, Chat
         // settings and the close), so the sheet keeps only its handle: one
@@ -267,9 +306,10 @@ export function PhoneSheets({
           title="Agent"
           size="md"
           headerless
+          fixedBody
           className="h-[88dvh] sm:h-[min(calc(100dvh-3rem),52rem)]"
         >
-          <div className="flex h-full min-h-0 flex-col" data-sw-agent-sheet="true">
+          <div className="flex h-full min-h-0 flex-col" style={composerClearance} data-sw-agent-sheet="true">
             <PanelBoundary retry={BoardChat}>
               <Suspense fallback={<ChatSkeleton heading={false} />}>
                 <BoardChat {...chatProps} heading={false} onClose={() => updateParams({ chat: null })} />
@@ -311,7 +351,7 @@ export function PhoneSheets({
           // off the strip of board the pin lands on (sheetFit.js).
           <div
             className="relative flex max-h-[62dvh] flex-col outline-none sm:[@media(max-height:500px)]:max-h-[calc(100dvh-4.5rem)]"
-            style={keyboardUp ? { maxHeight: 'none' } : sheetContentMax ? { maxHeight: sheetContentMax } : undefined}
+            style={keyboardUp ? { maxHeight: 'none', ...composerClearance } : sheetContentMax ? { maxHeight: sheetContentMax } : undefined}
             tabIndex={-1}
             data-autofocus
             data-sw-thread-sheet={selectedComment.id}

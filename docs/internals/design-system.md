@@ -110,13 +110,25 @@ and 36 px from `lg`. Row actions in a list (revoke, remove, end a session) stay 
 new token, invite link or share link) has a `ShownOnceNotice` above it: the `warn` tone, "Copy it now: it is shown once". Both live in
 `client/src/console/components.jsx`.
 
-Local installations offer **Workspace Console** from the board profile menu, including when no agent is connected or the agent owner key is absent.
+Local installations reach their console from the board's workspace switcher (**Workspace home**, **Workspace settings**), including when no agent is connected or the agent owner key is absent.
 The local Console uses the hosted Console's header, sidebar and card layout with real boards from this installation. Its **Agents** section
 holds everything about agents (the Agents card, the connection details and the endpoint form); its **Settings** section covers this
 browser's appearance, installation details and updates. Agent configuration keeps its existing owner permissions; opening Console,
-Agents or General settings does not unlock it. Hosted boards also label their workspace-management link **Workspace Console**. Local Console does
+Agents or General settings does not unlock it. Hosted boards reach their workspace the same way, through the switcher. Local Console does
 not create hosted accounts, workspaces or memberships. Inside Local Console, Boards, Agents, Usage (owner), and Settings stay in the sidebar; inside Hosted Console, Projects and Workspace-wide sections (People, Notifications, Usage & activity, Audit log, Settings) stay in the sidebar while Agents and API tokens live inside each Project. The profile menu
-contains identity and appearance rather than duplicate workspace navigation. The earlier `?settings=general` board link remains supported.
+contains identity and appearance rather than duplicate workspace navigation.
+
+The top of the sidebar says where you are and the avatar at the bottom says who you are, as in Linear, Notion or Slack. The
+**workspace switcher** (`WorkspaceSwitcher`, `components/workspace-switcher.jsx`) is a button with the workspace's name over the
+project's (or the workspace's name alone) and a `ChevronsUpDown`. It opens one menu: the workspace's projects (the current one
+checked), then **Workspace home**, **Members** and **Workspace settings**, then **Switch workspace** (your other workspaces, with two or
+more) and, in the console, **Create workspace**. The board's (`board/BoardSwitcher.jsx`) loads the projects and your workspaces from
+the console's API (`/auth/me`, `/api/workspaces/<id>`) when it first opens; on a local board it lists this installation's boards and
+other local projects, and links to the local console. Collapsed, the logo is the switcher. On a phone the same menu opens from the
+top bar's title (the board's name on the board, the workspace's in the console). A guest, a share link or a public board has no
+switcher: the board's name stays plain text. The sidebar has no Workspace or Account rows: the switcher holds the workspace and the
+profile menu holds **Account and security**, appearance and sign out. The board's expanded sidebar has no rows at all, only search
+and the page tree under the switcher; the console keeps a **Board** row (the way back to the board). The earlier `?settings=general` board link remains supported.
 
 The app sidebar (`AppRail`, `components/app-rail.jsx`) is a labelled menu when expanded and a rail of icons when collapsed. Collapsed,
 an icon with more behind it (the board's Pages and Journeys, the sections of the workspace or account you are in) opens a flyout beside the
@@ -130,8 +142,8 @@ expanded sidebar puts a segmented `Tabs` switch, "Pages 26 | Journeys 6" with th
 be, and shows the board's search field over the page tree or the journeys list (filter "Filter journeys", only past eight); the tab is
 kept per browser (`board/SidebarNav.jsx`).
 
-App-level pieces outside the kit, in `client/src/components/`: `ProfileMenu` (the avatar menu: account items, the console's workspace
-switcher, View as in the demo, Appearance, and About Shapewall and updates) and `DemoBanner` (the demo's "viewing as" strip with Reset; in the console header a chip whose Reset is desktop only, on phones Reset the demo is in the profile menu).
+App-level pieces outside the kit, in `client/src/components/`: `ProfileMenu` (the avatar menu: account items, View as in the demo,
+Appearance, and About Shapewall and updates), `WorkspaceSwitcher` (the top of the sidebar and the phone's title, above) and `DemoBanner` (the demo's "viewing as" strip with Reset; in the console header a chip whose Reset is desktop only, on phones Reset the demo is in the profile menu).
 
 Not included on purpose: `Checkbox` and `Switch` (the board has no checkboxes; on/off options are `Toggle`s) and `ScrollArea` (native
 scrolling keeps momentum and `scrollIntoView` on phones).
@@ -155,7 +167,7 @@ The tools you use on the board float at the bottom centre of the canvas
 (`client/src/board/BoardTools.jsx`, their state in `tools.js`): **Select** (V, the default pointer: a click selects a page or
 opens a pin, a drag on empty canvas pans), **Hand** (H: a drag anywhere pans, a click opens nothing; desktop only), a hairline,
 then **Comment** (C) and **Draw** (click a page to draw on it; with a comment or a reply open it draws on that comment's page).
-Selecting text on a live page is not a tool: it is **Select text** on the page bar. One tool is in use at a time
+One tool is in use at a time
 (`aria-pressed`): Comment and Draw are the filled accent button, because they change what a click does; Select and Hand in use are quiet, the
 neutral fill of a chosen segment (`bg-surface-2` with an inset hairline). Esc goes back a step at a time and ends on Select. The pill is the zoom controls' pill (`rounded-lg border border-line bg-surface/95 p-0.5 shadow-pop
 backdrop-blur`, 32 px icon buttons), a labelled `role="toolbar"` with one tab stop: the arrow keys, Home and End move between
@@ -185,8 +197,8 @@ a 5% fill. The page being drawn on has a 3 px accent frame at any zoom.
 
 A selected page has a bar of its actions floating beside it in screen pixels (`client/src/board/FrameBar.jsx`): above the card, else
 to its right or left, never over the notes at the top of the canvas or the tool dock at the bottom, and one "..." button when
-there is no room (`frameBarPlace.js`). In order: the page's name and screen size, **Comment**, **Open live** (or **Select text**
-once the page is live; while it is on, the same button reads **Done**, pressed, and that is the only sign of it), **Checks**, **History**, **Capture**, open in a new tab, close.
+there is no room (`frameBarPlace.js`). In order: the page's name and screen size, **Comment**, **Open live** (until the page is
+live), **Checks**, **History**, **Capture**, open in a new tab, close.
 
 **Comment** is first because it is the main thing people do with a page, and the tools at the bottom are easy to miss. It is the
 `soft` button at rest (accent text on a light accent tint) and the filled accent while on (`aria-pressed`); its tooltip is
@@ -200,7 +212,7 @@ selects a page, the button wears an accent ring for about two and a half seconds
 the demo's Reset forgets it). It is a ring, not an animation, so reduced motion needs no other path.
 
 The bar is always one line and its buttons keep their words. When the canvas is too narrow, the screen size goes, then the page's
-name, then actions move one at a time into a More (...) menu: Select text, Capture, History, Checks, Open live (`fitFrameBar` in
+name, then actions move one at a time into a More (...) menu: Capture, History, Checks, Open live (`fitFrameBar` in
 `frameBarPlace.js`, unit-tested). Comment always stays. The widths come from the buttons' fixed sizes, never from the rendered bar.
 On a phone the bar is compact, with 44 px targets: Comment, More (everything else) and Close.
 

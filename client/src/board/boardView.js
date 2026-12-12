@@ -6,9 +6,6 @@
 // rest costs the one or two cards it is about, not all 200.
 //
 //   focusedKey       the selected frame, `${targetId}|${viewport}`
-//   selectingKey     the live frame in "select text" mode
-//   readingKey       that frame while its page has the mouse (it was
-//                    clicked; until the pointer leaves it, or Esc)
 //   settledZoom      the zoom once the camera stopped (hooks/useSettledZoom)
 //   selectedComment  the open thread's comment (its pin stays on its frame)
 //   draftSpot        where the comment being written goes
@@ -27,8 +24,6 @@ import { createContext, useCallback, useContext, useSyncExternalStore } from 're
 const NO_IDS = new Set()
 const INITIAL = {
   focusedKey: null,
-  selectingKey: null,
-  readingKey: null,
   settledZoom: null,
   selectedComment: null,
   draftSpot: null,

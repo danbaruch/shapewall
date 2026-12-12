@@ -218,8 +218,27 @@ test('desktop 1440: pins, hover preview, list sync, unread, thread popover, reac
     await page.waitForSelector('[data-sw-mention-option="robin"]')
     assert.equal(await page.locator('[data-sw-mention-option]').count(), 1)
     await page.keyboard.type('in')
+    // Hold the response while the next draft is started.
+    let release
+    const held = new Promise((resolve) => {
+      release = resolve
+    })
+    await page.route(
+      '**/comments/*/replies',
+      async (route) => {
+        await held
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    const posting = page.waitForRequest('**/comments/*/replies')
     await page.keyboard.press('Enter')
+    await posting
+    await page.fill(`${popover} [data-sw-reply-input]`, 'My next reply')
+    release()
     await page.waitForSelector(`${popover} [data-sw-reply="3"]`)
+    assert.equal(await page.inputValue(`${popover} [data-sw-reply-input]`), 'My next reply')
+    await page.fill(`${popover} [data-sw-reply-input]`, '')
     assert.equal(stored(first.id).replies[2].body, 'Ping @robin')
 
     // Next and previous: the buttons and the arrow keys step through the threads.

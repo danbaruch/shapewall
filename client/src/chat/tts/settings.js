@@ -4,12 +4,15 @@
 import { DEFAULT_NATURAL_VOICE, SPEEDS, isNaturalVoice } from './voices.js'
 
 export const READ_ALOUD_KEY = 'shapewall.readAloud'
+export const NATURAL_ON = false
 export const DEFAULT_READ_ALOUD = Object.freeze({ natural: false, voice: DEFAULT_NATURAL_VOICE, speed: 1 })
 
 export function normalizeReadAloud(value) {
   const input = value && typeof value === 'object' ? value : {}
   return {
-    natural: input.natural === true,
+    // Natural voices are off for now: the browser's own voices read, so no
+    // download and nothing to set up. Their code stays for a later return.
+    natural: NATURAL_ON && input.natural === true,
     voice: isNaturalVoice(input.voice) ? input.voice : DEFAULT_NATURAL_VOICE,
     speed: SPEEDS.includes(input.speed) ? input.speed : 1,
   }

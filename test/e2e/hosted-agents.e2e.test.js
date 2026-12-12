@@ -284,7 +284,7 @@ test('Agents and API tokens: each project has its own, and Workspace-wide lists 
   assert.match(await row.locator('[data-sw-overview-owner]').textContent(), /Ada\s*\(you\)/)
   assert.match(await row.textContent(), /Only Ada/)
   assert.match(await row.textContent(), /Offline/)
-  assert.match(await page.locator('[data-sw-overview-agent="Builder"]').textContent(), /Everyone this project's guardrails trust/)
+  assert.match(await page.locator('[data-sw-overview-agent="Builder"]').textContent(), /Trusted members/)
   // A project nobody serves is listed too, with the way to connect one.
   assert.equal(await page.locator('[data-sw-agents-without] [data-sw-overview-connect="Docs"]').count(), 1)
   await shot(page, 'console-overview-1440-light')
@@ -568,16 +568,14 @@ test('dark: the panel and the split control', async () => {
   assert.deepEqual(errors, [])
 })
 
-test('a phone: the More menu opens an Agents sheet, and a thread sends its comment to an agent', async () => {
+test('a phone: the toolbar Agent button opens an Agents sheet, and a thread sends its comment to an agent', async () => {
   const mine = await unsent(ada, 'From a phone', 80)
   const { page, errors } = await open(ada, { width: 390, height: 844, phone: true })
   await page.goto(boardPage())
-  await page.waitForSelector('[data-sw-menu]')
-  await page.tap('[data-sw-menu]')
-  await page.waitForSelector('[data-sw-hosted-agent-open]')
-  assert.match(await page.textContent('[data-sw-hosted-agent-open]'), /Agents\s*2 of 2 online/)
-  await page.tap('[data-sw-hosted-agent-open]')
+  await page.waitForSelector('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
+  await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
   await page.waitForSelector('[data-sw-hosted-agent-sheet] [data-sw-hosted-agent-row]')
+  assert.equal(await page.locator('[data-sw-hosted-agent-sheet] [data-sw-hosted-agent-row]').count(), 2)
   assert.equal(new URL(page.url()).searchParams.get('ha'), '1')
   assert.equal(await page.locator('[data-sw-hosted-agent-sheet] [data-sw-hosted-agent-row]').count(), 2)
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll')
@@ -620,6 +618,14 @@ test("a phone: the console's Agents page fits, with touch targets", async () => 
       .map((el) => el.textContent.trim().slice(0, 30)),
   )
   assert.deepEqual(small, [], 'touch targets under 44 px')
+  // Manage starts where the name and the details start: one left edge down the row.
+  const edges = await page.$eval('[data-sw-agent-row="Scout"]', (row) => ({
+    name: row.querySelector('.font-semibold').getBoundingClientRect().left,
+    owner: row.querySelector('[data-sw-agent-owner]').getBoundingClientRect().left,
+    manage: row.querySelector('[data-sw-agent-manage]').getBoundingClientRect().left,
+  }))
+  assert.ok(Math.abs(edges.manage - edges.name) <= 1, `Manage lines up with the name: ${JSON.stringify(edges)}`)
+  assert.ok(Math.abs(edges.owner - edges.name) <= 1, `the details line up with the name: ${JSON.stringify(edges)}`)
   await shot(page, 'console-agents-390-light')
   await page.goto(`${hosted.origin}/w/${ws}/agents`)
   await page.waitForSelector('[data-sw-overview-agent="Builder"]')

@@ -236,6 +236,16 @@ test('comments --remote lists, replies, sets status and resolves, with URLs inst
   assert.doesNotMatch(JSON.stringify(report), new RegExp(hosted.dataDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
   result = await cli(['comments', ...remoteArgs()])
   assert.match(result.out, /screenshot: http:\/\/localhost:\d+\/api\/v1\/boards\/sample\/files\/captures\/pricing\.desktop\.png/)
+  for (const suffix of ['replies', 'agent-status']) {
+    const stale = await tokenCall(hosted, token, 'POST', `/api/v1/boards/sample/comments/${id}/${suffix}`, {
+      body: {
+        body: 'Stale',
+        agentStatus: 'working',
+        expected: { at: null, request: { body: 'Old text', editedAt: null, reopenCount: 0 } },
+      },
+    })
+    assert.equal(stale.status, 409)
+  }
   result = await cli(['comments', 'reply', id, '--body', 'On it', ...remoteArgs()])
   assert.match(result.out, /Replied to #1 as agent/)
   result = await cli(['comments', 'status', id, 'working', ...remoteArgs()])
@@ -313,7 +323,7 @@ test('watch --remote hands each new comment out once', async () => {
   // Exit 0 without a reply is not done, as on a local board: without the
   // token the command cannot reply, and the thread says so.
   assert.equal(byBody['First for the agent'].agentStatus, 'needs-human')
-  assert.match(byBody['First for the agent'].replies.at(-1).body, /exited 0 without a reply.*--pass-token/)
+  assert.match(byBody['First for the agent'].replies.at(-1).body, /did not confirm completion.*before retrying/)
   assert.equal(byBody.fail.agentStatus, 'needs-human')
   assert.match(byBody.fail.replies.at(-1).body, /Needs a person: the agent command exited with code 3/)
   const got = JSON.parse(fs.readFileSync(path.join(outDir, `got-${byBody['First for the agent'].id}.json`), 'utf8'))

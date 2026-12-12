@@ -39,12 +39,10 @@ function wantsFull(frame, settledZoom, native) {
 // does a capture from before maps keep allow-same-origin and the DOM path
 // (anchors.js). It renders at the capture's native width and is scaled to the
 // frame, so the layout matches the screenshot, which stays visible until it
-// has loaded.
-// `selecting`: the page has the mouse, for selecting and copying text. A
-// frame's document takes its own wheel events and the board never sees them
-// (Ctrl+wheel there zooms the whole browser tab), so that is only while the
-// person is at it: `onLeave` hands the mouse back when the pointer leaves.
-function LiveDoc({ src, viewport, native, frame, selecting, opaque, onReady, onLeave }) {
+// has loaded. It never takes the mouse or the keyboard: a frame's document
+// takes its own wheel events and the board would never see them, so the
+// board pans, zooms and pins over it (Frame.jsx).
+function LiveDoc({ src, viewport, native, frame, opaque, onReady }) {
   const scale = frame.w / native.width
   const ref = useRef(null)
   const [loaded, setLoaded] = useState(false)
@@ -56,7 +54,7 @@ function LiveDoc({ src, viewport, native, frame, selecting, opaque, onReady, onL
     }
     const doc = ref.current?.contentDocument
     if (!doc) return
-    // Links and forms stay inert even while selecting text.
+    // Links and forms stay inert.
     const stop = (event) => event.preventDefault()
     frameDom.addEventListener(doc, 'click', stop, true)
     frameDom.addEventListener(doc, 'submit', stop, true)
@@ -72,13 +70,11 @@ function LiveDoc({ src, viewport, native, frame, selecting, opaque, onReady, onL
       title={`Live ${viewport} page`}
       sandbox={opaque ? '' : 'allow-same-origin'}
       referrerPolicy="no-referrer"
-      tabIndex={selecting ? 0 : -1}
+      tabIndex={-1}
       onLoad={onLoad}
-      onMouseLeave={selecting ? onLeave : undefined}
       className={cn(
-        'absolute top-0 left-0 origin-top-left border-0 bg-white transition-opacity duration-(--motion-base)',
+        'pointer-events-none absolute top-0 left-0 origin-top-left border-0 bg-white transition-opacity duration-(--motion-base)',
         loaded ? 'opacity-100' : 'opacity-0',
-        selecting ? 'nodrag nopan nowheel' : 'pointer-events-none',
       )}
       style={{ width: native.width, height: native.height, transform: `scale(${scale})` }}
       data-sw-live-frame={viewport}
@@ -123,28 +119,8 @@ export function Frame({ targetId, frame, image, kind, version, emptyText, note }
   // zoom subscriptions, so zooming does not re-render it for them.
   const scalesPins = pins.length > 0 || Boolean(draft) || (board.commentMode && live)
   const { pinScale, compactPins } = usePinLook(board, frame, { active: scalesPins, drafting: Boolean(draft) })
-  const selecting = useBoardView((state) => state.selectingKey === liveKey) && live
-  // Selecting text (Select text on the page's bar) has two steps, so the
-  // wheel stays the board's: armed (a text cursor; the board still pans and
-  // zooms over the page) and, after a click on the page, reading (the page
-  // has the mouse: select, copy) until the pointer leaves the page. Esc, a
-  // click away from the page or Done on its bar ends it (Board.jsx).
-  const selectable = selecting && !board.commentMode
-  const reading = useBoardView((state) => state.readingKey === liveKey) && selectable
-  const { onReading } = board
-  useEffect(() => {
-    if (!selectable) return undefined
-    return () => onReading(null)
-  }, [selectable, onReading])
-  useEffect(() => {
-    if (!reading) return undefined
-    const onKey = (event) => {
-      if (event.key === 'Escape') onReading(null)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [reading, onReading])
   const focused = useBoardView((state) => state.focusedKey === liveKey)
+  const linked = Boolean(focused || openHere)
   // An element map, or (local board, older capture) the frame's own DOM.
   const mapFile = image?.elements || null
   const opaque = Boolean(mapFile) || !board.domFallback
@@ -255,11 +231,6 @@ export function Frame({ targetId, frame, image, kind, version, emptyText, note }
   const { press, pressEvents, consumedDrag } = useTouchTarget(canPress, describe, native)
   const onClick = (event) => {
     event.stopPropagation()
-    // Selecting text: this click hands the mouse to the page.
-    if (selectable) {
-      if (!reading) onReading(liveKey)
-      return
-    }
     // Outside comment mode a tap selects the card; its actions appear in a
     // screen-space bar, usable at any zoom.
     if (!board.commentMode) {
@@ -343,9 +314,8 @@ export function Frame({ targetId, frame, image, kind, version, emptyText, note }
           // picked the page drags the canvas again, like any other page.
           // On a touch screen a drag still pans: only a tap pins (onClick).
           picking && (board.touch ? 'cursor-crosshair' : 'nodrag nopan cursor-crosshair'),
-          selectable && !reading && 'cursor-text',
           live && 'border-accent/60',
-          focused && !drawSurface && 'outline-2 outline-offset-2 outline-accent',
+          (focused || openHere) && !drawSurface && 'outline-solid outline-offset-2 outline-accent',
           // The keyboard is on the page (Enter pins): a heavier frame.
           commentTarget && 'focus-visible:outline-4',
           // The page being drawn on: a strong frame, the same weight on
@@ -357,7 +327,7 @@ export function Frame({ targetId, frame, image, kind, version, emptyText, note }
           top: frame.y,
           width: frame.w,
           height: frame.h,
-          ...(drawSurface ? DRAW_OUTLINE : null),
+          ...(drawSurface ? DRAW_OUTLINE : linked ? LINKED_OUTLINE : null),
         }}
         onClick={onClick}
         tabIndex={commentTarget ? 0 : undefined}
@@ -373,13 +343,13 @@ export function Frame({ targetId, frame, image, kind, version, emptyText, note }
         onMouseLeave={canHover ? onMouseLeave : undefined}
         {...pressEvents}
         onPointerDownCapture={wantShotMap}
+        data-sw-frame-selected={linked || undefined}
         data-sw-frame={`${targetId}:${frame.viewport}`}
         data-sw-image={src ? (full ? 'full' : 'thumb') : 'none'}
         data-sw-live={live ? (ready ? 'ready' : 'loading') : 'off'}
         data-sw-live-anchors={live ? (opaque ? (map ? 'map' : 'none') : 'dom') : undefined}
         data-sw-shot-anchors={!live && shotMapFile ? (shotMap ? 'map' : 'none') : undefined}
         data-sw-draw-surface={drawSurface ? 'true' : undefined}
-        data-sw-select-text-state={selectable ? (reading ? 'reading' : 'armed') : undefined}
       >
         {/* The page and everything drawn on it is clipped to the frame; the
             pins below are not. A pin is a mark about the page rather than
@@ -413,10 +383,8 @@ export function Frame({ targetId, frame, image, kind, version, emptyText, note }
               viewport={frame.viewport}
               native={native}
               frame={frame}
-              selecting={reading}
               opaque={opaque}
               onReady={onFrame}
-              onLeave={() => onReading(null)}
             />
           ) : null}
           {note && !live ? (
@@ -477,6 +445,8 @@ function FrameLabel({ frame, children }) {
 const isComposing = (state) => Boolean(state.draftSpot)
 // The page being drawn on: a strong frame, the same weight on screen at any zoom.
 const DRAW_OUTLINE = { outlineWidth: 'calc(3px * var(--sw-inv, 1))', outlineOffset: 'calc(2px * var(--sw-inv, 1))' }
+// The selected or open page: 2px on screen, capped so a far zoom-out stays a frame, not a slab.
+const LINKED_OUTLINE = { outlineWidth: 'calc(2px * min(var(--sw-inv, 1), 12))' }
 const toolOn = (value) => Boolean(value?.tool)
 
 // Outlines on a page, all the same weight on screen at any zoom (the stroke
@@ -829,6 +799,8 @@ export function CompareFrame({ pageId, frame }) {
   const native = frame.native || board.viewports[viewport]
   const key = frameKey(pageId, viewport, env)
   const { pins, openHere, selectedCommentId } = useFramePins(board, pageId, viewport, true, env)
+  const focused = useBoardView((state) => state.focusedKey === key)
+  const linked = Boolean(focused || openHere)
   const draft = useBoardView((state) => {
     const spot = state.draftSpot
     return spot && spot.pageId === pageId && spot.viewport === viewport && spot.environment === env ? spot : null
@@ -942,6 +914,7 @@ export function CompareFrame({ pageId, frame }) {
         className={cn(
           'absolute rounded-sm border border-line bg-surface-2',
           picking && (board.touch ? 'cursor-crosshair' : 'nodrag nopan cursor-crosshair'),
+          linked && !drawSurface && 'outline-solid outline-offset-2 outline-accent',
           commentTarget && 'focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-accent',
           drawSurface && 'outline-solid outline-accent',
         )}
@@ -950,7 +923,7 @@ export function CompareFrame({ pageId, frame }) {
           top: frame.y,
           width: frame.w,
           height: frame.h,
-          ...(drawSurface ? DRAW_OUTLINE : null),
+          ...(drawSurface ? DRAW_OUTLINE : linked ? LINKED_OUTLINE : null),
         }}
         onClick={board.commentMode ? onClick : undefined}
         tabIndex={commentTarget ? 0 : undefined}
@@ -965,6 +938,7 @@ export function CompareFrame({ pageId, frame }) {
         {...pressEvents}
         onMouseMove={canHover ? onMouseMove : undefined}
         onMouseLeave={canHover ? onMouseLeave : undefined}
+        data-sw-frame-selected={linked || undefined}
         data-sw-frame={`${pageId}:${viewport}:${env}`}
         data-sw-image={src ? (full ? 'full' : 'thumb') : 'none'}
         data-sw-draw-surface={drawSurface ? 'true' : undefined}

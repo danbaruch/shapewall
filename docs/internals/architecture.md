@@ -185,10 +185,8 @@ dead spots; the minimap keeps its own wheel, and a pinch there zooms the board, 
 still cursor keeps panning instead of scrolling the thread. The side panels and dialogs are outside the canvas and scroll as usual.
 
 Live pages: the wheel over a live page is always the board's (the frame lets go of the mouse), so a live page never traps a pan.
-To scroll or select inside one, use **Select text** on the page's bar (it is not a board tool; Select stays the tool in use): the
-page gets a text cursor, and a click on it hands the mouse to the page until the pointer leaves it. Esc, a click away from the page,
-Comment or Draw, or **Done** (the same button, pressed) ends it. A capture that is not live has no text, so its bar offers **Open
-live** instead.
+To scroll it or copy its text, open it in a new tab (the page bar's open in a new tab button). A comment already records the
+text of the element it is pinned to. A capture that is not live has **Open live** on its bar.
 
 The zoom keys take Ctrl/Cmd with +, - and 0 from the browser while the board has the keyboard; in a text field, a
 dialog, a menu or a list (and inside a live page that has focus) they stay the browser's page zoom. The middle button's press is

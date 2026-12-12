@@ -11,7 +11,7 @@ import { ReadAloudSettings } from './ReadAloud'
 import { dictationUnavailable } from './speech'
 import McpSetup from './McpSetup'
 import Disclosure from './Disclosure'
-import { STATE_DOT, STATE_TEXT } from './profiles'
+import { healthText, STATE_DOT, STATE_TEXT } from './profiles'
 import { AgentPicker } from './AgentPicker'
 import { AgentFace, faceOf } from './agentIcons'
 import { DOCS_URL, HARDENING_URL, QuickConnect } from './QuickConnect'
@@ -228,8 +228,8 @@ export function ChatSettings({
           <ReadAloudSettings settings={readAloud} onChange={onReadAloud} voiceUri={voiceUri} onVoice={onVoice} touch={touch} />
           <div className="space-y-1 text-[11px] max-lg:text-xs leading-4 text-muted" data-sw-chat-voice-privacy="true">
             <p>
-              Dictation uses your browser’s speech service, which may send audio to its provider. Only text you send goes to the agent.
-              System voices may use their provider; downloaded natural voices run on this device.
+              Dictation and read aloud use your browser’s speech service, which may send audio or text to its provider. Only text you send
+              goes to the agent.
             </p>
             {unavailable ? <p>{unavailable}</p> : null}
           </div>
@@ -306,50 +306,58 @@ export function AgentSwitch({ agent, state, picker, touch, className }) {
   const health = current?.state || agent?.state || 'ready'
   const turn = state === 'working' || state === 'waiting' ? AGENT_STATES[state] : null
   const dot = turn ? turn.dot : STATE_DOT[health] || STATE_DOT.ready
-  const text = turn ? turn.text : STATE_TEXT[health] || STATE_TEXT.ready
+  const text = turn ? turn.text : healthText(health, current || agent)
+  // Ready is the green dot; the words show only when they say something more.
+  const quiet = !turn && (health === 'ready' || !STATE_TEXT[health])
   return (
-    <AgentPicker
-      options={picker.options}
-      value={picker.value}
-      onChoose={picker.onChoose}
-      onConnect={picker.onConnect}
-      settingsHref={picker.settingsHref}
-      disabledReason={picker.disabledReason}
-      heading="Agent for this chat"
-      touch={touch}
-    >
-      <button
-        type="button"
-        className={cn(
-          'inline-flex min-w-0 items-center gap-1.5 rounded-full border border-line bg-surface-2/70 pr-1.5 pl-1.5 text-xs text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent aria-disabled:cursor-default aria-disabled:hover:bg-surface-2/70 data-[state=open]:bg-surface-2',
-          touch ? 'h-11' : 'h-6',
-          className,
-        )}
-        aria-label={`Agent: ${label}, ${text}. Choose the agent for this chat`}
-        data-sw-agent-profile="true"
-        data-sw-chat-label={label}
-        data-sw-chat-agent-state={state}
-        data-sw-agent-health={health}
+    <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)}>
+      <AgentPicker
+        options={picker.options}
+        value={picker.value}
+        onChoose={picker.onChoose}
+        onConnect={picker.onConnect}
+        settingsHref={picker.settingsHref}
+        disabledReason={picker.disabledReason}
+        heading="Agent for this chat"
+        touch={touch}
       >
-        <span className={cn('h-2 w-2 shrink-0 rounded-full', dot)} aria-hidden="true" />
-        <ChipFace agent={current || agent} label={label} />
-        <span className="min-w-0 truncate font-medium">{label}</span>
-        {agent?.demo ? (
-          <span className="shrink-0 text-faint" aria-hidden="true">
-            {' '}
-            demo
-          </span>
-        ) : null}
-        <ChevronDown size={12} className="shrink-0 text-faint" aria-hidden="true" />
-      </button>
-    </AgentPicker>
+        <button
+          type="button"
+          className={cn(
+            'inline-flex min-w-0 items-center gap-1.5 rounded-full border border-line bg-surface-2/70 pr-2 pl-2 text-ui text-fg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent aria-disabled:cursor-default aria-disabled:hover:bg-surface-2/70 data-[state=open]:bg-surface-2',
+            touch ? 'h-11' : 'h-7',
+          )}
+          aria-label={`Agent: ${label}, ${text}. Choose the agent for this chat`}
+          data-sw-agent-profile="true"
+          data-sw-chat-label={label}
+          data-sw-chat-agent-state={state}
+          data-sw-agent-health={health}
+        >
+          <span className={cn('h-2 w-2 shrink-0 rounded-full', dot)} aria-hidden="true" />
+          <ChipFace agent={current || agent} label={label} />
+          <span className="min-w-0 truncate font-medium">{label}</span>
+          <ChevronDown size={13} className="shrink-0 text-muted" aria-hidden="true" />
+        </button>
+      </AgentPicker>
+      {quiet ? null : (
+        <span className="min-w-0 truncate text-xs text-muted" data-sw-chat-agent-status="true">
+          {text}
+        </span>
+      )}
+    </span>
   )
 }
 
 export function AgentChip({ agent, state, className }) {
-  // Its connection test runs: said in words, like the picker's chip.
-  const testing = agent?.state === 'testing' && (!state || state === 'ready')
-  const info = testing ? { dot: STATE_DOT.testing, text: STATE_TEXT.testing } : AGENT_STATES[state] || AGENT_STATES.ready
+  // Active turns take precedence over connection health, as in the picker.
+  const health = agent?.state
+  const info =
+    state === 'working' || state === 'waiting'
+      ? AGENT_STATES[state]
+      : {
+          dot: STATE_DOT[health] || STATE_DOT.ready,
+          text: healthText(health, agent),
+        }
   const label = agent?.label || 'Agent'
   return (
     <Tooltip content={agentTip(agent)}>
@@ -367,7 +375,7 @@ export function AgentChip({ agent, state, className }) {
         <span className={cn('h-2 w-2 shrink-0 rounded-full', info.dot)} aria-hidden="true" />
         <ChipFace agent={agent} label={label} />
         <span className="min-w-0 truncate font-medium">{label}</span>
-        {agent?.demo ? <span className="shrink-0 text-faint">demo</span> : null}
+        <span className="min-w-0 truncate border-l border-line pl-1.5 text-muted">{info.text}</span>
       </span>
     </Tooltip>
   )
@@ -529,7 +537,11 @@ export function ChatHeader({
         <span className="min-w-0 flex-1" />
         {settings}
       </Row>
-      {configured ? <div className="flex items-center gap-1.5 px-3 pt-1 pb-2">{thread}</div> : null}
+      {configured ? (
+        <div className="flex items-center gap-1.5 px-3 pb-2" data-sw-chat-header-thread="true">
+          {thread}
+        </div>
+      ) : null}
     </header>
   )
 }

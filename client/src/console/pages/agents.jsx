@@ -84,7 +84,7 @@ import {
 } from '../lib/agent-limits'
 import { api, serverOrigin, wsUrl } from '../lib/api'
 import { ROLE_LABEL } from '../lib/format'
-import { Link, navigateSoon } from '../lib/router'
+import { Link, navigateSoon, useLeaveGuard } from '../lib/router'
 import { canChangeApprovalRoles, canChangeApprovalRule, isAudienceWidening } from '../../../../src/shared/permissions.js'
 import { useAction, useLoad, useToast } from '../state'
 import { CreateToken } from './tokens'
@@ -241,10 +241,10 @@ const WATCHER_NOTE =
   'It takes comments with a program of its own (shapewall watch --remote), so that program is its own boundary and Shapewall cannot say what it can do. An agent connected with shapewall agent connect shows its lines here.'
 // Shown under the card's copyable commands only.
 const AS_NOTE =
-  "Several connections from one folder on its machine? Add --as and this agent's name to these commands. shapewall agent status there prints the same lines."
+  'If you used --as when connecting, add it with the original connection name. Renaming the agent here does not change that name.'
 
 const STATE_TIP = {
-  online: 'Connected and listening for new chat messages or comments.',
+  online: 'The link is connected. This does not verify provider sign-in or edit access.',
   busy: 'Currently running a chat turn or fixing a comment.',
   offline: 'Not currently connected; queued comments wait until its machine reconnects.',
   revoked: 'Permanently disconnected; its token no longer works and cannot be restored.',
@@ -258,7 +258,7 @@ export function StateBadge({ agent }) {
         className="px-2 py-0.5 text-[11px] max-lg:text-xs"
         data-sw-agent-state={agent.state}
       >
-        {STATE_LABEL[agent.state] || agent.state}
+        {agent.state === 'online' && agent.kind !== 'watcher' ? 'Link connected' : STATE_LABEL[agent.state] || agent.state}
       </Badge>
     </TapTip>
   )
@@ -318,7 +318,7 @@ export function AgentsOverview() {
             <div>
               <div
                 aria-hidden="true"
-                className="hidden gap-3 border-b border-line px-5 py-2 text-xs font-medium text-muted md:grid md:grid-cols-[2fr_0.9fr_1fr_1.3fr_0.9fr_auto]"
+                className="hidden gap-3 border-b border-line px-5 py-2 text-xs font-medium text-muted md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,0.9fr)_7rem]"
               >
                 <span>Agent</span>
                 <span>Project</span>
@@ -333,7 +333,7 @@ export function AgentsOverview() {
                   return (
                     <li
                       key={agent.id}
-                      className="grid gap-2 px-4 py-3 text-sm sm:px-5 md:grid-cols-[2fr_0.9fr_1fr_1.3fr_0.9fr_auto] md:items-center md:gap-3"
+                      className="grid gap-2 px-4 py-3 text-sm sm:px-5 md:grid-cols-[minmax(0,2fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,0.9fr)_7rem] md:items-center md:gap-3"
                       data-sw-overview-agent={agent.name}
                       data-sw-overview-project={agent.projectName}
                     >
@@ -373,22 +373,23 @@ export function AgentsOverview() {
                       </div>
                       <div className="min-w-0 text-xs text-muted" data-sw-overview-audience={agent.audience.kind}>
                         <span className="mr-1 md:hidden">Who can use it:</span>
-                        <span className="text-fg">{agent.audience.text}</span>
+                        <span className="text-fg">{audienceShort(agent.audience)}</span>
                       </div>
                       <div className="min-w-0 truncate text-xs text-muted" data-sw-overview-owner>
                         <span className="mr-1 md:hidden">Owner:</span>
                         <span className="font-medium text-fg">{personName(agent.createdBy)}</span>
                         {isOwn ? <span className="ml-1 text-muted">(you)</span> : null}
                       </div>
-                      <div className="md:w-20 md:text-right">
-                        <Link
-                          to={`/w/${workspaceId}/projects/${agent.projectId}?tab=agents&agent=${agent.id}`}
-                          className="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
-                          aria-label={`Manage ${agent.name} in ${agent.projectName}`}
-                          data-sw-overview-manage={agent.name}
-                        >
-                          Manage
-                        </Link>
+                      <div className="md:text-right">
+                        <Button asChild size="touch" variant="secondary" className="lg:h-8">
+                          <Link
+                            to={`/w/${workspaceId}/projects/${agent.projectId}?tab=agents&agent=${agent.id}`}
+                            aria-label={`Manage ${agent.name} in ${agent.projectName}`}
+                            data-sw-overview-manage={agent.name}
+                          >
+                            Manage <ChevronRight size={14} aria-hidden="true" />
+                          </Link>
+                        </Button>
                       </div>
                     </li>
                   )
@@ -432,6 +433,11 @@ export function AgentsOverview() {
     </>
   )
 }
+
+// Who may use an agent, short enough for a list row: the usual case (the
+// project's guardrails decide) in two words; a narrower one by its names.
+// The agent's Manage page says it in full.
+const audienceShort = (audience) => (audience.kind === 'trusted' ? 'Trusted members' : audience.text)
 
 // ---- One project's agents (list view at /agents/:pid, focused Manage view at /agents/:pid/:aid) ----
 
@@ -494,8 +500,11 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
   const renderSummaryRow = (agent) => {
     const isOwn = Boolean(meUserId && agent.createdBy?.userId === meUserId)
     return (
-      <li key={agent.id} className="px-4 py-3.5 sm:px-5" data-sw-agent-row={agent.name} data-sw-agent-id={agent.id}>
-        <div className="flex flex-wrap items-center gap-3">
+      <li key={agent.id} className="px-4 py-3.5 sm:px-5 lg:py-4" data-sw-agent-row={agent.name} data-sw-agent-id={agent.id}>
+        {/* A desktop reads the row in columns: who the agent is, who owns
+            and uses it and how it works, then Manage. Narrower, the details
+            stack under the name. */}
+        <div className="flex flex-wrap items-center gap-3 lg:grid lg:grid-cols-[auto_minmax(0,1.1fr)_minmax(0,1fr)_auto] lg:gap-x-6">
           <Face agent={agent} size="md" />
           <div className="min-w-0 flex-[1_1_14rem]">
             <p className="flex flex-wrap items-center gap-1.5">
@@ -512,19 +521,22 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                 </Badge>
               ) : null}
             </p>
-            <p className="mt-0.5 text-xs text-muted">
+            <p className="mt-1 text-xs text-muted">
               {KIND_LABEL[agent.kind] || agent.kind}
               {agent.machine ? ` on ${agent.machine}` : ''} · <LastSeen agent={agent} />
             </p>
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
-              <span className="inline-flex items-center gap-1" data-sw-agent-owner>
-                <UserRound size={11} className="shrink-0" aria-hidden="true" />
-                Owner: <span className="font-medium text-fg">{personName(agent.createdBy)}</span>
+          </div>
+          <div className="min-w-0 basis-full space-y-1 pl-10 text-xs text-muted lg:basis-auto lg:pl-0" data-sw-agent-details>
+            <p className="flex min-w-0 items-center gap-1" data-sw-agent-owner>
+              <UserRound size={12} className="shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                Owner <span className="font-medium text-fg">{personName(agent.createdBy)}</span>
                 {isOwn ? ' (you)' : ''}
               </span>
-              <span aria-hidden="true">·</span>
+            </p>
+            <p>
               <span>
-                <span className="text-fg">{agent.audience.text}</span> ·{' '}
+                <span className="text-fg">{audienceShort(agent.audience)}</span> ·{' '}
                 {agent.link?.connected ? MODE_TITLE[modeOf(agent)] : 'Asks before each command'}
                 {agent.counts.working || agent.counts.queued
                   ? ` · ${[
@@ -537,8 +549,10 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               </span>
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button asChild size="touch" variant="default" className="lg:h-8">
+          {/* Narrower, Manage starts on the details' left edge (the name's),
+              so the eye goes straight down the row. */}
+          <div className="flex basis-full flex-wrap items-center gap-1.5 pl-10 lg:basis-auto lg:pl-0" data-sw-agent-actions>
+            <Button asChild size="touch" variant="secondary" className="lg:h-8">
               <Link to={`/w/${workspaceId}/projects/${projectId}?tab=agents&agent=${agent.id}`} data-sw-agent-manage={agent.name}>
                 Manage <ChevronRight size={14} aria-hidden="true" />
               </Link>
@@ -624,14 +638,20 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
     return (
       <Card data-sw-project-agents data-sw-agent-detail={agent.id}>
         <div className="space-y-4 px-4 py-4 sm:px-5" data-sw-agent-row={agent.name} data-sw-agent-id={agent.id}>
-          <div className="flex flex-wrap items-start gap-3">
+          {/* Phones: face and name on top, then the facts and the buttons at full width on one
+              left edge. Wider: the facts sit under the name and the buttons at the right. */}
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-start sm:gap-y-2">
             <Face agent={agent} />
-            <div className="min-w-0 flex-[1_1_14rem]">
+            <div className="min-w-0 sm:self-center">
               <p className="flex flex-wrap items-center gap-2">
                 <span className="truncate text-base font-semibold text-fg">{agent.name}</span>
                 <StateBadge agent={agent} />
                 <Badge tone="neutral" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
-                  {isInteractiveAgent(agent) ? 'Interactive agent (chat & fix)' : 'Background watcher'}
+                  {isInteractiveAgent(agent)
+                    ? modeOf(agent) === 'none'
+                      ? 'Interactive agent (chat only)'
+                      : 'Interactive agent (chat & fix)'
+                    : 'Background watcher'}
                 </Badge>
                 {agent.isDefault ? (
                   <Badge tone="accent" className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-agent-default>
@@ -639,17 +659,20 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                   </Badge>
                 ) : null}
               </p>
-              <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[9rem_minmax(0,1fr)]" data-sw-agent-facts>
-                {facts.map(([label, value, hook]) => (
-                  <div key={hook} className="contents" data-sw-agent-fact={hook}>
-                    <dt className="text-muted">{label}</dt>
-                    <dd className="mb-1 min-w-0 text-fg sm:mb-0">{value}</dd>
-                  </div>
-                ))}
-              </dl>
             </div>
+            <dl
+              className="col-span-2 grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs sm:col-span-2 sm:col-start-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-x-4 sm:gap-y-1 xl:grid-cols-2 xl:gap-x-8 xl:gap-y-3 xl:border-t xl:border-line xl:pt-4"
+              data-sw-agent-facts
+            >
+              {facts.map(([label, value, hook]) => (
+                <div key={hook} className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-1 xl:text-sm" data-sw-agent-fact={hook}>
+                  <dt className="text-muted xl:text-xs xl:font-medium">{label}</dt>
+                  <dd className="min-w-0 text-fg wrap-anywhere">{value}</dd>
+                </div>
+              ))}
+            </dl>
             {canManageThis ? (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="col-span-2 flex flex-wrap gap-1.5 sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:gap-4">
                 <Button size="touch" className="lg:h-8" onClick={() => setEditing(agent)} data-sw-agent-edit={agent.name}>
                   <Pencil size={13} aria-hidden="true" /> Edit
                 </Button>
@@ -791,6 +814,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
             </div>
           </div>
           <AgentSettingsPanel
+            stale={Boolean(load.error)}
             key={`${agent.id}:${JSON.stringify(agent.settings || {})}:${JSON.stringify(agent.overrides || {})}`}
             agent={agent}
             canEdit={canManageThis}
@@ -870,7 +894,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               <LoadError error={load.error} onRetry={load.reload} />
             </Card>
           ) : null}
-          {load.data && !load.error ? (
+          {load.data && (!load.error || ![401, 403, 404].includes(load.error.status)) ? (
             selected ? (
               renderDetail(selected)
             ) : (
@@ -941,14 +965,16 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                   splitGroups ? (
                     <div className="divide-y divide-line">
                       <section data-sw-agents-group="interactive">
-                        <div className="flex items-center gap-1.5 bg-surface-2/40 px-4 py-2 text-xs font-semibold text-muted sm:px-5">
-                          <MessageSquare size={12} aria-hidden="true" /> Interactive agents (board chat &amp; comment fixes)
+                        <div className="flex items-center gap-1.5 bg-surface-2/40 px-4 py-2.5 text-xs text-muted sm:px-5">
+                          <MessageSquare size={12} aria-hidden="true" /> <span className="font-semibold text-fg">Interactive agents</span> ·
+                          board chat and comment fixes
                         </div>
                         <ul className="divide-y divide-line">{interactive.map(renderSummaryRow)}</ul>
                       </section>
                       <section data-sw-agents-group="watchers">
-                        <div className="flex items-center gap-1.5 bg-surface-2/40 px-4 py-2 text-xs font-semibold text-muted sm:px-5">
-                          <Bot size={12} aria-hidden="true" /> Background watchers (queued comments, no chat)
+                        <div className="flex items-center gap-1.5 bg-surface-2/40 px-4 py-2.5 text-xs text-muted sm:px-5">
+                          <Bot size={12} aria-hidden="true" /> <span className="font-semibold text-fg">Background watchers</span> · queued
+                          comments, no chat
                         </div>
                         <ul className="divide-y divide-line">{watchers.map(renderSummaryRow)}</ul>
                       </section>
@@ -1116,7 +1142,8 @@ function ConnectAgentBody({ isAdmin = true, inDialog = false }) {
       <div className={cn('space-y-2 px-4 py-4 text-sm text-muted sm:px-5', isAdmin && 'border-b border-line')} data-sw-connect-agent-chat>
         <p className="font-medium text-fg">Chat with your coding agent on the board</p>
         <p>
-          Run this in the project's folder, on the machine that has Claude Code, Codex or goose. It shows a code; approve it on{' '}
+          Direct board chat supports Claude Code with its ACP adapter. For Codex, Antigravity or goose on a local board, open a pin and
+          choose Fix with a local agent. For Claude Code, run this in the project folder and approve the code on{' '}
           <Link to="/device" className="font-medium text-accent underline-offset-2 hover:underline">
             the approval page
           </Link>
@@ -1683,7 +1710,7 @@ function ApprovalDialog({ agent, role, meUserId = null, url, onClose, onSaved })
           {blocked && linked ? (
             <div className="space-y-1 rounded-lg border border-line bg-surface-2/40 p-3">
               <p className="text-xs text-muted">To allow it, run this on the agent&apos;s machine, in the project&apos;s folder:</p>
-              <CopyField value={AUTO_COMMAND} testId="approval-auto" command />
+              <CopyField value={`npx ${AUTO_COMMAND} --remote ${serverOrigin()}`} testId="approval-auto" command />
             </div>
           ) : null}
           {mayRule ? null : (
@@ -1765,7 +1792,7 @@ const valueWords = (key, value) =>
 // Per-agent safety, triggers, PR mode, and daily limits right inside Manage.
 // Stores sparse overrides so unmodified fields keep inheriting the project's
 // guardrails. A value set back to the project's is no override (P-05).
-function AgentSettingsPanel({ agent, canEdit, isConnector, url, onSaved }) {
+function AgentSettingsPanel({ agent, stale, canEdit, isConnector, url, onSaved }) {
   const defaults = normalizeAgentSettings(agent.projectDefaults || agent.settings)
   // What it has now, for the "only its connector loosens" rule (P-16).
   const saved = normalizeAgentSettings(agent.settings)
@@ -1858,19 +1885,11 @@ function AgentSettingsPanel({ agent, canEdit, isConnector, url, onSaved }) {
   const dirty = Object.keys(payload).length > 0
   const hasAnyOverride = Object.keys(draftOverrides).length > 0
 
-  useEffect(() => {
-    if (!dirty) return
-    const warn = (event) => {
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  useLeaveGuard((dirty || numbersInvalid) && !save.busy, 'Discard unsaved agent settings?')
 
   const submit = (event) => {
     event.preventDefault()
-    if (!canEdit || save.busy || numbersInvalid || !dirty) return
+    if (stale || !canEdit || save.busy || numbersInvalid || !dirty) return
     save.run(async () => {
       await api.put(url, payload)
       await onSaved()
@@ -1882,12 +1901,13 @@ function AgentSettingsPanel({ agent, canEdit, isConnector, url, onSaved }) {
     isOverridden(key) ? (
       <span className="inline-flex items-center gap-1 text-[11px] max-lg:text-xs text-accent" data-sw-agent-setting-custom={key}>
         <span>Custom</span>
+        <span className="text-muted">(project default: {valueWords(key, defaults[key])})</span>
         {canEdit ? (
           <button
             type="button"
             disabled={save.busy || blockedLoosen(key, defaults[key])}
             onClick={() => clearOverride(key)}
-            className="inline-flex min-h-11 items-center rounded px-1.5 underline underline-offset-2 outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60 lg:min-h-6"
+            className="-my-3.5 inline-flex min-h-11 items-center rounded px-1.5 underline lg:my-0 underline-offset-2 outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60 lg:min-h-6"
             aria-label={`Reset ${SETTING_LABEL[key].toLowerCase()} to the project default (${valueWords(key, defaults[key])})`}
             data-sw-agent-setting-reset={key}
           >
@@ -1943,7 +1963,7 @@ function AgentSettingsPanel({ agent, canEdit, isConnector, url, onSaved }) {
             variant="ghost"
             disabled={save.busy || resetAllBlocked}
             onClick={resetAll}
-            className="text-xs text-muted hover:text-fg lg:h-8"
+            className="text-xs text-muted hover:text-fg max-sm:-ml-3 lg:h-8"
             data-sw-agent-settings-reset-all
           >
             Reset all to project defaults
@@ -2128,20 +2148,25 @@ function AgentSettingsPanel({ agent, canEdit, isConnector, url, onSaved }) {
 
       <FormError error={save.error} />
       {canEdit ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+        <div
+          className={cn(
+            'flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3',
+            dirty && 'sticky bottom-0 z-10 bg-surface pb-3',
+          )}
+        >
           {numbersInvalid ? (
             <span className="text-xs text-bad" data-sw-agent-settings-invalid>
               Fix the highlighted limit to save.
             </span>
           ) : (
-            <span className="text-xs text-muted">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
+            <span className="text-xs text-muted">{stale ? 'Refresh before saving' : dirty ? 'Unsaved changes' : 'All changes saved'}</span>
           )}
           <Button
             type="submit"
             size="touch"
             variant="default"
             className={cn('lg:h-8', SAVE_DISABLED)}
-            disabled={save.busy || !dirty || numbersInvalid}
+            disabled={stale || save.busy || !dirty || numbersInvalid}
             data-sw-agent-settings-save
           >
             {save.busy ? <Spinner /> : null} Save settings

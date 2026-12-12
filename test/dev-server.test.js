@@ -410,12 +410,17 @@ test('sandbox: closing the session kills the dev server and frees its port', box
 
 test('sandbox: a server that never answers is stopped, and its port freed', box, async (t) => {
   const fx = fixture(t)
-  fs.writeFileSync(path.join(fx.root, 'server.js'), "console.log('no server here')\n")
+  // Exit on the first readiness request, without sending a response. Exiting
+  // at startup raced bridge initialization and tested a different failure.
+  fs.writeFileSync(
+    path.join(fx.root, 'server.js'),
+    "require('http').createServer(() => { console.log('no server here'); process.exit(0) }).listen(Number(process.env.PORT), '127.0.0.1')\n",
+  )
   const session = await sandboxed(t, fx)
   const { host } = hostFor(t, session)
   const result = await host.call('start_dev_server', {})
   assert.equal(result.isError, true)
-  assert.match(textOf(result), /did not (answer|start: it stopped before it could be reached)/)
+  assert.match(textOf(result), /did not answer/)
   assert.match(textOf(result), /no server here/)
   assert.deepEqual(host.devPorts(), [])
   assert.equal(host.agentBrowser.allowed().length, 0)

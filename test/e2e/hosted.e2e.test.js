@@ -206,7 +206,8 @@ test('sign up with a passkey, push, comment on the hosted board, sign in again',
   const point = await liveElementBox(page, frame, 'a[data-testid="plus-cta"]')
   await page.mouse.click(point.x, point.y)
   await page.waitForSelector('[data-sw-composer-popover] [data-sw-comment-input]')
-  assert.equal(await page.locator('[data-sw-composer] >> text=As Robin Reviewer').count(), 1)
+  // The desktop card is the text and one row: who signs it shows on the posted comment, not in the card.
+  assert.equal(await page.locator('[data-sw-composer] >> text=As Robin Reviewer').count(), 0)
   assert.equal(await page.locator('[data-sw-comment-author]').count(), 0, 'no name field when signed in')
   await page.fill('[data-sw-comment-input]', 'Make the Plus button stand out @agent')
   await page.click('[data-sw-save-comment]')
@@ -481,6 +482,19 @@ test('remove one board in the console: its captures and comments go, the other b
   assert.equal(await page.locator('[data-sw-app-rail] [data-sw-pages-filter]').count(), 0, 'no second search box')
   assert.equal(await page.locator('[data-sw-app-rail] input').count(), 0)
   await shot(page, 'sidebar-no-journeys')
+  // The workspace switcher on a real server: the workspace's projects (from the console API, this one
+  // checked) and its places; Account and security is in the profile menu, the workspace is not.
+  await page.click('[data-sw-app-rail] [data-sw-workspace-switcher]')
+  await page.waitForSelector(`[data-sw-switcher-menu] [data-sw-switcher-project="${projectId}"][aria-current="page"]`)
+  assert.equal(
+    await page.locator('[data-sw-switcher-menu] [data-sw-switcher-item="members"]').getAttribute('href'),
+    `/w/${workspaceId}/members`,
+  )
+  await page.keyboard.press('Escape')
+  await page.click('[data-sw-app-rail] [data-sw-profile-menu]')
+  await page.waitForSelector('[data-sw-profile-item="account"]')
+  assert.equal(await page.locator('[data-sw-profile-item="console"]').count(), 0)
+  await page.keyboard.press('Escape')
   if (wasCollapsed) await page.click('[data-sw-sidebar-toggle]')
 
   await page.goto(`${hosted.origin}/w/${workspaceId}/projects/${projectId}`)
@@ -859,7 +873,7 @@ test('phone 390 and dark: every admin page fits, with 44 px targets', async () =
       await view.context.addCookies(cookies)
       for (const section of ['', '/members', '/invites', '/access', '/tokens', '/audit', '/settings']) {
         await view.page.goto(`${hosted.origin}/w/${workspaceId}${section}`)
-        await view.page.waitForSelector('[data-sw-nav]')
+        await view.page.waitForSelector('[data-sw-section-menu]') // a phone picks the section from one menu
         await view.page.waitForLoadState('networkidle')
         await phoneChecks(view.page, section || '/projects')
       }

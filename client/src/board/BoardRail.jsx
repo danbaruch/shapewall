@@ -1,32 +1,23 @@
-// The app rail on the board (desktop): the pages and journeys, then the
-// places this kind of board can take you (the workspace console for hosted
-// and demo boards, the local console for a local install), sharing, and you.
-// See components/app-rail.jsx.
+// The app rail on the board (desktop): at the top the workspace switcher
+// (BoardSwitcher.jsx: the workspace and project you are in, and the menu to
+// go elsewhere), then search, the pages and journeys, and you at the bottom
+// (account, appearance). See components/app-rail.jsx.
 
 import { useEffect } from 'react'
-import { Building2, Files, LayoutDashboard, Route, Search, Share2, UserRound } from 'lucide-react'
+import { Files, Route, Search, Share2 } from 'lucide-react'
 import { PALETTE_KEY, PaletteTrigger } from './PageFinder'
 import { AppRail, rememberLastBoard } from '../components/app-rail'
 import { BoardProfile } from './BoardProfile'
-import { accountUrlFor } from './railLinks'
+import { BoardSwitcher, switcherKind } from './BoardSwitcher'
 import { JourneysList } from './JourneysList'
 import { PagesTree } from './PagesTree'
 import { SidebarNav } from './SidebarNav'
 
-// The rail holds where you are in the app (the board, its workspace); the
-// workspace's own sections (members, settings, ...) are its console's sidebar.
-export function boardRailItems({ info, localSettingsAvailable, setShareOpen }) {
-  const items = [{ id: 'board', label: 'Board', icon: LayoutDashboard, href: './', active: true }]
-  const consoleUrl = info?.consoleUrl && !info?.guest ? info.consoleUrl : null
-  // The same three places as the console's sidebar, so the menu does not
-  // change shape as you move between the board and its workspace.
-  if (consoleUrl) {
-    items.push({ id: 'workspace', label: 'Workspace', icon: Building2, href: consoleUrl })
-    items.push({ id: 'account', label: 'Account and security', icon: UserRound, href: accountUrlFor(consoleUrl) })
-  } else if (localSettingsAvailable) {
-    items.push({ id: 'workspace', label: 'Workspace', icon: Building2, href: '/console' })
-    items.push({ id: 'account', label: 'Account and security', icon: UserRound, href: '/account' })
-  }
+// The rail's rows: no "Board" row (the switcher says where you are, the page
+// tree is the board), no Workspace or Account rows (the switcher and the
+// profile menu hold them). Sharing, where this board can be shared.
+export function boardRailItems({ info, setShareOpen }) {
+  const items = []
   if (info?.shareEnabled) items.push({ id: 'share', label: 'Share with your team', icon: Share2, onSelect: () => setShareOpen(true) })
   return items
 }
@@ -58,13 +49,12 @@ export function BoardRail({
     if (!own) return
     rememberLastBoard(window.location.pathname + (boardParam ? '?board=' + encodeURIComponent(boardParam) : ''))
   }, [own, boardParam])
-  const places = boardRailItems({ info, localSettingsAvailable, setShareOpen })
-  // Collapsed: search is the rail's second icon (expanded, it is the field
+  const places = boardRailItems({ info, setShareOpen })
+  // Collapsed: search is the rail's first icon (expanded, it is the field
   // above the page list, so it is not also a row of the menu).
   const items =
     openPalette && !expanded
       ? [
-          places[0],
           {
             id: 'search',
             label: `Search (${PALETTE_KEY})`,
@@ -74,7 +64,7 @@ export function BoardRail({
             'data-sw-page-jump': 'true',
             'data-sw-palette-trigger': 'true',
           },
-          ...places.slice(1),
+          ...places,
         ]
       : places
   // Collapsed, the pages and the journeys are an icon each: hover one (or
@@ -119,6 +109,7 @@ export function BoardRail({
             : []),
         ]
       : []
+  const logo = <img src="./favicon.svg" alt="" className="h-7 w-7" />
   return (
     <AppRail
       expanded={expanded}
@@ -126,7 +117,14 @@ export function BoardRail({
       home="./"
       homeLabel="Shapewall"
       title={info?.project?.name || info?.title}
-      logo={<img src="./favicon.svg" alt="" className="h-7 w-7" />}
+      logo={logo}
+      switcher={
+        switcherKind(info, localSettingsAvailable)
+          ? (wide) => (
+              <BoardSwitcher variant={wide ? 'rail' : 'icon'} info={info} localSettingsAvailable={localSettingsAvailable} logo={logo} />
+            )
+          : null
+      }
       items={items}
       sections={sections}
       flyoutsDisabled={quiet}

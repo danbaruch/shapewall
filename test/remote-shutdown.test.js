@@ -240,5 +240,31 @@ test('shutdown during a remote download cancels the read and never starts the co
     exec: process.execPath,
     log: () => {},
   })
-  assert.deepEqual(statuses, ['queued', 'needs-human'])
+  assert.deepEqual(statuses, ['working', 'needs-human'])
+})
+
+test('a competing worker that already started owns the command and final status', async () => {
+  const statuses = []
+  const comment = { id: 1, status: 'open', agentStatus: null, files: {}, body: 'Change', viewport: { name: 'desktop' } }
+  await watchRemote({
+    remote: {
+      comments: async () => ({ comments: statuses.length ? [] : [comment] }),
+      setAgentStatus: async (_board, _id, status, options) => {
+        statuses.push(status)
+        if (status === 'working') {
+          assert.equal(options.expected.at, null)
+          assert.deepEqual(options.onlyFrom, [null])
+          return { changed: false }
+        }
+        return { changed: true, comment: { ...comment, agentStatusAt: 'first' } }
+      },
+    },
+    boardId: 'sample',
+    projectId: 'pr_' + '1'.repeat(24),
+    cwd: tempDir('competing'),
+    once: true,
+    exec: process.execPath,
+    log: () => {},
+  })
+  assert.deepEqual(statuses, ['working'])
 })

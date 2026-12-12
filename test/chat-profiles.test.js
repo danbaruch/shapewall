@@ -192,3 +192,7 @@ test('a one-off fix with another agent switches only that comment thread, and on
   assert.equal(profileToSet({ threadProfile: 'default', wanted: 'codex', defaultId: 'claude' }), 'codex')
   assert.equal(profileToSet({ threadProfile: 'codex', wanted: 'codex', defaultId: 'claude' }), null)
 })
+
+test('goose setup can require a provider even when the user is signed in', () => {
+  assert.equal(stateLine({ state: 'login', label: 'goose', loginHint: 'run `goose configure`' }), 'Check provider. Run `goose configure`')
+})

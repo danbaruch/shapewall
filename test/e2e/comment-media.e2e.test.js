@@ -152,21 +152,27 @@ test('desktop 1440: attach by picker and paste, draw a box and an arrow, post, t
     // the hint makes way.
     const camera = () => page.$eval('.react-flow__viewport', (node) => node.style.transform)
     const start = await camera()
-    // B-27: the tools have the first line and Cancel sits beside Post on the
-    // second, before and while drawing alike: drawing moves neither.
-    const cancelInRow = () => page.locator(`${composer} [data-sw-composer-actions] [data-sw-composer-cancel]`).count()
-    const postAt = () =>
-      page.$eval(
-        `${composer} [data-sw-save-comment]`,
-        (node) => node.getBoundingClientRect().top - node.closest('[data-sw-composer-box]').getBoundingClientRect().top,
-      )
-    assert.equal(await cancelInRow(), 1, 'Cancel is in the action row before drawing')
-    const postBefore = await postAt()
+    // B-27: before drawing, the tools and Post share one row and Cancel is the
+    // X at the top. Picking a tool stows the card first, so the tools taking a
+    // line of their own (inks, Undo, Clear) happens out of sight.
+    const cancelInRow = () => page.locator(`${composer} [data-sw-composer-cancel]:not([data-sw-composer-actions] *)`).count()
+    const rowTops = () =>
+      page.$eval(`${composer} [data-sw-composer-actions]`, (row) => {
+        // Buttons differ in height: one row is one shared middle (1 px slack).
+        const middles = [...row.querySelectorAll('button')]
+          .filter((node) => node.getClientRects().length)
+          .map((node) => {
+            const box = node.getBoundingClientRect()
+            return box.top + box.height / 2
+          })
+        return Math.max(...middles) - Math.min(...middles) <= 1 ? 1 : 2
+      })
+    assert.equal(await cancelInRow(), 1, 'Cancel is the X at the top before drawing')
+    assert.equal(await rowTops(), 1, 'before drawing the tools and Post share one row')
     await page.click(`${composer} [data-sw-draw-tool="box"]`)
     await page.waitForSelector(`${composer} [data-sw-draw-ink]`, { state: 'attached' })
-    assert.equal(await cancelInRow(), 1, 'Cancel stays beside Post while drawing')
-    const moved = Math.abs((await postAt()) - postBefore)
-    assert.ok(moved < 3, `Post does not move when drawing starts (moved ${moved} px)`)
+    await page.waitForSelector('[data-sw-composer-popover][data-sw-stowed]', { state: 'attached' })
+    assert.equal(await cancelInRow(), 1, 'Cancel stays at the top while drawing')
     const bar = '[data-sw-draw-bar="composer"]'
     await page.waitForSelector(bar)
     assert.equal(await page.getAttribute(`${bar} [data-sw-draw-tool="box"]`, 'aria-pressed'), 'true')

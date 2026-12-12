@@ -8,8 +8,6 @@
 //            nothing (H; holding Space in any tool is a temporary hand)
 //   comment  click a page to pin a comment (C)
 //   draw     click a page to draw on it
-// (Selecting text on a live page is not a tool: it is on the page's own bar,
-// FrameBar.jsx, and Select is the tool in use while it is on.)
 import { isEditable } from './navigation.js'
 
 export const TOOL_ORDER = ['select', 'hand', 'comment', 'draw']

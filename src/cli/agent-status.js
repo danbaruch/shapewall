@@ -118,14 +118,15 @@ async function collect(flags, { env = process.env, cwd = process.cwd(), fetchImp
   return { kind: 'connected', origin, as: slug, fixAs: as, warnings, link, paths }
 }
 
-const panels = (byTier, as) => Object.fromEntries(Object.entries(byTier).map(([tier, caps]) => [tier, toPanel(caps, { as })]))
+const panels = (byTier, as, remote) =>
+  Object.fromEntries(Object.entries(byTier).map(([tier, caps]) => [tier, toPanel(caps, { as, remote })]))
 
 // The --json output: each tier as the console card's panel (toPanel).
 export async function agentStatusData(flags, deps = {}) {
   const data = await collect(flags, deps)
   if (data.kind === 'local') return { kind: 'local', project: data.project, warnings: data.warnings, tiers: panels(data.tiers, null) }
   const { fixAs, paths, ...rest } = data
-  return { ...rest, paths: Object.fromEntries(Object.entries(paths).map(([key, byTier]) => [key, panels(byTier, fixAs)])) }
+  return { ...rest, paths: Object.fromEntries(Object.entries(paths).map(([key, byTier]) => [key, panels(byTier, fixAs, data.origin)])) }
 }
 
 const LINK_WORDS = {
@@ -168,7 +169,7 @@ export async function agentStatus(flags, out, err, deps = {}) {
     for (const [tier, caps] of Object.entries(data.paths[key])) {
       out('')
       out(`${label}, ${TIER_LABELS[tier].toLowerCase()} turns:`)
-      for (const line of toCli(caps, { as: data.fixAs })) out(`  ${line}`)
+      for (const line of toCli(caps, { as: data.fixAs, remote: data.origin })) out(`  ${line}`)
     }
   out('')
   out('Change a line with the command under it. The board shows the same lines in the console, under What it can do.')

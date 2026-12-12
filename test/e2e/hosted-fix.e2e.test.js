@@ -560,9 +560,8 @@ test('the Agents panel and the console say which mode each agent is in, and why 
   await each(list, async (view, entry) => {
     await view.goto(boardPage())
     if (entry.phone) {
-      await view.waitForSelector('[data-sw-menu]')
-      await view.tap('[data-sw-menu]')
-      await view.tap('[data-sw-hosted-agent-open]')
+      await view.waitForSelector('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
+      await view.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
     } else {
       await view.waitForSelector('[data-sw-chat-toggle]')
       await view.click('[data-sw-chat-toggle]')

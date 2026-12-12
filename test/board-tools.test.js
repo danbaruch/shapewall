@@ -19,7 +19,7 @@ test('the order is Select, Hand, then Comment and Draw; Select and Hand are the 
   assert.deepEqual([...POINTER_TOOLS], ['select', 'hand'])
 })
 
-test('a desktop commenter has every tool, and there is no Select text tool (it is on the page bar)', () => {
+test('a desktop commenter has every tool', () => {
   assert.deepEqual(toolList({ wide: true, commenting: true, draw: true }), ['select', 'hand', 'comment', 'draw'])
   // Old callers that still pass the live flags get the same four.
   assert.deepEqual(toolList({ wide: true, commenting: true, draw: true, liveBoard: true, livePage: true }), [
@@ -45,9 +45,8 @@ test('phones: no Hand (a finger pans already); a viewer is left with Select alon
   assert.deepEqual(toolList(), ['select'])
 })
 
-test('one tool is in use at a time: Draw over Comment over Hand; Select is the rest (selecting text too)', () => {
+test('one tool is in use at a time: Draw over Comment over Hand; Select is the rest', () => {
   assert.equal(activeTool(), 'select')
-  assert.equal(activeTool({ selecting: true }), 'select', 'selecting text on a page is not a tool')
   assert.equal(activeTool({ hand: true }), 'hand')
   assert.equal(activeTool({ hand: true, commentMode: true }), 'comment')
   assert.equal(activeTool({ commentMode: true, drawArmed: true }), 'draw')

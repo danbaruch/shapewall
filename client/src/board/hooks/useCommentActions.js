@@ -26,6 +26,8 @@ export function useCommentActions({
   // was sent to one, or released).
   onAgentsChanged = null,
 }) {
+  const selected = useRef(selectedCommentId)
+  selected.current = selectedCommentId
   const pendingDeletes = useRef(new Map())
   // Put the server's answer into the list at once (a poll in flight must not
   // bring an old state back), then refresh counts.
@@ -49,7 +51,7 @@ export function useCommentActions({
       applyComment(result.comment)
       // As in design tools, resolving closes the thread at its pin when resolved
       // threads are hidden; the phone sheet stays (it shows Reopen).
-      if (wide && action === 'resolve' && filter === 'open') closeThread()
+      if (wide && action === 'resolve' && filter === 'open' && selected.current === comment.id) closeThread()
       if (action === 'resolve' && allowed('resolve')) {
         setToast({ at: Date.now(), text: `Resolved comment #${comment.id}.`, undo: () => setStatus(result.comment, 'reopen') })
       }

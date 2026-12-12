@@ -7,6 +7,9 @@ import { useSyncExternalStore } from 'react'
 
 export const DEMO = typeof __SHAPEWALL_DEMO__ !== 'undefined' && Boolean(__SHAPEWALL_DEMO__)
 
+// Cleared with the rest of the visit when the demo is reset.
+export const DEMO_LAYOUT_TIP_KEY = 'shapewall.demo.layoutTipSeen'
+
 // What the demo backend shares with the UI (View as, Reset), set by
 // client/src/demo/install.js. Null outside the demo.
 let bridge = null

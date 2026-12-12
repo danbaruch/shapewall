@@ -48,6 +48,7 @@ export const SHEET_FRAMES = 5
 // `pendingFocus` also stops the refit when the screen size changes
 // (useRefitOnChange).
 export function useFlyToPending({
+  viewKey,
   pendingFocus,
   setPendingFocus,
   targets,
@@ -71,6 +72,16 @@ export function useFlyToPending({
   useEffect(() => () => window.cancelAnimationFrame(waiting.current), [])
   useEffect(() => {
     if (!pendingFocus) return undefined
+    window.cancelAnimationFrame(waiting.current)
+    if (pendingFocus.camera) {
+      // A thread jump may have changed the device or the changed-pages filter.
+      // Wait for their URL update before restoring the original coordinate system.
+      if (pendingFocus.viewKey !== viewKey) return undefined
+      flow.setViewport(pendingFocus.camera, { duration: 0 })
+      setSettledZoom(pendingFocus.camera.zoom)
+      setPendingFocus(null)
+      return undefined
+    }
     const point = pinPoint(targets, pendingFocus)
     if (!point) {
       // Gone for good (removed page or variant, unknown viewport): stop at once.
@@ -130,7 +141,7 @@ export function useFlyToPending({
     }
     fly()
     return undefined
-  }, [canvasRef, flow, mode, targets, pendingFocus, setPendingFocus, setSettledZoom, viewports, wide])
+  }, [canvasRef, flow, mode, targets, pendingFocus, setPendingFocus, setSettledZoom, viewKey, viewports, wide])
 }
 
 // The first view on a phone: two cards of the first group across, not the

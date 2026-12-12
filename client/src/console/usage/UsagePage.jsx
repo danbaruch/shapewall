@@ -10,7 +10,7 @@
 // this page only says which of the two it is showing.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowUpRight, BarChart3, Download, GitCompareArrows, LayoutDashboard, Printer, Rows3, Rows4 } from 'lucide-react'
+import { ArrowUpRight, BarChart3, Download, GitCompareArrows, Printer, Rows3, Rows4 } from 'lucide-react'
 import { useQueries } from '@tanstack/react-query'
 import {
   Button,
@@ -24,7 +24,7 @@ import {
   ToggleGroup,
   Tooltip,
 } from '../../components/ui'
-import { DEMO } from '../../lib/demo'
+import { DEMO, DEMO_LAYOUT_TIP_KEY } from '../../lib/demo'
 import { cn } from '../../lib/utils'
 import {
   DIMENSION_LABEL,
@@ -64,6 +64,24 @@ export function UsagePage() {
   // The dashboard's layout: this person's own, the workspace's, or the one a shared view carries (?view=).
   const board = useDashboardLayout(workspaceId, { viewId: get('view') || null })
   const [editing, setEditing] = useState(false)
+  const [showLayoutHint, setShowLayoutHint] = useState(() => {
+    try {
+      return DEMO && !window.localStorage.getItem(DEMO_LAYOUT_TIP_KEY)
+    } catch {
+      return DEMO
+    }
+  })
+  const beginEditing = () => {
+    if (DEMO) {
+      setShowLayoutHint(false)
+      try {
+        window.localStorage.setItem(DEMO_LAYOUT_TIP_KEY, '1')
+      } catch {
+        // The hint stays closed for this visit if browser storage is blocked.
+      }
+    }
+    setEditing(true)
+  }
   const arranging = editing && tab === 'overview' && !board.preview
   useEffect(() => {
     // A link to a view whose layout is gone: the filters still hold, the dashboard is the reader's own.
@@ -92,7 +110,7 @@ export function UsagePage() {
             {tab === 'overview' ? (
               <EditLayoutButton
                 editing={arranging}
-                onEditing={setEditing}
+                onEditing={beginEditing}
                 disabled={!board.ready || Boolean(board.preview)}
                 why={
                   board.preview
@@ -128,21 +146,25 @@ export function UsagePage() {
           </span>
         }
       />
-      <DemoNote testId="usage">
-        This is a demo with made-up numbers: about sixty days of a pretend team&apos;s agent turns. Chat with the agent on the board, or run
-        a fix, and your turn is added here. Exports are made in this browser; Reset puts everything back.
-      </DemoNote>
-      {DEMO && tab === 'overview' && !arranging && !board.preview ? (
-        <p
-          className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-md border border-accent/40 bg-accent/8 px-3 py-2 text-xs text-fg print:hidden"
-          data-sw-demo-try="layout"
-        >
-          <LayoutDashboard size={14} className="shrink-0 text-accent" aria-hidden="true" />
-          <span className="min-w-0 flex-[1_1_14rem]">
-            <strong className="font-semibold">Try this:</strong> press Edit layout, then drag a chart to a new place, resize it from an
-            edge, or hide a tile and add it back. Reset puts it back.
-          </span>
-        </p>
+      {DEMO ? (
+        <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted print:hidden">
+          <DemoNote testId="usage" compact>
+            This is a demo with made-up numbers. Exports are created in this browser.
+          </DemoNote>
+          {tab === 'overview' && !arranging && !board.preview ? (
+            <details
+              open={showLayoutHint}
+              onToggle={(event) => setShowLayoutHint(event.currentTarget.open)}
+              className="min-w-0"
+              data-sw-demo-try="layout"
+            >
+              <summary className="w-fit cursor-pointer rounded py-1 font-medium text-accent focus-visible:outline-2 focus-visible:outline-accent">
+                Try this: edit the dashboard
+              </summary>
+              <p className="mt-0.5">Choose Edit layout, then drag a chart, resize it, or hide a tile. Reset restores the demo.</p>
+            </details>
+          ) : null}
+        </div>
       ) : null}
       {exporter.error ? (
         <p className="mb-3 text-sm text-bad" role="alert">

@@ -3,6 +3,7 @@
 // Search phrase first, brand last. Titles are at most 60 characters and descriptions 70 to 160, each unique
 // (test/build.test.js checks).
 
+import { HERO_FILM } from './demo.js'
 import { GITHUB_URL, LAUNCHED } from './launch.js'
 import { OG_VERSIONS } from './og-versions.js'
 
@@ -129,9 +130,10 @@ export const DOC_GROUPS = [
         path: '/docs',
         file: 'index',
         nav: 'Introduction',
+        video: HERO_FILM,
         title: 'Docs: how it works and where to start | Shapewall',
         description:
-          'How Shapewall works in a few minutes: capture every screen, see the whole app and its flows on one wall, and steer your coding agent from it.',
+          'See how Shapewall maps your app, connects screens into journeys and turns pinned comments into instructions for your coding agent.',
       },
       {
         path: '/docs/getting-started',
@@ -140,8 +142,7 @@ export const DOC_GROUPS = [
         // The quickstart video above the steps (src/media.json, components/video.jsx).
         video: 'docs-quickstart',
         title: 'Getting started: install, capture, serve | Shapewall',
-        description:
-          'Install Shapewall, create a config with shapewall init, capture every screen of your app at desktop and phone width, and open the wall with serve.',
+        description: 'Open your first board with Node.js 22.19 or newer and a running web app.',
       },
       {
         path: '/docs/config',
@@ -282,10 +283,10 @@ export const DOC_GROUPS = [
         path: '/docs/updates',
         file: 'updates',
         repo: 'updates',
-        nav: 'Manual installation updates',
-        title: 'Manual installation updates | Shapewall',
+        nav: 'Updating Shapewall',
+        title: 'Updating Shapewall | Shapewall',
         description:
-          'See which version is running, update a clone or a project install by hand, and optionally let the board apply releases through your own update helper.',
+          'Check your version, see how the update signal and its daily check work, and update a project install, a clone or a hosted server.',
         og: 'docs-self-hosting',
       },
       {

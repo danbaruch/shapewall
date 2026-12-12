@@ -101,6 +101,7 @@ export function toolbarItems({
   panels = { comments: 0, agent: false, checks: false },
   settings = false,
   journey = null, // the open journey's name: Views shows it, with a clear button
+  recapture = null, // the Recapture status's words (a job, or selection mode), with its button
 }) {
   const t = (value, font) => Math.ceil(text(String(value), font)) + 1
   const ICON = 32
@@ -142,6 +143,8 @@ export function toolbarItems({
           ? 28 + t('Capture failed', 'xs')
           : 16,
   })
+  // A spinner or mark, its words and a Cancel or dismiss button (RecaptureMenu.jsx RecaptureStatus).
+  if (recapture) items.left.push({ id: 'recapture-status', full: 18 + t(recapture, 'xs') + 56 })
   if (viewer) items.right.push({ id: 'viewer', full: 40 + t('Viewer', 'xs') })
   if (settings) items.right.push({ id: 'settings', full: ICON })
   // One track (1 px border + 2 px padding a side), its buttons side by side:

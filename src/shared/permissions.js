@@ -54,16 +54,17 @@ export const can = (role, need) => roleAtLeast(role, NEEDS[need])
 
 // What a person may do on a board, from their workspace role.
 // `react`: emoji reactions on comments and replies.
+// `recapture`: ask a connected machine to capture pages again (src/hosted/board-recapture.js).
 export function boardPermissions(role) {
   const write = roleAtLeast(role, 'member')
-  return { comment: write, reply: write, resolve: write, edit: write, delete: write, react: write }
+  return { comment: write, reply: write, resolve: write, edit: write, delete: write, react: write, recapture: write }
 }
 
 // What a share link guest may do: comment links add comments and replies.
 // Guests do not react: a link has no account to tell its guests apart.
 export function guestPermissions(mode) {
   const comment = mode === 'comment'
-  return { comment, reply: comment, resolve: false, edit: false, delete: false, react: false }
+  return { comment, reply: comment, resolve: false, edit: false, delete: false, react: false, recapture: false }
 }
 
 // Comment changes beyond resolving: only the author edits the text; the

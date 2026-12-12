@@ -441,63 +441,38 @@ test('desktop: Draw, then a page, goes straight to drawing with the bar above th
   }
 })
 
-test('desktop: Select text is on the page bar, not a tool: quiet, Select stays in use; Esc, Comment or a click away ends it; compare keeps the tools', async () => {
+test('desktop: a live page has Open live until it is live, then no live action on its bar; compare keeps the tools', async () => {
   const { context, page, errors } = await openBoard(DESKTOP)
   try {
     await page.waitForSelector(TOOLS)
-    assert.equal(await page.locator(`${TOOLS} [data-sw-tool="text"]`).count(), 0, 'no Select text tool')
+    assert.equal(await page.locator(`${TOOLS} [data-sw-tool="text"]`).count(), 0, 'no text tool')
 
     const frame = '[data-sw-frame="pricing:desktop"]'
     await page.click(frame)
-    // A capture (not live): the bar offers Open live, never Select text.
+    // A capture (not live): the bar offers Open live.
     await page.waitForSelector('[data-sw-open-live="pricing|desktop"]')
-    assert.equal(await page.locator('[data-sw-select-text="pricing|desktop"]').count(), 0, 'nothing to select on a capture')
     await page.click('[data-sw-open-live="pricing|desktop"]')
     await page.waitForSelector(`${frame}[data-sw-live="ready"]`, { timeout: 15000 })
-    const barButton = '[data-sw-select-text="pricing|desktop"]'
-    // A page that fills the canvas folds its bar into one button; a narrow
-    // bar folds Select text into its More menu.
-    const startSelecting = async () => {
-      if (await page.locator('[data-sw-frame-bar-toggle]').count()) await page.click('[data-sw-frame-bar-toggle]')
-      if (await page.locator(`[data-sw-frame-bar] ${barButton}`).count()) await page.click(`[data-sw-frame-bar] ${barButton}`)
-      else {
-        await page.click('[data-sw-frame-more="pricing|desktop"]')
-        await page.click(`[role="menu"] ${barButton}`)
-      }
-      await page.waitForSelector(`${frame}[data-sw-select-text-state="armed"]`)
+    // Live: no Open live and nothing else in its place, on the bar or in its More menu.
+    if (await page.locator('[data-sw-frame-bar-toggle]').count()) await page.click('[data-sw-frame-bar-toggle]')
+    await page.waitForSelector('[data-sw-frame-bar="pricing|desktop"]')
+    if (await page.locator('[data-sw-frame-more="pricing|desktop"]').count()) {
+      await page.click('[data-sw-frame-more="pricing|desktop"]')
+      await page.waitForSelector('[role="menu"]')
+      assert.equal(await page.locator('[role="menu"] [data-sw-open-live], [role="menu"] [data-sw-select-text]').count(), 0)
+      await page.keyboard.press('Escape')
+      await page.waitForSelector('[role="menu"]', { state: 'detached' })
     }
-    await startSelecting()
-    // Quiet: no note above the tools, Select stays the tool in use, and the
-    // page bar's own button is the one sign (Done, pressed).
-    assert.equal(await page.locator('[data-sw-tool-note]').count(), 0, 'no note')
+    assert.equal(await page.locator('[data-sw-frame-bar] [data-sw-open-live], [data-sw-select-text]').count(), 0, 'no live action')
+    assert.equal(await page.locator(`${frame}[data-sw-select-text-state]`).count(), 0)
     assert.equal(await active(page), 'select')
     assert.deepEqual(await pressedTools(page), ['select'])
-    const done = `[data-sw-frame-bar] ${barButton}`
-    if (!(await page.locator(done).count())) await page.click('[data-sw-frame-bar-toggle]')
-    assert.equal(await page.getAttribute(done, 'aria-pressed'), 'true')
-    assert.match(await page.textContent(done), /Done/)
-    await shot(page, 'tools-7-select-text')
-    // Esc: off.
-    await page.keyboard.press('Escape')
-    await page.waitForSelector(`${frame}[data-sw-select-text-state]`, { state: 'detached' })
-    // On, then Comment takes over; one thing at a time.
-    await startSelecting()
-    await page.click(tool('comment'))
-    await page.waitForSelector('[data-sw-comment-hint="element"]')
-    assert.equal(await page.locator(`${frame}[data-sw-select-text-state]`).count(), 0)
-    assert.deepEqual(await pressedTools(page), ['comment'])
-    await page.keyboard.press('Escape')
-    await page.waitForSelector(`${TOOLS}[data-sw-tools="select"]`)
-    // On, then a click on the empty canvas: off (and the page lets go).
-    if (!(await page.locator('[data-sw-frame-bar="pricing|desktop"]').count())) await page.click(frame)
-    await startSelecting()
-    // The page fills the canvas: pan (the wheel is still the board's while
-    // armed) until some bare canvas shows, then click it.
+    // The live page never takes the mouse: the wheel pans the board over it,
+    // and a click on the bare canvas lets the page go.
     const pane = await rect(page, '[data-sw-canvas]')
     await page.mouse.move(pane.left + pane.width / 2, pane.top + pane.height / 2)
     await page.mouse.wheel(0, -700)
     await page.waitForTimeout(400)
-    assert.equal(await page.getAttribute(frame, 'data-sw-select-text-state'), 'armed', 'panning keeps it on')
     const empty = await page.evaluate(() => {
       const box = document.querySelector('[data-sw-canvas]').getBoundingClientRect()
       for (let y = box.top + 80; y < box.bottom - 80; y += 20) {
@@ -509,7 +484,7 @@ test('desktop: Select text is on the page bar, not a tool: quiet, Select stays i
     })
     assert.ok(empty, 'some bare canvas to click')
     await page.mouse.click(...empty)
-    await page.waitForSelector(`${frame}[data-sw-select-text-state]`, { state: 'detached' })
+    await page.waitForSelector('[data-sw-frame-bar="pricing|desktop"]', { state: 'detached' })
 
     // Compare shows screenshots only; comments work on either side, so the
     // tools stay as they are.

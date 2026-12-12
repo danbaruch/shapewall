@@ -215,11 +215,7 @@ function checkLinks() {
 test('early access (SHAPEWALL_LAUNCHED=0): said in the hero badge and the install box, no public install command', () => {
   build({ SHAPEWALL_LAUNCHED: '0' })
   const home = read(fileFor('/'))
-  assert.equal(
-    home.match(/Private early access/g)?.length,
-    3,
-    'the hero badge, and the install box in the hero and in the final call to action',
-  )
+  assert.equal(home.match(/Private early access/g)?.length, 2, 'the hero badge and the single closing install box')
   for (const route of ROUTES) {
     const html = read(fileFor(route.path))
     assert.ok(!/invited users|maintainer-supplied|supplied (release )?tarball/i.test(html), `${route.path}: no leftover access wording`)
@@ -247,8 +243,7 @@ test('early access (SHAPEWALL_LAUNCHED=0): said in the hero badge and the instal
   checkLinks()
 })
 
-// Shapewall itself is past early access (1.0): no Beta tag in any page's header lockup and no early access note on the
-// home page. The team server keeps its own "beta" label where it is described (checked below).
+// The shared header owns the badge. Keep it outside the accessible home link.
 function checkBetaTag() {
   for (const route of [...ROUTES.filter((r) => !r.path.startsWith('/demo')), NOT_FOUND]) {
     const file = route === NOT_FOUND ? path.join(DIST, '404.html') : fileFor(route.path)
@@ -257,7 +252,8 @@ function checkBetaTag() {
     const home = header.match(/<a [^>]*aria-label="([^"]*)"[^>]*href="\/"[^>]*>([\s\S]*?)<\/a>/)
     assert.ok(home, `${route.path}: the header has a home link`)
     assert.equal(home[1], 'Shapewall home', `${route.path}: the home link is not labelled beta`)
-    assert.doesNotMatch(header, /data-beta-tag/, `${route.path}: no Beta tag in the header`)
+    assert.match(header, /<\/a><span[^>]*>Beta<\/span>/, `${route.path}: Beta beside the home link`)
+    assert.equal((read(file).match(/>Beta<\/span>/g) || []).length, 1, `${route.path}: one Beta badge`)
   }
   const homePage = read(fileFor('/'))
   assert.doesNotMatch(homePage, /data-early-access-note|still working out the mechanics/, 'no early access note on the home page')
@@ -271,8 +267,8 @@ test('launched: install command, plain GitHub links, a free Offer, no early acce
     assert.ok(!/private early access|invite only|invited (users|repository|GitHub)/i.test(html), `${route.path}: no pre-launch wording`)
   }
   const home = read(fileFor('/'))
-  // The hero and the closing call to action show the quickstart, copyable (src/demo.js QUICKSTART).
-  assert.equal(home.match(/data-quickstart=""/g)?.length, 2, 'the quickstart in the hero and the closing call to action')
+  // The closing call to action shows the only quickstart, copyable (src/demo.js QUICKSTART).
+  assert.equal(home.match(/data-quickstart=""/g)?.length, 1, 'one copyable quickstart on the home page')
   assert.match(home, /npx shapewall init --base-url http:\/\/localhost:3000/)
   assert.match(home, /npx shapewall serve --open/)
   assert.match(home, /"@type":"Offer"/)
@@ -281,7 +277,10 @@ test('launched: install command, plain GitHub links, a free Offer, no early acce
   assert.ok(home.includes(`"softwareVersion":"${version}"`), 'structured data carries the package version')
   assert.match(home, /href="\/changelog"/, 'the footer links the changelog page')
   assert.match(read(fileFor('/changelog')), /href="https:\/\/github\.com\/danbaruch\/shapewall\/blob\/main\/CHANGELOG\.md"/)
-  assert.match(home, /href="https:\/\/github\.com\/danbaruch\/shapewall\/blob\/main\/SECURITY\.md"/)
+  const footer = home.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0]
+  assert.doesNotMatch(footer, /SECURITY\.md|\/docs\/plugins/)
+  assert.match(footer, /href="\/docs"/)
+  assert.match(read(fileFor('/contact')), /href="https:\/\/github\.com\/danbaruch\/shapewall\/blob\/main\/SECURITY\.md"/)
   assert.match(read(fileFor('/docs/config')), /blob\/main\/docs\/config\.md"/)
   assert.match(read(fileFor('/docs/config')), /Edit on GitHub/)
   assert.match(read(fileFor('/docs/getting-started')), /npm install --save-dev shapewall\b/)
@@ -290,8 +289,8 @@ test('launched: install command, plain GitHub links, a free Offer, no early acce
   assert.match(read(fileFor('/docs')), /data-agent-setup=""/)
   assert.match(home, /data-agent-setup=""/)
   assert.match(home, /href="\/setup\.md"/)
-  for (const route of ['/', '/features', '/open-source', '/docs', '/docs/hosted', '/docs/faq']) {
-    assert.match(read(fileFor(route)), /\bbeta\b/i, `${route}: self-hosted multiplayer is labelled beta`)
+  for (const route of ['/docs/hosted', '/docs/faq']) {
+    assert.match(read(fileFor(route)).replace(/<header[\s\S]*?<\/header>/, ''), /\bbeta\b/i, `${route}: team server status is documented`)
   }
   // One sentence explains what beta means, on the Licenses page only; everywhere else it is a badge or a label.
   for (const route of ROUTES) {

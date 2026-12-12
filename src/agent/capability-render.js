@@ -129,7 +129,8 @@ export const REASONS = {
   machine_remote_none: { text: 'this machine pushes nowhere', set: ['remote', 'origin'] },
 }
 
-const command = (set, as) => `shapewall agent set ${set[0]} ${set[1]}${as ? ` --as ${as}` : ''}`
+const command = (set, as, remote) =>
+  `shapewall agent set ${set[0]} ${set[1]}${as ? ` --as ${as}` : ''}${remote ? ` --remote ${remote}` : ''}`
 const setOf = (reason, caps) => (typeof reason.set === 'function' ? reason.set(caps) : reason.set)
 
 const list = (items) => items.join(', ')
@@ -248,7 +249,7 @@ function lineFor(caps, id) {
 
 // The lines of one resolved object: [{ id, label, state, text, why, fix, narrowed }].
 // `as`: the connection name, for the copyable command.
-export function lines(caps, { as = null } = {}) {
+export function lines(caps, { as = null, remote = null } = {}) {
   return LINE_IDS.map((id) => {
     const { state, text, reasons } = lineFor(caps, id)
     const narrowed = caps.narrowed.includes(id) || reasons.some((reason) => reason.server)
@@ -260,7 +261,7 @@ export function lines(caps, { as = null } = {}) {
       text,
       why: reasons.map((reason) => reason.text),
       // Lines the project's setting holds: only an admin there changes them.
-      fix: narrowed || !fixable ? null : command(setOf(fixable, caps), as),
+      fix: narrowed || !fixable ? null : command(setOf(fixable, caps), as, remote),
       narrowed,
     }
   })
@@ -270,14 +271,14 @@ export function lines(caps, { as = null } = {}) {
 export const lineStates = (caps) => Object.fromEntries(lines(caps).map((line) => [line.id, line.state]))
 
 // The console card and the board's agent panel.
-export function toPanel(caps, { as = null } = {}) {
-  return { version: 1, tier: caps.tier, path: caps.path, enforced: caps.enforced, lines: lines(caps, { as }) }
+export function toPanel(caps, { as = null, remote = null } = {}) {
+  return { version: 1, tier: caps.tier, path: caps.path, enforced: caps.enforced, lines: lines(caps, { as, remote }) }
 }
 
 // `shapewall agent status`: one line each, the state first.
-export function toCli(caps, { as = null } = {}) {
+export function toCli(caps, { as = null, remote = null } = {}) {
   const out = [`Tier: ${caps.tier}${caps.enforced ? '' : ' (not enforced: the program you run is its own boundary)'}`]
-  for (const line of lines(caps, { as })) {
+  for (const line of lines(caps, { as, remote })) {
     const why = line.why.length ? ` (${line.why.join('; ')})` : ''
     out.push(`  ${line.state.padEnd(4)}${line.label}: ${line.text}${line.state === 'on' ? '' : why}`)
     if (line.fix) out.push(`        change: ${line.fix}`)

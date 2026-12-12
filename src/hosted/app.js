@@ -61,6 +61,7 @@ import { createBoardContext } from './board-context.js'
 import { mountBoardRoutes } from './board-routes.js'
 import { mountTokenApi } from './token-api.js'
 import { createAgentPresence } from './agent-presence.js'
+import { createRecaptureJobs } from './recapture-jobs.js'
 import { COMMENT_ROUTING, createAgentStore } from './agents.js'
 import { mountAgentIconUpload, mountAgentRoutes } from './agent-routes.js'
 import { mountUsageRoutes } from './usage-routes.js'
@@ -76,6 +77,9 @@ import { createTailnetAccounts } from './tailnet.js'
 import { mountTailnetAdmin } from './tailnet-routes.js'
 import { cspWithErrors, reportServerError } from '../error-tracking.js'
 import { mountSolo } from './solo/index.js'
+import { mountHostedUpdateStatus } from './app-update.js'
+import { createReleaseCheck } from '../update/release-check.js'
+import { runningVersion } from '../update/routes.js'
 import { soloLocalGate } from './solo/signin.js'
 import { soloFlagGate } from './solo/flags.js'
 import { soloTeamView } from './solo/team-view.js'
@@ -156,6 +160,9 @@ export function createHostedApp({
   // (src/hosted/passkey-policy.js). Without tailnet sign-in passkeys are
   // always the sign-in.
   tailnetPasskeys = false,
+  // The environment the "update available" check reads (SHAPEWALL_UPDATE_CHECK and
+  // SHAPEWALL_UPDATE_REGISTRY_URL; src/update/release-check.js). The solo engine's own env wins.
+  updateEnv = process.env,
   // The solo profile (shapewall serve --engine hosted, experimental): an
   // object turns it on and mountSolo (src/hosted/solo/index.js) mounts its
   // surfaces once; null, the default, is a team server and mounts nothing.
@@ -202,6 +209,8 @@ export function createHostedApp({
   const events = eventBus || createEventBus()
   // Which agents are listening right now (in memory only).
   const agentPresence = shared?.agentPresence || createAgentPresence({ now })
+  // Recapture jobs from the board (in memory only, src/hosted/recapture-jobs.js).
+  const recaptureJobs = shared?.recaptureJobs || createRecaptureJobs({ now })
   const streams = new Set()
   // Connected agents (`shapewall agent connect`): the chat turns in flight
   // and the open links, in memory (src/hosted/turn-hub.js, agent-link.js).
@@ -568,6 +577,11 @@ export function createHostedApp({
 
   consoleApi.use(needSession)
   consoleApi.use(limit('session', (req) => req.user.id))
+  // "Update available" (src/hosted/app-update.js): one background check per server, the Console's
+  // status here (before the routes that end in a 404).
+  const checkEnv = solo?.env || updateEnv
+  const releaseCheck = createReleaseCheck({ env: checkEnv, current: runningVersion(checkEnv).version })
+  mountHostedUpdateStatus({ consoleApi, db, env: checkEnv, releaseCheck })
   mountConsoleRoutes(consoleApi, consoleDeps)
   mountNotificationRoutes(consoleApi, { notifier: hostedNotifier, handle, inWorkspace, inProject, auditOf, rateLimiter })
   mountTailnetAdmin(consoleApi, consoleDeps)
@@ -612,6 +626,10 @@ export function createHostedApp({
     solo: Boolean(solo),
     syncBoards: shared?.syncBoards || null,
     notifier: hostedNotifier,
+    recaptureJobs,
+    // A team server's boards answer "update available" too (the solo engine's board has its own
+    // update router, src/hosted/solo/update.js, which reuses the same check).
+    extraBoardRoutes: solo ? null : (boardApi) => mountHostedUpdateStatus({ boardApi, db, env: checkEnv, releaseCheck }),
   })
 
   // Solo-only surfaces (src/hosted/solo/): mounted once, here, before the
@@ -644,6 +662,7 @@ export function createHostedApp({
         agentsFor,
         localGate: soloLocal,
         boardApi: soloBoardApi,
+        releaseCheck,
         // The workspace's storage quota (the engine's capture counts toward it).
         quotaOf: (workspaceId) => workspaceQuota ?? quotas.of(workspaceId).storageBytes,
       })
@@ -682,6 +701,7 @@ export function createHostedApp({
     solo: Boolean(soloLocal),
     syncBoards: shared?.syncBoards || null,
     notifier: hostedNotifier,
+    recaptureJobs,
   })
   // On the solo engine the token API and the MCP endpoint answer this machine's own OS user only (soloLocalGate
   // admitsMachine: a loopback peer, no proxy headers, the engine's name or a loopback address on its port, and on
@@ -808,6 +828,7 @@ export function createHostedApp({
   app.locals.events = events
   app.locals.notifications = hostedNotifier
   app.locals.agentPresence = agentPresence
+  app.locals.recaptureJobs = recaptureJobs
   app.locals.agentsFor = agentsFor
   // stopTurnsOf(workspaceId, shouldStop(userId)): ends the running turns of people who lost access (C-5).
   app.locals.chat = { hub: turnHub, links, service: chat, storeFor: chatFor, stopTurnsOf }

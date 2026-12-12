@@ -241,8 +241,7 @@ test('phone 390 dark: the same live reply with 44 px targets and touch scrolling
     colorScheme: 'dark',
   })
   try {
-    await page.tap('[data-sw-toolbar="compact"] [data-sw-menu]')
-    await page.tap('[role="dialog"] [data-sw-chat-toggle]')
+    await page.tap('[data-sw-toolbar="compact"] [data-sw-chat-toggle]')
     await page.waitForSelector('[role="dialog"] [data-sw-chat]')
     await liveTurn(page, { touch: true, prefix: 'phone-dark' })
     await scrollAndFinish(page, { touch: true, prefix: 'phone-dark' })

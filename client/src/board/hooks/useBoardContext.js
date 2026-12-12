@@ -41,10 +41,11 @@ export function useBoardContext(input) {
     canChecks,
     agentFocus,
     agentWorkingPages,
+    // Pages a recapture is capturing or failed (hooks/useRecapture.js).
+    recapturePages,
     setLiveReady,
     // The volatile part.
     focusedKey,
-    selectingKey,
     settledZoom,
     selectedComment,
     draftSpot,
@@ -54,12 +55,12 @@ export function useBoardContext(input) {
   } = input
 
   const [view] = useState(() =>
-    createBoardView({ focusedKey, selectingKey, settledZoom, selectedComment, draftSpot, unread, liveKeys, commentTargetKey }),
+    createBoardView({ focusedKey, settledZoom, selectedComment, draftSpot, unread, liveKeys, commentTargetKey }),
   )
   // Before the browser paints, so a card never shows a frame of the old state.
   useLayoutEffect(() => {
-    view.set({ focusedKey, selectingKey, settledZoom, selectedComment, draftSpot, unread, liveKeys, commentTargetKey })
-  }, [view, focusedKey, selectingKey, settledZoom, selectedComment, draftSpot, unread, liveKeys, commentTargetKey])
+    view.set({ focusedKey, settledZoom, selectedComment, draftSpot, unread, liveKeys, commentTargetKey })
+  }, [view, focusedKey, settledZoom, selectedComment, draftSpot, unread, liveKeys, commentTargetKey])
 
   const actions = useMemo(() => {
     const now = () => latest.current
@@ -68,7 +69,7 @@ export function useBoardContext(input) {
       onFocusFrame: (targetId, viewport) => {
         const { selectedCommentId, closeThread, builder, addBuilderStep, layout, flow, setSettledZoom, canvasRef, setFocusedKey } = now()
         // A click elsewhere on the canvas closes the open thread.
-        if (selectedCommentId) closeThread()
+        if (selectedCommentId) closeThread({ restore: false })
         if (builder) {
           if (!targetId.startsWith('variant:')) addBuilderStep(targetId)
           return
@@ -101,7 +102,7 @@ export function useBoardContext(input) {
         // The composer nudges (keepDraft), so the click is not just swallowed.
         // An empty draft moves to the new spot.
         if (state.keepDraft()) return
-        if (state.selectedCommentId) state.closeThread()
+        if (state.selectedCommentId) state.closeThread({ restore: false })
         // Phone: a tap on a page drawn small zooms to it first, so the page
         // can go live and the next tap pins to the element under the finger.
         const card = layout.targets[target.pageId]
@@ -126,8 +127,6 @@ export function useBoardContext(input) {
       onSelectComment: (comment) => now().selectComment(comment),
       onHoverComment: (id) => view.set({ hoveredId: id }),
       onCloseThread: () => now().closeThread(),
-      // "Select text": the page of this frame has the mouse (or none has).
-      onReading: (key) => view.set({ readingKey: key }),
       // The chip an off-screen journey arrow ends in: go to that step.
       onJourneyStep: (step) => now().goStep(step),
       onOpenCluster: (targetId, viewport, items, env = null) => now().openCluster(targetId, viewport, items, env),
@@ -174,10 +173,10 @@ export function useBoardContext(input) {
       historyCount: (pageId) => historyCount(data?.versions, pageId),
       agentWorking: agentFocus,
       agentWorkingPages,
+      recapturePages,
       onFocusFrame: actions.onFocusFrame,
       onPin: actions.onPin,
       onSelectComment: actions.onSelectComment,
-      onReading: actions.onReading,
       onJourneyStep: actions.onJourneyStep,
       onHoverComment: wide ? actions.onHoverComment : null,
       onCloseThread: actions.onCloseThread,
@@ -191,6 +190,7 @@ export function useBoardContext(input) {
       actions,
       agentFocus,
       agentWorkingPages,
+      recapturePages,
       boardId,
       canChecks,
       canComment,

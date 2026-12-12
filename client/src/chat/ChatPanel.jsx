@@ -37,7 +37,7 @@ import { useAgentOptions, useOnScreen } from './agentOptions'
 import { useHostedTurn } from './useHostedTurn'
 import { excerpt } from './text'
 import { ChatHistory, exportThread, restoreVersion } from './history'
-import { fallbackTitle, isChatThread, newChatId, shownTitle, threadKind } from './threads'
+import { fallbackTitle, historyAgentOf, isChatThread, newChatId, shownTitle, threadKind } from './threads'
 import { mentionDelivery, tokenAuthorHandles } from './delivery'
 import { agentHandles } from '../../../src/agent/triggers.js'
 import { useAnswerRatings } from './actions'
@@ -267,6 +267,7 @@ export default function ChatPanel({
   const running = Boolean(run) || selectingProfile || remoteRunning
   const answerRatings = useAnswerRatings({ boardId, threadId, thread: thread.data })
 
+  const sendAfterVoice = useRef(false)
   const dictation = useDictation((text) => {
     const base = dictationBase.current
     setDraft(`${base}${base && !/\s$/.test(base) ? ' ' : ''}${text}`)
@@ -494,6 +495,13 @@ export default function ChatPanel({
     }
     submit(item.text, fix, { ask: item.ask })
   }
+  // "Send now" from the voice bar: the mic stops first, then the box is sent.
+  useEffect(() => {
+    if (dictation.listening || !sendAfterVoice.current) return
+    sendAfterVoice.current = false
+    send()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one send, when the mic goes off
+  }, [dictation.listening])
   // Edit: the queued message back in the box (whatever is there stays, after it).
   const editQueued = (item) => {
     setQueue((current) => current.filter((entry) => entry.id !== item.id))
@@ -718,13 +726,17 @@ export default function ChatPanel({
               : null,
         }
       : null
-  const showStarters = !running && !dictation.listening && !draft.trim() && !attachments.length && !sentIn.has(threadId) && !thread.loading
-  // After an answer: the agent's suggested next steps (or a few that fit),
-  // while the box is empty.
+  // Prompt chips are the demo's alone: they show what its scripted agent
+  // answers. A real agent gets the box and nothing pre-written.
+  const offersPrompts = Boolean(agent?.demo)
+  const showStarters =
+    offersPrompts && !running && !dictation.listening && !draft.trim() && !attachments.length && !sentIn.has(threadId) && !thread.loading
+  // After an answer (demo): the agent's suggested next steps (or a few that
+  // fit), while the box is empty.
   const composing = Boolean(draft.trim() || attachments.length || mentions.length || files.length)
   const lastShown = shown.at(-1)
   const followUps =
-    !showStarters && !running && !dictation.listening && !composing && !liveRun
+    offersPrompts && !showStarters && !running && !dictation.listening && !composing && !liveRun
       ? followUpsFor({ message: lastShown, comment, comments, fixWithAgent: Boolean(agent?.fixWithAgent) })
       : []
   const candidates = useMemo(() => mentionCandidates({ pages, comments, journeys, people }), [pages, comments, journeys, people])
@@ -930,6 +942,7 @@ export default function ChatPanel({
           currentId={threadId}
           comments={comments}
           refIndex={refIndex}
+          agentOf={historyAgentOf(picker?.options)}
           onSelect={(id) => {
             setHistoryOpen(false)
             if (id !== threadId && !running) onThread(id)
@@ -1089,6 +1102,7 @@ export default function ChatPanel({
             </div>
           ) : (
             <Composer
+              agentName={agent?.label || null}
               touch={touch}
               notice={notice}
               dictation={dictation}
@@ -1121,6 +1135,15 @@ export default function ChatPanel({
               respond={selectedThread?.respond || null}
               onAsk={() => send(draft, false, true)}
               onStop={stop}
+              onMicCancel={() => {
+                dictation.cancel()
+                setDraft(dictationBase.current)
+              }}
+              onMicSend={() => {
+                // Stop now and send what is in the box once the mic is off.
+                dictation.cancel()
+                sendAfterVoice.current = true
+              }}
               onMic={() => {
                 if (dictation.listening) dictation.stop()
                 else {

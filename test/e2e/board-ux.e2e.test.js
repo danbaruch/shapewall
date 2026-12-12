@@ -705,11 +705,17 @@ test('desktop: a thread or composer card is dragged by its header, stays on the 
     await page.waitForSelector(card, { state: 'detached' })
 
     // The new-comment composer moves the same way, by its first line, and typing still works after.
+    // Closing the thread restored the list camera. Bring the new pin target into view.
+    await choose(page, '[data-sw-page-jump]', 'blog')
+    await page.waitForSelector('[data-sw-frame-bar="blog|desktop"]')
+    await settle(page)
     const frame = '[data-sw-frame="blog:desktop"]'
     await page.keyboard.press('c')
     await page.waitForSelector('[data-sw-canvas][data-sw-comment-flow="picking"]')
     const blog = await rect(page, frame)
-    await page.mouse.click(blog.left + blog.width * 0.5, blog.top + blog.height * 0.7)
+    const visibleTop = Math.max(canvas.top, blog.top)
+    const visibleHeight = Math.min(canvas.bottom, blog.bottom) - visibleTop
+    await page.mouse.click(blog.left + blog.width * 0.5, visibleTop + visibleHeight * 0.7)
     const composer = '[data-sw-composer-popover]'
     await page.waitForSelector(`${composer} [data-sw-comment-input]`)
     await page.waitForTimeout(500)
@@ -731,7 +737,7 @@ test('desktop: a thread or composer card is dragged by its header, stays on the 
     )
     assert.ok(Math.abs(after.left - before.left) > 20, 'it moved')
     // Still empty and re-aimed at another spot: back to the normal place at the new pin.
-    await page.mouse.click(blog.left + blog.width * 0.4, blog.top + blog.height * 0.3)
+    await page.mouse.click(blog.left + blog.width * 0.4, visibleTop + visibleHeight * 0.3)
     await page.waitForSelector(`${composer}:not([data-sw-card-moved])`)
     await page.fill('[data-sw-comment-input]', 'Typed after moving')
     assert.equal(await page.inputValue('[data-sw-comment-input]'), 'Typed after moving')
@@ -743,7 +749,7 @@ test('desktop: a thread or composer card is dragged by its header, stays on the 
   }
 })
 
-test("desktop: over a live page the wheel is always the board's; Select text (page bar) hands the mouse to the page only after a click, quietly", async () => {
+test("desktop: over a live page the wheel is always the board's; the page never takes the mouse", async () => {
   const { context, page, errors } = await openBoard(DESKTOP)
   try {
     const frame = '[data-sw-frame="pricing:desktop"]'
@@ -790,43 +796,12 @@ test("desktop: over a live page the wheel is always the board's; Select text (pa
     await page.mouse.click(...at)
     await boardHasTheWheel('after a click on the live page')
 
-    // Select text, step one (armed): a text cursor, no note, and the wheel is still the board's.
-    if (await page.locator('[data-sw-frame-bar-toggle]').count()) await page.click('[data-sw-frame-bar-toggle]')
-    await page.click('[data-sw-select-text]')
-    await page.waitForSelector(`${frame}[data-sw-select-text-state="armed"]`)
-    assert.equal(await page.locator('[data-sw-tool-note]').count(), 0, 'no note above the tools')
-    assert.equal(await page.$eval(frame, (node) => getComputedStyle(node).cursor), 'text')
-    assert.equal(await page.getAttribute('[data-sw-tools]', 'data-sw-tools'), 'select', 'Select stays the tool in use')
+    // The page never takes the mouse, and its bar has no live-text action.
     assert.equal(await page.$eval(`${frame} iframe`, (node) => getComputedStyle(node).pointerEvents), 'none')
-    await boardHasTheWheel('Select text on, before a click')
-
-    // Step two (reading): a click hands the mouse to the page, for selecting and copying.
-    await page.mouse.click(...at)
-    await page.waitForSelector(`${frame}[data-sw-select-text-state="reading"]`)
-    assert.notEqual(await page.$eval(`${frame} iframe`, (node) => getComputedStyle(node).pointerEvents), 'none')
-    // The page takes the mouse: a double click in it selects a word there
-    // (the frame is another origin, so the board itself cannot read it).
-    const heading = await liveElementBox(page, frame, 'h1')
-    await page.mouse.dblclick(heading.left + 30, (heading.top + heading.bottom) / 2)
-    assert.equal(
-      await page.evaluate((sel) => document.activeElement === document.querySelector(`${sel} iframe`), frame),
-      true,
-      'the page has focus',
-    )
-    const live = page.frames().find((item) => /pricing\.desktop\.html/.test(item.url()))
-    const picked = live ? await live.evaluate(() => String(window.getSelection())).catch(() => null) : null
-    if (picked !== null) assert.ok(picked.trim().length > 0, 'a word is selected in the live page')
-    await shot(page, 'ux-select-text-reading')
-
-    // The pointer leaves the page: armed again, and the wheel is the board's.
-    await page.mouse.move(canvas.right + 200, 400, { steps: 6 })
-    await page.waitForSelector(`${frame}[data-sw-select-text-state="armed"]`)
-    await boardHasTheWheel('Select text on, after reading and leaving the page')
-
-    // Done (the same button on the page bar, pressed) ends it.
+    assert.equal(await page.getAttribute('[data-sw-tools]', 'data-sw-tools'), 'select', 'Select stays the tool in use')
     if (await page.locator('[data-sw-frame-bar-toggle]').count()) await page.click('[data-sw-frame-bar-toggle]')
-    await page.click('[data-sw-frame-bar] [data-sw-select-text][aria-pressed="true"]')
-    await page.waitForSelector(`${frame}[data-sw-select-text-state]`, { state: 'detached' })
+    await page.waitForSelector('[data-sw-frame-bar="pricing|desktop"]')
+    assert.equal(await page.locator('[data-sw-select-text], [data-sw-frame-bar] [data-sw-open-live]').count(), 0, 'no live-text action')
 
     // Ctrl+wheel over a bar floating on the canvas zooms the board too.
     const controls = await rect(page, '[data-sw-canvas] .react-flow__panel, [data-sw-zoom-controls]').catch(() => null)
@@ -1519,7 +1494,7 @@ test('desktop: an open thread stays while you look around and closes when you go
   }
 })
 
-test("desktop: with a side panel open the top bar's panel toggles span exactly the panel, follow a resize, and go back to their own width when it closes", async () => {
+test("desktop: the top bar's panel toggles keep one width and place whether the panel is open, resized or closed; only the panel resizes", async () => {
   for (const viewport of [
     { width: 1280, height: 800 },
     { width: 1440, height: 900 },
@@ -1548,24 +1523,26 @@ test("desktop: with a side panel open the top bar's panel toggles span exactly t
             transition: toggles.map((node) => getComputedStyle(node).transitionProperty).join(' '),
           }
         }, bar)
-      // The toggles are the panel's header: the same left and right edge, the
-      // track inside the bar's padding (12 px) on both sides.
+      // The toggles keep their own width at the right of the bar (inside its
+      // 12 px padding), whatever the panel under them does.
+      let steady = null
       const spans = async (label) => {
         const now = await places()
         const where = `${label} ${at}`
-        assert.equal(now.state, 'stretched', where)
-        assert.ok(Math.abs(now.tabs.left - now.panel.left) <= 1, `${where}: left ${now.tabs.left} against ${now.panel.left}`)
-        assert.ok(Math.abs(now.tabs.right - now.panel.right) <= 1, `${where}: right ${now.tabs.right} against ${now.panel.right}`)
-        assert.ok(Math.abs(now.track.left - (now.panel.left + 12)) <= 1, `${where}: track left ${now.track.left}`)
-        assert.ok(Math.abs(now.track.right - (now.panel.right - 12)) <= 1, `${where}: track right ${now.track.right}`)
+        assert.equal(now.state, 'compact', where)
+        assert.ok(Math.abs(now.track.right - (now.bar.right - 12)) <= 1, `${where}: at the right of the bar (${now.track.right})`)
         assert.ok(now.left.right < now.tabs.left, `${where}: the left zone ends before the toggles`)
         assert.equal(now.scroll, 0, `${where}: nothing leaves the window`)
         assert.ok(
           now.words.every((word) => word.length > 0),
           `${where}: every toggle keeps its word`,
         )
-        const inner = now.buttons.reduce((sum, width) => sum + width, 0)
-        assert.ok(Math.abs(inner - (now.track.width - 6)) <= 1, `${where}: the toggles fill the track`)
+        if (steady)
+          assert.ok(
+            Math.abs(now.track.width - steady) <= 1,
+            `${where}: the toggles keep their width (${now.track.width} against ${steady})`,
+          )
+        else steady = now.track.width
         return now
       }
       await page.waitForSelector('[data-sw-rail="comments"]')
@@ -1583,10 +1560,6 @@ test("desktop: with a side panel open the top bar's panel toggles span exactly t
       await page.mouse.move(handle.left - 120, 400, { steps: 3 })
       await page.mouse.up()
       const wide = await spans('dragged wider')
-      // With the room the toggles share the width equally.
-      if (wide.buttons.length > 1) {
-        assert.ok(Math.max(...wide.buttons) - Math.min(...wide.buttons) <= 1, `equal shares ${at}: ${wide.buttons.join(' ')}`)
-      }
       assert.deepEqual([wide.left.left, wide.left.width], [first.left.left, first.left.width], `the left zone did not move ${at}`)
       await shot(page, `ux-panel-tabs-${viewport.width}-wide`)
 
@@ -1613,10 +1586,7 @@ test("desktop: with a side panel open the top bar's panel toggles span exactly t
       // Closed: the toggles' own width, at the right of the bar; the left zone has not moved.
       await page.click(`${bar} [data-sw-panel-toggle]`)
       await page.waitForSelector('[data-sw-rail]', { state: 'detached' })
-      const closed = await places()
-      assert.equal(closed.state, 'compact')
-      assert.ok(closed.track.width < first.track.width, `compact ${at}: ${closed.track.width}`)
-      assert.ok(Math.abs(closed.track.right - (closed.bar.right - 12)) <= 1, `compact ${at}: at the right of the bar`)
+      const closed = await spans('closed')
       assert.ok(Math.abs(closed.track.right - first.track.right) <= 1, `the right edge does not move ${at}`)
       assert.deepEqual([closed.left.left, closed.left.width], [first.left.left, first.left.width])
       // The panel is never narrower than these need.

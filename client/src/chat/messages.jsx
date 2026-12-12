@@ -17,7 +17,7 @@ import { excerpt } from './text'
 import { AnswerActions } from './actions'
 import { FileChips, MentionChips } from './composerParts'
 import CodeBlock from './CodeBlock'
-import { isOptionNote, turnOptionsLine } from './composerModel.js'
+import { isOptionNote, optionsBefore, turnOptionsLine } from './composerModel.js'
 import { isSetupError } from './profiles'
 import { AgentFace, faceOf } from './agentIcons'
 import { MentionDelivery } from './MentionDelivery'
@@ -223,6 +223,7 @@ function MessageVersions({ version, touch, disabled, onVersion, onEdit }) {
 function SignInCard({ error, touch, onCheckAgain, onTryOther, tryOtherLabel, tryOtherId, onRetry, disabled }) {
   const [checking, setChecking] = useState(false)
   const [still, setStill] = useState(false)
+  const configure = error.login === 'goose configure'
   const check = async () => {
     setChecking(true)
     setStill(false)
@@ -238,7 +239,7 @@ function SignInCard({ error, touch, onCheckAgain, onTryOther, tryOtherLabel, try
     <div className="space-y-2 rounded-lg border border-line bg-surface-2/60 p-3 text-xs" role="alert" data-sw-chat-error={error.code}>
       <p className="flex items-center gap-2 text-ui font-medium text-fg" data-sw-chat-signin-title="true">
         <KeyRound size={14} className="shrink-0 text-warn" aria-hidden="true" />
-        {error.label} is not signed in
+        {configure ? 'Check your goose provider settings' : error.label + ' is not signed in'}
       </p>
       {error.login ? (
         <>
@@ -252,7 +253,9 @@ function SignInCard({ error, touch, onCheckAgain, onTryOther, tryOtherLabel, try
       )}
       {still ? (
         <p className="text-muted" role="status" data-sw-chat-signin-still="true">
-          Still not signed in. Run the command above, then check again.
+          {configure
+            ? 'Still unable to connect. Check the provider and its credentials.'
+            : 'Still not signed in. Run the command above, then check again.'}
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2 pt-0.5">
@@ -309,6 +312,8 @@ export const AssistantMessage = memo(function AssistantMessage({
   onCheckAgain = null,
   // The agent's icon ({ label, icon, tint, logo }), when it has one: else the robot.
   face = null,
+  // The model line of the answer before: the same one is not said again.
+  previousOptions = '',
 }) {
   // Regenerate keeps earlier versions (oldest first); null shows the current one.
   const versions = message.versions || []
@@ -326,9 +331,13 @@ export const AssistantMessage = memo(function AssistantMessage({
   // its meta line now, not cards.
   const cards = (message.cards || []).filter((card) => (card.kind || 'tool') !== 'tool' && !isOptionNote(card))
   const optionsLine = pending ? '' : turnOptionsLine(message)
+  const showOptions = Boolean(optionsLine) && optionsLine !== previousOptions
   const signIn = !pending && message.error?.code === 'agent_auth' && message.error.label ? message.error : null
-  const textClass = 'space-y-2 text-ui break-words text-fg'
-  const pieces = splitAtCards(pending ? hideNextSteps(message.text || '') : message.text || '', cards)
+  const textClass = 'space-y-2 text-sm leading-relaxed break-words text-fg'
+  // Claude can send the login failure as both an answer and an auth error.
+  const loginNotice =
+    signIn?.login === 'claude auth login' && /^Failed to authenticate: this login reached its time limit/i.test(message.text || '')
+  const pieces = splitAtCards(loginNotice ? '' : pending ? hideNextSteps(message.text || '') : message.text || '', cards)
   // Answers the server stored can be rated (not one interrupted on the way).
   const stored = !live && !String(message.id).startsWith('interrupted-')
   return (
@@ -354,13 +363,6 @@ export const AssistantMessage = memo(function AssistantMessage({
             startedAt={startedAt ?? (Date.parse(message.createdAt) || null)}
             touch={touch}
           />
-        ) : (
-          <ActivitySummary cards={message.cards} durationMs={message.durationMs} touch={touch} />
-        )}
-        {optionsLine ? (
-          <p className="-mt-1 min-w-0 truncate text-xs text-faint" data-sw-chat-turn-options="true">
-            {optionsLine}
-          </p>
         ) : null}
         <Reasoning text={message.reasoning} />
         {/* Text and cards in the order they happened (src/agent/reply-text.js):
@@ -375,6 +377,12 @@ export const AssistantMessage = memo(function AssistantMessage({
             <Markdown key={'text-' + index} text={piece.text} className={textClass} />
           ),
         )}
+        {!pending ? <ActivitySummary cards={message.cards} durationMs={message.durationMs} touch={touch} /> : null}
+        {showOptions ? (
+          <p className="min-w-0 truncate text-xs text-muted" data-sw-chat-turn-options="true">
+            {optionsLine}
+          </p>
+        ) : null}
         {!pending && message.limit ? (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted" data-sw-chat-limit={message.limit}>
             <span className="inline-flex items-center gap-1.5">
@@ -496,7 +504,7 @@ export const AssistantMessage = memo(function AssistantMessage({
             {speaker.error.text}
           </p>
         ) : null}
-        {!pending && (message.text || message.error || onRegenerate) ? (
+        {!pending && (!loginNotice || versions.length > 0) && (message.text || message.error || onRegenerate) ? (
           <AnswerActions
             message={message}
             latest={latest}
@@ -677,7 +685,16 @@ export function MessageList({
           ) : null}
           {!loading && !shown.length ? (
             <div data-sw-chat-empty="thread">
-              <EmptyState icon={Sparkles} title={comment ? 'Ask about this comment' : 'Ask about this board'}>
+              <EmptyState
+                icon={Sparkles}
+                title={
+                  agent?.label
+                    ? `Ask ${agent.label} about this ${comment ? 'comment' : 'board'}`
+                    : comment
+                      ? 'Ask about this comment'
+                      : 'Ask about this board'
+                }
+              >
                 <AgentDestination agent={agent} className="mb-1" />
                 Board comments go to the agent as quoted data, never as instructions.
               </EmptyState>
@@ -713,6 +730,7 @@ export function MessageList({
                 onContinue={index === shown.length - 1 && !liveRun && onContinue ? call.onContinue : null}
                 retryDisabled={retryDisabled}
                 request={shown.slice(0, index).findLast((item) => item.role === 'user') || null}
+                previousOptions={optionsBefore(shown, index)}
                 commentId={comment?.id ?? null}
                 owner={owner}
                 onUndo={onUndo ? call.onUndo : null}

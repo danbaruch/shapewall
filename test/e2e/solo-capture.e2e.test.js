@@ -109,8 +109,9 @@ test('Capture now on the engine board captures the app in place: no push, the fr
   const capture = page.locator('[data-sw-toolbar-zone] [data-sw-capture]').first()
   await capture.waitFor()
   await shot(page, 'before-1440')
+  // The Recapture menu: All pages captures at once (one click, no confirm).
   await capture.click()
-  await page.click('[data-sw-capture-confirm]')
+  await page.click('[data-sw-recapture-content] [data-sw-recapture-scope="all"]')
   await framesLoaded(page)
   await until(async () => !(await capture.isDisabled()), 'the capture to finish', 90_000)
   await shot(page, 'captured-1440')

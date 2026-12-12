@@ -1,9 +1,10 @@
 import { cn } from '../lib/utils'
 import { useState } from 'react'
-import { Bot, Camera, Download, Eye, Flag, GitCompare, LocateFixed, Plus, Route, Search, Settings, Waypoints } from 'lucide-react'
+import { Download, Eye, Flag, GitCompare, LocateFixed, Plus, Route, Search, Settings, Waypoints } from 'lucide-react'
 import { Button, Dialog, Input, ToggleGroup } from '../components/ui'
 import { BrokenBadge } from './BrokenLinks'
 import { CaptureLine } from './CaptureStatus'
+import { RecaptureSection } from './RecaptureMenu'
 import { captureBlocked } from '../lib/boardJob'
 import { PageFinder } from './PageFinder'
 import { JOURNEY_LIST_MAX, journeyMeta } from './ViewsMenu'
@@ -16,8 +17,6 @@ export function BoardMenu({
   data,
   chatAvailable,
   activity,
-  chatThread,
-  reopenChat,
   groupedPages,
   jumpToPage,
   modes,
@@ -43,12 +42,12 @@ export function BoardMenu({
   capture,
   canCapture,
   busy,
-  setCaptureConfirm,
-  // Hosted boards: { open, list } for the Agents sheet (null: no such panel here).
-  hostedAgents = null,
+  // The Recapture menu's state and choices (hooks/useRecapture.js).
+  recapture = null,
+  recaptureScopes = [],
 }) {
   const section = 'mb-1.5 flex items-center gap-1 text-xs font-medium tracking-wide text-faint uppercase'
-  const activityLines = (hostedAgents ? activity?.work : activity?.lines) || (activity?.text ? [activity.text] : [])
+  const activityLines = activity?.lines || (activity?.text ? [activity.text] : [])
   const [query, setQuery] = useState('')
   const filtering = journeys.length > JOURNEY_LIST_MAX
   const needle = filtering ? query.trim().toLowerCase() : ''
@@ -61,6 +60,25 @@ export function BoardMenu({
   return (
     <Dialog open={menuOpen} onClose={() => setMenuOpen(false)} title={data?.board?.title || 'Board'}>
       <div className="space-y-5 p-5">
+        {activityLines.length && !chatAvailable ? (
+          // What the agents are doing, one line each, when More carries the mark
+          // (with chat, the toolbar's Agent button carries it and opens the thread).
+          <ul
+            className={cn('space-y-1 text-xs', activity.state === 'waiting' ? 'text-fg' : 'text-muted')}
+            role="status"
+            data-sw-agent-activity-line={activity.state}
+          >
+            {activityLines.map((line) => (
+              <li key={line} className="flex items-start gap-2">
+                <span
+                  className={cn('mt-1 h-2 w-2 shrink-0 rounded-full', activity.state === 'waiting' ? 'bg-warn' : 'bg-accent')}
+                  aria-hidden="true"
+                />
+                <span className="min-w-0">{line}.</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {modes.length > 1 ? (
           <div>
             <p className={section}>Screen size</p>
@@ -75,58 +93,6 @@ export function BoardMenu({
               large
             />
           </div>
-        ) : null}
-        {chatAvailable ? (
-          <Button
-            size="touch"
-            className="w-full justify-start"
-            variant={chatThread ? 'default' : 'secondary'}
-            onClick={() => {
-              setMenuOpen(false)
-              reopenChat()
-            }}
-            data-sw-chat-toggle="true"
-          >
-            <Bot size={16} aria-hidden="true" /> Chat with your agent
-          </Button>
-        ) : null}
-        {hostedAgents ? (
-          <Button
-            size="touch"
-            className="w-full justify-start"
-            variant="secondary"
-            onClick={() => {
-              setMenuOpen(false)
-              hostedAgents.open()
-            }}
-            data-sw-hosted-agent-open="true"
-          >
-            <Bot size={16} aria-hidden="true" /> Agents
-            {hostedAgents.list?.agents?.length ? (
-              <span className="ml-auto text-xs font-normal text-muted">
-                {hostedAgents.list.agents.filter((agent) => agent.state !== 'offline').length} of {hostedAgents.list.agents.length} online
-              </span>
-            ) : null}
-          </Button>
-        ) : null}
-        {activityLines.length ? (
-          // What the agents are doing, one line each (the More button shows
-          // the mark). Who is online is on the Agents button above, when there is one.
-          <ul
-            className={cn('-mt-1 space-y-1 text-xs', activity.state === 'waiting' ? 'text-fg' : 'text-muted')}
-            role="status"
-            data-sw-agent-activity-line={activity.state}
-          >
-            {activityLines.map((line) => (
-              <li key={line} className="flex items-start gap-2">
-                <span
-                  className={cn('mt-1 h-2 w-2 shrink-0 rounded-full', activity.state === 'waiting' ? 'bg-warn' : 'bg-accent')}
-                  aria-hidden="true"
-                />
-                <span className="min-w-0">{line}.</span>
-              </li>
-            ))}
-          </ul>
         ) : null}
         <div>
           <p className={section}>
@@ -284,19 +250,15 @@ export function BoardMenu({
         </div>
         <div className="space-y-2 border-t border-line pt-4">
           <CaptureLine data={data} capture={capture} />
-          {canCapture ? (
-            <Button
-              size="touch"
-              className="w-full"
-              disabled={captureBlocked(capture) || busy}
-              onClick={() => {
-                setMenuOpen(false)
-                setCaptureConfirm(true)
-              }}
-              data-sw-capture="true"
-            >
-              <Camera size={15} aria-hidden="true" /> Capture now
-            </Button>
+          {recapture?.mode ? (
+            // Where "Capture now" was: the same choices as the toolbar's Recapture menu.
+            <RecaptureSection
+              recapture={recapture}
+              scopes={recaptureScopes}
+              groups={groupedPages}
+              blocked={canCapture && (captureBlocked(capture) || busy) ? 'A capture is running.' : null}
+              onDone={() => setMenuOpen(false)}
+            />
           ) : null}
         </div>
       </div>

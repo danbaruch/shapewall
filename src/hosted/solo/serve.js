@@ -294,6 +294,7 @@ export async function serveEngine(flags, out, options = {}) {
     signIn: 'local',
     config,
     configPath: config.file,
+    pinEditor: !options.headless && !flags['no-chat'] && !flags['read-only'] && !flags['no-capture'],
     ownerName: localUserName(config.dir, env),
     projectName: config.title || path.basename(config.dir),
     readOnly: Boolean(flags['read-only']),
@@ -336,6 +337,8 @@ export async function serveEngine(flags, out, options = {}) {
   let before = null
   holder.beforeStop = () =>
     (before ||= (async () => {
+      // Release the foreground pin while the verified engine still answers.
+      await handle.app?.locals?.pinEditor?.close()
       fs.rmSync(stateFile(dir), { force: true })
       try {
         await localAgent?.stop()

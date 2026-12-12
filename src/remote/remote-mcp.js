@@ -130,6 +130,8 @@ export async function createRemoteMcpServer({
     { name: 'shapewall', version: VERSION },
     {
       instructions: mcpInstructions({
+        pinEditor: localAuthor && !hostedEndpoint && env.SHAPEWALL_PIN_EDITOR === '1',
+        readOnly,
         handIn: canRecapture ? 'remote' : hostedEndpoint ? 'hosted' : 'push',
         hosted: true,
         github: canGithub,

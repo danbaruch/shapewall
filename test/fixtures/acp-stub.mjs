@@ -327,6 +327,10 @@ async function prompt({ sessionId, prompt: blocks }) {
     .match(/\[\[stub-fix:([A-Za-z0-9._/-]+)\]\]/)
   if (fixMark) last = 'fix ' + fixMark[1]
   const [word, ...rest] = last.split(/\s+/)
+  if (last === 'quota warning') {
+    say(sessionId, '⚠️ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 9h38m7s.')
+    return 'end_turn'
+  }
   if (last === 'unsupported model') {
     say(sessionId, "The 'unavailable-model' model is not supported when using Codex with a ChatGPT account.")
     return 'end_turn'

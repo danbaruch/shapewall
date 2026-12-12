@@ -25,7 +25,7 @@ const MINUTE = 60_000
 const LIMITS = { touchEveryMs: 30_000, staleMs: 10 * MINUTE, sweepEveryMs: 0 }
 let skew = 0
 const clock = () => new Date(Date.now() + skew)
-let hosted, owner, ws, project, remote, base, t
+let hosted, owner, ws, project, remote, scoped, base, t
 
 before(async () => {
   hosted = await startHostedServer('hosted-claim-heartbeat', { now: clock, claimHeartbeat: LIMITS })
@@ -34,6 +34,7 @@ before(async () => {
   project = await createProject(owner, ws, 'Heartbeat fixtures')
   const token = await createToken(owner, ws, project.id, ['read', 'reply', 'status', 'claim', 'push', 'resolve'])
   remote = createRemote({ origin: hosted.origin, token })
+  scoped = createRemote({ origin: hosted.origin, token, watcher: true })
   const config = sampleConfig('claim-heartbeat')
   writeLocalCaptures(config, 'sample')
   const board = config.boards[0]
@@ -393,4 +394,19 @@ test('mcp --remote stops keeping a claim alive once the comment is no longer its
     await client.close()
     server.stopHeartbeat()
   }
+})
+
+test('watcher scans do not keep abandoned assignments alive', async () => {
+  const a = await taken('Lost the acknowledgment'),
+    b = await taken('Still working')
+  const initial = claimOf(a).heartbeat_at
+  skew += 6 * MINUTE
+  await scoped.comments('sample')
+  await scoped.comment('sample', b)
+  assert.equal(claimOf(a).heartbeat_at, initial)
+  assert.ok(Date.parse(claimOf(b).heartbeat_at) > Date.parse(initial))
+  skew += 5 * MINUTE
+  sweep()
+  assert.equal(commentOf(a).agent_status, 'needs-human')
+  assert.equal(commentOf(b).agent_status, 'working')
 })

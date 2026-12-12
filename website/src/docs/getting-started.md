@@ -1,5 +1,3 @@
-Start with your app running, then capture every screen and open the wall. Four commands get you there.
-
 <!-- prelaunch -->
 
 **Private early access:** the GitHub repository is invite only, so the commands below need a GitHub account with access. The [live demo](/demo/) needs no access.
@@ -8,7 +6,7 @@ Start with your app running, then capture every screen and open the wall. Four c
 
 ## Quickstart
 
-With your app running, open its project folder and run:
+Run these commands in your project folder. Replace `http://localhost:3000` with the URL of your running app.
 
 ```sh
 npx shapewall doctor --install-browser
@@ -51,7 +49,7 @@ Desktop Linux usually works out of the box. On a minimal server, container, or W
 ## Create a config
 
 ```sh
-shapewall init --base-url http://localhost:3000
+npx shapewall init --base-url http://localhost:3000
 ```
 
 `init` writes `shapewall.config.json`, adds `.shapewall/`, `shapewall-export/`, and `*.auth.json` to `.gitignore`, and adds a short Shapewall section to `AGENTS.md`. It discovers pages from `<baseUrl>/sitemap.xml` (or crawls links from `/`, up to 25 pages).
@@ -78,8 +76,8 @@ Refresh the browser after editing `shapewall.config.json` -- no server restart n
 With your app running:
 
 ```sh
-shapewall capture                        # all pages, desktop + phone
-shapewall capture --only home,pricing    # only selected pages
+npx shapewall capture                        # all pages, desktop + phone
+npx shapewall capture --only home,pricing    # only selected pages
 ```
 
 Screens behind sign-in? Record a browser login once with `shapewall auth record --url http://localhost:3000/login` (saves `.shapewall-auth/<board>[.<env>].auth.json` -- add the printed `"auth": { "storageState": "..." }` snippet to `shapewall.config.json`; see [Config reference](/docs/config#capturing-an-app-not-just-its-landing-page)).
@@ -87,11 +85,12 @@ Screens behind sign-in? Record a browser login once with `shapewall auth record 
 ## Open the board
 
 ```sh
-shapewall serve --open
+npx shapewall serve --open
 ```
 
 - **Zoom & pan:** Scroll or pinch to see the whole app at once, or zoom into any screen.
 - **Desktop / Phone / Both:** Toggle viewports in the top bar.
+- **Recapture:** <a id="recapture-from-the-board"></a> The camera button in the top bar (in **More** on a phone) recaptures **All pages**, **This group**, **Selected pages** (tick them in the sidebar) or **Pages with open comments**, each with its page count. **Run checks after** runs Page Checks on those pages once they land.
 - **Pin a comment:** <a id="images-and-drawings"></a> Click the **Comment** tool, click any live element, and write your instruction. You can also paste images, draw arrows/boxes on the screen, or dictate with the microphone. Each pin shows its comment's number (#3), the same number the Comments list and search use.
 - **Links & Journeys:** Turn on **Links** to see navigation arrows between screens, or save named [Journeys](/docs/journeys).
 
@@ -105,16 +104,22 @@ npx shapewall agent setup
 
 ## Fix a comment with your agent
 
-1. Open the **Agent** panel and click **Connect** next to Claude Code, Codex, Gemini CLI, Antigravity, or goose ([Steering coding agents](/docs/agents)).
-2. Click **Fix with <agent>** on any pinned comment.
-3. Approve the edits on the agent's branch.
-4. Review **Before** and **After** right where you pinned the comment, then click **Resolve**.
+**Using npm version 1.4.0?** Open **Agent**, connect your coding agent and choose **Fix with** that agent on the pin. Review the changes on its branch. To refresh the board from the terminal, run `npx shapewall capture`.
+
+In Shapewall 1.5.0 or later, **Fix with a local agent** works directly in the current checkout.
+
+1. With your app and local board running, pin a short text request to a page.
+2. Open **Fix with a local agent**. Pick Codex, Claude Code, Antigravity or goose. Install and sign in to its CLI first.
+3. Select **Review fix** on the machine running the board. Check the request and project folder, then click **Run** with your chosen agent. The agent edits this checkout using your account.
+4. Shapewall recaptures the page and replies on the pin. Compare **Before** and **After**, then **Resolve** if the change looks right.
+
+For other MCP or ACP clients, choose **Copy request** and paste it into your agent. See [Steering coding agents](/docs/agents) for permissions, retries and direct board chat.
 
 ## Share the board
 
-- **Invite teammates on Tailscale:** Run `shapewall serve --team` to expose the exact same local board over your tailnet.
-- **Always-on team server:** Run `shapewall hosted` on your own server ([Where to run](/docs/where-to-run), [Hosted operator guide](/docs/hosted)).
-- **Static read-only export:** Run `shapewall export --out ./wall` to build a static folder anyone can open.
+- **Invite teammates on Tailscale:** Run `npx shapewall serve --team` to expose the exact same local board over your tailnet.
+- **Always-on team server:** Run `npx shapewall hosted` on your own server ([Where to run](/docs/where-to-run), [Hosted operator guide](/docs/hosted)).
+- **Static read-only export:** Run `npx shapewall export --out ./wall` to build a static folder anyone can open.
 
 ## Other ways to install
 

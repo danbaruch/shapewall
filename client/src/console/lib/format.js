@@ -125,6 +125,14 @@ export function describeAudit(entry) {
       return d.mode === 'pages'
         ? `pushed ${d.files ?? 'some'} files of ${count(d.pages || 0, 'page', 'pages')}`
         : `pushed ${d.files ?? 'some'} files`
+    case 'recapture_requested':
+      return `asked to recapture ${count(d.pages || 0, 'page', 'pages')}${d.merged ? ' (added to the waiting recapture)' : ''}`
+    case 'recapture_cancelled':
+      return `cancelled a recapture (${d.done ?? 0} of ${count(d.pages || 0, 'page', 'pages')} done)`
+    case 'recapture_claimed':
+      return `took a recapture of ${count(d.pages || 0, 'page', 'pages')}`
+    case 'recapture_finished':
+      return `finished a recapture: ${d.done ?? 0} captured${d.failed ? `, ${d.failed} failed` : ''}`
     case 'token_commented':
       return `added comment ${String(entry.target || '').replace(/^.*#/, '#')} as an agent`
     case 'comment_resolved':
