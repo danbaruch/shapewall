@@ -223,6 +223,7 @@ function MessageVersions({ version, touch, disabled, onVersion, onEdit }) {
 function SignInCard({ error, touch, onCheckAgain, onTryOther, tryOtherLabel, tryOtherId, onRetry, disabled }) {
   const [checking, setChecking] = useState(false)
   const [still, setStill] = useState(false)
+  const configure = error.login === 'goose configure'
   const check = async () => {
     setChecking(true)
     setStill(false)
@@ -238,7 +239,7 @@ function SignInCard({ error, touch, onCheckAgain, onTryOther, tryOtherLabel, try
     <div className="space-y-2 rounded-lg border border-line bg-surface-2/60 p-3 text-xs" role="alert" data-sw-chat-error={error.code}>
       <p className="flex items-center gap-2 text-ui font-medium text-fg" data-sw-chat-signin-title="true">
         <KeyRound size={14} className="shrink-0 text-warn" aria-hidden="true" />
-        {error.label} is not signed in
+        {configure ? 'Check your goose provider settings' : error.label + ' is not signed in'}
       </p>
       {error.login ? (
         <>
@@ -252,7 +253,9 @@ function SignInCard({ error, touch, onCheckAgain, onTryOther, tryOtherLabel, try
       )}
       {still ? (
         <p className="text-muted" role="status" data-sw-chat-signin-still="true">
-          Still not signed in. Run the command above, then check again.
+          {configure
+            ? 'Still unable to connect. Check the provider and its credentials.'
+            : 'Still not signed in. Run the command above, then check again.'}
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2 pt-0.5">
@@ -331,7 +334,10 @@ export const AssistantMessage = memo(function AssistantMessage({
   const showOptions = Boolean(optionsLine) && optionsLine !== previousOptions
   const signIn = !pending && message.error?.code === 'agent_auth' && message.error.label ? message.error : null
   const textClass = 'space-y-2 text-sm leading-relaxed break-words text-fg'
-  const pieces = splitAtCards(pending ? hideNextSteps(message.text || '') : message.text || '', cards)
+  // Claude can send the login failure as both an answer and an auth error.
+  const loginNotice =
+    signIn?.login === 'claude auth login' && /^Failed to authenticate: this login reached its time limit/i.test(message.text || '')
+  const pieces = splitAtCards(loginNotice ? '' : pending ? hideNextSteps(message.text || '') : message.text || '', cards)
   // Answers the server stored can be rated (not one interrupted on the way).
   const stored = !live && !String(message.id).startsWith('interrupted-')
   return (
@@ -498,7 +504,7 @@ export const AssistantMessage = memo(function AssistantMessage({
             {speaker.error.text}
           </p>
         ) : null}
-        {!pending && (message.text || message.error || onRegenerate) ? (
+        {!pending && (!loginNotice || versions.length > 0) && (message.text || message.error || onRegenerate) ? (
           <AnswerActions
             message={message}
             latest={latest}

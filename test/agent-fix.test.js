@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { runPinFix, edit } from '../src/cli/agent-fix.js'
+import { runPinFix, edit, editors } from '../src/cli/agent-fix.js'
 
 function fixture() {
   const current = { body: 'Edit', status: 'open', page: { id: 'home' }, agentStatus: null, agentStatusAt: null }
@@ -104,4 +104,42 @@ test('a clean exit alone is insufficient, and children get no board or unrelated
   await spawnFixture(
     "process.stdin.on('data',chunk=>{if(!process.env.SHAPEWALL_TOKEN&&!process.env.GH_TOKEN&&String(chunk).trim()==='request')console.log('SHAPEWALL_EDITED')})",
   )
+})
+
+test('Antigravity print mode takes an argument and keeps the request off the command line', () => {
+  const args = editors.antigravity[2]
+  assert.ok(args.includes('--sandbox'))
+  assert.ok(args.includes('--disable-slash-commands'))
+  assert.ok(args.includes('--print'))
+  assert.match(args[args.indexOf('--print') + 1], /stdin/)
+})
+test('editor failures give safe next steps without posting process output', async () => {
+  for (const [stream, reason, expected] of [
+    ['log', 'Error: No provider configured. Run goose configure', /goose configure/],
+    ['error', 'Error 429\\nQuota exhausted', /usage limit/],
+    ['error', 'status: 429 RESOURCE_EXHAUSTED', /usage limit/],
+    ['log', 'Failed to authenticate: this login reached its time limit. Run claude auth login', /claude auth login/],
+    ['log', 'Not logged in', /Sign in to the agent/],
+    ['error', 'unknown problem', /file permissions/],
+  ]) {
+    const { run, replies, events } = fixture()
+    await assert.rejects(
+      run({
+        runEdit: () =>
+          edit(
+            process.execPath,
+            ['-e', `console.${stream}("${reason} private-output");process.exitCode=1`],
+            process.cwd(),
+            'test',
+            process.env,
+            new AbortController().signal,
+            () => {},
+          ),
+      }),
+      expected,
+    )
+    assert.deepEqual(events, ['working', 'needs-human'])
+    assert.match(replies[0], expected)
+    assert.doesNotMatch(replies[0], /private-output/)
+  }
 })

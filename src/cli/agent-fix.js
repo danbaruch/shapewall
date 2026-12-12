@@ -20,7 +20,7 @@ import { runCapture } from '../capture/capture.js'
 import { agentRunEnv } from '../agent-run.js'
 
 const bin = fileURLToPath(new URL('../../bin/shapewall.js', import.meta.url))
-const editors = {
+export const editors = {
   codex: [
     'Codex',
     'codex',
@@ -41,8 +41,26 @@ const editors = {
     ],
   ],
   claude: ['Claude Code', 'claude', ['-p', '--allowedTools', 'Read,Glob,Grep,Edit']],
-  antigravity: ['Antigravity', 'agy', ['--sandbox', '--print']],
-  goose: ['goose', 'goose', ['run', '--no-session', '-i', '-']],
+  antigravity: ['Antigravity', 'agy', ['--sandbox', '--disable-slash-commands', '--print', 'Follow the task supplied on stdin.']],
+  goose: ['goose', 'goose', ['run', '--no-session', '--quiet', '-i', '-']],
+}
+
+// Only fixed hints may reach the board. Agent output can contain private data.
+class EditorSetupError extends Error {}
+
+function setupHint(line) {
+  if (/no provider configured|failed to resolve provider/i.test(line) && /goose configure/i.test(line))
+    return 'Set up a provider with `goose configure` in a terminal on this computer.'
+  if (/failed to authenticate|login reached its time limit/i.test(line) && /claude auth login/i.test(line))
+    return 'Sign in again with `claude auth login` on this computer.'
+  if (
+    (/\b429\b/.test(line) && /quota/i.test(line)) ||
+    /quota exceeded|resource_exhausted|rate.limit exceeded|(?:status|http)[^0-9]{0,12}429\b/i.test(line)
+  )
+    return 'The agent hit a usage limit. Check its quota before retrying.'
+  if (/failed to authenticate|not logged in|please run \/login|authentication required/i.test(line))
+    return 'Sign in to the agent in a terminal on this computer.'
+  return ''
 }
 
 export function edit(executable, args, cwd, prompt, env, signal, out) {
@@ -52,7 +70,7 @@ export function edit(executable, args, cwd, prompt, env, signal, out) {
       cwd,
       env: { ...agentEnv(env), ...agentRunEnv() },
       detached: POSIX,
-      stdio: ['pipe', 'pipe', 'ignore'],
+      stdio: ['pipe', 'pipe', 'pipe'],
     })
     track(proc)
     const stop = () => stopTree(proc)
@@ -60,6 +78,12 @@ export function edit(executable, args, cwd, prompt, env, signal, out) {
     signal.addEventListener('abort', stop, { once: true })
     let last = ''
     let blocked = false
+    let hint = ''
+    let diagnostic = ''
+    proc.stderr.setEncoding('utf8').on('data', (chunk) => {
+      diagnostic = (diagnostic + chunk).slice(-4096)
+      hint ||= setupHint(diagnostic)
+    })
     lines({ input: proc.stdout }).on('line', (line) => {
       if (args.includes('--json')) {
         let event
@@ -77,6 +101,7 @@ export function edit(executable, args, cwd, prompt, env, signal, out) {
         line = item.text || ''
         blocked = /read.only|permission denied|not permitted|sandbox/i.test(line)
       }
+      hint ||= setupHint(line)
       if (line.trim()) last = line.trim().split('\n').at(-1).trim()
     })
     proc.stdin.on('error', () => {})
@@ -85,6 +110,7 @@ export function edit(executable, args, cwd, prompt, env, signal, out) {
       clearTimeout(timer)
       signal.removeEventListener('abort', stop)
       await proc.treeExitedPromise
+      if (!signal.aborted && hint && (code !== 0 || last !== 'SHAPEWALL_EDITED')) return reject(new EditorSetupError(hint))
       if (signal.aborted || code !== 0) return reject(new Error('The agent stopped. Check its login and permissions.'))
       if (last !== 'SHAPEWALL_EDITED')
         return reject(
@@ -153,13 +179,15 @@ export async function runPinFix({ remote, board, id, comment, name, runEdit, rec
   } catch (error) {
     const note =
       phase === 'edit'
-        ? 'Edit not confirmed. Check the agent’s sign-in and file permissions. Inspect your changes before retrying.'
+        ? error instanceof EditorSetupError
+          ? 'Edit not confirmed. ' + error.message + ' Inspect your changes before retrying.'
+          : 'Edit not confirmed. Check the agent’s sign-in and file permissions. Inspect your changes before retrying.'
         : phase === 'capture'
           ? 'Recapture incomplete. Check the app and retry capture without editing again.'
           : 'Capture finished. Check the board before retrying the report.'
     if (await owns().catch(() => false)) await remote.reply(board, id, { expected, author: name, body: note }).catch(() => {})
     await finish('needs-human').catch(() => out('Check the pin. If this run still shows Working, clear its status on the board.'))
-    throw new Error(note + ' ' + terminalSafe(error.message), { cause: error })
+    throw new Error(error instanceof EditorSetupError ? note : note + ' ' + terminalSafe(error.message), { cause: error })
   }
 }
 
