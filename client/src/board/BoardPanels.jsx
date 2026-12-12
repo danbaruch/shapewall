@@ -288,6 +288,9 @@ export function PhoneSheets({
   // takes what the sheet has above the keyboard (lib/keyboard.js).
   keyboardUp = false,
 }) {
+  // A phone keyboard's suggestion strip can cover the last part of the
+  // reported viewport. Keep both composer rows clear without moving the sheet.
+  const composerClearance = keyboardUp ? { paddingBottom: 'max(28px, env(safe-area-inset-bottom, 0px))' } : undefined
   return (
     <>
       {checksOpen && <PhoneChecks close={closeChecks} checks={checksProps} />}
@@ -306,7 +309,7 @@ export function PhoneSheets({
           fixedBody
           className="h-[88dvh] sm:h-[min(calc(100dvh-3rem),52rem)]"
         >
-          <div className="flex h-full min-h-0 flex-col" data-sw-agent-sheet="true">
+          <div className="flex h-full min-h-0 flex-col" style={composerClearance} data-sw-agent-sheet="true">
             <PanelBoundary retry={BoardChat}>
               <Suspense fallback={<ChatSkeleton heading={false} />}>
                 <BoardChat {...chatProps} heading={false} onClose={() => updateParams({ chat: null })} />
@@ -348,7 +351,7 @@ export function PhoneSheets({
           // off the strip of board the pin lands on (sheetFit.js).
           <div
             className="relative flex max-h-[62dvh] flex-col outline-none sm:[@media(max-height:500px)]:max-h-[calc(100dvh-4.5rem)]"
-            style={keyboardUp ? { maxHeight: 'none' } : sheetContentMax ? { maxHeight: sheetContentMax } : undefined}
+            style={keyboardUp ? { maxHeight: 'none', ...composerClearance } : sheetContentMax ? { maxHeight: sheetContentMax } : undefined}
             tabIndex={-1}
             data-autofocus
             data-sw-thread-sheet={selectedComment.id}
