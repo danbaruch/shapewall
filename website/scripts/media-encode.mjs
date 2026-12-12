@@ -2,11 +2,11 @@
 // manifest the pages read, src/media.json (committed). Usage:
 //   node scripts/media-encode.mjs <masters folder>      e.g. the shapewall-video repo's out/ folder
 // The masters folder holds shapewall-launch-film.mp4 + -poster.png, tour.mp4 + tour.vtt + tour-poster.png,
-// docs-quickstart.mp4 + .jpg, and clips/<nn>-<slug>.mp4 + .webm + .jpg. Nothing in it is changed.
+// the four docs-*.mp4 + .vtt guides, and clips/<nn>-<slug>.mp4 + .webm + .jpg. Nothing in it is changed.
 //
 // What it makes:
-// - the launch film, the tour and the docs quickstart: H.264 (High, CRF 27, faststart, AAC 128k when the film has sound)
-//   at 1080p (source frame rate) and 720p (30 fps except the 48 fps tour), plus a VP9 WebM at 720p only (CRF 40, Opus 128k), the fallback for a
+// - the launch film, the tour and the docs guides: H.264 (High, CRF 27, faststart, AAC 128k when the film has sound)
+//   at 1080p (source frame rate) and 720p (source fps for the tour and guides), plus a VP9 WebM at 720p only (CRF 40, Opus 128k), the fallback for a
 //   browser without H.264. Every browser that can show 1080p plays H.264, and at 1080p the VP9 was the bigger file;
 // - the feature clips: their MP4 and WebM as they are (already small, silent, made to loop);
 // - every poster as WebP (full size and half) plus a JPEG fallback;
@@ -30,10 +30,10 @@ const FILMS = [
   // Show the linked work order screens before the first journey step.
   { id: 'tour', master: 'tour.mp4', posterAt: 20.2, captions: 'tour.vtt', heights: [1080, 720] },
   // Docs walkthroughs (narrated, with English subtitles): posters pick an active product or config frame.
-  { id: 'docs-quickstart', master: 'docs-quickstart.mp4', posterAt: 4, captions: 'docs-quickstart.vtt', heights: [1080, 720] },
-  { id: 'docs-agent-loop', master: 'docs-agent-loop.mp4', posterAt: 41, captions: 'docs-agent-loop.vtt', heights: [1080, 720] },
-  { id: 'docs-auth-states', master: 'docs-auth-states.mp4', posterAt: 38, captions: 'docs-auth-states.vtt', heights: [1080, 720] },
-  { id: 'docs-team-mode', master: 'docs-team-mode.mp4', posterAt: 16, captions: 'docs-team-mode.vtt', heights: [1080, 720] },
+  { id: 'docs-quickstart', master: 'docs-quickstart.mp4', posterAt: 3.8, captions: 'docs-quickstart.vtt', heights: [1080, 720] },
+  { id: 'docs-agent-loop', master: 'docs-agent-loop.mp4', posterAt: 40, captions: 'docs-agent-loop.vtt', heights: [1080, 720] },
+  { id: 'docs-auth-states', master: 'docs-auth-states.mp4', posterAt: 41, captions: 'docs-auth-states.vtt', heights: [1080, 720] },
+  { id: 'docs-team-mode', master: 'docs-team-mode.mp4', posterAt: 38, captions: 'docs-team-mode.vtt', heights: [1080, 720] },
 ]
 
 function run(cmd, args) {
@@ -209,7 +209,7 @@ function film(def, dir) {
   const hash = sha(src)
   const sources = []
   for (const height of def.heights) {
-    const fps = height >= 1080 || def.id === 'tour' ? info.fps : Math.min(info.fps, 30)
+    const fps = height >= 1080 || def.id === 'tour' || def.id.startsWith('docs-') ? info.fps : Math.min(info.fps, 30)
     for (const [codec, make, type] of [
       ['webm', vp9, info.audio ? 'video/webm; codecs="vp9, opus"' : 'video/webm; codecs="vp9"'],
       ['mp4', h264, null],
