@@ -17,7 +17,7 @@ export const FILMS = {
   tour: {
     name: 'Shapewall product tour',
     description:
-      'Follow a work order across linked screens, pin a request to an invoice button, review an agent’s edit and compare staging with production.',
+      'Map your app across desktop and mobile, follow linked screens, send pinned comments to a coding agent and review changes with your team.',
     uploadDate: '2026-12-12',
   },
   'docs-quickstart': {

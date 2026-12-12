@@ -6,7 +6,7 @@
 //
 // What it makes:
 // - the launch film, the tour and the docs quickstart: H.264 (High, CRF 27, faststart, AAC 128k when the film has sound)
-//   at 1080p (source frame rate) and 720p (30 fps), plus a VP9 WebM at 720p only (CRF 40, Opus 128k), the fallback for a
+//   at 1080p (source frame rate) and 720p (30 fps except the 48 fps tour), plus a VP9 WebM at 720p only (CRF 40, Opus 128k), the fallback for a
 //   browser without H.264. Every browser that can show 1080p plays H.264, and at 1080p the VP9 was the bigger file;
 // - the feature clips: their MP4 and WebM as they are (already small, silent, made to loop);
 // - every poster as WebP (full size and half) plus a JPEG fallback;
@@ -27,8 +27,8 @@ const THREADS = '4' // at most 4 workers on the build machine
 
 const FILMS = [
   { id: 'launch-film', master: 'shapewall-launch-film.mp4', poster: 'shapewall-launch-film-poster.png', heights: [1080, 720] },
-  // Use the moment the invoice reminder request is visible on the pinned element.
-  { id: 'tour', master: 'tour.mp4', posterAt: 23.6, captions: 'tour.vtt', heights: [1080, 720] },
+  // Show the linked work order screens before the first journey step.
+  { id: 'tour', master: 'tour.mp4', posterAt: 20.2, captions: 'tour.vtt', heights: [1080, 720] },
   // Docs walkthroughs (narrated, with English subtitles): posters pick an active product or config frame.
   { id: 'docs-quickstart', master: 'docs-quickstart.mp4', posterAt: 4, captions: 'docs-quickstart.vtt', heights: [1080, 720] },
   { id: 'docs-agent-loop', master: 'docs-agent-loop.mp4', posterAt: 41, captions: 'docs-agent-loop.vtt', heights: [1080, 720] },
@@ -52,6 +52,7 @@ function probe(file) {
     width: video.width,
     height: video.height,
     fps: Math.round(num / (den || 1)),
+    level: video.level,
     duration: Number(Number(info.format.duration).toFixed(2)),
     audio: info.streams.some((s) => s.codec_type === 'audio'),
   }
@@ -87,8 +88,7 @@ function publish(id, variant, file) {
 
 const META = ['-map_metadata', '-1', '-map_chapters', '-1', '-fflags', '+bitexact', '-flags:v', '+bitexact', '-flags:a', '+bitexact']
 
-function h264(src, height, fps, audio) {
-  const outFps = height >= 1080 ? fps : Math.min(fps, 30)
+function h264(src, height, outFps, audio) {
   const args = (out) => [
     '-hide_banner',
     '-loglevel',
@@ -123,8 +123,7 @@ function h264(src, height, fps, audio) {
   return { key: `h264|crf27|slow|${height}|${outFps}|${audio}`, args }
 }
 
-function vp9(src, height, fps, audio) {
-  const outFps = height >= 1080 ? fps : Math.min(fps, 30)
+function vp9(src, height, outFps, audio) {
   const args = (out) => [
     '-hide_banner',
     '-loglevel',
@@ -210,19 +209,22 @@ function film(def, dir) {
   const hash = sha(src)
   const sources = []
   for (const height of def.heights) {
+    const fps = height >= 1080 || def.id === 'tour' ? info.fps : Math.min(info.fps, 30)
     for (const [codec, make, type] of [
       ['webm', vp9, info.audio ? 'video/webm; codecs="vp9, opus"' : 'video/webm; codecs="vp9"'],
-      ['mp4', h264, info.audio ? 'video/mp4; codecs="avc1.640028, mp4a.40.2"' : 'video/mp4; codecs="avc1.640028"'],
+      ['mp4', h264, null],
     ]) {
       if (codec === 'webm' && height >= 1080) continue // WebM is the fallback, at 720p only
-      const job = make(src, height, info.fps, info.audio)
+      const job = make(src, height, fps, info.audio)
       const out = cached(`${def.id}-${height}.${codec}`, `${hash}|${job.key}`, (o) => run('ffmpeg', job.args(o)))
       // A master replaced while it was being read (a render finishing) would leave a mixed encode under the old hash.
       if (sha(src) !== hash) {
         fs.rmSync(out, { force: true })
         throw new Error(`${def.master} changed while it was being encoded; run the script again when it is finished`)
       }
-      sources.push({ ...publish(def.id, String(height), out), type, height })
+      // The High profile level depends on both the size and frame rate (48 fps at 1080p exceeds level 4.0).
+      const mime = type ?? `video/mp4; codecs="avc1.6400${probe(out).level.toString(16)}${info.audio ? ', mp4a.40.2' : ''}"`
+      sources.push({ ...publish(def.id, String(height), out), type: mime, height })
     }
   }
   const entry = {
