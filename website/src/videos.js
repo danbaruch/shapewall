@@ -35,7 +35,8 @@ export const FILMS = {
   'docs-auth-states': {
     name: 'Capturing signed-in pages',
     cta: 'Watch signed-in captures',
-    description: 'Record a signed-in session, add its storage state to shapewall.config.json and check that each page shows the right content.',
+    description:
+      'Record a signed-in session, add its storage state to shapewall.config.json and check that each page shows the right content.',
     uploadDate: '2026-12-12',
   },
   'docs-team-mode': {
