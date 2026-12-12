@@ -72,7 +72,18 @@ function Sources({ video }) {
 // the film (e.g. "Narrated, with English subtitles."), for the play button's accessible description.
 // `playRequest`: a number another control (the home hero's "Watch the tour") raises to open the film from elsewhere: the
 // frame scrolls into view (at once with reduce motion) and the film starts there, as if its own button was pressed.
-export function FilmOverlay({ id, title, cta, describedBy, onActiveChange, playRequest = 0, inset = 'inset-0', className, tone = 'dark' }) {
+export function FilmOverlay({
+  id,
+  title,
+  cta,
+  compact = false,
+  describedBy,
+  onActiveChange,
+  playRequest = 0,
+  inset = 'inset-0',
+  className,
+  tone = 'dark',
+}) {
   const video = MEDIA[id]
   const [state, setState] = useState('poster') // poster | playing | failed
   const rootRef = useRef(null)
@@ -161,21 +172,28 @@ export function FilmOverlay({ id, title, cta, describedBy, onActiveChange, playR
         className="film-play group absolute inset-0 grid w-full cursor-pointer place-items-center focus-visible:outline-none"
         aria-label={`Play ${title}, ${length}${video.audio ? ', with sound' : ', silent'}`}
         aria-describedby={describedBy}
+        id={compact ? `play-${id}` : undefined}
         data-film={id}
       >
-        <span
-          className={cx(
-            'inline-flex items-center gap-3 rounded-full py-2 pr-5 pl-2 text-[15px] font-semibold shadow-xl ring-1 backdrop-blur-md transition-transform duration-150 ease-out group-hover:scale-[1.03] group-focus-visible:outline-2 group-focus-visible:outline-offset-4 group-focus-visible:outline-wall-bright sm:text-[16px]',
-            tone === 'dark' ? 'bg-night/80 text-white shadow-black/30 ring-white/15' : 'bg-card/90 text-ink shadow-black/15 ring-edge',
-          )}
-          aria-hidden="true"
-        >
-          <span className="grid size-10 place-items-center rounded-full bg-wall-bright text-night sm:size-11">
-            <Play className="size-4.5 translate-x-px fill-current" />
+        {compact ? (
+          <span className="grid size-9 place-items-center rounded-full bg-wall-bright @min-[590px]:size-12 text-night shadow-lg ring-4 ring-night/35 transition-transform group-hover:scale-105 group-focus-visible:outline-2 group-focus-visible:outline-offset-4 group-focus-visible:outline-white">
+            <Play className="size-5 translate-x-px fill-current" aria-hidden="true" />
           </span>
-          <span>{cta}</span>
-          <span className={tone === 'dark' ? 'font-medium text-white/60' : 'font-medium text-faint'}>{length}</span>
-        </span>
+        ) : (
+          <span
+            className={cx(
+              'inline-flex items-center gap-3 rounded-full py-2 pr-5 pl-2 text-[15px] font-semibold shadow-xl ring-1 backdrop-blur-md transition-transform duration-150 ease-out group-hover:scale-[1.03] group-focus-visible:outline-2 group-focus-visible:outline-offset-4 group-focus-visible:outline-wall-bright sm:text-[16px]',
+              tone === 'dark' ? 'bg-night/80 text-white shadow-black/30 ring-white/15' : 'bg-card/90 text-ink shadow-black/15 ring-edge',
+            )}
+            aria-hidden="true"
+          >
+            <span className="grid size-10 place-items-center rounded-full bg-wall-bright text-night sm:size-11">
+              <Play className="size-4.5 translate-x-px fill-current" />
+            </span>
+            <span>{cta}</span>
+            <span className={tone === 'dark' ? 'font-medium text-white/60' : 'font-medium text-faint'}>{length}</span>
+          </span>
+        )}
       </button>
       {state === 'failed' ? (
         <p role="status" className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded-full bg-night/80 px-3 py-1 text-[13px] text-white">
@@ -187,12 +205,12 @@ export function FilmOverlay({ id, title, cta, describedBy, onActiveChange, playR
 }
 
 // A film in its own frame: the poster, with the play button over it.
-export function FilmFrame({ id, title, cta, sizes, eager = false, alt = '', className }) {
+export function FilmFrame({ id, title, cta, compact = false, sizes, eager = false, alt = '', className }) {
   const video = MEDIA[id]
   return (
     <figure className={cx('shot relative', className)} style={{ aspectRatio: `${video.width} / ${video.height}` }}>
       <Poster video={video} sizes={sizes} eager={eager} alt={alt} />
-      <FilmOverlay id={id} title={title} cta={cta} />
+      <FilmOverlay id={id} title={title} cta={cta} compact={compact} />
     </figure>
   )
 }

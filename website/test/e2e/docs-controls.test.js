@@ -22,16 +22,17 @@ test('getting started keeps commands visible, copies exact text and tracks the c
     await copy.click()
     await quickstart.getByText('Copied', { exact: true }).waitFor()
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await quickstart.locator('code').textContent())
-    await page.locator('article summary').first().click()
-    await page.getByRole('button', { name: 'Copy agent setup prompt' }).waitFor()
-    await page.locator('article summary').nth(1).click()
-    assert.equal(await page.locator('article details[open]').count(), 1)
-    await page.locator('[data-doc-video] .film-play').waitFor()
+    await page.locator('[data-doc-video="docs-quickstart"] .film-play').waitFor()
+    await page.getByRole('button', { name: 'Copy agent setup prompt' }).click()
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await page.locator('[data-agent-setup] code').textContent())
     if (width >= 1280) {
       const install = page.locator('aside a[href="#install"]')
       await install.click()
       await page.locator('aside a[href="#install"][aria-current="location"]').waitFor()
     }
+    await page.goto(origin + '/docs')
+    await page.locator('[data-doc-video="tour"] .film-play').waitFor()
+    await page.getByRole('button', { name: 'Copy agent setup prompt' }).waitFor()
     await page.close()
   }
 })
