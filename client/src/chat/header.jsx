@@ -11,7 +11,7 @@ import { ReadAloudSettings } from './ReadAloud'
 import { dictationUnavailable } from './speech'
 import McpSetup from './McpSetup'
 import Disclosure from './Disclosure'
-import { STATE_DOT, STATE_TEXT } from './profiles'
+import { healthText, STATE_DOT, STATE_TEXT } from './profiles'
 import { AgentPicker } from './AgentPicker'
 import { AgentFace, faceOf } from './agentIcons'
 import { DOCS_URL, HARDENING_URL, QuickConnect } from './QuickConnect'
@@ -306,7 +306,7 @@ export function AgentSwitch({ agent, state, picker, touch, className }) {
   const health = current?.state || agent?.state || 'ready'
   const turn = state === 'working' || state === 'waiting' ? AGENT_STATES[state] : null
   const dot = turn ? turn.dot : STATE_DOT[health] || STATE_DOT.ready
-  const text = turn ? turn.text : STATE_TEXT[health] || STATE_TEXT.ready
+  const text = turn ? turn.text : healthText(health, current || agent)
   // Ready is the green dot; the words show only when they say something more.
   const quiet = !turn && (health === 'ready' || !STATE_TEXT[health])
   return (
@@ -356,7 +356,7 @@ export function AgentChip({ agent, state, className }) {
       ? AGENT_STATES[state]
       : {
           dot: STATE_DOT[health] || STATE_DOT.ready,
-          text: STATE_TEXT[health] || STATE_TEXT.ready,
+          text: healthText(health, agent),
         }
   const label = agent?.label || 'Agent'
   return (
