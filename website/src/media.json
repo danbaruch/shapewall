@@ -111,20 +111,20 @@
       "audio": true,
       "sources": [
         {
-          "file": "docs-quickstart-1080.c7a0ab1370.mp4",
-          "bytes": 8574908,
+          "file": "docs-quickstart-1080.3d1b005f88.mp4",
+          "bytes": 7375061,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 1080
         },
         {
-          "file": "docs-quickstart-720.99859ef99b.webm",
-          "bytes": 5188231,
+          "file": "docs-quickstart-720.df8e199497.webm",
+          "bytes": 4334771,
           "type": "video/webm; codecs=\"vp9, opus\"",
           "height": 720
         },
         {
-          "file": "docs-quickstart-720.f42d94e2e5.mp4",
-          "bytes": 5266089,
+          "file": "docs-quickstart-720.5c4de66075.mp4",
+          "bytes": 4531422,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 720
         }
@@ -150,8 +150,8 @@
       },
       "tracks": [
         {
-          "file": "docs-quickstart-captions-en.cccb929eac.vtt",
-          "bytes": 2179,
+          "file": "docs-quickstart-captions-en.fbae1355f5.vtt",
+          "bytes": 2168,
           "kind": "subtitles",
           "srclang": "en",
           "label": "English"
@@ -166,20 +166,20 @@
       "audio": true,
       "sources": [
         {
-          "file": "docs-agent-loop-1080.97e6214707.mp4",
-          "bytes": 5314788,
+          "file": "docs-agent-loop-1080.6eafcbd2b5.mp4",
+          "bytes": 3986759,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 1080
         },
         {
-          "file": "docs-agent-loop-720.7bad85c456.webm",
-          "bytes": 2814661,
+          "file": "docs-agent-loop-720.84fa755ab3.webm",
+          "bytes": 2252014,
           "type": "video/webm; codecs=\"vp9, opus\"",
           "height": 720
         },
         {
-          "file": "docs-agent-loop-720.54d6bfec51.mp4",
-          "bytes": 3036456,
+          "file": "docs-agent-loop-720.52bc7ce709.mp4",
+          "bytes": 2398493,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 720
         }
@@ -205,8 +205,8 @@
       },
       "tracks": [
         {
-          "file": "docs-agent-loop-captions-en.e46f7942c7.vtt",
-          "bytes": 1402,
+          "file": "docs-agent-loop-captions-en.335818f3ad.vtt",
+          "bytes": 1325,
           "kind": "subtitles",
           "srclang": "en",
           "label": "English"
