@@ -331,14 +331,14 @@
       "audio": false,
       "sources": [
         {
-          "file": "clip-wall-loop.06f68c9412.webm",
-          "bytes": 2066590,
+          "file": "clip-wall-loop.4fe1a7fa26.webm",
+          "bytes": 2307185,
           "type": "video/webm; codecs=\"vp9\"",
           "height": 900
         },
         {
-          "file": "clip-wall-loop.319078ac57.mp4",
-          "bytes": 2305760,
+          "file": "clip-wall-loop.83e9caec45.mp4",
+          "bytes": 2206905,
           "type": "video/mp4; codecs=\"avc1.640028\"",
           "height": 900
         }
@@ -346,19 +346,19 @@
       "poster": {
         "webp": [
           {
-            "file": "clip-wall-poster-1440.ce3ffac9e6.webp",
-            "bytes": 35020,
+            "file": "clip-wall-poster-1440.dc217c897a.webp",
+            "bytes": 34814,
             "width": 1440
           },
           {
-            "file": "clip-wall-poster-720.9afbf6fe19.webp",
-            "bytes": 14510,
+            "file": "clip-wall-poster-720.c63a2dbb3f.webp",
+            "bytes": 13428,
             "width": 720
           }
         ],
         "jpg": {
-          "file": "clip-wall-poster.fa2cc4608c.jpg",
-          "bytes": 90485,
+          "file": "clip-wall-poster.1814c12cd0.jpg",
+          "bytes": 81741,
           "width": 1440
         }
       }
@@ -371,14 +371,14 @@
       "audio": false,
       "sources": [
         {
-          "file": "clip-pin-loop.7bb25d559e.webm",
-          "bytes": 1776292,
+          "file": "clip-pin-loop.50e758c74c.webm",
+          "bytes": 1810587,
           "type": "video/webm; codecs=\"vp9\"",
           "height": 900
         },
         {
-          "file": "clip-pin-loop.a1641a2c58.mp4",
-          "bytes": 1662502,
+          "file": "clip-pin-loop.cf2f86943e.mp4",
+          "bytes": 1600699,
           "type": "video/mp4; codecs=\"avc1.640028\"",
           "height": 900
         }
@@ -386,19 +386,19 @@
       "poster": {
         "webp": [
           {
-            "file": "clip-pin-poster-1440.aafc5b66f4.webp",
-            "bytes": 42542,
+            "file": "clip-pin-poster-1440.e1d3de6fb1.webp",
+            "bytes": 34422,
             "width": 1440
           },
           {
-            "file": "clip-pin-poster-720.f407f476d1.webp",
-            "bytes": 17332,
+            "file": "clip-pin-poster-720.36369eaff8.webp",
+            "bytes": 14848,
             "width": 720
           }
         ],
         "jpg": {
-          "file": "clip-pin-poster.ac515fff0b.jpg",
-          "bytes": 107281,
+          "file": "clip-pin-poster.f86270e912.jpg",
+          "bytes": 89744,
           "width": 1440
         }
       }
@@ -411,14 +411,14 @@
       "audio": false,
       "sources": [
         {
-          "file": "clip-say-loop.2d88e79fb8.webm",
-          "bytes": 2360878,
+          "file": "clip-say-loop.184980377a.webm",
+          "bytes": 2056316,
           "type": "video/webm; codecs=\"vp9\"",
           "height": 900
         },
         {
-          "file": "clip-say-loop.908bf04728.mp4",
-          "bytes": 2222527,
+          "file": "clip-say-loop.038d30a66d.mp4",
+          "bytes": 2028125,
           "type": "video/mp4; codecs=\"avc1.640028\"",
           "height": 900
         }
@@ -426,19 +426,19 @@
       "poster": {
         "webp": [
           {
-            "file": "clip-say-poster-1440.90ac8e5d85.webp",
-            "bytes": 42410,
+            "file": "clip-say-poster-1440.ef03ff1734.webp",
+            "bytes": 37100,
             "width": 1440
           },
           {
-            "file": "clip-say-poster-720.30d628b483.webp",
-            "bytes": 17370,
+            "file": "clip-say-poster-720.56c211e08f.webp",
+            "bytes": 15368,
             "width": 720
           }
         ],
         "jpg": {
-          "file": "clip-say-poster.90ff266ce3.jpg",
-          "bytes": 107362,
+          "file": "clip-say-poster.04a2dc2331.jpg",
+          "bytes": 89168,
           "width": 1440
         }
       }
@@ -451,14 +451,14 @@
       "audio": false,
       "sources": [
         {
-          "file": "clip-agent-loop.bcdc796551.webm",
-          "bytes": 2431707,
+          "file": "clip-agent-loop.7d4cc7b877.webm",
+          "bytes": 2058757,
           "type": "video/webm; codecs=\"vp9\"",
           "height": 900
         },
         {
-          "file": "clip-agent-loop.d2fdac2c30.mp4",
-          "bytes": 2215307,
+          "file": "clip-agent-loop.cf99462ee2.mp4",
+          "bytes": 2124452,
           "type": "video/mp4; codecs=\"avc1.640028\"",
           "height": 900
         }
@@ -466,19 +466,19 @@
       "poster": {
         "webp": [
           {
-            "file": "clip-agent-poster-1440.0e7b3bc51e.webp",
-            "bytes": 48598,
+            "file": "clip-agent-poster-1440.da7e63fe1d.webp",
+            "bytes": 51732,
             "width": 1440
           },
           {
-            "file": "clip-agent-poster-720.d4cf1adfd8.webp",
-            "bytes": 19992,
+            "file": "clip-agent-poster-720.888ccf3560.webp",
+            "bytes": 20420,
             "width": 720
           }
         ],
         "jpg": {
-          "file": "clip-agent-poster.d8ac6d3b6e.jpg",
-          "bytes": 117815,
+          "file": "clip-agent-poster.31aea1c3b6.jpg",
+          "bytes": 111986,
           "width": 1440
         }
       }
@@ -491,14 +491,14 @@
       "audio": false,
       "sources": [
         {
-          "file": "clip-compare-loop.11c3b2485c.webm",
-          "bytes": 2234514,
+          "file": "clip-compare-loop.7b498c66ab.webm",
+          "bytes": 2232783,
           "type": "video/webm; codecs=\"vp9\"",
           "height": 900
         },
         {
-          "file": "clip-compare-loop.a13630b3f9.mp4",
-          "bytes": 2309117,
+          "file": "clip-compare-loop.4ad3e727ad.mp4",
+          "bytes": 2069354,
           "type": "video/mp4; codecs=\"avc1.640028\"",
           "height": 900
         }
@@ -506,19 +506,19 @@
       "poster": {
         "webp": [
           {
-            "file": "clip-compare-poster-1440.05c1d38e45.webp",
-            "bytes": 41620,
+            "file": "clip-compare-poster-1440.46b2f358d6.webp",
+            "bytes": 47204,
             "width": 1440
           },
           {
-            "file": "clip-compare-poster-720.14515cea17.webp",
-            "bytes": 17602,
+            "file": "clip-compare-poster-720.169172bcb7.webp",
+            "bytes": 18720,
             "width": 720
           }
         ],
         "jpg": {
-          "file": "clip-compare-poster.26f01266e2.jpg",
-          "bytes": 100141,
+          "file": "clip-compare-poster.fde54eb526.jpg",
+          "bytes": 103620,
           "width": 1440
         }
       }
@@ -531,14 +531,14 @@
       "audio": false,
       "sources": [
         {
-          "file": "clip-journeys-loop.a7f53c89e8.webm",
-          "bytes": 1379819,
+          "file": "clip-journeys-loop.09bcdf4b89.webm",
+          "bytes": 1494587,
           "type": "video/webm; codecs=\"vp9\"",
           "height": 900
         },
         {
-          "file": "clip-journeys-loop.fe5ffe390d.mp4",
-          "bytes": 1447981,
+          "file": "clip-journeys-loop.75a6fa9ec8.mp4",
+          "bytes": 1397038,
           "type": "video/mp4; codecs=\"avc1.640028\"",
           "height": 900
         }
@@ -546,19 +546,19 @@
       "poster": {
         "webp": [
           {
-            "file": "clip-journeys-poster-1440.7c3b2fa34d.webp",
-            "bytes": 39860,
+            "file": "clip-journeys-poster-1440.4b9857671b.webp",
+            "bytes": 36838,
             "width": 1440
           },
           {
-            "file": "clip-journeys-poster-720.e5ade853e2.webp",
-            "bytes": 14582,
+            "file": "clip-journeys-poster-720.686a409d3a.webp",
+            "bytes": 13592,
             "width": 720
           }
         ],
         "jpg": {
-          "file": "clip-journeys-poster.f8c523a439.jpg",
-          "bytes": 99474,
+          "file": "clip-journeys-poster.f9ebc0f039.jpg",
+          "bytes": 97362,
           "width": 1440
         }
       }
@@ -571,14 +571,14 @@
       "audio": false,
       "sources": [
         {
-          "file": "clip-checks-loop.b25dd243f0.webm",
-          "bytes": 1388867,
+          "file": "clip-checks-loop.3cd136baab.webm",
+          "bytes": 1572058,
           "type": "video/webm; codecs=\"vp9\"",
           "height": 900
         },
         {
-          "file": "clip-checks-loop.a8bf22ca61.mp4",
-          "bytes": 1449198,
+          "file": "clip-checks-loop.925c966087.mp4",
+          "bytes": 1531363,
           "type": "video/mp4; codecs=\"avc1.640028\"",
           "height": 900
         }
@@ -586,19 +586,19 @@
       "poster": {
         "webp": [
           {
-            "file": "clip-checks-poster-1440.0fe4a57d5e.webp",
-            "bytes": 56312,
+            "file": "clip-checks-poster-1440.2e63a6e696.webp",
+            "bytes": 41154,
             "width": 1440
           },
           {
-            "file": "clip-checks-poster-720.2856122179.webp",
-            "bytes": 22154,
+            "file": "clip-checks-poster-720.ec7938e683.webp",
+            "bytes": 18072,
             "width": 720
           }
         ],
         "jpg": {
-          "file": "clip-checks-poster.740885313d.jpg",
-          "bytes": 128977,
+          "file": "clip-checks-poster.785783465d.jpg",
+          "bytes": 97959,
           "width": 1440
         }
       }
@@ -611,14 +611,14 @@
       "audio": false,
       "sources": [
         {
-          "file": "clip-team-loop.dec33857d6.webm",
-          "bytes": 835264,
+          "file": "clip-team-loop.a495b31ae2.webm",
+          "bytes": 904755,
           "type": "video/webm; codecs=\"vp9\"",
           "height": 900
         },
         {
-          "file": "clip-team-loop.a8aff24186.mp4",
-          "bytes": 861972,
+          "file": "clip-team-loop.37a527696f.mp4",
+          "bytes": 857643,
           "type": "video/mp4; codecs=\"avc1.640028\"",
           "height": 900
         }
@@ -626,19 +626,19 @@
       "poster": {
         "webp": [
           {
-            "file": "clip-team-poster-1440.f383f2ace7.webp",
-            "bytes": 29514,
+            "file": "clip-team-poster-1440.56d413dc50.webp",
+            "bytes": 27890,
             "width": 1440
           },
           {
-            "file": "clip-team-poster-720.8d2a9a1598.webp",
-            "bytes": 11000,
+            "file": "clip-team-poster-720.3db3f74fa9.webp",
+            "bytes": 11398,
             "width": 720
           }
         ],
         "jpg": {
-          "file": "clip-team-poster.035c8bc1c4.jpg",
-          "bytes": 74690,
+          "file": "clip-team-poster.4d0caff31e.jpg",
+          "bytes": 73829,
           "width": 1440
         }
       }
@@ -651,14 +651,14 @@
       "audio": false,
       "sources": [
         {
-          "file": "clip-multi-loop.f22751a904.webm",
-          "bytes": 742961,
+          "file": "clip-multi-loop.9ab8834e8a.webm",
+          "bytes": 487570,
           "type": "video/webm; codecs=\"vp9\"",
           "height": 900
         },
         {
-          "file": "clip-multi-loop.1bea562e21.mp4",
-          "bytes": 906993,
+          "file": "clip-multi-loop.05dbcbdd69.mp4",
+          "bytes": 550864,
           "type": "video/mp4; codecs=\"avc1.640028\"",
           "height": 900
         }
@@ -666,19 +666,19 @@
       "poster": {
         "webp": [
           {
-            "file": "clip-multi-poster-1440.4029e39acf.webp",
-            "bytes": 29112,
+            "file": "clip-multi-poster-1440.624d629783.webp",
+            "bytes": 18564,
             "width": 1440
           },
           {
-            "file": "clip-multi-poster-720.7cd029d4a3.webp",
-            "bytes": 10710,
+            "file": "clip-multi-poster-720.761a8a7f04.webp",
+            "bytes": 6468,
             "width": 720
           }
         ],
         "jpg": {
-          "file": "clip-multi-poster.bf4a73080c.jpg",
-          "bytes": 77091,
+          "file": "clip-multi-poster.2af010e04c.jpg",
+          "bytes": 52595,
           "width": 1440
         }
       }
@@ -691,14 +691,14 @@
       "audio": false,
       "sources": [
         {
-          "file": "clip-log-loop.2b79d2ff9f.webm",
-          "bytes": 2210807,
+          "file": "clip-log-loop.3c38fe4e6f.webm",
+          "bytes": 2351846,
           "type": "video/webm; codecs=\"vp9\"",
           "height": 900
         },
         {
-          "file": "clip-log-loop.f5281777e1.mp4",
-          "bytes": 2309718,
+          "file": "clip-log-loop.be565f6a36.mp4",
+          "bytes": 2061760,
           "type": "video/mp4; codecs=\"avc1.640028\"",
           "height": 900
         }
@@ -706,19 +706,19 @@
       "poster": {
         "webp": [
           {
-            "file": "clip-log-poster-1440.ff4d11ec71.webp",
-            "bytes": 52590,
+            "file": "clip-log-poster-1440.837bf430f4.webp",
+            "bytes": 48790,
             "width": 1440
           },
           {
-            "file": "clip-log-poster-720.22802bb484.webp",
-            "bytes": 20582,
+            "file": "clip-log-poster-720.6d438858c2.webp",
+            "bytes": 19716,
             "width": 720
           }
         ],
         "jpg": {
-          "file": "clip-log-poster.89ba42cef9.jpg",
-          "bytes": 108909,
+          "file": "clip-log-poster.3efc0a2cfd.jpg",
+          "bytes": 117934,
           "width": 1440
         }
       }
@@ -731,14 +731,14 @@
       "audio": false,
       "sources": [
         {
-          "file": "clip-phone-loop.0aaaedad22.webm",
-          "bytes": 284744,
+          "file": "clip-phone-loop.5e5cf33009.webm",
+          "bytes": 342535,
           "type": "video/webm; codecs=\"vp9\"",
           "height": 900
         },
         {
-          "file": "clip-phone-loop.2c9002583c.mp4",
-          "bytes": 477287,
+          "file": "clip-phone-loop.7cc18b9762.mp4",
+          "bytes": 519331,
           "type": "video/mp4; codecs=\"avc1.640028\"",
           "height": 900
         }
@@ -746,19 +746,19 @@
       "poster": {
         "webp": [
           {
-            "file": "clip-phone-poster-1440.414165c56c.webp",
-            "bytes": 19608,
+            "file": "clip-phone-poster-1440.eabbf1fb5b.webp",
+            "bytes": 21410,
             "width": 1440
           },
           {
-            "file": "clip-phone-poster-720.d5a501db29.webp",
-            "bytes": 6610,
+            "file": "clip-phone-poster-720.0c05eccb25.webp",
+            "bytes": 7032,
             "width": 720
           }
         ],
         "jpg": {
-          "file": "clip-phone-poster.1d94be4f4d.jpg",
-          "bytes": 54131,
+          "file": "clip-phone-poster.c49a5ac244.jpg",
+          "bytes": 56299,
           "width": 1440
         }
       }
@@ -771,14 +771,14 @@
       "audio": false,
       "sources": [
         {
-          "file": "clip-share-loop.2b2f2e3c57.webm",
-          "bytes": 976720,
+          "file": "clip-share-loop.5ba51675b2.webm",
+          "bytes": 910197,
           "type": "video/webm; codecs=\"vp9\"",
           "height": 900
         },
         {
-          "file": "clip-share-loop.169f9875be.mp4",
-          "bytes": 1318582,
+          "file": "clip-share-loop.21ad4be166.mp4",
+          "bytes": 1188173,
           "type": "video/mp4; codecs=\"avc1.640028\"",
           "height": 900
         }
@@ -786,19 +786,19 @@
       "poster": {
         "webp": [
           {
-            "file": "clip-share-poster-1440.2482365c8e.webp",
-            "bytes": 41304,
+            "file": "clip-share-poster-1440.5940d184a9.webp",
+            "bytes": 31104,
             "width": 1440
           },
           {
-            "file": "clip-share-poster-720.f21c847a3e.webp",
-            "bytes": 14626,
+            "file": "clip-share-poster-720.f81ee9636a.webp",
+            "bytes": 11974,
             "width": 720
           }
         ],
         "jpg": {
-          "file": "clip-share-poster.1153cb3b7a.jpg",
-          "bytes": 93930,
+          "file": "clip-share-poster.7d2f4be1e5.jpg",
+          "bytes": 72978,
           "width": 1440
         }
       }
