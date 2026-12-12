@@ -337,3 +337,15 @@ test('against a hosted server: recapture_pages through MCP replaces the capture 
   assert.equal(home.readUInt32BE(16), 8, 'the other pages keep their captures')
   await client.close()
 })
+
+test('the local pin editor has read-only board tools without prohibiting an approved local file edit', async () => {
+  const options = { readOnly: true, localAuthor: true }
+  const env = { SHAPEWALL_PIN_EDITOR: '1' }
+  const ordinary = await toolNames({ server: { ...options, env: {} } })
+  const editor = await toolNames({ server: { ...options, env } })
+  const remote = await toolNames({ server: { readOnly: true, env } })
+  assert.deepEqual(editor.names, ordinary.names)
+  assert.ok(editor.names.includes('get_comment'))
+  assert.match(editor.instructions, /Only edit local files as explicitly authorized/)
+  for (const other of [ordinary, remote]) assert.match(other.instructions, /without changing the project or board/)
+})
