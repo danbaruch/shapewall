@@ -488,7 +488,12 @@ export function mountTokenApi({
       // its lease: recapture-jobs.js spendPush), so it never uses up the token's hourly pushes. Storage and
       // file quotas apply as to any push.
       const [jobId, lease] = String(req.get('x-shapewall-recapture') || '').split('.')
-      if (jobId && recaptureJobs?.spendPush(req.t.workspaceId, req.project.id, jobId, { tokenId: req.token.id, lease })) return next()
+      if (req.get('x-shapewall-recapture') !== undefined) {
+        if (!jobId || !recaptureJobs?.spendPush(req.t.workspaceId, req.project.id, jobId, { tokenId: req.token.id, lease }))
+          return fail(res, 409, 'job_ended', 'This recapture has ended or already started its upload.')
+        req.recaptureId = jobId
+        return next()
+      }
       const result = rateLimiter.hit('push', req.token.id, { ...LIMITS.push, limit: quotas.of(req.t.workspaceId).pushesPerHour })
       if (result.ok) return next()
       res.setHeader('Retry-After', String(result.retryAfter))
@@ -497,7 +502,9 @@ export function mountTokenApi({
     pushJson,
     handle(async (req, res) => {
       const pushes = createPushStore(req.t, pushOptions(req.t))
-      res.status(201).json(pushes.start({ projectId: req.project.id, tokenId: req.token.id, raw: req.body, now: now() }))
+      res
+        .status(201)
+        .json(pushes.start({ projectId: req.project.id, tokenId: req.token.id, raw: req.body, recaptureId: req.recaptureId, now: now() }))
     }),
   )
   v1.put(
@@ -527,6 +534,8 @@ export function mountTokenApi({
     handle(async (req, res) => {
       const pushes = createPushStore(req.t, pushOptions(req.t))
       const result = pushes.commit({
+        commitRecapture: (id, board, results, commit) =>
+          recaptureJobs.commitPush(req.t.workspaceId, req.project.id, id, board, req.token.id, results, commit),
         pushId: req.params.pushId,
         projectId: req.project.id,
         manifest: req.body?.manifest,
@@ -549,7 +558,7 @@ export function mountTokenApi({
         projectName: req.project.name,
         boardId: result.board,
         boardTitle: result.board,
-        quote: result.mode === 'pages' ? `${result.pages?.length || 0} page(s) updated` : `${result.files || 0} file(s) pushed`,
+        quote: result.mode === 'pages' ? `${result.pages || 0} page(s) updated` : `${result.files || 0} file(s) pushed`,
       })
       res.json({
         ...result,

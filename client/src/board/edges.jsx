@@ -64,7 +64,7 @@ const STYLES = {
   // Link arrows: quiet until a card is hovered or selected.
   idle: { stroke: 'var(--faint)', width: 1.25, opacity: 0.35 },
   out: { stroke: 'var(--accent)', width: 2, opacity: 0.95 },
-  in: { stroke: 'var(--muted)', width: 1.5, opacity: 0.7 },
+  in: { stroke: 'var(--muted)', width: 1.5, opacity: 0.68, dash: 3 },
   journey: { stroke: 'var(--accent)', width: 3, opacity: 0.95 },
   done: { stroke: 'var(--accent)', width: 2.5, opacity: 0.45 },
   // Branches of an open journey that the path being stepped through does not take.
@@ -145,7 +145,23 @@ export const FlowEdge = memo(function FlowEdge({ id, source, target, data }) {
     `${end.x - dir.x * head - px * head * 0.55},${end.y - dir.y * head - py * head * 0.55}`,
   ].join(' ')
   return (
-    <g className="sw-flow-edge" data-sw-edge={id} data-sw-edge-tone={data?.tone || 'idle'} style={{ opacity: style.opacity }}>
+    <g
+      pointerEvents="none"
+      className="sw-flow-edge"
+      data-sw-edge={id}
+      data-sw-edge-tone={data?.tone || 'idle'}
+      style={{ opacity: style.opacity }}
+    >
+      {data?.tone === 'out' || data?.tone === 'in' ? (
+        <path
+          d={path}
+          fill="none"
+          stroke="var(--surface)"
+          strokeWidth={(style.width + 2) * unit}
+          strokeLinecap="round"
+          pointerEvents="none"
+        />
+      ) : null}
       <path
         d={path}
         fill="none"

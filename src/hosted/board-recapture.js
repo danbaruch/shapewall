@@ -6,7 +6,7 @@
 //   GET  boards/:bid/recapture          the board's job and the ready machines
 //   POST boards/:bid/recapture          { pages: [id] } -> 201 { job } (200 when
 //                                       merged into a queued one); member and up
-//   POST boards/:bid/recapture/cancel   ends the running job; member and up
+//   POST boards/:bid/recapture/cancel   { id } ends the named job; member and up
 //
 // Token API (src/hosted/token-api.js), the "push" scope: the machine that
 // takes the job captures and pushes, so it must be allowed to push.
@@ -113,7 +113,10 @@ export function mountRecaptureRoutes(router, { jobs, handle, boardContext, audit
       member(req)
       limited(req, res)
       const ctx = boardContext(req.t, req.project, req.params.bid)
-      const job = jobs.cancel(req.t.workspaceId, req.project.id, ctx.board.id, { userId: req.user.id, name: req.user.display_name || null })
+      const job = jobs.cancel(req.t.workspaceId, req.project.id, ctx.board.id, req.body?.id, {
+        userId: req.user.id,
+        name: req.user.display_name || null,
+      })
       auditOf(req, 'recapture_cancelled', `${req.project.id}/${ctx.board.id}`, { job: job.id, done: job.done, pages: job.total })
       res.json({ job })
     }),

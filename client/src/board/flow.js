@@ -135,6 +135,7 @@ export function flowEdges({
           sourceHandle: 'right',
           targetHandle: 'left',
           type: 'flow',
+          ...(activePage ? { zIndex: 2, interactionWidth: 0 } : {}),
           data: { tone },
         })
       }

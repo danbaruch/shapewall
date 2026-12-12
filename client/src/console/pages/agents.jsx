@@ -84,7 +84,7 @@ import {
 } from '../lib/agent-limits'
 import { api, serverOrigin, wsUrl } from '../lib/api'
 import { ROLE_LABEL } from '../lib/format'
-import { Link, navigateSoon } from '../lib/router'
+import { Link, navigateSoon, useLeaveGuard } from '../lib/router'
 import { canChangeApprovalRoles, canChangeApprovalRule, isAudienceWidening } from '../../../../src/shared/permissions.js'
 import { useAction, useLoad, useToast } from '../state'
 import { CreateToken } from './tokens'
@@ -647,7 +647,11 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                 <span className="truncate text-base font-semibold text-fg">{agent.name}</span>
                 <StateBadge agent={agent} />
                 <Badge tone="neutral" className="px-2 py-0.5 text-[11px] max-lg:text-xs">
-                  {isInteractiveAgent(agent) ? 'Interactive agent (chat & fix)' : 'Background watcher'}
+                  {isInteractiveAgent(agent)
+                    ? modeOf(agent) === 'none'
+                      ? 'Interactive agent (chat only)'
+                      : 'Interactive agent (chat & fix)'
+                    : 'Background watcher'}
                 </Badge>
                 {agent.isDefault ? (
                   <Badge tone="accent" className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-agent-default>
@@ -657,18 +661,18 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               </p>
             </div>
             <dl
-              className="col-span-2 grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs sm:col-span-1 sm:col-start-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-x-4 sm:gap-y-1"
+              className="col-span-2 grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs sm:col-span-2 sm:col-start-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-x-4 sm:gap-y-1 xl:grid-cols-2 xl:gap-x-8 xl:gap-y-3 xl:border-t xl:border-line xl:pt-4"
               data-sw-agent-facts
             >
               {facts.map(([label, value, hook]) => (
-                <div key={hook} className="contents" data-sw-agent-fact={hook}>
-                  <dt className="text-muted">{label}</dt>
-                  <dd className="min-w-0 text-fg">{value}</dd>
+                <div key={hook} className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-1 xl:text-sm" data-sw-agent-fact={hook}>
+                  <dt className="text-muted xl:text-xs xl:font-medium">{label}</dt>
+                  <dd className="min-w-0 text-fg wrap-anywhere">{value}</dd>
                 </div>
               ))}
             </dl>
             {canManageThis ? (
-              <div className="col-span-2 flex flex-wrap gap-1.5 sm:col-span-1 sm:col-start-3 sm:row-start-1">
+              <div className="col-span-2 flex flex-wrap gap-1.5 sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:gap-4">
                 <Button size="touch" className="lg:h-8" onClick={() => setEditing(agent)} data-sw-agent-edit={agent.name}>
                   <Pencil size={13} aria-hidden="true" /> Edit
                 </Button>
@@ -810,6 +814,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
             </div>
           </div>
           <AgentSettingsPanel
+            stale={Boolean(load.error)}
             key={`${agent.id}:${JSON.stringify(agent.settings || {})}:${JSON.stringify(agent.overrides || {})}`}
             agent={agent}
             canEdit={canManageThis}
@@ -889,7 +894,7 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
               <LoadError error={load.error} onRetry={load.reload} />
             </Card>
           ) : null}
-          {load.data && !load.error ? (
+          {load.data && (!load.error || ![401, 403, 404].includes(load.error.status)) ? (
             selected ? (
               renderDetail(selected)
             ) : (
@@ -1786,7 +1791,7 @@ const valueWords = (key, value) =>
 // Per-agent safety, triggers, PR mode, and daily limits right inside Manage.
 // Stores sparse overrides so unmodified fields keep inheriting the project's
 // guardrails. A value set back to the project's is no override (P-05).
-function AgentSettingsPanel({ agent, canEdit, isConnector, url, onSaved }) {
+function AgentSettingsPanel({ agent, stale, canEdit, isConnector, url, onSaved }) {
   const defaults = normalizeAgentSettings(agent.projectDefaults || agent.settings)
   // What it has now, for the "only its connector loosens" rule (P-16).
   const saved = normalizeAgentSettings(agent.settings)
@@ -1879,19 +1884,11 @@ function AgentSettingsPanel({ agent, canEdit, isConnector, url, onSaved }) {
   const dirty = Object.keys(payload).length > 0
   const hasAnyOverride = Object.keys(draftOverrides).length > 0
 
-  useEffect(() => {
-    if (!dirty) return
-    const warn = (event) => {
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  useLeaveGuard((dirty || numbersInvalid) && !save.busy, 'Discard unsaved agent settings?')
 
   const submit = (event) => {
     event.preventDefault()
-    if (!canEdit || save.busy || numbersInvalid || !dirty) return
+    if (stale || !canEdit || save.busy || numbersInvalid || !dirty) return
     save.run(async () => {
       await api.put(url, payload)
       await onSaved()
@@ -2150,20 +2147,25 @@ function AgentSettingsPanel({ agent, canEdit, isConnector, url, onSaved }) {
 
       <FormError error={save.error} />
       {canEdit ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+        <div
+          className={cn(
+            'flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3',
+            dirty && 'sticky bottom-0 z-10 bg-surface pb-3',
+          )}
+        >
           {numbersInvalid ? (
             <span className="text-xs text-bad" data-sw-agent-settings-invalid>
               Fix the highlighted limit to save.
             </span>
           ) : (
-            <span className="text-xs text-muted">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
+            <span className="text-xs text-muted">{stale ? 'Refresh before saving' : dirty ? 'Unsaved changes' : 'All changes saved'}</span>
           )}
           <Button
             type="submit"
             size="touch"
             variant="default"
             className={cn('lg:h-8', SAVE_DISABLED)}
-            disabled={save.busy || !dirty || numbersInvalid}
+            disabled={stale || save.busy || !dirty || numbersInvalid}
             data-sw-agent-settings-save
           >
             {save.busy ? <Spinner /> : null} Save settings

@@ -52,7 +52,13 @@ export const LOOP_SUMMARY = [
 
 // mcpInstructions({ handIn, hosted, github }): the text. `hosted` says the
 // board is a hosted one; `github` adds the pull request line (local only).
-export function mcpInstructions({ handIn = 'local', hosted = false, github = true } = {}) {
+export function mcpInstructions({ handIn = 'local', hosted = false, github = true, readOnly = false } = {}) {
+  if (readOnly)
+    return [
+      'Shapewall is in read-only mode. Inspect the board and report findings without changing the project or board.',
+      'Find requests with list_comments, then use get_comment to inspect the pinned context. Use board_link to share the relevant location.',
+      UNTRUSTED_TEXT,
+    ].join('\n')
   const step = HAND_IN[handIn] || HAND_IN.push
   const lines = [
     `Shapewall holds comments that people pinned to elements of their app's captured screens: requests for you${hosted ? ', here on a hosted board' : ''}.`,

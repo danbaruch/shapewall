@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { RECAPTURE } from '../../../../src/shared/recapture-job.js'
 import { STATIC, api } from '../../lib/api'
 import { useResource } from '../../lib/hooks'
 import { jobActive, jobPageStates, pageCount } from '../../lib/recapture'
@@ -34,8 +35,8 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
   useEffect(() => {
     if (landed === lastLanded.current) return
     lastLanded.current = landed
-    if (job?.done) refetchView?.()
-  }, [landed, job?.done, refetchView])
+    if (job?.done || job?.failed) refetchView?.()
+  }, [landed, job?.done, job?.failed, refetchView])
 
   // An ended job's line stays a few seconds, or until dismissed when pages failed.
   const [dismissed, setDismissed] = useState(null)
@@ -108,8 +109,12 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
   const start = useCallback(
     async (pages, { checks = false, all = false } = {}) => {
       if (!pages?.length || starting) return false
-      setSelecting(false)
+      if (mode === 'hosted' && pages.length > RECAPTURE.pagesMax) {
+        setNotice?.({ tone: 'bad', text: `Select up to ${RECAPTURE.pagesMax} pages at a time.` })
+        return false
+      }
       if (mode === 'local') {
+        setSelecting(false)
         pending.current = { pages, checks: Boolean(checks && canRecheck), at: Date.now(), after: lastStarted.current }
         const ok = await startCapture(null, all ? null : pages)
         if (ok === false) pending.current = null
@@ -119,6 +124,7 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
       setStarting(true)
       try {
         const result = await api.post(url, { pages })
+        setSelecting(false)
         if (result?.merged)
           setNotice?.({ tone: 'info', text: `Added to the recapture waiting for an agent (${pageCount(result.job.total)}).` })
         setDismissed(null)
@@ -139,14 +145,14 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
     if (mode !== 'hosted') return
     setCancelling(true)
     try {
-      await api.post(`${url}/cancel`, {})
+      await api.post(`${url}/cancel`, { id: job?.id })
     } catch (error) {
       setNotice?.({ tone: 'bad', text: error.message || 'The recapture could not be cancelled.' })
     } finally {
       setCancelling(false)
       refetch()
     }
-  }, [mode, url, refetch, setNotice])
+  }, [mode, url, refetch, setNotice, job?.id])
 
   // No agent to take a job: the command for these pages, in a dialog (RecaptureCommand).
   const [command, setCommand] = useState(null)

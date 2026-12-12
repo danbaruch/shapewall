@@ -340,6 +340,12 @@ function GuideOptions({ doc }) {
             <ChevronDown className="ml-auto size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
           </summary>
           <div className="p-3 pt-1" data-doc-video={doc.video}>
+            {['docs-quickstart', 'docs-agent-loop'].includes(doc.video) && (
+              <p className="mb-3 text-sm text-slate">
+                Before following the branch workflow in this video, enable <strong>Work on a branch</strong> in project agent settings.
+                Local fixes edit your current checkout by default.
+              </p>
+            )}
             <FilmFrame
               id={doc.video}
               title={FILMS[doc.video].name}

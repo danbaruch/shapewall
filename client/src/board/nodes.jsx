@@ -92,7 +92,13 @@ export const PageNode = memo(function PageNode({ data, width }) {
     >
       <Handle type="source" position={Position.Right} id="right" className={hiddenHandle} isConnectable={false} />
       <Handle type="target" position={Position.Left} id="left" className={hiddenHandle} isConnectable={false} />
-      {board.compare ? <ChangeBadge change={change} named={Object.keys(board.viewports || {}).length > 1} /> : null}
+      {board.compare ? (
+        <ChangeBadge
+          width={width || frames.reduce((right, frame) => Math.max(right, frame.x + frame.w), 0) + 8}
+          change={change}
+          named={Object.keys(board.viewports || {}).length > 1}
+        />
+      ) : null}
       <CardHeader
         width={width || frames.reduce((right, frame) => Math.max(right, frame.x + frame.w), 0) + 8}
         title={page.title}

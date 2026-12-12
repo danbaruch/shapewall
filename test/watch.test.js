@@ -331,3 +331,10 @@ test('watch hands a comment whose holder process died to a person when it starts
     logs.join('\n'),
   )
 })
+
+test('documented watch commands parse without shell expansion', () => {
+  const docs = fs.readFileSync(new URL('../docs/agents.md', import.meta.url), 'utf8')
+  const recipes = [...docs.slice(docs.indexOf('## Automatic background fixes')).matchAll(/--exec '([^']+)'/g)]
+  assert.equal(recipes.length, 3)
+  for (const [, command] of recipes) assert.equal(splitCommand(command).length, 3)
+})

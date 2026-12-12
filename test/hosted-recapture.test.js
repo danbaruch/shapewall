@@ -38,7 +38,7 @@ const progress = (id, lease, pages = {}, token = pusher) =>
   tokenCall(hosted, token, 'POST', `/api/v1/recapture/${id}/progress`, { body: { lease, pages } })
 const finish = (id, lease, pages = {}, token = pusher) =>
   tokenCall(hosted, token, 'POST', `/api/v1/recapture/${id}/finish`, { body: { lease, pages } })
-const cancel = () => owner.browser.post(`${board()}/cancel`, {})
+const cancel = async () => owner.browser.post(`${board()}/cancel`, { id: (await view()).json.job?.id })
 
 before(async () => {
   hosted = await startHostedServer('hosted-recapture', { now: () => new Date(clock) })
@@ -369,7 +369,7 @@ test('a job pays for its own push: the token’s hourly pushes can be used up an
         headers: { 'X-Shapewall-Recapture': `${job.id}.${'a'.repeat(48)}` },
       })
     ).status,
-    429,
+    409,
   )
   hosted.rateLimiter.reset()
 })
@@ -418,4 +418,69 @@ test('watch --remote: when the watch fails, the recapture worker stops with it (
   )
   assert.notEqual(job.pages.home.state, 'done')
   await settleBoard()
+})
+
+test('cancel during upload blocks commit and an old cancel cannot stop a replacement job', async () => {
+  await settleBoard()
+  await ask(['home'])
+  const job = (await claim()).json.job
+  const remote = createRemote({ origin: hosted.origin, token: pusher })
+  const { pushPages } = await import('../src/remote/cli.js')
+  await assert.rejects(
+    pushPages({
+      config,
+      board: config.boards[0],
+      pages: ['home'],
+      recaptureJob: job,
+      remote: {
+        ...remote,
+        commitPush: async (...args) => {
+          assert.equal((await cancel()).status, 200)
+          return remote.commitPush(...args)
+        },
+      },
+    }),
+    { status: 409, code: 'job_ended' },
+  )
+  await ask(['pricing'])
+  assert.equal((await owner.browser.post(`${board()}/cancel`, { id: job.id })).status, 409)
+  assert.equal((await view()).json.job.state, 'queued')
+  await cancel()
+})
+
+test('a failed phone capture does not report a complete page', async () => {
+  await settleBoard()
+  await ask(['pricing'])
+  const file = path.join(config.outputDir, 'sample', 'captures', 'manifest.json')
+  const original = fs.readFileSync(file)
+  try {
+    const manifest = readManifest(config, 'sample')
+    manifest.pages.pricing.phone = { status: 'error', error: 'failed' }
+    fs.writeFileSync(file, JSON.stringify(manifest))
+    const worker = createRecaptureWorker({
+      remote: createRemote({ origin: hosted.origin, token: pusher }),
+      config,
+      capture: async () => ({ ok: false }),
+      push: async ({ pages }) => assert.deepEqual(pages.pricing, ['desktop']),
+    })
+    await worker.tick()
+    const job = (await view()).json.job
+    assert.equal(job.failed, 1)
+    assert.match(job.pages.pricing.error, /phone/)
+  } finally {
+    fs.writeFileSync(file, original)
+  }
+})
+
+test('a committed recapture stays published even if the acknowledgement is lost', async () => {
+  await settleBoard()
+  await ask(['home'])
+  const job = (await claim()).json.job
+  const remote = createRemote({ origin: hosted.origin, token: pusher })
+  const { pushPages } = await import('../src/remote/cli.js')
+  await pushPages({ config, board: config.boards[0], pages: ['home'], recaptureJob: job, remote })
+  assert.equal((await view()).json.job.state, 'done')
+  assert.equal((await cancel()).status, 404)
+  await finish(job.id, job.lease, { home: { state: 'failed', error: 'no response' } })
+  assert.equal((await view()).json.job.state, 'done')
 })

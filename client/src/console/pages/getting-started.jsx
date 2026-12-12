@@ -42,7 +42,7 @@ export function GettingStarted({ workspaceId, data, project = null, tokens = nul
       title: 'Push your captures',
       body: 'From the folder with shapewall.config.json, after a local capture. The token dialog has this command with the token filled in.',
       done: pushed,
-      extra: project ? <CopyField value={`shapewall push --remote ${serverOrigin()}`} testId="start-push" className="mt-2" /> : null,
+      extra: project ? <CopyField value={`npx shapewall push --remote ${serverOrigin()}`} testId="start-push" className="mt-2" /> : null,
     },
     {
       id: 'agent',
@@ -50,7 +50,7 @@ export function GettingStarted({ workspaceId, data, project = null, tokens = nul
       body: 'Link Claude Code, Codex, or another agent from a machine that has the code so it can chat and fix comments on the board.',
       done: false,
       extra: project ? (
-        <CopyField value={`shapewall agent connect --remote ${serverOrigin()}`} testId="start-agent" className="mt-2" />
+        <CopyField value={`npx shapewall agent connect --remote ${serverOrigin()}`} testId="start-agent" className="mt-2" />
       ) : null,
     },
     {

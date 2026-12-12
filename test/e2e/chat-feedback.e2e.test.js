@@ -7,8 +7,7 @@ import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
+import { prepareDemo } from './prepare-demo.js'
 import express from 'express'
 import { chromium } from 'playwright'
 import { WORKSPACE_ID } from '../../client/src/demo/fixtures.js'
@@ -193,10 +192,7 @@ test('without the owner link the review is refused and the nav hides it', async 
 test('public demo: the workspace console has Agent ratings with fictional ratings, for admins only', async () => {
   assert.ok(fs.existsSync(path.join(ROOT_DIR, 'dist', 'demo-app', 'console.html')), 'run "npm run build:demo" first')
   const out = path.join(ROOT_DIR, 'test', '.output', 'chat-feedback-demo', 'demo')
-  await promisify(execFile)(process.execPath, [path.join(ROOT_DIR, 'scripts', 'demo-export.js'), out, '--app', 'lumen'], {
-    cwd: ROOT_DIR,
-    maxBuffer: 16 * 1024 * 1024,
-  })
+  await prepareDemo(out)
   const app = express()
   app.use('/demo', express.static(out))
   const demoServer = await listen(app)

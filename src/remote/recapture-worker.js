@@ -15,6 +15,7 @@
 // against the local config before anything runs. Nothing from the server
 // becomes a command, a path or an environment variable.
 
+import { setTimeout as sleep } from 'node:timers/promises'
 import { ID_RE } from '../config.js'
 import { RECAPTURE } from '../shared/recapture-job.js'
 import { readManifest } from '../store.js'
@@ -46,6 +47,7 @@ export function createRecaptureWorker({
     const here = ids.filter((id) => known.has(id))
     const missing = ids.filter((id) => !known.has(id))
     const lease = job.lease
+    const cancellation = new AbortController()
     // stopped: the server refused a report (cancelled, expired, taken); ended: our own finish went out.
     let stopped = false
     let ended = false
@@ -54,6 +56,7 @@ export function createRecaptureWorker({
         if (!stopped && !ended)
           log(`recapture ${job.id}: ${error.code === 'job_ended' ? 'cancelled or ended on the board' : error.message}; stopping`)
         stopped = true
+        cancellation.abort()
         return true
       }
       return false
@@ -103,6 +106,7 @@ export function createRecaptureWorker({
     }
     log(`recapture ${job.id}: capturing ${here.join(', ')} of board "${board.id}"`)
     await report({ ...failed, ...Object.fromEntries(here.map((id) => [id, { state: 'capturing' }])) })
+    if (stopped) return
     // A heartbeat renews the lease; skipped while a report is still on its way.
     const timer = setInterval(() => {
       if (!waiting) report()
@@ -112,7 +116,13 @@ export function createRecaptureWorker({
       if (signal?.aborted) return await abandon({ ...failed })
       const runner = capture || (await import('../capture/capture.js')).runCapture
       try {
-        await runner({ config, boardId: board.id, only: here, log, signal })
+        await runner({
+          config,
+          boardId: board.id,
+          only: here,
+          log,
+          signal: signal ? AbortSignal.any([signal, cancellation.signal]) : cancellation.signal,
+        })
       } catch (error) {
         if (signal?.aborted || error?.code === 'capture_aborted') return await abandon({ ...failed })
         throw error
@@ -127,8 +137,15 @@ export function createRecaptureWorker({
         const wanted = new Set(board.pages.find((page) => page.id === id)?.viewports || [])
         const entries = Object.entries(manifest?.pages?.[id] || {}).filter(([viewport]) => wanted.has(viewport))
         const ok = entries.filter(([, entry]) => entry?.status === 'ok').map(([viewport]) => viewport)
-        if (ok.length) fresh[id] = ok
-        else
+        if (ok.length) {
+          fresh[id] = ok
+          const missing = [...wanted].filter((size) => !ok.includes(size))
+          if (missing.length)
+            pages[id] = {
+              state: 'failed',
+              error: `Updated ${ok.join(', ')}. Failed to update ${missing.join(', ')}. Retry this page.`.slice(0, 200),
+            }
+        } else
           pages[id] = {
             state: 'failed',
             error: String(entries.find(([, entry]) => entry?.error)?.[1]?.error || 'Capture failed').slice(0, 200),
@@ -140,7 +157,7 @@ export function createRecaptureWorker({
       if (signal?.aborted) return await abandon(pages)
       try {
         await (push || pushPages)({ config, board, remote, pages: fresh, out: log, recaptureJob: { id: job.id, lease } })
-        for (const id of Object.keys(fresh)) pages[id] = { state: 'done' }
+        for (const id of Object.keys(fresh)) pages[id] ??= { state: 'done' }
       } catch (error) {
         for (const id of Object.keys(fresh)) pages[id] = { state: 'failed', error: `Push failed: ${short(error)}` }
         return await finish(pages, `Push failed: ${short(error)}`)
@@ -197,10 +214,10 @@ export async function runRecaptureWorker(worker, { signal, pollMs = RECAPTURE.po
   while (!signal?.aborted && !worker.off) {
     const took = await worker.tick({ signal })
     if (took || signal?.aborted || worker.off) continue
-    await new Promise((resolve) => {
-      const timer = setTimeout(resolve, pollMs)
-      timer.unref?.()
-      signal?.addEventListener('abort', () => (clearTimeout(timer), resolve()), { once: true })
-    })
+    try {
+      await sleep(pollMs, undefined, { signal, ref: false })
+    } catch (error) {
+      if (error.name !== 'AbortError') throw error
+    }
   }
 }

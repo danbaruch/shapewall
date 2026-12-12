@@ -4,8 +4,7 @@ import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
+import { prepareDemo } from './prepare-demo.js'
 import express from 'express'
 import { chromium } from 'playwright'
 import { createApp, stopChildren } from '../../src/server/app.js'
@@ -142,10 +141,7 @@ test(
   { skip: !fs.existsSync(DEMO) && 'run npm run build:demo' },
   async () => {
     const out = path.join(ROOT_DIR, 'test', '.output', 'seo-demo', 'demo')
-    await promisify(execFile)(process.execPath, [path.join(ROOT_DIR, 'scripts', 'demo-export.js'), out, '--app', 'lumen'], {
-      cwd: ROOT_DIR,
-      maxBuffer: 16 * 1024 * 1024,
-    })
+    await prepareDemo(out)
     const demo = express()
     demo.use('/demo', express.static(out))
     const demoServer = await listen(demo)

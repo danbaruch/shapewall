@@ -2,7 +2,7 @@
 // at its top, the account menu at its bottom), a top bar on a phone (the
 // same switcher and menu), and a banner after a recovery-code sign-in.
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { ConsoleFooter } from './legal-links'
 import { Building2, Layers, LayoutDashboard, LogOut, Plus, Settings, UserRound, Users } from 'lucide-react'
 import { AppRail, lastBoard, useSidebarExpanded } from '../components/app-rail'
@@ -87,7 +87,7 @@ function HeldPasskeyNotice({ passkey, onRemoved }) {
             <Button
               size="touch"
               variant="secondary"
-              onClick={() => navigate('/account#passkeys')}
+              onClick={() => navigate('/account#account-passkeys')}
               className="lg:h-8"
               data-sw-held-passkey-review
             >
@@ -161,11 +161,17 @@ export function AppShell({ children }) {
   const signOut = useSignOut()
   // The switcher's project list: the workspace's, loaded each time its menu opens.
   const [switcherData, setSwitcherData] = useState({ data: null, loading: false, error: null })
+  const switchRequest = useRef(0)
   const loadSwitcher = (id) => {
+    const request = ++switchRequest.current
     setSwitcherData((value) => ({ ...value, loading: true, error: null }))
     api.get(wsUrl(id)).then(
-      (detail) => setSwitcherData({ data: { id, projects: detail.projects || [] }, loading: false, error: null }),
-      () => setSwitcherData((value) => ({ ...value, loading: false, error: 'Could not load the projects.' })),
+      (detail) =>
+        request === switchRequest.current &&
+        setSwitcherData({ data: { id, projects: detail.projects || [] }, loading: false, error: null }),
+      () =>
+        request === switchRequest.current &&
+        setSwitcherData((value) => ({ ...value, loading: false, error: 'Could not load the projects.' })),
     )
   }
 
@@ -245,7 +251,10 @@ export function AppShell({ children }) {
             })),
           }
         : null,
-    footer: [{ id: 'new-workspace', label: 'Create workspace', icon: Plus, onSelect: () => navigateSoon('/#new') }],
+    footer: [
+      ...(path !== '/' ? [{ id: 'all-workspaces', label: 'All workspaces', icon: Building2, onSelect: () => navigateSoon('/') }] : []),
+      { id: 'new-workspace', label: 'Create workspace', icon: Plus, onSelect: () => navigateSoon('/#new') },
+    ],
   }
   const switcher = (variant) => (
     <WorkspaceSwitcher
@@ -298,32 +307,34 @@ export function AppShell({ children }) {
           ) : null}
           <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
             {/* A phone on its side (a short window): the bar scrolls away with the page instead of keeping a sixth of the screen. */}
-            <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur [@media(max-height:500px)]:static">
-              <div className={cn('flex h-14 items-center gap-2 px-3 sm:px-6', column)}>
-                {wide ? null : (
-                  <>
-                    {/* A finger's size (44 px) around the logo, which stays its own size. */}
-                    <Link
-                      to="/"
-                      className="-ml-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md px-1 outline-none focus-visible:outline-2 focus-visible:outline-accent"
-                      aria-label="Shapewall, your workspaces"
-                      data-sw-header-home
-                    >
-                      <Logo />
-                      <span className="hidden text-[15px] font-semibold text-fg sm:inline">Shapewall</span>
-                    </Link>
-                    <span className="hidden text-line sm:inline" aria-hidden="true">
-                      /
-                    </span>
-                  </>
-                )}
-                {/* A desktop has it at the top of the sidebar. */}
-                {wide ? null : switcher('bar')}
-                <div className="flex-1" />
-                <DemoBanner variant="chip" />
-                {wide ? null : profile(false, true)}
-              </div>
-            </header>
+            {!wide || demo ? (
+              <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur [@media(max-height:500px)]:static">
+                <div className={cn('flex h-14 items-center gap-2 px-3 sm:px-6', column)}>
+                  {wide ? null : (
+                    <>
+                      {/* A finger's size (44 px) around the logo, which stays its own size. */}
+                      <Link
+                        to="/"
+                        className="-ml-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md px-1 outline-none focus-visible:outline-2 focus-visible:outline-accent"
+                        aria-label="Shapewall, your workspaces"
+                        data-sw-header-home
+                      >
+                        <Logo />
+                        <span className="hidden text-[15px] font-semibold text-fg sm:inline">Shapewall</span>
+                      </Link>
+                      <span className="hidden text-line sm:inline" aria-hidden="true">
+                        /
+                      </span>
+                    </>
+                  )}
+                  {/* A desktop has it at the top of the sidebar. */}
+                  {wide ? null : switcher('bar')}
+                  <div className="flex-1" />
+                  <DemoBanner variant="chip" />
+                  {wide ? null : profile(false, true)}
+                </div>
+              </header>
+            ) : null}
             {me.viaRecovery
               ? (() => {
                   const recoveryPasskey = (me.heldPasskeys || []).find((key) => key.source === 'recovery')

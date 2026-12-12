@@ -49,7 +49,7 @@ Desktop Linux usually works out of the box. On a minimal server, container, or W
 ## Create a config
 
 ```sh
-shapewall init --base-url http://localhost:3000
+npx shapewall init --base-url http://localhost:3000
 ```
 
 `init` writes `shapewall.config.json`, adds `.shapewall/`, `shapewall-export/`, and `*.auth.json` to `.gitignore`, and adds a short Shapewall section to `AGENTS.md`. It discovers pages from `<baseUrl>/sitemap.xml` (or crawls links from `/`, up to 25 pages).
@@ -76,8 +76,8 @@ Refresh the browser after editing `shapewall.config.json` -- no server restart n
 With your app running:
 
 ```sh
-shapewall capture                        # all pages, desktop + phone
-shapewall capture --only home,pricing    # only selected pages
+npx shapewall capture                        # all pages, desktop + phone
+npx shapewall capture --only home,pricing    # only selected pages
 ```
 
 Screens behind sign-in? Record a browser login once with `shapewall auth record --url http://localhost:3000/login` (saves `.shapewall-auth/<board>[.<env>].auth.json` -- add the printed `"auth": { "storageState": "..." }` snippet to `shapewall.config.json`; see [Config reference](/docs/config#capturing-an-app-not-just-its-landing-page)).
@@ -85,7 +85,7 @@ Screens behind sign-in? Record a browser login once with `shapewall auth record 
 ## Open the board
 
 ```sh
-shapewall serve --open
+npx shapewall serve --open
 ```
 
 - **Zoom & pan:** Scroll or pinch to see the whole app at once, or zoom into any screen.
@@ -105,15 +105,15 @@ npx shapewall agent setup
 ## Fix a comment with your agent
 
 1. Open the **Agent** panel and click **Connect** next to Claude Code, Codex, Gemini CLI, Antigravity, or goose ([Steering coding agents](/docs/agents)).
-2. Click **Fix with <agent>** on any pinned comment.
-3. Approve the edits on the agent's branch.
+2. Local fixes edit your current checkout by default. For isolation, enable **Work on a branch** in project agent settings before clicking **Fix with <agent>** on a pinned comment.
+3. Review the requested edits before approving them.
 4. Review **Before** and **After** right where you pinned the comment, then click **Resolve**.
 
 ## Share the board
 
-- **Invite teammates on Tailscale:** Run `shapewall serve --team` to expose the exact same local board over your tailnet.
-- **Always-on team server:** Run `shapewall hosted` on your own server ([Where to run](/docs/where-to-run), [Hosted operator guide](/docs/hosted)).
-- **Static read-only export:** Run `shapewall export --out ./wall` to build a static folder anyone can open.
+- **Invite teammates on Tailscale:** Run `npx shapewall serve --team` to expose the exact same local board over your tailnet.
+- **Always-on team server:** Run `npx shapewall hosted` on your own server ([Where to run](/docs/where-to-run), [Hosted operator guide](/docs/hosted)).
+- **Static read-only export:** Run `npx shapewall export --out ./wall` to build a static folder anyone can open.
 
 ## Other ways to install
 

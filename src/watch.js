@@ -313,7 +313,7 @@ export async function watchComments({
     // Exit 0 is "done" only when the agent left a word: a reply (or a status
     // of its own, handled above). A silent exit 0 (a command that ignored the
     // comment, a wrong --exec) is for a person to look at, not a fix.
-    const replied = (comment.replies || []).length > repliesBefore
+    const replied = (comment.replies || []).slice(repliesBefore).some(isAgentAuthored)
     if (!stopped && !result.timedOut && result.code === 0 && replied) {
       await setStatus(item.id, 'done')
       log(`#${item.id} done (exit 0, ${seconds}s)`)

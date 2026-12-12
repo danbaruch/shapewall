@@ -291,6 +291,13 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const [sheetOpen, setSheetOpen] = useState(false)
   // Phone: the open thread as a bottom sheet.
   const [threadSheet, setThreadSheet] = useState(false)
+  const previousThreadView = useRef({ wide, chatThread, selectedCommentId })
+  useEffect(() => {
+    const prev = previousThreadView.current
+    previousThreadView.current = { wide, chatThread, selectedCommentId }
+    if (wide || chatThread || !selectedCommentId || selectedCommentId !== prev.selectedCommentId) return
+    if (prev.wide || prev.chatThread === threadForComment(selectedCommentId)) setThreadSheet(true)
+  }, [wide, chatThread, selectedCommentId])
   // The name a local board signs comments with (saved in this browser).
   // The name typed on a comment in this browser, else the server's guess for
   // this machine (git user.name or the account's full name), so the avatar

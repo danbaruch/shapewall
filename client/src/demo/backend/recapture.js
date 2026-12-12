@@ -113,11 +113,12 @@ export function recaptureRoutes(ctx) {
     [
       'POST',
       /^\/api\/boards\/([a-z0-9-]+)\/recapture\/cancel$/,
-      async ({ params }) => {
+      async ({ params, body }) => {
         const { access, key } = await boardOf(params[0])
         member(access)
         const running = current(key)
         if (!running || running.endedAt) fail(404, 'no_recapture', 'No recapture is running on this board.')
+        if (body?.id !== running.id) fail(409, 'job_ended', 'That recapture has already ended.')
         const result = step(
           running,
           'cancel',

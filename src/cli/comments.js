@@ -80,7 +80,11 @@ async function commentAction(config, positional, flags, out, err) {
     const id = positional[1]
     const body = typeof flags.body === 'string' ? flags.body : positional[2]
     if (!id || !body) throw new Error('usage: shapewall comments reply ID --body TEXT [--author NAME]')
-    const { comment, reply } = await addReply(config, board.id, id, { body, author: authorFlag(flags, { dir: config.dir }) })
+    const { comment, reply } = await addReply(config, board.id, id, {
+      agent: runByAgent(),
+      body,
+      author: authorFlag(flags, { dir: config.dir }),
+    })
     if (flags.json) {
       const item = itemOf(comment)
       out(JSON.stringify(commentJson(board, item, { reply: replyOf(item, reply.id) }), null, 2))
@@ -94,7 +98,7 @@ async function commentAction(config, positional, flags, out, err) {
       throw new Error(`unknown status '${value.slice(0, 40)}' (use: ${[...AGENT_STATUSES, 'clear'].join(', ')})`)
     }
     if (typeof flags.note === 'string' && flags.note.trim()) {
-      await addReply(config, board.id, id, { body: flags.note, author: authorFlag(flags, { dir: config.dir }) })
+      await addReply(config, board.id, id, { agent: runByAgent(), body: flags.note, author: authorFlag(flags, { dir: config.dir }) })
     }
     // Set by hand: this short-lived process does not hold what it marks
     // working (store.js local claims), so no sweep takes it back when it exits.
