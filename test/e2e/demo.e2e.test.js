@@ -1127,7 +1127,18 @@ test('phone 412: with the keyboard over the page, the thread and Agent sheets st
   const HEIGHT = 915
   const KEYBOARD = 400
   const VISIBLE = HEIGHT - KEYBOARD
+  const CLEARANCE = 32
   const { context, page, errors } = await open({ viewport: { width: WIDTH, height: HEIGHT }, isMobile: true, hasTouch: true })
+  // Android can resize the layout instead of overlaying the keyboard.
+  async function resizeKeyboard(selector) {
+    for (const height of [VISIBLE, HEIGHT]) {
+      await page.setViewportSize({ width: WIDTH, height })
+      await page.waitForFunction(
+        ({ selector, clearance, up }) => innerHeight - document.querySelector(selector).getBoundingClientRect().bottom >= clearance === up,
+        { selector, clearance: CLEARANCE, up: height === VISIBLE },
+      )
+    }
+  }
   try {
     await openBoard(page)
     assert.match(await page.locator('meta[name="viewport"]').getAttribute('content'), /interactive-widget=resizes-content/)
@@ -1141,6 +1152,7 @@ test('phone 412: with the keyboard over the page, the thread and Agent sheets st
     const reply = page.locator('[data-sw-thread-sheet] textarea').first()
     await reply.tap()
     await reply.fill('test')
+    await resizeKeyboard('[data-sw-reply-send]')
     await layKeyboard(page, KEYBOARD)
     await shot(page, '10-phone-thread-keyboard')
     assert.equal(await sheetBottom(sheet), VISIBLE, 'the sheet stands on the keyboard')
@@ -1150,7 +1162,7 @@ test('phone 412: with the keyboard over the page, the thread and Agent sheets st
       .locator('[data-sw-thread-sheet] form')
       .last()
       .evaluate((form) => [...form.querySelectorAll('button')].map((button) => button.getBoundingClientRect().bottom))
-    assert.ok(row.length && row.every((bottom) => bottom <= VISIBLE + 0.5), `the composer's buttons clear the keyboard: ${row}`)
+    assert.ok(row.length && row.every((bottom) => bottom <= VISIBLE - CLEARANCE), `the composer's buttons clear the keyboard: ${row}`)
     await layKeyboard(page, 0)
     assert.equal(await sheetBottom(sheet), HEIGHT, 'keyboard gone: the sheet is back on the bottom edge')
     await page.locator('[data-sw-dialog-back], [role="dialog"] [data-dialog-close]').first().tap()
@@ -1170,10 +1182,11 @@ test('phone 412: with the keyboard over the page, the thread and Agent sheets st
     const ask = page.locator('[data-sw-chat] form textarea').last()
     await ask.tap()
     await ask.fill('hello')
+    await resizeKeyboard('[data-sw-chat-send]')
     await layKeyboard(page, KEYBOARD)
     await shot(page, '12-phone-agent-composer-keyboard')
     for (const part of ['[data-sw-chat-attach]', '[data-sw-chat-mic]', '[data-sw-chat-send]']) {
-      const at = await aboveKeyboard(page, part, VISIBLE)
+      const at = await aboveKeyboard(page, part, VISIBLE - CLEARANCE)
       assert.ok(at.fits && at.drawn, `${part} is in view above the keyboard: ${JSON.stringify(at)}`)
     }
     await layKeyboard(page, 0)
