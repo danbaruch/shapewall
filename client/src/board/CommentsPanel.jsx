@@ -618,7 +618,7 @@ export default function CommentsPanel({
               <button
                 type="button"
                 onClick={() => narrow.onMention(myHandle)}
-                className="relative ml-1.5 inline-flex items-center rounded-full bg-accent/15 px-1.5 py-0.5 text-[11px] max-lg:text-xs font-semibold text-accent transition-colors hover:bg-accent/25 focus-visible:outline-2 focus-visible:outline-accent [@media(pointer:coarse)]:text-xs [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-x-1 [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:content-['']"
+                className="relative ml-1.5 inline-flex items-center rounded-full bg-accent/10 px-1.5 py-0.5 text-[11px] max-lg:text-xs font-semibold text-accent transition-colors hover:bg-accent/15 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent [@media(pointer:coarse)]:text-xs [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-x-1 [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:content-['']"
                 data-sw-unread-mentions-jump="true"
               >
                 {unreadMentionsShown} @me
