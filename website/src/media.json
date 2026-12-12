@@ -56,20 +56,20 @@
       "audio": true,
       "sources": [
         {
-          "file": "tour-1080.1827766dbb.mp4",
-          "bytes": 7560403,
+          "file": "tour-1080.996fe7b3f9.mp4",
+          "bytes": 7564471,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 1080
         },
         {
-          "file": "tour-720.ab30b361e7.webm",
-          "bytes": 4869449,
+          "file": "tour-720.eb399e5b77.webm",
+          "bytes": 4842083,
           "type": "video/webm; codecs=\"vp9, opus\"",
           "height": 720
         },
         {
-          "file": "tour-720.3242c4f2bb.mp4",
-          "bytes": 4856277,
+          "file": "tour-720.b6b77e2940.mp4",
+          "bytes": 4853756,
           "type": "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
           "height": 720
         }
@@ -95,8 +95,8 @@
       },
       "tracks": [
         {
-          "file": "tour-captions-en.df513416c0.vtt",
-          "bytes": 1625,
+          "file": "tour-captions-en.77c25c6437.vtt",
+          "bytes": 1574,
           "kind": "subtitles",
           "srclang": "en",
           "label": "English"
