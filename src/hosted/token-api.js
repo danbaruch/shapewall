@@ -153,7 +153,7 @@ export function mountTokenApi({
       // no longer an admin) lets go of what it held before this one looks.
       transaction(db, () => agents.releaseGone(row.project_id, said))
     } else req.agent = null
-    if (req.agent) agentsFor(req.t).seen(req.agent)
+    if (req.agent) agentsFor(req.t).seen(req.agent, { renew: req.headers['x-shapewall-watch'] !== 'scoped' })
     next()
   }
   v1.use(tokenAuth)
@@ -713,6 +713,8 @@ export function mountTokenApi({
     scope('read'),
     v1Comment((req, res, ctx) => {
       const row = ctx.comments.get(req.params.cid)
+      if (req.agent && req.headers['x-shapewall-watch'] === 'scoped')
+        agentsFor(req.t).touchClaims(req.agent, ctx.board.id, Number(req.params.cid))
       res.json({
         board: boardRef(ctx.board),
         comment: remoteItem(req, ctx, contextFor(ctx), dispatchView(req.t, req.project.id, ctx.board.id, rowToComment(row))),

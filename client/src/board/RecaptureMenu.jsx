@@ -36,7 +36,7 @@ import { RecaptureContext } from './recaptureContext'
 // What a choice does: a job or a capture, the command when nobody can take
 // one, or selection mode for an empty "Selected pages".
 export function chooseScope(recapture, scope, { checks = false, enterSelection = null } = {}) {
-  if (scope.id === 'selected' && !scope.pages.length) return enterSelection?.()
+  if (scope.id === 'selected' && !scope.pages.length) return enterSelection?.(checks)
   if (!scope.pages.length) return null
   if (recapture.mode === 'hosted' && !recapture.agents.length) return recapture.showCommand(scope)
   return recapture.start(scope.pages, { checks, all: scope.id === 'all' })
@@ -47,7 +47,8 @@ function menuNote(recapture, blocked) {
   if (recapture.mode !== 'hosted') return blocked
   if (recapture.job && jobActive(recapture.job)) return jobStatus(recapture.job)
   if (recapture.otherBoard) return `A recapture is running on board "${recapture.otherBoard.board}".`
-  if (!recapture.loaded) return null
+  if (recapture.unavailable) return 'Could not check for connected agents.'
+  if (!recapture.loaded) return 'Checking for connected agents…'
   if (!recapture.agents.length) return 'No agent is connected. Pick pages to get the command.'
   const names = recapture.agents.map((agent) => `"${agent.name}"`).join(', ')
   return `Connected: ${names}. It captures the pages and pushes them here.`
@@ -56,7 +57,7 @@ function menuNote(recapture, blocked) {
 export function RecaptureMenu({ recapture, scopes, blocked = null, boxed = '', enterSelection }) {
   const [checks, setChecks] = useState(false)
   const running = recapture.mode === 'hosted' && (jobActive(recapture.job) || Boolean(recapture.otherBoard))
-  const off = Boolean(blocked) || recapture.starting || (running && recapture.job?.state !== 'queued')
+  const off = !recapture.loaded || Boolean(blocked) || recapture.starting || (running && recapture.job?.state !== 'queued')
   const note = menuNote(recapture, blocked)
   return (
     <DropdownMenu>
@@ -89,6 +90,17 @@ export function RecaptureMenu({ recapture, scopes, blocked = null, boxed = '', e
           <p className="px-2 pb-1.5 text-xs text-muted" data-sw-recapture-note="true">
             {note}
           </p>
+        ) : null}
+        {recapture.unavailable ? (
+          <DropdownMenuItem
+            data-sw-recapture-retry
+            onSelect={(e) => {
+              e.preventDefault()
+              recapture.retry()
+            }}
+          >
+            Try again
+          </DropdownMenuItem>
         ) : null}
         {scopes.map((scope) => {
           const empty = scope.id !== 'selected' && !scope.pages.length
@@ -228,7 +240,7 @@ export function RecaptureSection({ recapture, scopes, groups = [], blocked = nul
   const [picking, setPicking] = useState(false)
   const [checks, setChecks] = useState(false)
   const running = recapture.mode === 'hosted' && (jobActive(recapture.job) || Boolean(recapture.otherBoard))
-  const off = Boolean(blocked) || recapture.starting || (running && recapture.job?.state !== 'queued')
+  const off = !recapture.loaded || Boolean(blocked) || recapture.starting || (running && recapture.job?.state !== 'queued')
   const note = menuNote(recapture, blocked)
   const pick = async (scope) => {
     if (scope.id === 'selected' && !scope.pages.length) return setPicking(true)
@@ -300,6 +312,11 @@ export function RecaptureSection({ recapture, scopes, groups = [], blocked = nul
         <p className="text-xs text-muted" data-sw-recapture-note="true">
           {note}
         </p>
+      ) : null}
+      {recapture.unavailable ? (
+        <Button size="touch" onClick={() => recapture.retry()}>
+          Try again
+        </Button>
       ) : null}
       {recapture.job ? <RecaptureStatus recapture={recapture} touch /> : null}
       <div className="grid grid-cols-1 gap-1.5">

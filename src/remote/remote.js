@@ -64,7 +64,7 @@ export function remoteSettings(flags = {}, env = process.env) {
     token = fs.readFileSync(flags['token-file'], 'utf8').trim()
     source = 'file'
   }
-  if (!token) {
+  if (!token && env.SHAPEWALL_WATCH_CHILD !== '1') {
     const saved = readCredential(origin, env)
     if (saved) {
       token = saved.token
@@ -124,10 +124,13 @@ export function createRemote({
   maxResponseBytes = RESPONSE_MAX,
   engine = null,
   verifyEngine = undefined,
+  watcher = false,
 }) {
   const fetchImpl = engine ? guardEngineFetch(baseFetch, engine, verifyEngine ? { verify: verifyEngine } : {}) : baseFetch
+  // A watcher renews only the specific pins it is still processing.
+  const watchHeaders = watcher ? { 'X-Shapewall-Watch': 'scoped' } : {}
   async function call(method, pathname, { json, body, contentType, signal, extraHeaders = null } = {}) {
-    const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json', ...extraHeaders }
+    const headers = { ...watchHeaders, Authorization: `Bearer ${token}`, Accept: 'application/json', ...extraHeaders }
     let payload
     if (json !== undefined) {
       headers['Content-Type'] = 'application/json'
@@ -146,11 +149,16 @@ export function createRemote({
         data = null
       }
       if (response.status === 401) throw new RemoteError(401, data?.error?.code || 'bad_token', badTokenMessage(origin, source))
-      throw new RemoteError(
+      const failure = new RemoteError(
         response.status,
         data?.error?.code || 'http_error',
         terminalSafe(data?.error?.message || `${method} ${pathname} failed (${response.status})`),
       )
+      if (response.status === 429) {
+        const seconds = Number(response.headers.get('retry-after'))
+        if (Number.isFinite(seconds) && seconds > 0) failure.retryAfterMs = Math.min(2147483647, seconds * 1000)
+      }
+      throw failure
     }
     const bytes = await readBounded(response, maxResponseBytes)
     return type.includes('json') ? JSON.parse(bytes.toString('utf8')) : bytes
@@ -278,7 +286,7 @@ export function createRemote({
       let timer = setTimeout(abort, connectTimeoutMs)
       try {
         const response = await fetchImpl(`${origin}/api/v1/events`, {
-          headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+          headers: { ...watchHeaders, Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
           redirect: 'error',
           signal: controller.signal,
         })

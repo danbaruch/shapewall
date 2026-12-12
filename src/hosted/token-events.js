@@ -59,7 +59,7 @@ export function mountTokenEvents(v1, { db, iso, events, streams, scope, agentsFo
       if (closed) return
       res.write(': keepalive\n\n')
       // An open stream of a token that may take work is its agent listening.
-      if (req.agent) agentsFor?.(req.t).seen(req.agent)
+      if (req.agent) agentsFor?.(req.t).seen(req.agent, { renew: req.headers['x-shapewall-watch'] !== 'scoped' })
     }, 15000)
     timer.unref()
     res.write(': connected\n\n')

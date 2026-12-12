@@ -19,6 +19,7 @@ test('a queued comment retries transient turn and scan failures without another 
       remote: {
         project: async () => {
           if (++scans === 2) throw new Error('offline')
+          if (scans === 3) throw Object.assign(new Error('rate limited'), { status: 429, retryAfterMs: 30 })
           return { boards: [{ id: 'demo' }] }
         },
         comments: async () => ({ comments: [{ id: 1, agentId: 'agent', agentStatus: 'queued', dispatchable: true }] }),
@@ -45,7 +46,7 @@ test('a queued comment retries transient turn and scan failures without another 
       },
     })
     assert.equal(links, 1)
-    assert.equal(scans, 3)
+    assert.equal(scans, 4)
     assert.equal(opens, 2)
   } finally {
     clearTimeout(timer)

@@ -110,7 +110,10 @@ export async function engineMode(command, flags, { env = process.env, err = () =
   }
   // watch --no-claim only looks (src/remote/remote-watch.js): the command line's read token, which sees every open
   // comment, not the claiming watch token, which sees only the comments its agent may take.
-  const which = command === 'watch' && !flags['no-claim'] ? 'watch' : 'cli'
+  // Replies from a trusted watcher wrapper must use the claiming identity.
+  // The server correctly filters out replies made with the ordinary CLI token.
+  const worker = (command === 'comments' || command === 'mcp') && env.SHAPEWALL_WATCH_ENGINE === '1'
+  const which = worker || (command === 'watch' && !flags['no-claim']) ? 'watch' : 'cli'
   const probed = tryEngineTarget(config, { which })
   let target = probed.target
   let stop = null
@@ -140,7 +143,8 @@ export async function engineMode(command, flags, { env = process.env, err = () =
     flags[ENGINE_TOKEN] = target.token
     flags[ENGINE_TARGET] = target
     // The board a command works on when it names none: the config's first, as on the JSON files (mcp lists them all).
-    if (command !== 'mcp' && flags.board === undefined) flags.board = getBoard(config).id
+    if (command !== 'mcp' && flags.board === undefined)
+      flags.board = getBoard(config, env.SHAPEWALL_WATCH_CHILD === '1' ? env.SHAPEWALL_BOARD : undefined).id
     if (command === 'comments' && !flags.json && !flags['for-agent']) err(`Solo engine: ${target.url}`)
     return { target, config, stop }
   }

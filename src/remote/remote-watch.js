@@ -1,6 +1,6 @@
 // `shapewall watch --remote`: the watch loop against a hosted board. Same
 // contract as the local watch (src/watch.js): each new open comment is
-// claimed once (agent status null -> queued, a compare-and-set on the
+// claimed once (working for --exec, queued for stdout, compare-and-set on the
 // server), then printed as one JSON line or handed to --exec on stdin, in
 // the same { trust, note, board, comment } shape; working while it runs,
 // done on exit 0 with a reply from the agent (the same rule as locally),
@@ -58,6 +58,7 @@ export async function watchRemote({
   log = (line) => process.stderr.write(`${line}\n`),
   env = process.env,
   passToken = false,
+  soloEngine = false,
   // Guest comments (from share links) are untrusted and never start the
   // command unless asked for (--include-guests).
   includeGuests = false,
@@ -72,7 +73,15 @@ export async function watchRemote({
   if (!ID_PATTERNS.project.test(String(projectId || ''))) throw new Error('the server sent an invalid project id')
   if (!ID_RE.test(String(boardId || ''))) throw new Error('the server sent an invalid board id')
   if (signal?.aborted) return
-  const childEnv = { ...env }
+  const childEnv = { ...env, SHAPEWALL_WATCH_CHILD: '1' }
+  delete childEnv.SHAPEWALL_WATCH_ENGINE
+  // An explicit remote overrides local engine discovery. A trusted solo wrapper
+  // should discover this project's board, never an ambient hosted credential.
+  if (soloEngine) {
+    if (passToken && claim) childEnv.SHAPEWALL_WATCH_ENGINE = '1'
+    delete childEnv.SHAPEWALL_REMOTE
+    delete childEnv.SHAPEWALL_TOKEN
+  }
   if (!passToken) {
     delete childEnv.SHAPEWALL_TOKEN
     // Nor the solo engine's own tokens, through a `shapewall` command in the project folder (engine-mode.js).
@@ -144,12 +153,31 @@ export async function watchRemote({
       return ''
     }
   }
-  const runCommand = async (item) => {
+  const revision = (item) => ({
+    at: item.agentStatusAt ?? null,
+    request: { body: item.body, editedAt: item.editedAt ?? null, reopenCount: item.reopenCount || 0 },
+  })
+  const runCommand = async (item, entry) => {
     if (!validCommentId(item.id)) throw new Error('the server sent an invalid comment id')
     const commentFile = path.join(agentDir, `comment-${item.id}.json`)
     const logFile = path.join(agentDir, `comment-${item.id}.log`)
     const screenshot = await save(item.files.screenshot, path.join(agentDir, `comment-${item.id}.png`))
     const liveHtml = await save(item.files.liveHtml, path.join(agentDir, `comment-${item.id}.html`))
+    // The pin may have been cleared and reassigned while downloading files.
+    if (claim) {
+      lifetime.signal.throwIfAborted()
+      const { comment } = await remote.comment(boardId, item.id, reportOptions)
+      if (
+        !comment ||
+        comment.status !== 'open' ||
+        comment.agentStatus !== 'working' ||
+        (comment.agentStatusAt ?? null) !== entry.expected.at
+      )
+        return
+    }
+    const guarded = claim ? { ...reportOptions, expected: entry.expected } : reportOptions
+    const localStop = new AbortController()
+    const commandSignal = AbortSignal.any([lifetime.signal, localStop.signal])
     const local = { ...item, files: { ...item.files, screenshotFile: screenshot || null, liveHtmlFile: liveHtml || null } }
     const json = JSON.stringify(handOut(local), null, 2)
     fs.writeFileSync(commentFile, `${json}\n`, { mode: 0o600, flag: WRITE_FLAGS })
@@ -160,12 +188,26 @@ export async function watchRemote({
     // Keeps the claim alive while the command runs (every mode: --once too). --no-claim holds no claim.
     const heartbeat = claim
       ? setInterval(() => {
-          remote.comment(boardId, item.id, reportOptions).catch((error) => log(`#${item.id}: heartbeat failed (${error.message})`))
+          remote
+            .comment(boardId, item.id, reportOptions)
+            .then(({ comment }) => {
+              if (
+                !comment ||
+                comment.status !== 'open' ||
+                comment.agentStatus !== 'working' ||
+                (comment.agentStatusAt ?? null) !== entry.expected.at
+              )
+                localStop.abort()
+            })
+            .catch((error) => {
+              if ([401, 403, 404].includes(error.status)) localStop.abort()
+              log(`#${item.id}: heartbeat failed (${error.message})`)
+            })
         }, heartbeatMs)
       : null
     heartbeat?.unref?.()
     try {
-      if (claim) await remote.setAgentStatus(boardId, item.id, 'working', reportOptions)
+      commandSignal.throwIfAborted()
       log(`#${item.id} working: ${path.basename(argv[0])} (log ${path.relative(cwd, logFile) || logFile})`)
       result = await runWatchCommand(argv, {
         cwd,
@@ -182,14 +224,14 @@ export async function watchRemote({
           SHAPEWALL_SCREENSHOT: screenshot,
           SHAPEWALL_LIVE_HTML: liveHtml,
           SHAPEWALL_COMMENT_FILE: commentFile,
-          SHAPEWALL_REMOTE: remote.origin,
+          ...(soloEngine && passToken ? {} : { SHAPEWALL_REMOTE: remote.origin }),
           // What this machine's rules allow for it (watch-capabilities.js; not enforced by Shapewall).
           SHAPEWALL_CAPABILITIES_FILE: capabilitiesFile(item),
         },
         logFd,
         input: json,
         timeoutMs,
-        signal: lifetime.signal,
+        signal: commandSignal,
       })
     } finally {
       clearInterval(heartbeat)
@@ -210,6 +252,7 @@ export async function watchRemote({
       if (error?.status !== 404) throw error
     }
     const succeeded = !stopped && !result.timedOut && result.code === 0
+    if (comment?.agentStatus === 'working' && (comment.agentStatusAt ?? null) !== entry.expected.at) return
     if (comment?.status === 'open' && comment.agentStatus === 'needs-human' && succeeded) {
       // Handed to a person while the command ran (the server's claim sweep,
       // or the agent asked): the status is a person's now and is left as it
@@ -219,6 +262,7 @@ export async function watchRemote({
         .reply(boardId, item.id, {
           body: `The agent command finished (exit 0, ${seconds}s) after this comment was handed to a person. Check what it changed on the machine that ran it, then resolve the comment or send it to an agent again.`,
           ...reportOptions,
+          expected: { ...entry.expected, at: comment.agentStatusAt ?? null },
         })
         .catch((error) => log(`#${item.id}: could not reply (${error.message})`))
     }
@@ -233,7 +277,7 @@ export async function watchRemote({
     // without the token (no --pass-token) cannot reply, so it needs one.
     const replied = (comment.replies || []).slice(repliesBefore).some(isAgentAuthored)
     if (succeeded && replied) {
-      await remote.setAgentStatus(boardId, item.id, 'done', reportOptions)
+      await remote.setAgentStatus(boardId, item.id, 'done', { ...guarded, onlyFrom: ['working'] })
       log(`#${item.id} done (exit 0, ${seconds}s)`)
       return
     }
@@ -246,8 +290,8 @@ export async function watchRemote({
           : result.code === 0
             ? 'the command exited successfully but this run did not confirm completion. Check the thread and your files before retrying'
             : `the agent command exited with ${result.code === null ? `signal ${result.signal}` : `code ${result.code}`}`
-    await remote.reply(boardId, item.id, { body: `Needs a person: ${why}. The log is on the machine that ran it.`, ...reportOptions })
-    await remote.setAgentStatus(boardId, item.id, 'needs-human', reportOptions)
+    await remote.reply(boardId, item.id, { body: `Needs a person: ${why}. The log is on the machine that ran it.`, ...guarded })
+    await remote.setAgentStatus(boardId, item.id, 'needs-human', { ...guarded, onlyFrom: ['working'] })
     log(`#${item.id} needs-human: ${why}`)
   }
 
@@ -257,8 +301,11 @@ export async function watchRemote({
       .sort((a, b) => a.id - b.id)
     for (const candidate of candidates) {
       if (stopped || (argv && running.size >= concurrency)) break
-      const { comment: claimed, changed } = await remote.setAgentStatus(boardId, candidate.id, 'queued', {
+      // A connected agent recovers queued work. Take an executable job
+      // straight to working in one compare-and-set so it cannot be run twice.
+      const { comment: claimed, changed } = await remote.setAgentStatus(boardId, candidate.id, argv ? 'working' : 'queued', {
         onlyFrom: [null],
+        expected: revision(candidate),
         ...reportOptions,
       })
       if (!changed) continue
@@ -266,15 +313,30 @@ export async function watchRemote({
         out(JSON.stringify(handOut(claimed)))
         continue
       }
-      const entry = { done: null }
+      const entry = { done: null, expected: revision(claimed) }
       running.set(claimed.id, entry)
-      entry.done = runCommand(claimed)
+      entry.done = runCommand(claimed, entry)
         .catch(async (error) => {
           log(`#${claimed.id} error: ${error.message}`)
           // Not left queued or working for good: a person looks at it (unless the agent set a status itself).
-          await remote
-            .setAgentStatus(boardId, claimed.id, 'needs-human', { onlyFrom: ['queued', 'working'], ...reportOptions })
-            .catch(() => {})
+
+          for (let attempt = 0; ; attempt++) {
+            try {
+              await remote.setAgentStatus(boardId, claimed.id, 'needs-human', {
+                ...reportOptions,
+                onlyFrom: ['queued', 'working'],
+                expected: { at: entry.expected.at },
+              })
+              break
+            } catch (failure) {
+              if (stopped || failure?.status === 409 || failure?.status === 404 || fatalWatchError(failure)) break
+              if (once && attempt >= 2) {
+                terminalError = failure
+                break
+              }
+              await pause(Math.min(30000, 500 * 2 ** Math.min(attempt, 6)))
+            }
+          }
         })
         .finally(() => running.delete(claimed.id))
     }
@@ -328,6 +390,7 @@ export async function watchRemote({
     })
   let failures = 0
   // The last scan's error: --once reports it instead of exiting as if nothing were open.
+  let terminalError = null
   let scanError = null
   try {
     if (!once) log(`Watching hosted board "${boardId}" for new comments (every ${Math.round(pollMs / 1000)}s). Ctrl+C stops.`)
@@ -347,7 +410,7 @@ export async function watchRemote({
         log(`watch: ${error.message}${failures > 1 ? ` (${failures} times in a row, still trying)` : ''}`)
       }
       if (once) {
-        if (scanError) throw scanError
+        if (scanError || terminalError) throw scanError || terminalError
         if (!running.size || stopped) break
         await Promise.race([...running.values()].map((entry) => entry.done))
         continue

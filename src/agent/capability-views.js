@@ -80,7 +80,7 @@ const summaryText = (id, state, tier) => {
 // The lines of one tier of a summary, with the project's narrowing laid
 // over them the way the machine applies it (capabilities.js: no shell
 // means no commands and no shell; no browser means no browser).
-function summaryLines(states, tier, { narrowing, remote, noSandbox = false }) {
+function summaryLines(states, tier, path, { narrowing, remote, noSandbox = false }) {
   return LINE_IDS.map((id) => {
     let state = states[id] || 'unknown'
     let narrowed = false
@@ -89,7 +89,10 @@ function summaryLines(states, tier, { narrowing, remote, noSandbox = false }) {
       narrowed = true
     }
     // Only a line that is off: an "ask" line (edits, push) is already what its setting gives.
-    const fixable = !narrowed && state === 'off' && SUMMARY_FIX[id]
+    const restricted =
+      (path === 'chat' && (['edits', 'shell', 'push'].includes(id) || (tier !== 'solo' && ['browser', 'commands'].includes(id)))) ||
+      (tier !== 'solo' && id === 'memory')
+    const fixable = !restricted && !narrowed && state === 'off' && SUMMARY_FIX[id]
     return {
       id,
       label: LINE_LABELS[id],
@@ -123,7 +126,9 @@ export function summaryCard(summary, { narrowing = null, remote = null } = {}) {
           tier,
           label: TIER_LABELS[tier],
           limitedTo: null,
-          lines: states ? summaryLines(states, tier, { narrowing: narrow, remote, noSandbox: summary.browserNoSandbox === true }) : null,
+          lines: states
+            ? summaryLines(states, tier, key, { narrowing: narrow, remote, noSandbox: summary.browserNoSandbox === true })
+            : null,
         }
       }),
     })),

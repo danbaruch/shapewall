@@ -218,6 +218,10 @@ const local = (server) => `http://127.0.0.1:${server.address().port}`
 
 const raw = JSON.parse(fs.readFileSync(CONFIG, 'utf8'))
 delete raw.baseUrl
+// Only this static fixture loads all assets locally. Keep ordinary project
+// captures on their configured timeouts and concurrency.
+raw.concurrency = 4
+raw.timeouts = { ...raw.timeouts, settle: 200 }
 raw.environments = [
   { id: 'staging', title: 'Staging', baseUrl: local(staging), publicUrl: STAGING_URL },
   { id: 'production', title: 'Production', baseUrl: local(production), publicUrl: PRODUCTION_URL },
@@ -243,6 +247,13 @@ const runs = []
 async function capture(label, daysAgo, options = {}) {
   const start = Date.now()
   const result = await runCapture({ config, log, ...options })
+  // Production intentionally has no templates page. Reject other failures
+  // before a partial export is shared by every suite on the shard.
+  for (const shot of result.shots) {
+    if (shot.status === 'ok') continue
+    if (options.envId === 'production' && shot.page === 'templates' && shot.httpStatus === 404) continue
+    throw new Error(`Unexpected capture failure: ${label} / ${shot.page} / ${shot.viewport}`)
+  }
   // Runs follow each other within milliseconds: the windows must not overlap.
   runs.push({ label, start, end: Date.now(), target: BUILT - daysAgo * DAY })
   return result

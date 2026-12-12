@@ -334,7 +334,15 @@ test('watch hands a comment whose holder process died to a person when it starts
 
 test('documented watch commands parse without shell expansion', () => {
   const docs = fs.readFileSync(new URL('../docs/agents.md', import.meta.url), 'utf8')
-  const recipes = [...docs.slice(docs.indexOf('## Automatic background fixes')).matchAll(/--exec '([^']+)'/g)]
-  assert.equal(recipes.length, 3)
-  for (const [, command] of recipes) assert.equal(splitCommand(command).length, 3)
+  const section = docs.slice(docs.indexOf('## Automatic background fixes'), docs.indexOf('## Safety <a'))
+  const commands = section
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('npx shapewall watch '))
+  assert.deepEqual(commands.map(splitCommand), [
+    ['npx', 'shapewall', 'watch', '--once', '--no-claim'],
+    ['npx', 'shapewall', 'watch', '--pass-token', '--exec', 'node worker.mjs'],
+    ['npx', 'shapewall', 'watch', '--remote', 'https://wall.example.com', '--pass-token', '--exec', 'node worker.mjs'],
+  ])
+  for (const line of commands.slice(1)) assert.deepEqual(splitCommand(splitCommand(line).at(-1)), ['node', 'worker.mjs'])
 })

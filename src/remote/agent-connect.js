@@ -114,10 +114,7 @@ export function connectSettings(config, flags, env = process.env) {
       settings = fromKnown(KNOWN_AGENTS.find((agent) => agent.id === first.id))
     }
   }
-  if (settings.backend !== 'acp')
-    throw new Error(
-      'agent connect runs a coding agent on this machine (Claude Code, Codex, goose, Antigravity, Gemini CLI), not a model endpoint.',
-    )
+  if (settings.backend !== 'acp') throw new Error('Choose Claude Code for this connection with --agent claude.')
   if (!settings.configured) throw new Error(settings.problem || 'That agent is not set up on this machine.')
   // A saved agent or this project's own: the same rule, by what its command starts.
   const kind = acpAgentKind(settings.acp.argv)
@@ -567,7 +564,7 @@ export async function agentConnect(
       extensions: { found: null },
       instructionsNote: createInstructionsNote([]),
       instructions: null,
-      vision: settings.vision !== false,
+      vision: false,
       sessionOptions: [],
     }
   }

@@ -51,7 +51,9 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
   // Selection mode.
   const [selecting, setSelectingState] = useState(false)
   const [selected, setSelected] = useState(() => new Set())
-  const setSelecting = useCallback((on) => {
+  const [selectionChecks, setSelectionChecks] = useState(false)
+  const setSelecting = useCallback((on, checks = false) => {
+    setSelectionChecks(Boolean(on && checks))
     setSelectingState(Boolean(on))
     if (!on) setSelected(new Set())
   }, [])
@@ -114,10 +116,10 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
         return false
       }
       if (mode === 'local') {
-        setSelecting(false)
         pending.current = { pages, checks: Boolean(checks && canRecheck), at: Date.now(), after: lastStarted.current }
         const ok = await startCapture(null, all ? null : pages)
         if (ok === false) pending.current = null
+        else setSelecting(false)
         return ok !== false
       }
       if (mode !== 'hosted') return false
@@ -166,8 +168,11 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
   const agents = query.data?.agents
   // Selection mode's action: the same rule as a menu choice.
   const choose = useCallback(
-    (pages) => (mode === 'hosted' && !agents?.length ? showCommand({ pages }) : start(pages)),
-    [mode, agents, showCommand, start],
+    (pages) => {
+      if (mode === 'hosted' && !query.data) return refetch()
+      return mode === 'hosted' && !agents?.length ? showCommand({ pages }) : start(pages, { checks: selectionChecks })
+    },
+    [mode, agents, showCommand, start, query.data, refetch, selectionChecks],
   )
 
   const pageStates = useMemo(() => {
@@ -183,6 +188,8 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
     active,
     agents: query.data?.agents || [],
     loaded: mode !== 'hosted' || Boolean(query.data),
+    unavailable: mode === 'hosted' && !query.data && Boolean(query.error),
+    retry: refetch,
     otherBoard: query.data?.otherBoard || null,
     canRecheck: mode === 'local' && Boolean(canRecheck),
     selecting,

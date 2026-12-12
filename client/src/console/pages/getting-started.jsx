@@ -9,7 +9,7 @@ import { Card, CopyField } from '../components'
 import { serverOrigin } from '../lib/api'
 import { navigate } from '../lib/router'
 
-export function GettingStarted({ workspaceId, data, project = null, tokens = null, onNewProject, onNewToken }) {
+export function GettingStarted({ workspaceId, data, project = null, tokens = null, connected = false, onNewProject, onNewToken }) {
   const hasToken = Boolean(tokens?.some((token) => token.status === 'active' && token.scopes.includes('push')))
   const pushed = Boolean(project?.boards.length)
   const invited = data.members.length > 1 || data.invites.length > 0
@@ -47,16 +47,19 @@ export function GettingStarted({ workspaceId, data, project = null, tokens = nul
     {
       id: 'agent',
       title: 'Connect a coding agent (optional)',
-      body: 'Link Claude Code, Codex, or another agent from a machine that has the code so it can chat and fix comments on the board.',
-      done: false,
-      extra: project ? (
-        <CopyField value={`npx shapewall agent connect --remote ${serverOrigin()}`} testId="start-agent" className="mt-2" />
-      ) : null,
+      body: connected
+        ? 'An agent is connected. Check its permissions in Agents before requesting a fix.'
+        : 'For board chat, sign in to Claude Code and install claude-agent-acp on the machine with your project. File edits are off by default. Other agents can work through MCP or a watcher.',
+      done: connected,
+      extra:
+        project && !connected ? (
+          <CopyField value={`npx shapewall agent connect --remote ${serverOrigin()}`} testId="start-agent" className="mt-2" />
+        ) : null,
     },
     {
       id: 'invite',
       title: 'Invite your team',
-      body: 'Teammates comment on the board; connected agents pick the comments up.',
+      body: 'Teammates can pin comments to screens and send requests to an agent.',
       done: invited,
       action: (
         <Button

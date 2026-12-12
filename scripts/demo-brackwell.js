@@ -39,7 +39,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { startDemoSite } from '../examples/demo-site/server.js'
-import { GROUPS, PAGES, brokenLinks, buildSite } from '../examples/brackwell/build.js'
+import { GROUPS, PAGES, STAGING_ONLY, brokenLinks, buildSite } from '../examples/brackwell/build.js'
 import { frameSize, joinUrl, normalizeConfig } from '../src/config.js'
 import { runCapture } from '../src/capture/capture.js'
 import { exportStatic } from '../src/export.js'
@@ -178,7 +178,10 @@ const JOURNEYS = [
 const raw = {
   title: 'Brackwell (demo)',
   id: 'demo',
+  // Generated static HTML with local assets. Page load already waits for
+  // them. Avoid another half second of network idle per fixture screenshot.
   concurrency: 4,
+  timeouts: { settle: 100 },
   keepVersions: 5,
   viewports: {
     desktop: { width: 1440, height: 960 },
@@ -214,6 +217,13 @@ const runs = []
 async function capture(label, daysAgo, options = {}) {
   const start = Date.now()
   const result = await runCapture({ config, log, ...options })
+  // The production fixture intentionally lacks the staging-only route.
+  // Do not publish a damaged board when another shot fails.
+  for (const shot of result.shots) {
+    if (shot.status === 'ok') continue
+    if (options.envId === 'production' && STAGING_ONLY.has(shot.page) && shot.httpStatus === 404) continue
+    fail(`Unexpected capture failure: ${label} / ${shot.page} / ${shot.viewport}`)
+  }
   runs.push({ label, start, end: Date.now(), target: BUILT - daysAgo * DAY })
   return result
 }

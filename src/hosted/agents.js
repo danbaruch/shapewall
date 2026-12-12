@@ -644,22 +644,24 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
   // holds are alive too: their heartbeat (migration 19) moves on, at most
   // once per CLAIM_HEARTBEAT.touchEveryMs, so a claim whose machine stopped
   // calling ages out (src/hosted/claim-sweep.js).
-  function seen(row) {
+  function seen(row, { renew = true } = {}) {
     if (!row) return
-    touchClaims(row)
+    if (renew) touchClaims(row)
     if (!presence) return
     const { save } = presence.seen(t.workspaceId, row.project_id, row.id, row.name)
     if (save) t.run('UPDATE agents SET last_seen_at = :at WHERE workspace_id = :ws AND id = :id', { at: iso(), id: row.id })
   }
-  function touchClaims(row) {
+  function touchClaims(row, board = null, number = null) {
     if (!row.token_id) return
     const at = now()
     t.run(
       `UPDATE agent_claims SET heartbeat_at = :at WHERE workspace_id = :ws AND project_id = :project AND token_id = :token
-         AND ended_at IS NULL AND COALESCE(heartbeat_at, '') < :before`,
+         AND board_id = COALESCE(:board, board_id) AND comment_number = COALESCE(:number, comment_number) AND ended_at IS NULL AND COALESCE(heartbeat_at, '') < :before`,
       {
         project: row.project_id,
         token: row.token_id,
+        board,
+        number,
         at: at.toISOString(),
         before: new Date(at.getTime() - CLAIM_HEARTBEAT.touchEveryMs).toISOString(),
       },
@@ -1646,6 +1648,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
     chatCheck,
     linkView,
     seen,
+    touchClaims,
     inAudience,
     audienceOf,
     sendCheck,

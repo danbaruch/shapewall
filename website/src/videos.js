@@ -25,14 +25,14 @@ export const FILMS = {
     cta: 'Watch the quickstart',
     description:
       'Install Shapewall, capture every screen of a running app, open the wall and hand an instruction to your agent, step by step.',
-    uploadDate: '2026-12-03',
+    uploadDate: '2026-12-12',
   },
   'docs-agent-loop': {
     name: 'Steering coding agents from Shapewall',
     cta: 'Watch the agent loop',
     description:
-      'Connect Claude Code, Codex, Antigravity or goose, pin an instruction on a live screen, approve branch edits, and review before and after.',
-    uploadDate: '2026-12-03',
+      'Connect Claude Code, Codex, Antigravity or goose, pin an instruction, choose where local edits land, and compare the results.',
+    uploadDate: '2026-12-12',
   },
   'docs-auth-states': {
     name: 'Capturing signed-in apps and page states',

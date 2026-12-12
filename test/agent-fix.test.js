@@ -117,6 +117,7 @@ test('editor failures give safe next steps without posting process output', asyn
   for (const [stream, reason, expected] of [
     ['log', 'Error: No provider configured. Run goose configure', /goose configure/],
     ['error', 'Error 429\\nQuota exhausted', /usage limit/],
+    ['log', 'Individual quota reached. Please upgrade your subscription to increase your limits.', /usage limit/],
     ['error', 'status: 429 RESOURCE_EXHAUSTED', /usage limit/],
     ['log', 'Failed to authenticate: this login reached its time limit. Run claude auth login', /claude auth login/],
     ['log', 'Not logged in', /Sign in to the agent/],

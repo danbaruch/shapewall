@@ -43,7 +43,8 @@ export async function watch(flags, out, err) {
       const { createRemote, remoteSettings } = await import('../remote/remote.js')
       const { remoteBoard } = await import('../remote/cli.js')
       const { watchRemote } = await import('../remote/remote-watch.js')
-      const remote = createRemote(remoteSettings(flags))
+      const settings = remoteSettings(flags)
+      const remote = createRemote({ ...settings, watcher: true })
       const { project, boardId } = await remoteBoard(remote, flags.board)
       // A local config here (or --config) decides where the agent's files go (its outputDir).
       const local = fs.existsSync(findConfigFile(flags.config)) ? loadConfig(flags.config) : null
@@ -59,6 +60,12 @@ export async function watch(flags, out, err) {
         remote,
         outputDir: local?.outputDir || null,
         boardId,
+        soloEngine: engine,
+        env: {
+          ...process.env,
+          ...(local?.file ? { SHAPEWALL_CONFIG: local.file } : {}),
+          SHAPEWALL_TOKEN: !engine && flags['pass-token'] ? settings.token : '',
+        },
         passToken: Boolean(flags['pass-token']),
         includeGuests: Boolean(flags['include-guests']),
         projectId: project.project.id,

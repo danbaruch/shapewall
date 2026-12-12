@@ -86,7 +86,15 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
   const detail = useLoad(wsUrl(workspaceId))
   // A desktop has the app sidebar, which lists the sections (shell.jsx).
   const wide = useMediaQuery(DESKTOP_LAYOUT_QUERY)
-  const loaded = detail.data
+  const refresh = detail.reload
+  useEffect(() => {
+    const onFocus = () => {
+      void refresh()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [refresh])
+  const loaded = [401, 403, 404].includes(detail.error?.status) ? null : detail.data
   const projectName = projectId ? loaded?.projects.find((item) => item.id === projectId)?.name || 'Project' : null
   // The section this URL names, if this workspace shows it to this person at all (null: unknown, or a
   // feature that is off here): the page and its tab title are then the projects page's, at its own URL.
@@ -101,8 +109,8 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
   useEffect(() => {
     if (unknown && section !== 'projects') navigate(`/w/${workspaceId}`, { replace: true })
   }, [unknown, section, workspaceId])
-  if (detail.loading && !detail.data) return <Loading />
-  if (!detail.data) {
+  if (detail.loading && !loaded) return <Loading />
+  if (!loaded) {
     return detail.error?.status === 404 ? (
       <Card className="p-8 text-center">
         <h1 className="text-lg font-semibold text-fg">Workspace not found</h1>
@@ -119,7 +127,7 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
     )
   }
 
-  const data = detail.data
+  const data = loaded
   const role = data.role
   const isAdmin = roleAtLeast(role, 'admin')
   const isMember = roleAtLeast(role, 'member')
