@@ -74,7 +74,7 @@ function StepRail({ route, step, pageTitle, onStep, touch }) {
                       isCurrent
                         ? 'bg-accent text-accent-fg shadow-card ring-4 ring-accent/20'
                         : seen
-                          ? 'bg-accent/15 text-accent group-hover/dot:bg-accent/25'
+                          ? 'bg-accent/10 text-accent group-hover/dot:bg-accent/15 group-hover/dot:text-fg'
                           : 'border border-line bg-surface text-muted group-hover/dot:border-faint group-hover/dot:text-fg',
                       item.branch && !isCurrent && 'border-dashed',
                     )}
