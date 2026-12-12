@@ -241,7 +241,7 @@ const WATCHER_NOTE =
   'It takes comments with a program of its own (shapewall watch --remote), so that program is its own boundary and Shapewall cannot say what it can do. An agent connected with shapewall agent connect shows its lines here.'
 // Shown under the card's copyable commands only.
 const AS_NOTE =
-  "Several connections from one folder on its machine? Add --as and this agent's name to these commands. shapewall agent status there prints the same lines."
+  'If you used --as when connecting, add it with the original connection name. Renaming the agent here does not change that name.'
 
 const STATE_TIP = {
   online: 'The link is connected. This does not verify provider sign-in or edit access.',
@@ -1710,7 +1710,7 @@ function ApprovalDialog({ agent, role, meUserId = null, url, onClose, onSaved })
           {blocked && linked ? (
             <div className="space-y-1 rounded-lg border border-line bg-surface-2/40 p-3">
               <p className="text-xs text-muted">To allow it, run this on the agent&apos;s machine, in the project&apos;s folder:</p>
-              <CopyField value={AUTO_COMMAND} testId="approval-auto" command />
+              <CopyField value={`npx ${AUTO_COMMAND} --remote ${serverOrigin()}`} testId="approval-auto" command />
             </div>
           ) : null}
           {mayRule ? null : (

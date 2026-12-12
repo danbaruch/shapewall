@@ -322,6 +322,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
           <>
             {isAdmin && !project.boards.length ? (
               <GettingStarted
+                connected={!agents.error && agents.data?.agents?.some((item) => item.link?.connected)}
                 workspaceId={workspaceId}
                 data={data}
                 project={project}

@@ -124,6 +124,14 @@ for (const [tier, machine] of Object.entries(FIXTURES))
       )
       // agent status --json, from the policy file.
       const panel = status.paths[key][tier]
+      for (const line of panel.lines) if (line.fix) assert.ok(line.fix.endsWith('--remote ' + ORIGIN), line.fix)
+      for (const line of lines) {
+        if (
+          (key === 'chat' && ['edits', 'shell', 'push'].includes(line.id)) ||
+          (tier !== 'solo' && (line.id === 'memory' || (key === 'chat' && ['commands', 'browser'].includes(line.id))))
+        )
+          assert.equal(line.fix, null)
+      }
       assert.ok(panel, `${key} ${tier} in agent status`)
       assert.deepEqual(Object.fromEntries(panel.lines.map((line) => [line.id, line.state])), expected, `${key} status`)
       // The agent's own prompt block.

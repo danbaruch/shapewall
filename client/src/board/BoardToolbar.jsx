@@ -681,7 +681,7 @@ export function BoardToolbar({
               blocked={
                 canCapture && (captureBlocked(capture) || busy) ? (job ? `${job}: capture when it finishes` : 'Capturing now') : null
               }
-              enterSelection={() => recapture.setSelecting(true)}
+              enterSelection={(checks) => recapture.setSelecting(true, checks)}
             />
             {canCapture ? status : null}
             <RecaptureStatus recapture={recapture} titleOf={recaptureTitle} />

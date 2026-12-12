@@ -116,6 +116,20 @@ after(async () => {
   await hosted?.close()
 })
 
+test('a failed agent check offers retry before falling back to the command', async () => {
+  const { page } = await open(owner)
+  await page.route('**/recapture', (route) => route.fulfill({ status: 503, json: { error: { message: 'Unavailable' } } }))
+  await page.reload()
+  await openMenu(page)
+  const retry = page.locator('[data-sw-recapture-retry]')
+  await retry.waitFor()
+  assert.equal(await page.locator('[data-sw-recapture-content] [data-sw-recapture-scope="all"]').getAttribute('aria-disabled'), 'true')
+  await page.unroute('**/recapture')
+  await retry.click()
+  await page.getByText(/No agent is connected. Pick pages/).waitFor()
+  await page.close()
+})
+
 test('no machine ready: the menu counts each choice, and a choice shows the command with Copy', async () => {
   const { page, errors } = await open(owner)
   await openMenu(page)
