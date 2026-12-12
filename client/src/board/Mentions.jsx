@@ -75,6 +75,7 @@ export function MentionText({ text, className, plain = false, links = false }) {
             <a
               key={index}
               href={part.href}
+              title={part.href}
               target="_blank"
               rel="noopener noreferrer"
               className="break-all text-accent underline underline-offset-2 hover:no-underline"

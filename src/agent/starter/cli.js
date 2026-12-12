@@ -102,6 +102,10 @@ function pullRequester(config, settings, source, env) {
 
 export async function agentCommand(positional, flags, out, err, { env = process.env, stdin = process.stdin } = {}) {
   let action = positional[0]
+  if (action === 'fix') {
+    const { agentFix } = await import('../../cli/agent-fix.js')
+    return agentFix(positional, flags, out, err, { env, stdin })
+  }
   if (action === 'sandbox' && positional[1] !== undefined) {
     if (!SANDBOX_ACTIONS.includes(positional[1])) throw new Error(USAGE)
     action = positional[1]
