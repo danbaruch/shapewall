@@ -277,7 +277,10 @@ test('launched: install command, plain GitHub links, a free Offer, no early acce
   assert.ok(home.includes(`"softwareVersion":"${version}"`), 'structured data carries the package version')
   assert.match(home, /href="\/changelog"/, 'the footer links the changelog page')
   assert.match(read(fileFor('/changelog')), /href="https:\/\/github\.com\/danbaruch\/shapewall\/blob\/main\/CHANGELOG\.md"/)
-  assert.match(home, /href="https:\/\/github\.com\/danbaruch\/shapewall\/blob\/main\/SECURITY\.md"/)
+  const footer = home.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0]
+  assert.doesNotMatch(footer, /SECURITY\.md|\/docs\/plugins/)
+  assert.match(footer, /href="\/docs"/)
+  assert.match(read(fileFor('/contact')), /href="https:\/\/github\.com\/danbaruch\/shapewall\/blob\/main\/SECURITY\.md"/)
   assert.match(read(fileFor('/docs/config')), /blob\/main\/docs\/config\.md"/)
   assert.match(read(fileFor('/docs/config')), /Edit on GitHub/)
   assert.match(read(fileFor('/docs/getting-started')), /npm install --save-dev shapewall\b/)
