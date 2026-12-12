@@ -6,8 +6,8 @@ import { Badge, Container, GetStarted, IconButton, cx } from './ui.jsx'
 import { ThemeMenu, ThemeSwitch } from './theme.jsx'
 import { AnimatePresence, DURATION, EASE, drop, m } from './motion.jsx'
 import { track } from '../analytics.js'
-import { DEMO_URL, DOC_GROUPS, GITHUB_URL, NOT_FOUND, canonicalUrl, ogImageUrl, routeFor } from '../routes.js'
-import { GITHUB_LABEL, LAUNCHED } from '../launch.js'
+import { DEMO_URL, GITHUB_URL, NOT_FOUND, canonicalUrl, ogImageUrl, routeFor } from '../routes.js'
+import { GITHUB_LABEL } from '../launch.js'
 import { hashId } from '../links.js'
 
 // Set by vite.config.js from SHAPEWALL_STEALTH, the same switch scripts/prerender.mjs reads.
@@ -220,59 +220,47 @@ function Header() {
 }
 
 function Footer() {
-  const docs = DOC_GROUPS.flatMap((group) => group.docs).slice(0, 6)
   return (
     <footer className="border-t border-line bg-band">
-      <Container className="grid grid-cols-2 gap-x-6 gap-y-10 py-14 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        <div className="col-span-2 max-w-xs lg:col-span-1">
+      <Container className="grid grid-cols-2 gap-x-6 gap-y-8 py-10 lg:grid-cols-[2fr_1fr_1fr]">
+        <div className="col-span-2 max-w-sm lg:col-span-1">
           <Logo />
-          <p className="mt-4 text-[14.5px] leading-6 text-slate">
-            See your whole app and steer your coding agents from it. An Apache 2.0 core, with a source-available engine you run yourself.
-          </p>
+          <p className="mt-3 text-[14.5px] leading-6 text-slate">See your whole app and steer your coding agents from one board.</p>
         </div>
         <FooterColumn
           title="Product"
           links={[
             { to: '/features', label: 'Features' },
-            { to: '/features#teams', label: 'Teams' },
-            { to: '/open-source', label: 'Licenses' },
-            { to: '/docs/self-hosting', label: 'Self-hosting' },
+            { href: DEMO_URL, label: 'Live demo' },
+            { to: '/docs/getting-started', label: 'Getting started' },
+            { to: '/docs', label: 'Docs' },
           ]}
         />
-        <FooterColumn title="Docs" links={docs.map((doc) => ({ to: doc.path, label: doc.nav }))} />
         <FooterColumn
           title="Project"
-          links={
-            LAUNCHED
-              ? [
-                  { href: GITHUB_URL, label: GITHUB_LABEL },
-                  { to: '/changelog', label: 'Changelog' },
-                  { href: `${GITHUB_URL}/blob/main/SECURITY.md`, label: 'Security policy' },
-                  { to: '/privacy', label: 'Privacy' },
-                  { to: '/terms', label: 'Terms' },
-                  { to: '/contact', label: 'Contact' },
-                ]
-              : [
-                  { href: GITHUB_URL, label: GITHUB_LABEL },
-                  { to: '/docs/security', label: 'Security model' },
-                  { to: '/changelog', label: 'Changelog' },
-                  { to: '/privacy', label: 'Privacy' },
-                  { to: '/terms', label: 'Terms' },
-                  { to: '/contact', label: 'Contact' },
-                ]
-          }
+          links={[
+            { href: GITHUB_URL, label: GITHUB_LABEL },
+            { to: '/changelog', label: 'Changelog' },
+            { to: '/open-source', label: 'Licenses' },
+            { to: '/contact', label: 'Contact' },
+          ]}
         />
       </Container>
       <Container>
-        <div className="flex flex-col gap-2 border-t border-line py-6 text-[13.5px] text-faint sm:flex-row sm:justify-between">
-          <p>
-            © 2026 Dan Baruch and Shapewall contributors. Apache 2.0; the engine and team server are under the Functional Source License.
-          </p>
-          <p>For solo builders and teams.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 pb-8 text-[13.5px] text-faint">
-          <span>Theme</span>
-          <ThemeSwitch />
+        <div className="flex flex-col gap-4 border-t border-line py-6 text-[13.5px] text-slate lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p>© 2026 Dan Baruch and Shapewall contributors.</p>
+            <p>Apache 2.0 core. Engine and team server under the Functional Source License.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <Link to="/privacy" className="hover:text-ink">
+              Privacy
+            </Link>
+            <Link to="/terms" className="hover:text-ink">
+              Terms
+            </Link>
+            <ThemeSwitch />
+          </div>
         </div>
       </Container>
     </footer>
