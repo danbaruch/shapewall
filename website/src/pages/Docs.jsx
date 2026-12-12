@@ -1,3 +1,4 @@
+import { AgentTerminal } from '../components/terminal.jsx'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Bot, ChevronDown, FileText, Pencil, PlayCircle, Search } from 'lucide-react'
@@ -424,6 +425,14 @@ export function DocPage({ doc }) {
           <div ref={article} className="prose-docs mt-8 max-w-3xl" dangerouslySetInnerHTML={{ __html: md.html }} />
         ) : (
           <div ref={article} className="mt-8 min-h-[60vh] max-w-3xl" aria-busy="true" />
+        )}
+        {doc.path === '/docs/agents' && (
+          <section className="mt-10 max-w-3xl" aria-labelledby="agent-example">
+            <h2 id="agent-example" className="mb-4 scroll-mt-28 text-2xl font-bold tracking-tight">
+              What the agent receives
+            </h2>
+            <AgentTerminal />
+          </section>
         )}
         <div className="mt-14 grid max-w-3xl gap-3 border-t border-line pt-8 sm:grid-cols-2">
           {prev ? (
