@@ -50,10 +50,10 @@ export async function watch(flags, out, err) {
       // Recaptures asked for on the board (src/remote/recapture-worker.js): taken here when this folder has the
       // project and the token may push, beside the comments, unless --no-board-recapture (or --once).
       recapture =
-        local && !flags['no-board-recapture'] && !flags.once && project.token?.scopes?.includes('push')
+        local && !flags['no-board-recapture'] && !flags['no-claim'] && !flags.once && project.token?.scopes?.includes('push')
           ? await startBoardRecapture(remote, local, controller.signal, err)
           : null
-      if (local && !recapture && !flags['no-board-recapture'] && !flags.once)
+      if (local && !recapture && !flags['no-board-recapture'] && !flags['no-claim'] && !flags.once)
         err('Recaptures from the board are off here: this token has no "push" scope.')
       await watchRemote({
         remote,

@@ -1021,7 +1021,26 @@ export function createPushStore(
       const commit = () => commitPages({ push, projectId, manifest, credential, now })
       if (!push.definition.recaptureId) return commit()
       if (!commitRecapture) throw new PushError(409, 'job_ended', 'No recapture is running.')
-      return commitRecapture(push.definition.recaptureId, push.board_id, commit)
+      const { recaptureId, board, pairs } = push.definition
+      const pages = Object.create(null)
+      for (const [id, size] of pairs) (pages[id] ??= new Set()).add(size)
+      const results = Object.fromEntries(
+        board.pages
+          .filter((page) => Object.hasOwn(pages, page.id))
+          .map((page) => {
+            const missing = page.viewports.filter((size) => !pages[page.id].has(size))
+            return [
+              page.id,
+              missing.length
+                ? {
+                    state: 'failed',
+                    error: `Updated ${[...pages[page.id]].join(', ')}. Failed to update ${missing.join(', ')}. Retry this page.`,
+                  }
+                : { state: 'done' },
+            ]
+          }),
+      )
+      return commitRecapture(recaptureId, push.board_id, results, commit)
     }
     const { board, viewports } = push.definition
     const staging = stagingDir(push.id)

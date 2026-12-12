@@ -47,6 +47,7 @@ export function createRecaptureWorker({
     const here = ids.filter((id) => known.has(id))
     const missing = ids.filter((id) => !known.has(id))
     const lease = job.lease
+    const cancellation = new AbortController()
     // stopped: the server refused a report (cancelled, expired, taken); ended: our own finish went out.
     let stopped = false
     let ended = false
@@ -55,6 +56,7 @@ export function createRecaptureWorker({
         if (!stopped && !ended)
           log(`recapture ${job.id}: ${error.code === 'job_ended' ? 'cancelled or ended on the board' : error.message}; stopping`)
         stopped = true
+        cancellation.abort()
         return true
       }
       return false
@@ -104,6 +106,7 @@ export function createRecaptureWorker({
     }
     log(`recapture ${job.id}: capturing ${here.join(', ')} of board "${board.id}"`)
     await report({ ...failed, ...Object.fromEntries(here.map((id) => [id, { state: 'capturing' }])) })
+    if (stopped) return
     // A heartbeat renews the lease; skipped while a report is still on its way.
     const timer = setInterval(() => {
       if (!waiting) report()
@@ -113,7 +116,13 @@ export function createRecaptureWorker({
       if (signal?.aborted) return await abandon({ ...failed })
       const runner = capture || (await import('../capture/capture.js')).runCapture
       try {
-        await runner({ config, boardId: board.id, only: here, log, signal })
+        await runner({
+          config,
+          boardId: board.id,
+          only: here,
+          log,
+          signal: signal ? AbortSignal.any([signal, cancellation.signal]) : cancellation.signal,
+        })
       } catch (error) {
         if (signal?.aborted || error?.code === 'capture_aborted') return await abandon({ ...failed })
         throw error

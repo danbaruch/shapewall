@@ -204,8 +204,10 @@ export async function watchRemote({
     let comment = null
     try {
       comment = (await remote.comment(boardId, item.id, reportOptions)).comment
-    } catch {
-      /* deleted while the agent ran */
+    } catch (error) {
+      // Only disappearance is final. Other failures go through the guarded
+      // needs-human fallback instead of leaving a working claim behind.
+      if (error?.status !== 404) throw error
     }
     const succeeded = !stopped && !result.timedOut && result.code === 0
     if (comment?.status === 'open' && comment.agentStatus === 'needs-human' && succeeded) {
@@ -229,7 +231,7 @@ export async function watchRemote({
     // Exit 0 is "done" only with a reply from the agent, as locally
     // (watch.js): a silent exit 0 is for a person to look at. An agent
     // without the token (no --pass-token) cannot reply, so it needs one.
-    const replied = (comment.replies || []).length > repliesBefore
+    const replied = (comment.replies || []).slice(repliesBefore).some(isAgentAuthored)
     if (succeeded && replied) {
       await remote.setAgentStatus(boardId, item.id, 'done', reportOptions)
       log(`#${item.id} done (exit 0, ${seconds}s)`)

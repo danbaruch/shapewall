@@ -471,3 +471,16 @@ test('a failed phone capture does not report a complete page', async () => {
     fs.writeFileSync(file, original)
   }
 })
+
+test('a committed recapture stays published even if the acknowledgement is lost', async () => {
+  await settleBoard()
+  await ask(['home'])
+  const job = (await claim()).json.job
+  const remote = createRemote({ origin: hosted.origin, token: pusher })
+  const { pushPages } = await import('../src/remote/cli.js')
+  await pushPages({ config, board: config.boards[0], pages: ['home'], recaptureJob: job, remote })
+  assert.equal((await view()).json.job.state, 'done')
+  assert.equal((await cancel()).status, 404)
+  await finish(job.id, job.lease, { home: { state: 'failed', error: 'no response' } })
+  assert.equal((await view()).json.job.state, 'done')
+})

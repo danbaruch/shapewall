@@ -1240,6 +1240,15 @@ export async function runAgentLink({
   // Where the next scan starts in the project's boards (more than one page of them).
   let boardCursor = 0
   let nextPage = null
+  let retryScan = null
+  function retryAfter(delay) {
+    if (stopping || retryScan) return
+    retryScan = setTimeout(() => {
+      retryScan = null
+      if (!stopping) scanComments()
+    }, delay)
+    retryScan.unref?.()
+  }
   async function scanComments() {
     if (!remote || !agent || stopping) return
     if (scanning) {
@@ -1269,7 +1278,12 @@ export async function runAgentLink({
           const held = item.agentStatus === 'queued'
           if (item.agentStatus && !held) continue
           const key = `${board.id}#${id}`
-          if (Date.now() - (failedComments.get(key) || 0) < limit.commentRetryMs) continue
+          const remaining = limit.commentRetryMs - (Date.now() - (failedComments.get(key) || 0))
+          if (remaining > 0) {
+            retryAfter(remaining)
+            continue
+          }
+          failedComments.delete(key)
           if (running.size + waiting.length >= maxTurns + limit.queued) return
           let taken = held
           try {
@@ -1284,6 +1298,7 @@ export async function runAgentLink({
           } catch (error) {
             if (fatalLinkError(error)) throw error
             failedComments.set(key, Date.now())
+            if (!error.status || error.status >= 500) retryAfter(limit.commentRetryMs)
             log(`comment #${id}: ${error.message}`)
             // Refused (busy, the day's turns used up, the comment changed): the
             // comment is let go, so it is not left queued under a claim that
@@ -1505,6 +1520,7 @@ export async function runAgentLink({
     }
   } finally {
     stopping = true
+    clearTimeout(retryScan)
     clearTimeout(nextPage)
     waiting.length = 0
     for (const entry of running.values()) entry.controller.abort('shutdown')

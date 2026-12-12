@@ -142,7 +142,7 @@ export function createRecaptureJobs({ now = () => new Date(), limits = RECAPTURE
     cancel(ws, project, board, id, by) {
       const entry = settle(slot(ws, project))
       if (!entry.active || entry.active.board !== board) throw new HttpError(404, 'no_recapture', 'No recapture is running on this board.')
-      if (entry.active.id !== id || entry.active.committed)
+      if (entry.active.id !== id)
         throw new HttpError(409, 'job_ended', 'That recapture has already ended. Refresh to see the latest status.')
       const result = apply(entry, 'cancel', { by })
       if (!result.ok) refuse(result)
@@ -174,6 +174,8 @@ export function createRecaptureJobs({ now = () => new Date(), limits = RECAPTURE
 
     finish(ws, project, jobId, { tokenId, lease, pages, error }) {
       const entry = settle(slot(ws, project))
+      // The upload already finished this job. A late acknowledgement cannot change its outcome.
+      if (entry.last?.id === jobId && entry.last.committed && entry.last.claimedBy?.tokenId === tokenId) return publicJob(entry.last)
       if (entry.active?.id !== jobId) return gone(entry, jobId)
       // Done when any page landed (merged with what it reported before), else failed.
       const event = finishEvent(entry.active, pages)
@@ -195,12 +197,20 @@ export function createRecaptureJobs({ now = () => new Date(), limits = RECAPTURE
 
     // A lease belongs to one job for its entire life. Never store the lease on disk.
     // Both checks and the board swap run synchronously, so Cancel cannot interleave.
-    commitPush(ws, project, id, board, tokenId, commit) {
-      const job = settle(slot(ws, project)).active
-      if (job?.id !== id || !job.pushed || job.committed || job.board !== board || job.claimedBy?.tokenId !== tokenId)
+    commitPush(ws, project, id, board, tokenId, pages, commit) {
+      const entry = settle(slot(ws, project))
+      const job = entry.active
+      if (job?.id !== id || !job.pushed || job.board !== board || job.claimedBy?.tokenId !== tokenId)
         throw new HttpError(409, 'job_ended', 'This recapture is no longer active. Nothing was published.')
+      // Prepare the terminal transition while the lease is valid. Publish it only
+      // after the synchronous swap succeeds, even if the response is lost.
+      if (Object.keys(pages).some((page) => !Object.hasOwn(job.pages, page)))
+        throw new HttpError(409, 'unknown_page', 'Recapture pages changed.')
+      const terminal = step(job, finishEvent(job, pages), { tokenId, lease: job.lease, pages }, at(), limits)
+      if (!terminal.ok) refuse(terminal)
       const result = commit()
-      job.committed = true
+      entry.last = { ...terminal.job, committed: true }
+      entry.active = null
       return result
     },
 

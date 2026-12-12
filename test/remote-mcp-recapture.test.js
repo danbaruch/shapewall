@@ -95,7 +95,10 @@ test('recapture_pages is offered only with a config, capture allowed, not read-o
   ]) {
     const off = await toolNames(options)
     assert.ok(!off.names.includes('recapture_pages'), why)
-    assert.match(off.instructions, /shapewall push/, why)
+    if (options.server.readOnly) {
+      assert.match(off.instructions, /read-only mode/)
+      assert.doesNotMatch(off.instructions, /shapewall push|reply_to_comment|set_comment_status/)
+    } else assert.match(off.instructions, /shapewall push/, why)
   }
 })
 

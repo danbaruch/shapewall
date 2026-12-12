@@ -534,8 +534,8 @@ export function mountTokenApi({
     handle(async (req, res) => {
       const pushes = createPushStore(req.t, pushOptions(req.t))
       const result = pushes.commit({
-        commitRecapture: (id, board, commit) =>
-          recaptureJobs.commitPush(req.t.workspaceId, req.project.id, id, board, req.token.id, commit),
+        commitRecapture: (id, board, results, commit) =>
+          recaptureJobs.commitPush(req.t.workspaceId, req.project.id, id, board, req.token.id, results, commit),
         pushId: req.params.pushId,
         projectId: req.project.id,
         manifest: req.body?.manifest,
@@ -558,7 +558,7 @@ export function mountTokenApi({
         projectName: req.project.name,
         boardId: result.board,
         boardTitle: result.board,
-        quote: result.mode === 'pages' ? `${result.pages?.length || 0} page(s) updated` : `${result.files || 0} file(s) pushed`,
+        quote: result.mode === 'pages' ? `${result.pages || 0} page(s) updated` : `${result.files || 0} file(s) pushed`,
       })
       res.json({
         ...result,

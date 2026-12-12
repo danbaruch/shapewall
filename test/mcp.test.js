@@ -80,6 +80,8 @@ test('tools are listed; read-only drops every write', async () => {
     'set_comment_status',
     'whiteboard_manifest',
   ])
+  assert.match(readOnlyClient.getInstructions(), /read-only mode/)
+  assert.doesNotMatch(readOnlyClient.getInstructions(), /set_comment_status|reply_to_comment|recapture_pages/)
   const readOnly = (await readOnlyClient.listTools()).tools.map((item) => item.name).sort()
   assert.deepEqual(readOnly, [
     'board_link',
