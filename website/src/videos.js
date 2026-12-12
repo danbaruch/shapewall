@@ -23,24 +23,25 @@ export const FILMS = {
   'docs-quickstart': {
     name: 'Shapewall quickstart',
     cta: 'Watch the quickstart',
-    description: 'Run four commands to capture a running app, open a local board and pin your first request to a screen.',
+    description: 'Set up Shapewall with a coding agent or the terminal, capture your app and pin your first request.',
     uploadDate: '2026-12-12',
   },
   'docs-agent-loop': {
     name: 'Steering coding agents from Shapewall',
-    cta: 'Watch the agent loop',
-    description: 'Review a local Codex fix, connect Claude Code for board chat and see how to approve an edit and compare captures.',
+    cta: 'Watch a Codex fix',
+    description: 'Follow one pinned request through a local Codex edit, check the project folder before approval and compare the result.',
     uploadDate: '2026-12-12',
   },
   'docs-auth-states': {
-    name: 'Capturing signed-in apps and page states',
-    cta: 'Watch auth and actions',
-    description: 'Record a browser session, add its storage state to shapewall.config.json and capture a billing tab with a click action.',
+    name: 'Capturing signed-in pages',
+    cta: 'Watch signed-in captures',
+    description:
+      'Record a signed-in session, add its storage state to shapewall.config.json and check that each page shows the right content.',
     uploadDate: '2026-12-12',
   },
   'docs-team-mode': {
     name: 'Sharing a local board with your team',
-    cta: 'Watch solo to team',
+    cta: 'Watch team setup',
     description: 'Share a local board over Tailscale, invite a teammate, choose a role and switch back to local access.',
     uploadDate: '2026-12-12',
   },
