@@ -1453,6 +1453,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const hostedAgentProps = hostedAgent
     ? {
         localClients,
+        localPinEditor: info?.localPinEditor,
         agents: agentList,
         listening: data?.agentListening || null,
         activity,
@@ -1564,6 +1565,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const threadProps = selectedComment
     ? {
         localClients,
+        localPinEditor: info?.localPinEditor,
         localUseNpx: info?.localUseNpx,
         comment: selectedComment,
         page: findPage(selectedComment.pageId),

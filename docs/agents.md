@@ -8,7 +8,7 @@ Shapewall brings no model of its own -- bring **Claude Code**, **Codex**, **Anti
 
 | Mode                                       | Use it when you want...                                                     | Setup command / entry point                                       |
 | ------------------------------------------ | --------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| **Fix with a local agent**                 | One pin, one terminal confirmation, automatic recapture.                    | Open a pin on your own local board.                               |
+| **Fix with a local agent**                 | Review a pin, approve the edit and see the recapture.                       | Open a pin on your own local board.                               |
 | **Board chat (`Fix with agent`)**          | Interactive fixes, approval cards, branches, and Draft PRs right in the UI. | Open **Agent** in `shapewall serve --open` and click **Connect**. |
 | **Terminal / IDE over MCP**                | Your existing Claude Code or Codex session to pull comments and recapture.  | `npx shapewall init` then `npx shapewall agent setup`.            |
 | **Background watcher (`shapewall watch`)** | Hands-off fixes triggered automatically whenever new open comments arrive.  | `npx shapewall watch --exec '...'`                                |
@@ -19,7 +19,9 @@ If you prefer a packaged install for Claude Code or Codex instead of `shapewall 
 
 ## Fix a local pin
 
-Keep your app and `shapewall serve` running. Open your own text comment on the default environment, choose **Fix with a local agent** and copy the command to a terminal in your project. For example, for pin 12 on board site, run `npx shapewall agent fix 12 --board site --agent codex`.
+Keep your app and `shapewall serve` running. Open your own text pin on the default environment. Select **Fix with a local agent**, choose an installed CLI and click **Review fix**. Check the request, agent and project folder. **Run** approves that one edit. Cancel leaves your files untouched.
+
+The Run button is for the owner signed in on the machine running the board. It is unavailable over team links, in headless mode or with `--read-only`, `--no-chat` or `--no-capture`. To run it yourself, choose **Use terminal instead**. For pin 12 on board site, for example, run `npx shapewall agent fix 12 --board site --agent codex`.
 
 Choose Codex (`codex`), Claude Code (`claude`), Antigravity (`agy`, select `--agent antigravity`) or goose (`goose`). **CLI found** means the executable is available. Sign in separately. Your agent's permissions and usage charges apply. Review the task and directory before confirming. The agent can edit the current checkout. Use a separate checkout for isolation. Codex also gets a read-only Shapewall MCP connection for that run.
 

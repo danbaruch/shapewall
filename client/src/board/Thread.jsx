@@ -487,6 +487,7 @@ export function ThreadView({
   role = null,
   hosted = null,
   localClients = null,
+  localPinEditor = false,
   localUseNpx = false,
   // Hosted: the project's agents as this person may use them (null: not
   // known yet), for "Send to <agent>" (SendToAgent.jsx).
@@ -882,6 +883,7 @@ export function ThreadView({
             {' '}
             {localPin && !agentWork && !['done', 'branch-ready'].includes(comment.agentStatus) ? (
               <LocalFix
+                direct={localPinEditor}
                 useNpx={localUseNpx}
                 key={comment.id}
                 clients={localClients}

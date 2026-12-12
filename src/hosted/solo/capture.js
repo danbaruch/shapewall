@@ -187,7 +187,7 @@ export function createSoloCapture({
 
   // Checks and starts a capture. -> { count, done } where `done` is the
   // run's promise (it never rejects: { ok, result, error, lines }).
-  async function start(boardId, { pages = null, env = null } = {}) {
+  async function start(boardId, { pages = null, env = null, signal = null } = {}) {
     if (current) throw new HttpError(409, 'capture_running', 'A capture is already running on this engine.')
     const other = busy()
     if (other) throw new HttpError(409, 'engine_busy', other)
@@ -249,6 +249,7 @@ export function createSoloCapture({
           envId: environment.id === board.environments[0].id ? null : environment.id,
           only,
           log: note,
+          ...(signal ? { signal } : {}),
           chromium: slot.egress.chromium,
           checkExternal: false,
           // The link check probes the pinned address only and stops at an off-origin redirect.
@@ -284,9 +285,9 @@ export function createSoloCapture({
   }
 
   // recapture_pages for an agent: waits for the run, then reads the manifest.
-  async function recapture({ boardId, pageIds }) {
+  async function recapture({ boardId, pageIds, signal = null }) {
     const ids = [...new Set(pageIds)]
-    const started = await start(boardId, { pages: ids })
+    const started = await start(boardId, { pages: ids, signal })
     const outcome = await started.done
     const manifest = readManifest(started.config, started.board.id)
     const base = hostedBoardBase(publicOrigin, started.bound.workspaceId, started.bound.projectId)
@@ -439,5 +440,5 @@ export function mountSoloCapture(app, deps, features) {
     cancel: (projectId, boardId = null) => capture.cancel(projectId, boardId),
   }
   features.capture = true
-  return { close: () => capture.close() }
+  return { recapture: capture.recapture, close: () => capture.close() }
 }
