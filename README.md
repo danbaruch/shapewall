@@ -9,7 +9,9 @@
 Shapewall captures every screen of your app on desktop and phone, maps the flows between them, and lets you point at anything and tell
 your agent what to build. 10 screens or 500.
 
-![The wall: all 146 screens of a demo app, grouped into sections, with instruction pins](https://raw.githubusercontent.com/danbaruch/shapewall/main/docs/images/board-overview.png)
+[**Watch the Shapewall tour (1:25)**](https://shapewall.com/#tour)
+
+[![The wall: all 146 screens of a demo app, grouped into sections, with instruction pins](https://raw.githubusercontent.com/danbaruch/shapewall/main/docs/images/board-overview.png)](https://shapewall.com/#tour)
 
 When you build with coding agents, the app grows faster than you can click through it. Shapewall puts all of it on one zoomable wall:
 every screen, every viewport, and the journeys between them. Pin a comment to the element you want changed and it becomes an

@@ -187,7 +187,8 @@ test('prerendered pages: posters only, with sizes; real, labelled play buttons; 
   // Home: the narrated tour, the site's one film. The screenshot stays the poster (and the largest paint); the button
   // names the film, its length and sound, and is described as narrated with English subtitles.
   const tourLength = clock(MEDIA.tour.duration)
-  assert.equal(tourLength, '0:56')
+  assert.equal(tourLength, '1:25')
+  assert.match(pages.home, /id="tour"/, 'the README tour link lands on the player')
   const pill = pages.home.match(/<button type="button"[^>]*data-film="tour"[^>]*>/)?.[0]
   assert.ok(pill, 'home: the play pill on the screenshot is the tour')
   assert.match(pill, new RegExp(`aria-label="Play Shapewall product tour, ${tourLength}, with sound"`))

@@ -143,7 +143,7 @@ function Hero() {
           <p aria-live="polite" className="mx-auto mt-3 min-h-10 text-center text-sm leading-5 text-slate sm:min-h-10 lg:min-h-5">
             {preview.caption}
           </p>
-          <div className="relative mt-3 sm:mt-7">
+          <div id="tour" className="relative mt-3 scroll-mt-20 sm:mt-7">
             <Shot
               src={medium}
               srcSet={`${small} 960w, ${medium} 1440w, ${large} 2048w`}
