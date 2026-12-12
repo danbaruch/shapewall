@@ -58,7 +58,7 @@ const SECTIONS = [
     id: 'wall',
     clip: {
       id: 'clip-wall',
-      label: 'The wall zooming from every screen of a demo app in to its pricing screen at three widths, and back out',
+      label: 'Zoom out from Work orders to the full Brackwell board and back',
     },
     nav: 'The wall',
     title: 'The whole app on one wall',
@@ -73,7 +73,7 @@ const SECTIONS = [
   },
   {
     id: 'journeys',
-    clip: { id: 'clip-journeys', label: 'The Sign up journey stepping from Home to Pricing, Sign up and the Dashboard' },
+    clip: { id: 'clip-journeys', label: 'Follow the first five screens of the Work order to paid invoice journey' },
     nav: 'Journeys',
     title: 'Journeys: the flows between screens',
     text: 'Follow the links between pages, name a path and walk through it one screen at a time.',
@@ -88,8 +88,8 @@ const SECTIONS = [
   {
     id: 'comments',
     clips: [
-      { id: 'clip-pin', tab: 'Pin a comment', label: 'A comment pinned to the Try Plus free button and posted' },
-      { id: 'clip-say', tab: 'Say it or draw it', label: 'A dictated comment with a box drawn round the button, then posted' },
+      { id: 'clip-pin', tab: 'Pin a comment', label: 'Pin a request for invoice reminders to the Export button' },
+      { id: 'clip-say', tab: 'Say it or draw it', label: 'Dictate a request and draw a box around the overdue invoice total' },
     ],
     nav: 'Comments',
     title: 'Comments are instructions, pinned to the element',
@@ -115,7 +115,7 @@ const SECTIONS = [
   },
   {
     id: 'agent',
-    clip: { id: 'clip-agent', label: 'Fix with agent: the agent plans, asks before it acts, changes one file and resolves the comment' },
+    clip: { id: 'clip-agent', label: 'Review the demo agent’s plan, approve the edit and read its reply on the pin' },
     nav: 'Workflow',
     title: 'An agent loop that works with the tools you already use',
     text: 'Use Claude Code, Codex or your preferred agent. Each task includes the page, screen size, selector and screenshot.',
@@ -208,7 +208,7 @@ const SECTIONS = [
   },
   {
     id: 'checks',
-    clip: { id: 'clip-checks', label: 'The Checks panel, then a before and after Lighthouse comparison' },
+    clip: { id: 'clip-checks', label: 'Review performance, accessibility and SEO findings in Checks' },
     nav: 'Checks',
     title: 'See what needs attention, then verify the fix',
     text: 'Compare saved Lighthouse reports and check accessibility, search previews and reliability before shipping.',
@@ -339,7 +339,7 @@ const SECTIONS = [
   },
   {
     id: 'phone',
-    clip: { id: 'clip-phone', label: 'The board on a phone: a tap on the headline, a comment in the sheet, Post' },
+    clip: { id: 'clip-phone', label: 'Pin a request to add photos to a checklist on a phone' },
     nav: 'Phone',
     title: 'The wall in your pocket',
     text: 'Open the board on your phone, tap an element and send a request. Install it on your home screen over HTTPS.',
