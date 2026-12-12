@@ -247,7 +247,8 @@ test('prerendered pages: posters only, with sizes; real, labelled play buttons; 
     [2, 4],
     'two comment videos and four team videos',
   )
-  assert.match(pages.features, /aria-label="Agent interfaces"/)
+  assert.match(pages.agents, /aria-label="Agent interfaces"/)
+  assert.doesNotMatch(pages.features, /aria-label="Agent interfaces"/)
   assert.doesNotMatch(pages.home, /aria-label="Agent interfaces"/)
   // Docs walkthroughs: narrated, with English subtitles, above the steps.
   for (const [pageKey, id] of [

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowRight, Check, Download } from 'lucide-react'
+import { ArrowRight, Check } from 'lucide-react'
 import { Badge, Container, Eyebrow, GetStarted, LiveDemo, Shot } from '../components/ui.jsx'
 import {
   BeforeAfter,
@@ -15,7 +15,7 @@ import {
   SetupIllustration,
   TriggersIllustration,
 } from '../components/illustrations.jsx'
-import { AgentTerminal } from '../components/terminal.jsx'
+import { DEMO_URL } from '../routes.js'
 import { FinalCta } from './Home.jsx'
 import liveComment960 from '../assets/shots/live-comment-960.webp'
 import liveComment1440 from '../assets/shots/live-comment-1440.webp'
@@ -47,11 +47,11 @@ const SECTIONS = [
     title: 'Every screen, at desktop, tablet and phone width',
     text: 'Capture screenshots and HTML at the widths you choose. Open menus or sign in before capturing a page.',
     points: [
-      'Desktop, tablet and phone viewports with real mobile emulation; a screen can skip the ones it does not need',
-      'shapewall sitemap fills the screen list from a sitemap.xml, grouped by path',
-      'Signed-in screens through a storage state file or a login script',
-      'A failed run keeps the previous captures; runs never overlap',
+      'Build a screen list from your sitemap',
+      'Reuse a signed-in session across captures',
+      'Keep the last good capture if a run fails',
     ],
+    links: [{ to: '/docs/getting-started', label: 'Capture your first screen' }],
     art: <CaptureIllustration />,
   },
   {
@@ -63,26 +63,22 @@ const SECTIONS = [
     nav: 'The wall',
     title: 'The whole app on one wall',
     text: 'Zoom out to spot gaps across the app. Zoom in to read the text on one screen.',
-    points: [
-      'Moves like a design tool: the wheel or a trackpad pans, a pinch or Ctrl/Cmd+wheel zooms at the cursor, Space+drag pans from anywhere',
-      'Thumbnails far out, full images and live HTML up close',
-      'Per-screen notes such as "signed-out state"',
-      'A minimap and URL state, so a link opens the same view',
-    ],
+    points: ['Find your place with the minimap', 'Inspect live HTML up close', 'Share a link to the exact view'],
+    links: [{ href: DEMO_URL, label: 'Explore the live board' }],
     art: <MapIllustration />,
   },
   {
     id: 'journeys',
     clip: { id: 'clip-journeys', label: 'Follow the first five screens of the Work order to paid invoice journey' },
     nav: 'Journeys',
-    title: 'Journeys: the flows between screens',
+    title: 'Trace a flow across screens',
     text: 'Follow the links between pages, name a path and walk through it one screen at a time.',
     points: [
-      'Arrows from real links, not guesses',
-      'Named journeys in the config or made on the wall',
-      'Step through with the keyboard or the arrow buttons',
-      'Export any journey or the whole wall to Excalidraw, tldraw, Mermaid, or grouped PNGs (plus the whiteboard_manifest MCP tool for FigJam and Miro)',
+      'See arrows trace real links between pages',
+      'Save a path and step through it with the keyboard',
+      'Export a flow to Mermaid, Excalidraw or tldraw',
     ],
+    links: [{ to: '/docs/journeys', label: 'Map a journey' }],
     art: <JourneyIllustration />,
   },
   {
@@ -95,13 +91,11 @@ const SECTIONS = [
     title: 'Comments are instructions, pinned to the element',
     text: 'Click a button, then type, dictate or draw your request. The pin follows that element when the page changes.',
     points: [
-      'One comment box with everything inside it: attach images, draw boxes, arrows and pen strokes on the page, dictate, and Post',
-      'Dictation uses your browser\u2019s own speech service to turn speech into text; Shapewall never receives the audio',
-      'Resolve, reopen, search and filter by state',
-      '@mention people, or @agent to hand it to your coding agent',
-      'Replies from the agent on what it changed',
-      'Works in screenshot mode too, by position',
+      'Attach a screenshot or circle the problem',
+      'Mention a teammate or hand the pin to @agent',
+      'Read the agent’s reply on the same pin',
     ],
+    links: [{ href: DEMO_URL, label: 'Try pinning a comment' }],
     art: (
       <Shot
         src={liveComment1440}
@@ -119,14 +113,8 @@ const SECTIONS = [
     nav: 'Workflow',
     title: 'An agent loop that works with the tools you already use',
     text: 'Use Claude Code, Codex or your preferred agent. Each task includes the page, screen size, selector and screenshot.',
-    points: [
-      'Vendor neutral: anything that runs a command or speaks MCP',
-      'Comment text reaches the agent as data, never as a command line',
-      'Agent status on each pin: queued, working, done, needs a human',
-      'Optional: the agent works on a branch, or fixes several comments in one batch',
-      'A hardening guide for connecting an agent to a shared board',
-    ],
-    links: [{ to: '/docs/agent-security', label: 'Read the security guide' }],
+    points: ['Track each request from the pin', 'Let the agent work on a separate branch', 'Group related fixes into one batch'],
+    links: [{ to: '/docs/agents#agent-example', label: 'See what the agent receives' }],
   },
   {
     id: 'capabilities',
@@ -134,13 +122,9 @@ const SECTIONS = [
     title: 'Your agent tests its own work, inside limits you set',
     text: 'Let your agent run project commands and check its work in a browser. Commands requested by others wait for your approval.',
     points: [
-      'Named commands from shapewall.config.json: test, build, dev and lint, each run without a shell',
-      'Commands in a bubblewrap sandbox on Linux: the fix copy only, no home folder, package registries only',
-      'Commands run in a copy, never your checkout: a local board gets them with Work on a branch; on macOS, editing sessions get none in this release',
-      'Approvals are asked again when the agent changes a manifest, a lockfile or a test the command reads',
-      'The machine that runs the agent sets the ceiling; a project\u2019s setting can only lower it',
-      'A connected agent on a team server starts read and answer only; each line is switched on on its own machine',
-      'The console, shapewall agent status and the agent itself list the same lines',
+      'Start connected team agents in read-only mode',
+      'Choose which project commands can run',
+      'Review changes to tests before they run again',
     ],
     links: [{ to: '/docs/agent-security#capability-tiers', label: 'What an agent can do' }],
     art: <CapabilitiesIllustration />,
@@ -151,28 +135,22 @@ const SECTIONS = [
     title: 'Your agent finds the board on its own',
     text: 'Register the MCP server with your agent or use the project instructions that Shapewall adds during setup.',
     points: [
-      'A marked section in AGENTS.md (and a one-line CLAUDE.md that imports it); a file you already have is never edited unless you ask',
-      'shapewall agent setup shows the change, asks first, backs up each file and undoes cleanly with --remove',
-      'The Claude Code and Codex plugin (experimental): the MCP server plus skills to take the next comment, open the board and show status',
-      'Connected agents follow your project\u2019s instruction files, and Claude Code\u2019s auto memory stays off for them',
+      'Preview changes before writing any files',
+      'Keep a backup of your project instructions',
+      'Remove the integration with one command',
     ],
     links: [
       { to: '/docs/agents#your-agent-finds-the-board', label: 'How your agent finds the board' },
-      { to: '/docs/plugins', label: 'The plugin' },
+      { to: '/docs/plugins', label: 'Explore the plugin' },
     ],
     art: <SetupIllustration />,
   },
   {
     id: 'links',
     nav: 'Follow',
-    title: 'Links to the exact view, and follow your agent',
+    title: 'Follow your agent across the board',
     text: 'Jump straight to a comment, viewport or comparison. Follow your agent as it moves between screens.',
-    points: [
-      'shapewall open --page pricing, --comment 12, --viewport phone or --compare, on a local or a hosted board',
-      'The MCP board_link tool gives the agent the same links, and every comment and page it reads carries one',
-      'compare_captures shows the agent its own before and after, with a pixel diff',
-      'Moving the canvas or opening another comment stops following; other changed screens wait in a quiet menu',
-    ],
+    points: ['Open the same view from a terminal or chat', 'Compare captures through MCP', 'Pan the board to stop following'],
     links: [
       { to: '/docs/agents#links-to-the-board', label: 'Links to the board' },
       { to: '/docs/agents#follow-an-agent', label: 'Follow an agent' },
@@ -185,10 +163,9 @@ const SECTIONS = [
     title: 'Shared threads: the agent answers when asked',
     text: 'Discuss a change with your team first. Mention your agent or choose Send to agent when you want it to start.',
     points: [
-      '@agent, the agent\u2019s own handle, Send to agent or Fix with starts a turn; every other message stays with the people',
-      'The person who connected the agent can let one thread answer every message, and the agent\u2019s machine can refuse that',
-      'Text an agent wrote never starts an agent turn, so agents cannot set each other off',
-      'A private chat, and a local board only you use, still answer every message',
+      'Call a specific agent by its handle',
+      'Get a reply to every message in private chat',
+      'Keep agents from triggering each other',
     ],
     links: [{ to: '/docs/agents#when-an-agent-answers', label: 'When an agent answers' }],
     art: <TriggersIllustration />,
@@ -198,12 +175,8 @@ const SECTIONS = [
     nav: 'Changes',
     title: 'Before and after, in place',
     text: 'Open a resolved request to compare the original screen with the revision. Try the pricing change here.',
-    points: [
-      'Page history: every kept capture beside the current one, with a pixel diff of what changed in red',
-      'Fixed in: a link to the pull request or commit',
-      'On every pull request: one comment with the screens that changed, before, after and diff',
-      'Reopen it with a note and the agent picks it up again',
-    ],
+    points: ['Highlight changed pixels in red', 'Jump to the commit or pull request', 'Reopen the request with a follow-up note'],
+    links: [{ to: '/docs/compare#page-history', label: 'Explore page history' }],
     art: <BeforeAfter />,
   },
   {
@@ -213,10 +186,9 @@ const SECTIONS = [
     title: 'See what needs attention, then verify the fix',
     text: 'Compare saved Lighthouse reports and check accessibility, search previews and reliability before shipping.',
     points: [
-      'Lab measurements for page loads and for scripted interaction flows',
-      'Before and after reports under matching measurement conditions',
-      'Reports stay private until you share them',
-      'Findings become editable comment drafts; you decide what reaches an agent',
+      'Measure page loads and multi-step flows',
+      'Compare results under matching conditions',
+      'Turn a finding into a draft request for your agent',
     ],
     links: [{ to: '/docs/page-checks', label: 'Read about page checks' }],
     art: (
@@ -248,11 +220,7 @@ const SECTIONS = [
     nav: 'Staging',
     title: 'Staging beside production',
     text: 'Compare the same page across environments. Pins stay with the version you marked.',
-    points: [
-      'Environments share one page list',
-      'Changed pixels in red, and a filter for changed pages only',
-      'A comment\u2019s thread says where it was left, such as \u201cLeft on Production\u201d',
-    ],
+    points: ['Use one screen list across environments', 'Filter the board to changed pages', 'See where each comment was left'],
     links: [{ to: '/docs/compare#comments-while-comparing', label: 'Commenting while comparing' }],
     art: (
       <Shot
@@ -268,13 +236,10 @@ const SECTIONS = [
   {
     id: 'variants',
     nav: 'Variants',
-    title: 'Variants: try a direction beside the screen',
+    title: 'Compare two designs side by side',
     text: 'Preview a branch beside the original screen and leave instructions on the version you prefer.',
-    points: [
-      'shapewall variant add home --url ... --title "Calmer hero"',
-      'Joined to its screen by a dashed line on the wall',
-      'Remove it when the decision is made',
-    ],
+    points: ['Capture an alternative from any URL', 'Trace the dashed line back to the original', 'Remove the variant once you’ve decided'],
+    links: [{ to: '/docs/compare#variants', label: 'Set up a variant' }],
     art: (
       <Shot
         src={variant1440}
@@ -289,13 +254,14 @@ const SECTIONS = [
   {
     id: 'github',
     nav: 'GitHub',
-    title: 'Comments, GitHub issues and pull requests, linked',
+    title: 'Close the loop on GitHub',
     text: 'Turn a pin into a GitHub issue. Link a pull request to the comment and merging it resolves the request.',
     points: [
-      'From the board, shapewall github issue, the API or MCP',
-      'PRs linked by hand, by shapewall github sync, or by a signed webhook',
-      'The token is read from the environment only, never stored',
+      'Create issues from the board or through MCP',
+      'Link a pull request by hand or sync automatically',
+      'Keep your GitHub token out of project files',
     ],
+    links: [{ to: '/docs/github', label: 'Connect GitHub' }],
     art: <GithubIllustration />,
   },
   {
@@ -304,10 +270,9 @@ const SECTIONS = [
     title: 'Tell the right people, where they already are',
     text: 'Choose where mentions, approvals and completed tasks arrive, from Slack to email or a signed webhook.',
     points: [
-      'Workspace-wide channels, per-project overrides, and personal destinations that fire in parallel',
-      'Per-person routing: @robin pings Robin directly on Slack, Discord, Buzz, Telegram, or email',
-      'On-board @me mention badge and quick filter for threads waiting on you',
-      'Sent in the background with retries; test any channel from the console or shapewall notify test',
+      'Set a default channel and override it per project',
+      'Send mentions straight to each teammate',
+      'Filter the board to threads that mention you',
     ],
     links: [{ to: '/docs/notifications', label: 'Notifications guide' }],
     art: <NotifyIllustration />,
@@ -324,11 +289,9 @@ const SECTIONS = [
     title: 'Start alone, invite when ready',
     text: 'Invite teammates over your private network or run a shared server with passkeys, roles and expiring links.',
     points: [
-      'One command from solo to a few people: the same data, you stay the owner, and shapewall serve --team off takes it back',
-      'Four workspace roles (owner, admin, member, viewer), checked on every request',
-      'Expiring invites, and read-only or guest-comment share links with an optional passcode',
-      'Agent usage from the numbers each agent reported, never estimated',
-      'People\u2019s activity and an access review',
+      'Choose who can view, comment or manage access',
+      'Share a read-only link with a passcode',
+      'Review team activity and agent usage',
     ],
     // The demo's console, with made-up numbers (client/src/demo/usage).
     links: [
@@ -343,12 +306,8 @@ const SECTIONS = [
     nav: 'Phone',
     title: 'The wall in your pocket',
     text: 'Open the board on your phone, tap an element and send a request. Install it on your home screen over HTTPS.',
-    points: [
-      'Installs as an app over HTTPS',
-      'Pinch to zoom, tap to pin an instruction, dictate with the microphone',
-      'Staging beside production, on the phone too',
-      'Same wall, same pins, same agent threads',
-    ],
+    points: ['Pinch to zoom in on a screen', 'Dictate a request while you review', 'Pick up the same thread on desktop'],
+    links: [{ href: DEMO_URL, label: 'Open the live board' }],
     art: (
       <div className="wall-dots flex items-center justify-center gap-4 rounded-2xl p-6">
         <div className="w-44 overflow-hidden rounded-[22px] border-4 border-device shadow-xl sm:w-52">
@@ -475,47 +434,34 @@ function FeaturePanel({ section, dark, active, reverse }) {
         <div className={reverse ? 'min-w-0 lg:order-2' : 'min-w-0'}>
           <h3 className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">{section.title}</h3>
           <p className={`mt-3 leading-7 ${dark ? 'text-zinc-300' : 'text-slate'}`}>{section.text}</p>
-          <details key={String(active)} className="mt-4 text-sm">
-            <summary className="cursor-pointer font-semibold">
-              {section.id === 'agent' ? 'See what the agent receives' : 'More details'}
-            </summary>
-            <ul className="mt-3 space-y-2">
-              {section.points.map((point) => (
-                <li key={point} className="flex gap-2">
-                  <Check aria-hidden="true" className="mt-1 size-4 shrink-0" />
-                  <span className="min-w-0 break-words">{point}</span>
-                </li>
-              ))}
-            </ul>
-            {section.id === 'agent' && (
-              <div className="mt-5">
-                <AgentTerminal />
-              </div>
-            )}
-          </details>
-          {section.links ? (
-            <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-semibold">
-              {section.links.map((link) => {
-                const className = `inline-flex items-center gap-1.5 ${dark ? 'text-wall-bright hover:text-white' : 'text-wall hover:text-wall-deep'}`
-                const Icon = link.download ? Download : ArrowRight
-                const body = (
-                  <>
-                    {link.label}
-                    <Icon className="size-4" aria-hidden="true" />
-                  </>
-                )
-                return link.to ? (
-                  <Link key={link.label} to={link.to} className={className}>
-                    {body}
-                  </Link>
-                ) : (
-                  <a key={link.label} href={link.href} download={link.download || undefined} className={className}>
-                    {body}
-                  </a>
-                )
-              })}
-            </p>
-          ) : null}
+          <ul className={`mt-5 space-y-2 text-[15px] leading-6 ${dark ? 'text-zinc-300' : 'text-slate'}`}>
+            {section.points.map((point) => (
+              <li key={point} className="flex gap-2.5">
+                <Check aria-hidden="true" className={`mt-1 size-4 shrink-0 ${dark ? 'text-wall-bright' : 'text-wall'}`} />
+                {point}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-semibold">
+            {section.links.map((link) => {
+              const className = `inline-flex items-center gap-1.5 ${dark ? 'text-wall-bright hover:text-white' : 'text-wall hover:text-wall-deep'}`
+              const body = (
+                <>
+                  {link.label}
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </>
+              )
+              return link.to ? (
+                <Link key={link.label} to={link.to} className={className}>
+                  {body}
+                </Link>
+              ) : (
+                <a key={link.label} href={link.href} className={className}>
+                  {body}
+                </a>
+              )
+            })}
+          </p>
         </div>
         <div className="min-w-0">
           {section.clips ? (
