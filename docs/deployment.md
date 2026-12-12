@@ -11,7 +11,7 @@ npx shapewall serve --team    # share the same board over Tailscale with invited
 
 - **Solo (`serve --open`):** Runs on `127.0.0.1:4600` for you alone, storing data in `.shapewall/.engine/`.
 - **Team mode (`serve --team`):** Exposes your project's board over Tailscale Serve with automatic HTTPS and invite-only roles. Run `shapewall serve --team off` to go back to localhost.
-- **Several local projects:** <a id="several-local-projects"></a> Run each project on its own port (`--port 4601`, `--port 4602`), or open the **Workspace** console from the left rail (at `/` on the solo engine, or `/console` with `--engine legacy`) to switch boards within a project.
+- **Several local projects:** <a id="several-local-projects"></a> Run each project on its own port (`--port 4601`, `--port 4602`), or open the workspace switcher at the top of the board's sidebar (the board's name on a phone) to switch boards within a project or open the console (at `/` on the solo engine, or `/console` with `--engine legacy`).
 
 ## Reaching the board from your other devices <a id="your-own-other-devices-local-mode"></a>
 

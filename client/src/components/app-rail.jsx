@@ -1,13 +1,15 @@
 // The app sidebar on a desktop (the board and the console), lg and up only;
 // phones keep their own bars and sheets. Expanded, it is the whole menu with
-// labels: where you can go (the board, the workspace, your account), then the
+// labels: where you can go (the board), then the
 // sections of where you are (a workspace's members and settings, the board's
 // pages and journeys), and you at the bottom. Collapsed, the same as icons in
 // a thin rail; an icon with more behind it (the board's pages, the sections
 // of the workspace or account you are in) opens that in a flyout beside the
 // rail on hover, or pinned open on a click, tap or key, instead of expanding
 // the whole sidebar. Ctrl/Cmd+B or the panel button toggles it; remembered in
-// this browser, the same for the board and the console.
+// this browser, the same for the board and the console. At the top, the
+// workspace switcher (where you are, and the menu to go elsewhere); at the
+// bottom, the profile menu (who you are: account, appearance).
 //
 // items, sections: [{ id, label, icon, href | to | onSelect, active, count, shortcut, flyout, dot, ...data attributes }]
 // An item with `href` is a link (a real page change), `to` an in-app route
@@ -181,7 +183,7 @@ function itemClass(expanded, on) {
 
 function RailItem({ item, expanded, link: LinkComponent, flyouts }) {
   const { id, label, icon: Icon, href, to, onSelect, active, count, shortcut, flyout, ...rawRest } = item
-  const rest = Object.fromEntries(Object.entries(rawRest).filter(([key]) => key !== 'group'))
+  const rest = Object.fromEntries(Object.entries(rawRest).filter(([key]) => key !== 'group' && key !== 'expandedOnly'))
   if (!expanded && flyout && flyouts) return <FlyoutItem item={item} flyouts={flyouts} />
   const body = (
     <>
@@ -457,6 +459,10 @@ function useFlyouts(expanded, width, disabled = false) {
 }
 
 // title: the name beside the logo when expanded (the project, the workspace).
+// switcher: a render function, (expanded) => the workspace switcher
+// (components/workspace-switcher.jsx), in place of the logo and the title:
+// where you are, and the menu to go elsewhere. Without one (a guest, a share
+// link, a public board) the logo and the name stay as they are.
 // sections / sectionsLabel: the sections of where you are. children: more of
 // it when expanded only (the board's page tree), in the scrolling middle.
 // profile: a render function, (expanded) => the profile menu.
@@ -476,6 +482,7 @@ export function AppRail({
   children,
   className,
   flyoutsDisabled = false,
+  switcher = null,
 }) {
   const HomeTag = homeTo && link ? link : 'a'
   const homeProps = homeTo && link ? { to: homeTo } : { href: home }
@@ -485,7 +492,10 @@ export function AppRail({
   // Collapsed, the sections with no flyout of their own (a workspace's or
   // the account's) open from the active item's icon instead of each taking
   // a row of the rail.
-  const folded = expanded ? [] : sections.filter((item) => !item.flyout)
+  // `expandedOnly` sections (a workspace's project links, which the switcher
+  // lists too) are not icons of their own.
+  const shown = expanded ? sections : sections.filter((item) => !item.expandedOnly)
+  const folded = expanded ? [] : shown.filter((item) => !item.flyout)
   const owner = folded.length ? items.find((item) => item.active) : null
   const railItems = owner
     ? items.map((item) =>
@@ -506,7 +516,7 @@ export function AppRail({
           : item,
       )
     : items
-  const railSections = owner ? sections.filter((item) => item.flyout) : sections
+  const railSections = owner ? shown.filter((item) => item.flyout) : shown
   return (
     <div className={cn('relative flex shrink-0', className)}>
       <nav
@@ -522,21 +532,27 @@ export function AppRail({
         data-sw-app-rail={expanded ? 'expanded' : 'collapsed'}
       >
         <div className={cn('flex shrink-0 items-center gap-1', expanded ? 'h-10' : 'flex-col')}>
-          <Tooltip content={expanded ? null : homeLabel} side="right">
-            <HomeTag
-              {...homeProps}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent"
-              aria-label={homeLabel}
-              data-sw-rail-home="true"
-            >
-              {logo}
-            </HomeTag>
-          </Tooltip>
-          {expanded ? (
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg" data-sw-rail-title="true">
-              {title || 'Shapewall'}
-            </span>
-          ) : null}
+          {switcher ? (
+            switcher(expanded)
+          ) : (
+            <>
+              <Tooltip content={expanded ? null : homeLabel} side="right">
+                <HomeTag
+                  {...homeProps}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent"
+                  aria-label={homeLabel}
+                  data-sw-rail-home="true"
+                >
+                  {logo}
+                </HomeTag>
+              </Tooltip>
+              {expanded ? (
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg" data-sw-rail-title="true">
+                  {title || 'Shapewall'}
+                </span>
+              ) : null}
+            </>
+          )}
           <Tooltip
             content={
               <span className="inline-flex items-center gap-2">

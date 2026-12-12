@@ -208,6 +208,8 @@ export function WorkspacePage({ workspaceId, section, projectId, subjectId = nul
       group: 'Projects',
       to: `/w/${workspaceId}/projects/${proj.id}`,
       active: projectId === proj.id,
+      // Collapsed, the rail has no row per project: the switcher lists them.
+      expandedOnly: true,
       'data-sw-nav-project': proj.id,
     })),
     ...workspaceItems.map((item) => ({

@@ -223,12 +223,12 @@ test('console consistency: one workspace name, a 44 px logo, one shown-once noti
           .map((node) => node.textContent.trim()),
       )
 
-    // A desktop: the name once, in the switcher; the sidebar says "Workspace".
+    // A desktop: the name once, in the switcher at the top of the sidebar.
     const desk = await visit({ width: 1440, height: 900, signedIn: true })
     await desk.page.goto(`${other.origin}/w/${ws}`)
     await desk.page.waitForSelector('[data-sw-workspace-switcher]')
     assert.deepEqual(await names(desk.page), ['North Studio'])
-    assert.equal((await desk.page.textContent('[data-sw-rail-title]')).trim(), 'Shapewall')
+    assert.equal((await desk.page.textContent('[data-sw-app-rail] [data-sw-switcher-title]')).trim(), 'North Studio')
 
     // Every danger zone the same: a red-edged card, one outlined danger button of one size.
     const danger = async (selector) => {

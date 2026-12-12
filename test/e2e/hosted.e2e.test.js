@@ -482,6 +482,19 @@ test('remove one board in the console: its captures and comments go, the other b
   assert.equal(await page.locator('[data-sw-app-rail] [data-sw-pages-filter]').count(), 0, 'no second search box')
   assert.equal(await page.locator('[data-sw-app-rail] input').count(), 0)
   await shot(page, 'sidebar-no-journeys')
+  // The workspace switcher on a real server: the workspace's projects (from the console API, this one
+  // checked) and its places; Account and security is in the profile menu, the workspace is not.
+  await page.click('[data-sw-app-rail] [data-sw-workspace-switcher]')
+  await page.waitForSelector(`[data-sw-switcher-menu] [data-sw-switcher-project="${projectId}"][aria-current="page"]`)
+  assert.equal(
+    await page.locator('[data-sw-switcher-menu] [data-sw-switcher-item="members"]').getAttribute('href'),
+    `/w/${workspaceId}/members`,
+  )
+  await page.keyboard.press('Escape')
+  await page.click('[data-sw-app-rail] [data-sw-profile-menu]')
+  await page.waitForSelector('[data-sw-profile-item="account"]')
+  assert.equal(await page.locator('[data-sw-profile-item="console"]').count(), 0)
+  await page.keyboard.press('Escape')
   if (wasCollapsed) await page.click('[data-sw-sidebar-toggle]')
 
   await page.goto(`${hosted.origin}/w/${workspaceId}/projects/${projectId}`)

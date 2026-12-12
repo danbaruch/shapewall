@@ -5,7 +5,8 @@
 // it, type in its filter and pick a page, which flies there and closes it. A
 // click pins it and moves focus in; Escape closes it with focus back on the
 // icon. The sidebar stays collapsed throughout; only the panel button expands
-// it. In the console, the Workspace icon opens the workspace's sections.
+// it. In the console, the workspace's sections are icons of their own and the
+// logo opens the workspace switcher.
 // Light and dark. Nothing logs an error.
 // Set SHAPEWALL_SHOTS=<dir> to keep screenshots of each step.
 import { after, before, test } from 'node:test'
@@ -283,32 +284,30 @@ test('board: expanded, a Pages | Journeys switch replaces the heading; the tab i
   }
 })
 
-test('console: the Workspace icon opens the workspace sections, and picking one goes there', async () => {
+test('console: collapsed, the workspace sections are icons of their own, the logo is the switcher, and no Workspace or Account icon', async () => {
   const { context, page, errors } = await open()
   try {
     await page.goto(`${base}console.html#/w/${WORKSPACE_ID}`)
     await page.waitForSelector(`${RAIL}[data-sw-app-rail="collapsed"]`, { timeout: 20000 })
-    // Collapsed, the sections live in the flyout, not in the rail.
-    assert.equal(await page.locator(`${RAIL} [data-sw-nav]`).count(), 0)
-    const icon = page.locator('[data-sw-rail-item="workspace"]')
-    await icon.hover()
-    const flyout = page.locator('[data-sw-rail-flyout="workspace"]')
-    await flyout.waitFor()
-    const sections = await flyout.locator('[data-sw-nav]').evaluateAll((els) => els.map((el) => el.getAttribute('data-sw-nav')))
+    await page.waitForSelector(`${RAIL} [data-sw-nav="members"]`)
+    const sections = await page.locator(`${RAIL} [data-sw-nav]`).evaluateAll((els) => els.map((el) => el.getAttribute('data-sw-nav')))
     for (const id of ['projects', 'members', 'notifications', 'usage', 'settings']) assert.ok(sections.includes(id), `lists ${id}`)
-    assert.ok(!sections.includes('agents') && !sections.includes('tokens'), 'per-project sections stay out of Workspace-wide')
     assert.ok(sections.indexOf('notifications') < sections.indexOf('settings'), 'Notifications before Settings')
-    await shot(page, 'console-hover')
-    await flyout.locator('[data-sw-nav="members"]').click()
+    // No row per project (the switcher lists them), no Workspace or Account icon.
+    assert.equal(await page.locator(`${RAIL} [data-sw-nav-project]`).count(), 0)
+    assert.equal(await page.locator(`${RAIL} [data-sw-rail-item="workspace"], ${RAIL} [data-sw-rail-item="account"]`).count(), 0)
+    await shot(page, 'console-collapsed')
+    await page.locator(`${RAIL} [data-sw-nav="members"]`).click()
     await page.waitForFunction(() => /\/members$/.test(window.location.hash))
-    await page.waitForSelector('[data-sw-rail-flyout="workspace"]', { state: 'detached' })
+    assert.equal(await page.locator(`${RAIL} [data-sw-nav="members"]`).getAttribute('aria-current'), 'page')
     assert.equal(await railState(page), 'collapsed')
-    // Pinned by a click, the current section is marked.
-    await icon.click()
-    await flyout.waitFor()
-    assert.equal(await flyout.locator('[data-sw-nav="members"]').getAttribute('aria-current'), 'page')
+    // The logo opens the workspace switcher beside the rail.
+    const logo = page.locator(`${RAIL} [data-sw-workspace-switcher="icon"]`)
+    await logo.click()
+    await page.waitForSelector('[data-sw-switcher-menu] [data-sw-switcher-project]')
+    assert.equal(await page.locator('[data-sw-switcher-menu] [data-sw-switcher-item="members"]').count(), 1)
     await page.keyboard.press('Escape')
-    await page.waitForSelector('[data-sw-rail-flyout="workspace"]', { state: 'detached' })
+    await page.waitForSelector('[data-sw-switcher-menu]', { state: 'detached' })
     // The Board icon has nothing behind it: a plain link with a tooltip.
     const board = page.locator('[data-sw-rail-item="board"]')
     assert.equal(await board.evaluate((el) => el.tagName), 'A')

@@ -164,9 +164,9 @@ test('desktop 1440: Claude Code found, Connect, chatting; no file edit, no resta
     )
     await shot(page, 'connect-desktop-chatting')
 
-    // The console's Agents page is in the profile menu too (Workspace Console).
-    await avatar.click()
-    await page.click('[data-sw-profile-item="console"]')
+    // The console's Agents page is a click away in the workspace switcher (Workspace home).
+    await page.click('[data-sw-app-rail] [data-sw-workspace-switcher]')
+    await page.click('[data-sw-switcher-item="workspace-home"]')
     await page.locator('[data-sw-nav="agents"]').click()
     await page.waitForSelector('[data-sw-local-console-agents] [data-sw-agent-row="claude"][data-sw-agent-row-state="connected"]')
     await page.waitForSelector('[data-sw-agent-row="claude"] [data-sw-agent-default]')
@@ -208,8 +208,8 @@ test('without the link: the chat and the console Agents page explain how to unlo
     assert.equal(await page.locator('[data-sw-chat-files-setup]').getAttribute('open'), null)
     await shot(page, 'connect-desktop-locked')
 
-    await page.click('[data-sw-profile-menu]')
-    const item = page.locator('[data-sw-profile-item="console"]')
+    await page.click('[data-sw-app-rail] [data-sw-workspace-switcher]')
+    const item = page.locator('[data-sw-switcher-item="workspace-home"]')
     await item.waitFor()
     assert.equal(await item.getAttribute('data-disabled'), null)
     await item.click()

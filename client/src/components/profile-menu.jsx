@@ -1,13 +1,13 @@
 // The profile menu in the main nav of the board and the console: who you are,
-// account links, the workspace switcher (console), View as (the public demo
-// only), Appearance (light, dark or system, and a theme), remembered in this
+// account links (where you work is the workspace switcher's), View as (the
+// public demo only), Appearance (light, dark or system, and a theme), remembered in this
 // browser for every Shapewall page, About Shapewall and updates, and Contact.
 // With `updates` (this page's server answers api/app-update), the installation
 // owner (on a team server: a workspace owner or admin) also sees a dot on the avatar and "Update available" at the top of the
 // menu when a newer Shapewall is out (lib/update-signal.js).
 
 import { Fragment, useRef } from 'react'
-import { ArrowUpCircle, Check, Info, Mail, Monitor, Moon, Sun } from 'lucide-react'
+import { ArrowUpCircle, Info, Mail, Monitor, Moon, Sun } from 'lucide-react'
 import {
   Avatar,
   Button,
@@ -34,14 +34,12 @@ const tile =
   'h-11 justify-center gap-1.5 rounded-md border border-transparent px-1 text-xs lg:h-9 data-[state=checked]:border-accent data-[state=checked]:bg-accent/10 data-[state=checked]:text-fg'
 
 // items: [{ id, label, icon, onSelect, tone, disabled, hint, ...data attributes }]; a hint is a line under the item
-// workspaces: { list: [{ id, name, role, roleLabel }], current, onPick }
 // viewAs: { value, options: [{ id, label, hint }], onChange }
 export function ProfileMenu({
   name,
   avatarUrl = null,
   detail = null,
   items = [],
-  workspaces = null,
   viewAs = null,
   showName = false,
   label = 'Profile and appearance',
@@ -102,24 +100,9 @@ export function ProfileMenu({
             {detail ? <span className="block truncate text-xs font-normal tracking-normal text-muted">{detail}</span> : null}
           </DropdownMenuLabel>
         ) : null}
-        {/* First under your name: where you work is what the menu is most
-            often opened for (each row opens that workspace's projects). */}
-        {workspaces?.list?.length ? (
-          <>
-            {name || detail ? <DropdownMenuSeparator /> : null}
-            <DropdownMenuLabel>{workspaces.list.length > 1 ? 'Workspaces' : 'Workspace'}</DropdownMenuLabel>
-            {workspaces.list.map((item) => (
-              <DropdownMenuItem key={item.id} onSelect={() => workspaces.onPick(item.id)} data-sw-profile-workspace={item.id}>
-                <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                {item.roleLabel ? <span className="text-xs text-faint">{item.roleLabel}</span> : null}
-                {item.id === workspaces.current ? <Check size={14} className="!text-accent" aria-label="Current" /> : null}
-              </DropdownMenuItem>
-            ))}
-          </>
-        ) : null}
         {items.length ? (
           <>
-            {name || detail || workspaces?.list?.length ? <DropdownMenuSeparator /> : null}
+            {name || detail ? <DropdownMenuSeparator /> : null}
             <DropdownMenuGroup>
               {items.map(({ id, label: itemLabel, icon: Icon, onSelect, tone, hint, ...rest }) => (
                 <Fragment key={id}>
