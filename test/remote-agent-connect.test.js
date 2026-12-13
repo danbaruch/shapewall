@@ -95,10 +95,9 @@ test('which agent runs is this machine’s choice: a known agent found on PATH, 
       () => policyChanges({ audience: 'server' }, { audience: 'owner', approvals: 'none', commands: [], allowPaths: [] }, id),
       /cannot use --audience server/,
     )
-    assert.deepEqual(
-      policyChanges({ audience: 'owner' }, { audience: 'owner', approvals: 'none', commands: [], allowPaths: [] }, id),
-      { audience: 'owner' },
-    )
+    assert.deepEqual(policyChanges({ audience: 'owner' }, { audience: 'owner', approvals: 'none', commands: [], allowPaths: [] }, id), {
+      audience: 'owner',
+    })
   }
   assert.deepEqual(REMOTE_EDIT_MODES.goose, ['approve', 'chat'])
   assert.deepEqual(remoteEditEnv('goose'), { GOOSE_MODE: 'approve' })
@@ -115,10 +114,7 @@ test('which agent runs is this machine’s choice: a known agent found on PATH, 
     /cannot be connected with agent connect/,
   )
   assert.throws(() => connectSettings(config, { agent: 'my-profile' }, env), /no longer saved/)
-  assert.throws(
-    () => connectSettings(config, {}, { ...env, PATH: tempDir('agent-connect-empty') }),
-    /No coding agent with ACP was found/,
-  )
+  assert.throws(() => connectSettings(config, {}, { ...env, PATH: tempDir('agent-connect-empty') }), /No coding agent with ACP was found/)
   // The command line takes the flags it documents, and no command for the agent.
   const parsed = parseArgs(
     [
@@ -313,7 +309,7 @@ test('the agent’s own controls: a Claude Code session leaves the settings file
   assert.match(help, /--takeover/)
   assert.match(help, /no protection from a server that lies/)
   assert.doesNotMatch(help, /whatever the server says/)
-  assert.match(help, /Codex, goose and Gemini CLI are not\s+offered in this release/)
+  assert.match(help, /default and required for codex, antigravity,\s+goose and gemini/)
 })
 
 test('a job is checked on the machine, and every piece of board text is quoted as data', () => {

@@ -103,7 +103,8 @@ export function planLocalAgent(config, env = process.env) {
 // What fix defaults mean for this run (G13), said: nothing is saved (the child reads it, agent-connect.js
 // localAgentDefaults). -> a line to say, or null.
 function branchModeLine(origin, plan, config, env) {
-  if (plan.endpoint || (!plan.edits && !plan.explicitBranchMode) || hasMachinePolicy(origin, LOCAL_AGENT_SLUG, env, 'approvals')) return null
+  if (plan.endpoint || (!plan.edits && !plan.explicitBranchMode) || hasMachinePolicy(origin, LOCAL_AGENT_SLUG, env, 'approvals'))
+    return null
   try {
     fixRoot(config.dir, env)
   } catch (error) {

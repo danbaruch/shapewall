@@ -114,7 +114,7 @@ import { BatchConfirm, useBatchFixes } from './BatchFixes'
 import { captureBlocked } from '../lib/boardJob'
 import { motionDuration } from '../lib/motion'
 import { AnimatePresence, useSheetLayout } from '../lib/animate'
-import { hostedOrSolo, soloOwner } from './solo'
+import { hostedOrSolo } from './solo'
 
 const noop = () => {}
 const NO_IDS = new Set()
@@ -1449,11 +1449,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
       ? [{ id: 'any', name: 'agent' }]
       : []
   // The hosted Agent panel, beside the canvas or as a phone's sheet.
-  const localClients = soloOwner(info) && !DEMO ? info.localClients || [] : null
   const hostedAgentProps = hostedAgent
     ? {
-        localClients,
-        localPinEditor: info?.localPinEditor,
         agents: agentList,
         listening: data?.agentListening || null,
         activity,
@@ -1564,9 +1561,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // The open thread (popover at its pin on desktop, sheet on a phone).
   const threadProps = selectedComment
     ? {
-        localClients,
-        localPinEditor: info?.localPinEditor,
-        localUseNpx: info?.localUseNpx,
         comment: selectedComment,
         page: findPage(selectedComment.pageId),
         title: targetTitle(selectedComment.pageId),

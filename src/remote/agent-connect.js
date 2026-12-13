@@ -119,7 +119,9 @@ export function connectSettings(config, flags, env = process.env) {
     }
   }
   if (settings.backend !== 'acp')
-    throw new Error('Choose a coding agent for this connection with --agent claude|codex|antigravity|goose|gemini (or --endpoint for an API model).')
+    throw new Error(
+      'Choose a coding agent for this connection with --agent claude|codex|antigravity|goose|gemini (or --endpoint for an API model).',
+    )
   if (!settings.configured) throw new Error(settings.problem || 'That agent is not set up on this machine.')
   // A saved agent or this project's own: must be one of the known ACP adapters.
   const kind = acpAgentKind(settings.acp.argv)
@@ -375,7 +377,9 @@ export const ENGINE_PARENT_VAR = 'SHAPEWALL_ENGINE_PARENT'
 const isEngineChild = (slug, env) => slug === 'local' && /^[1-9]\d*$/.test(String(env[ENGINE_PARENT_VAR] || ''))
 
 function branchModeDisabled(config, env) {
-  const rawEnv = String(env?.[BRANCH_MODE_VAR] ?? '').trim().toLowerCase()
+  const rawEnv = String(env?.[BRANCH_MODE_VAR] ?? '')
+    .trim()
+    .toLowerCase()
   if (['0', 'false', 'off', 'no'].includes(rawEnv)) return true
   if (['1', 'true', 'on', 'yes'].includes(rawEnv)) return false
   return config?.agent?.branchMode === false
@@ -558,13 +562,14 @@ export async function agentConnect(
         }
       : read
   const enforcePolicy = (read) => {
-    const narrowed = COMMANDS_PROVEN.includes(kind) ? read : { ...read, commands: [], auto: read.auto.filter((item) => item !== 'commands') }
+    const narrowed = COMMANDS_PROVEN.includes(kind)
+      ? read
+      : { ...read, commands: [], auto: read.auto.filter((item) => item !== 'commands') }
     return answerOnly(ownerOnly ? { ...narrowed, audience: 'owner' } : narrowed)
   }
   const policy = enforcePolicy(saved)
   if (saved.commands.length && !policy.commands.length) log(`Not in effect: the commands in ${policyFile(env)}. ${NO_COMMANDS}`)
-  if (ownerOnly && saved.audience === 'server')
-    log(`Audience kept to owner: ${NOT_SHARED[kind] || `${label} is owner-only.`}`)
+  if (ownerOnly && saved.audience === 'server') log(`Audience kept to owner: ${NOT_SHARED[kind] || `${label} is owner-only.`}`)
   const edits = policy.approvals !== 'none'
   if (edits) {
     // Said now rather than at the first fix: where fixes are made must be outside the project.

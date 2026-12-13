@@ -441,12 +441,11 @@ test(
     const config = project('local-agent-codex-live')
     gitRepo(config.dir, { 'index.html': '<h1>Hello</h1>\n', 'shapewall.config.json': fs.readFileSync(config.file, 'utf8') })
     const bin = tempDir('local-agent-codex-bin')
-    fs.writeFileSync(
-      path.join(bin, 'codex-acp'),
-      `#!/bin/sh\nexec "${process.execPath}" "${STUB}" --codex-modes "$@"\n`,
-      { mode: 0o755 },
-    )
-    const env = { ...isolatedEnv('local-agent-codex-live', { SHAPEWALL_USER_NAME: 'Robin Tester' }), PATH: bin + path.delimiter + '/usr/bin:/bin' }
+    fs.writeFileSync(path.join(bin, 'codex-acp'), `#!/bin/sh\nexec "${process.execPath}" "${STUB}" --codex-modes "$@"\n`, { mode: 0o755 })
+    const env = {
+      ...isolatedEnv('local-agent-codex-live', { SHAPEWALL_USER_NAME: 'Robin Tester' }),
+      PATH: bin + path.delimiter + '/usr/bin:/bin',
+    }
     const engine = await start(config, env)
     t.after(() => engine.handle.stop())
     const user = await owner(engine.handle)
