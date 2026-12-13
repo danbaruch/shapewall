@@ -35,23 +35,23 @@ import { RecaptureContext } from './recaptureContext'
 
 // What a choice does: a job or a capture, the command when nobody can take
 // one, or selection mode for an empty "Selected pages".
-export function chooseScope(recapture, scope, { checks = false, enterSelection = null } = {}) {
-  if (scope.id === 'selected' && !scope.pages.length) return enterSelection?.(checks)
+export function chooseScope(recapture, scope, { checks = false, seo = true, enterSelection = null } = {}) {
+  if (scope.id === 'selected' && !scope.pages.length) return enterSelection?.(checks, seo)
   if (!scope.pages.length) return null
   if (recapture.mode === 'hosted' && !recapture.agents.length) return recapture.showCommand(scope)
-  return recapture.start(scope.pages, { checks, all: scope.id === 'all' })
+  return recapture.start(scope.pages, { checks, seo, all: scope.id === 'all' })
 }
 
 // The one line under the menu's title: why the choices are what they are.
 function menuNote(recapture, blocked) {
-  if (recapture.mode !== 'hosted') return blocked
+  if (recapture.mode !== 'hosted') return blocked || 'Captures desktop & phone screenshots, live HTML and link checks on this machine.'
   if (recapture.job && jobActive(recapture.job)) return jobStatus(recapture.job)
   if (recapture.otherBoard) return `A recapture is running on board "${recapture.otherBoard.board}".`
   if (recapture.unavailable) return 'Could not check for connected agents.'
   if (!recapture.loaded) return 'Checking for connected agents…'
-  if (!recapture.agents.length) return 'No agent is connected. Pick pages to get the command.'
+  if (!recapture.agents.length) return 'No agent is connected. Pick pages to get the CLI command.'
   const names = recapture.agents.map((agent) => `"${agent.name}"`).join(', ')
-  return `Connected: ${names}. It captures the pages and pushes them here.`
+  return `Connected: ${names}. Captures screenshots (and checks if enabled) and pushes here.`
 }
 
 function menuDisabled(recapture, blocked) {
@@ -61,6 +61,7 @@ function menuDisabled(recapture, blocked) {
 
 export function RecaptureMenu({ recapture, scopes, blocked = null, boxed = '', enterSelection }) {
   const [checks, setChecks] = useState(false)
+  const [seo, setSeo] = useState(true)
   const off = menuDisabled(recapture, blocked)
   const note = menuNote(recapture, blocked)
   return (
@@ -112,7 +113,7 @@ export function RecaptureMenu({ recapture, scopes, blocked = null, boxed = '', e
             <DropdownMenuItem
               key={scope.id}
               disabled={off || empty}
-              onSelect={() => chooseScope(recapture, scope, { checks, enterSelection })}
+              onSelect={() => chooseScope(recapture, scope, { checks, seo, enterSelection })}
               data-sw-recapture-scope={scope.id}
               data-sw-recapture-count={scope.pages.length}
             >
@@ -139,6 +140,21 @@ export function RecaptureMenu({ recapture, scopes, blocked = null, boxed = '', e
               <Tick on={checks} className="[&_svg]:!text-accent-fg" />
               Run checks after
             </DropdownMenuItem>
+            {checks ? (
+              <DropdownMenuItem
+                onSelect={(event) => {
+                  event.preventDefault()
+                  setSeo((value) => !value)
+                }}
+                role="menuitemcheckbox"
+                aria-checked={seo}
+                className="pl-7 text-xs text-muted"
+                data-sw-recapture-seo={seo ? 'on' : 'off'}
+              >
+                <Tick on={seo} className="[&_svg]:!text-accent-fg" />
+                Include SEO checks
+              </DropdownMenuItem>
+            ) : null}
           </>
         ) : null}
       </DropdownMenuContent>

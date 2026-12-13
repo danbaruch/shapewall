@@ -641,6 +641,19 @@ test('unified hosted notifications: project channels, personal DMs (Slack/Discor
     assert.equal(wsBuzz.json.channel.scope, 'workspace')
     assert.equal(wsBuzz.json.channel.projectId, null)
 
+    // Synchronous test delivery on a workspace-global channel must succeed (regression: tenancy query on workspaces).
+    sink.received.length = 0
+    const wsBuzzTest = await httpJson(origin, 'POST', `${wsBase}/${wsBuzz.json.channel.id}/test`, {
+      cookie: danCookie,
+      body: {},
+    })
+    assert.equal(wsBuzzTest.status, 200)
+    assert.equal(wsBuzzTest.json.ok, true)
+    assert.ok(
+      sink.received.some((r) => r.url === '/ws-buzz' && r.json.type === 'notify.test'),
+      'Workspace-global Buzz test delivery reached sink',
+    )
+
     const wsSlackBot = await httpJson(origin, 'POST', wsBase, {
       cookie: danCookie,
       body: {

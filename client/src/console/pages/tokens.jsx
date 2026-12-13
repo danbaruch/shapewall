@@ -290,13 +290,15 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
           <li
             key={token.id}
             // A phone stacks the row; its last line holds the use and expiry on the left and the buttons on the right.
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_15.5rem]"
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3.5 sm:px-5 md:grid-cols-[minmax(0,2.5fr)_minmax(0,0.85fr)_minmax(0,0.9fr)_14.5rem]"
             data-sw-token={token.name}
           >
             <div className="col-span-2 min-w-0 md:col-span-1">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="truncate text-sm font-medium text-fg">{token.name}</p>
-                <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] max-lg:text-xs text-muted">{token.prefix}…</code>
+                <code className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] max-lg:text-xs text-muted">
+                  {token.prefix}…
+                </code>
                 {token.agent ? (
                   // P-18: a connected agent uses this token; it is managed as that agent.
                   <Badge tone="accent" className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-token-agent={token.agent.name}>
@@ -318,7 +320,7 @@ export function TokenList({ tokens, onChanged, showProject = false }) {
                   </TapTip>
                 ) : null}
               </div>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
                 {showProject ? <span className="font-medium text-fg">{token.projectName}</span> : null}
                 <ScopeBadges scopes={token.scopes} />
               </div>

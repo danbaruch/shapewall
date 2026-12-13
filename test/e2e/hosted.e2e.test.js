@@ -471,14 +471,18 @@ test('remove one board in the console: its captures and comments go, the other b
   const folder = (board) => path.join(hosted.dataDir, 'files', workspaceId, projectId, board)
   assert.ok(fs.existsSync(folder('mistake')))
 
-  // A board with no journeys has no Pages / Journeys tabs in the sidebar: still one search field, not two.
+  // A hosted board for a workspace member keeps Pages / Journeys tabs even with 0 journeys so members can create one; still one search field, not two.
   await page.goto(`${hosted.origin}/w/${workspaceId}/p/${projectId}/?board=mistake`)
   await page.waitForSelector('[data-sw-node="home"]')
   const wasCollapsed = !(await page.locator('[data-sw-app-rail] [data-sw-pages-sidebar]').count())
   if (wasCollapsed) await page.click('[data-sw-sidebar-toggle]')
   await page.waitForSelector('[data-sw-app-rail] [data-sw-pages-sidebar]')
   assert.match(await page.textContent('[data-sw-app-rail] button[data-sw-palette-trigger]'), /Search the board/)
-  assert.equal(await page.locator('[data-sw-app-rail] [data-sw-sidebar-tab]').count(), 0, 'no tabs on a board without journeys')
+  assert.equal(
+    await page.locator('[data-sw-app-rail] [data-sw-sidebar-tab]').count(),
+    2,
+    'Pages and Journeys tabs show for members who can author journeys',
+  )
   assert.equal(await page.locator('[data-sw-app-rail] [data-sw-pages-filter]').count(), 0, 'no second search box')
   assert.equal(await page.locator('[data-sw-app-rail] input').count(), 0)
   await shot(page, 'sidebar-no-journeys')

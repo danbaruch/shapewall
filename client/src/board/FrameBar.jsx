@@ -70,7 +70,9 @@ export default function FrameBar({
   const height = useStore((state) => state.height)
   const domNode = useStore((state) => state.domNode)
   const [expandedFor, setExpandedFor] = useState(null)
-  const expanded = expandedFor === focused
+  // On desktop/laptop (!touch), always show the page actions bar immediately
+  // rather than hiding it behind a `...` toggle when a focused card fills the canvas.
+  const expanded = !touch || expandedFor === focused
   useEffect(() => {
     if (!focused) setExpandedFor(null)
   }, [focused])

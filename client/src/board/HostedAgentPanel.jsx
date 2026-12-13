@@ -94,11 +94,7 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null, showRole =
       />
       <div className="min-w-0 flex-1">
         <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
-          <span
-            className={cn('truncate font-medium text-fg', manageHref && 'group-hover:text-accent group-hover:underline underline-offset-2')}
-          >
-            {agent.name}
-          </span>
+          <span className="truncate font-medium text-fg">{agent.name}</span>
           {showRole ? (
             <span
               className="shrink-0 rounded-full border border-line px-1.5 text-xs leading-4 lg:text-[10px] font-medium text-muted"
@@ -151,17 +147,7 @@ function AgentRow({ agent, nameOf, onOpen, onChat, manageHref = null, showRole =
           what the agent does into a narrow column: it goes under it instead,
           full width, with Manage beside it. */}
       <div className={cn('flex min-w-0 items-start gap-2.5', chats && 'flex-wrap lg:flex-nowrap')}>
-        {manageHref ? (
-          <a
-            href={manageHref}
-            className="group flex min-h-11 min-w-0 flex-1 items-start gap-2.5 rounded-md -m-1 p-1 outline-none transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent lg:min-h-0"
-            data-sw-hosted-agent-manage-link={agent.id}
-          >
-            {identityContent}
-          </a>
-        ) : (
-          <div className="flex min-w-0 flex-1 items-start gap-2.5">{identityContent}</div>
-        )}
+        <div className="flex min-w-0 flex-1 items-start gap-2.5">{identityContent}</div>
         <div className={cn('flex shrink-0 items-center gap-1', chats && 'w-full flex-row-reverse lg:w-auto lg:flex-row')}>
           {manageHref ? (
             <Tooltip content={`Manage ${agent.name} in the Workspace Console.`}>

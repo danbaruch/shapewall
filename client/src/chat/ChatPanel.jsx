@@ -134,6 +134,9 @@ export default function ChatPanel({
   // The composer's "@" list and "/" commands (composer track).
   people = [],
   onRunChecks = null,
+  // Pre-filled prompt sent from the Comments list (single or bulk "Send to chat").
+  prefillPrompt = null,
+  onPrefillConsumed = null,
   // Batch fixes (board/BatchFixes.jsx): the board's batch as a card here.
   batch = null,
 }) {
@@ -193,6 +196,13 @@ export default function ChatPanel({
     }
   }
   const [draft, setDraft] = useState('')
+  const consumedPrefill = useRef(null)
+  useEffect(() => {
+    if (!prefillPrompt?.text || consumedPrefill.current === prefillPrompt.at) return
+    consumedPrefill.current = prefillPrompt.at
+    setDraft((current) => (current.trim() ? `${current.trimEnd()}\n\n${prefillPrompt.text}` : prefillPrompt.text))
+    onPrefillConsumed?.()
+  }, [prefillPrompt, onPrefillConsumed])
   // Threads this person sent something in since the panel opened: their
   // starter prompts are put away.
   const [sentIn, setSentIn] = useState(() => new Set())

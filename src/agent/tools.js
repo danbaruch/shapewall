@@ -2,6 +2,7 @@
 // writes require the per-turn owner capability. Page ids never become paths
 // or commands. Tool results remain quoted untrusted data (context.js).
 
+import { createJourney, deleteJourney, updateJourney } from '../journeys.js'
 import { readCommentImage } from '../comment-media.js'
 import { feedbackContext, feedbackItem } from '../feedback.js'
 import { addReply, captureFiles, commentCounts, getComment, listComments, setAgentStatus, updateComment } from '../store.js'
@@ -237,12 +238,53 @@ export const OWNER_TOOLS = [
     },
   },
   {
-    name: 'recapture_pages',
-    label: 'Recapture pages',
-    description: 'Recapture configured page ids after edits. Returns when the capture finishes.',
+    name: 'save_journey',
+    label: 'Save journey',
+    description: 'Create a new board journey (omit id) or update an existing board journey (pass id) with ordered page ids or forks.',
     parameters: {
       type: 'object',
-      properties: { pageIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 100 } },
+      properties: {
+        id: { type: 'string', maxLength: 64 },
+        name: { type: 'string', minLength: 1, maxLength: 80 },
+        description: { type: 'string', maxLength: 300 },
+        steps: { type: 'array', minItems: 2, maxLength: 50 },
+      },
+      required: ['name', 'steps'],
+      additionalProperties: false,
+    },
+    async run({ config, board }, args) {
+      const payload = { name: args.name, steps: args.steps, ...(args.description !== undefined ? { description: args.description } : {}) }
+      const journey = args.id ? await updateJourney(config, board, args.id, payload) : await createJourney(config, board, payload)
+      return { created: !args.id, journey }
+    },
+  },
+  {
+    name: 'delete_journey',
+    label: 'Delete journey',
+    description: 'Delete a board-created journey by id.',
+    parameters: {
+      type: 'object',
+      properties: { id: { type: 'string', minLength: 1, maxLength: 64 } },
+      required: ['id'],
+      additionalProperties: false,
+    },
+    async run({ config, board }, args) {
+      await deleteJourney(config, board, args.id)
+      return { deleted: args.id, ok: true }
+    },
+  },
+  {
+    name: 'recapture_pages',
+    label: 'Recapture pages',
+    description:
+      'Recapture configured page ids after edits. Pass includeChecks: true (and optionally seo: true) only when checks are also requested.',
+    parameters: {
+      type: 'object',
+      properties: {
+        pageIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 100 },
+        includeChecks: { type: 'boolean' },
+        seo: { type: 'boolean' },
+      },
       required: ['pageIds'],
       additionalProperties: false,
     },
@@ -254,23 +296,66 @@ export const OWNER_TOOLS = [
         args.pageIds.some((id) => !board.pages.some((page) => page.id === id))
       )
         throw new Error('Choose configured page ids.')
-      for (const id of args.pageIds) requestedPages?.add(id)
+      const ids = [...new Set(args.pageIds)]
+      for (const id of ids) requestedPages?.add(id)
       const run = capture || (await import('../capture/capture.js')).runCapture
-      return run({ config, boardId: board.id, only: [...new Set(args.pageIds)], log: () => {} })
+      const captured = await run({ config, boardId: board.id, only: ids, log: () => {} })
+      if (!args.includeChecks) return captured
+      const { runChecks } = await import('../checks/runner.js')
+      const checked = await runChecks({
+        config,
+        boardId: board.id,
+        only: ids,
+        seo: Boolean(args.seo),
+        limit: Math.max(20, ids.length * 4),
+        log: () => {},
+      })
+      return { ...captured, checks: { ok: checked.ok, total: checked.total, failed: checked.failed, seo: Boolean(args.seo) } }
+    },
+  },
+  {
+    name: 'run_checks',
+    label: 'Run page checks',
+    description: 'Run Performance, Accessibility, Reliability (and optionally SEO) checks on configured pages.',
+    parameters: {
+      type: 'object',
+      properties: {
+        pageIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 100 },
+        seo: { type: 'boolean' },
+        limit: { type: 'integer', minimum: 1, maximum: 200 },
+      },
+      additionalProperties: false,
+    },
+    async run({ config, board }, args) {
+      const ids = Array.isArray(args.pageIds) && args.pageIds.length ? [...new Set(args.pageIds)] : null
+      if (ids && ids.some((id) => !board.pages.some((page) => page.id === id))) throw new Error('Choose configured page ids.')
+      const { runChecks } = await import('../checks/runner.js')
+      const ran = await runChecks({
+        config,
+        boardId: board.id,
+        only: ids,
+        seo: args.seo !== false,
+        limit: args.limit || 100,
+        log: () => {},
+      })
+      return { ok: ran.ok, total: ran.total, failed: ran.failed, seo: args.seo !== false }
     },
   },
 ]
 
 export const toolSpecs = ({ ownerWrites = false, allowCapture = true } = {}) =>
-  [...BOARD_TOOLS, ...(ownerWrites ? OWNER_TOOLS.filter((tool) => allowCapture || tool.name !== 'recapture_pages') : [])].map(
-    ({ name, description, parameters }) => ({ name, description, parameters }),
-  )
+  [
+    ...BOARD_TOOLS,
+    ...(ownerWrites ? OWNER_TOOLS.filter((tool) => allowCapture || !['recapture_pages', 'run_checks'].includes(tool.name)) : []),
+  ].map(({ name, description, parameters }) => ({ name, description, parameters }))
 
 // Runs a tool call. Returns { ok, label, text (quoted, for the model), detail (short, for the card) }.
 export async function runTool(context, call) {
   const available = [
     ...BOARD_TOOLS,
-    ...(context.ownerWrites ? OWNER_TOOLS.filter((tool) => context.allowCapture !== false || tool.name !== 'recapture_pages') : []),
+    ...(context.ownerWrites
+      ? OWNER_TOOLS.filter((tool) => context.allowCapture !== false || !['recapture_pages', 'run_checks'].includes(tool.name))
+      : []),
   ]
   const tool = available.find((item) => item.name === call.name)
   if (!tool) {

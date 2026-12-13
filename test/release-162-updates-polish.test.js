@@ -233,21 +233,22 @@ test('agent-to-server version drift flags outdated connected agent in hello resp
   const project = await createProject(ada, ws, 'DriftApp')
   const consoleUrl = (sub) => `/api/workspaces/${ws}/projects/${project.id}${sub}`
 
+  const pkgVersion = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
   const oldAgent = await connectAgent(hosted, ada, { workspaceId: ws, projectId: project.id, name: 'OldAgent', kind: 'claude' })
   const freshAgent = await connectAgent(hosted, ada, { workspaceId: ws, projectId: project.id, name: 'FreshAgent', kind: 'codex' })
   const linkOld = startLink(hosted, oldAgent.token, { kind: 'claude', version: '1.5.0' })
-  const linkFresh = startLink(hosted, freshAgent.token, { kind: 'codex', version: '1.6.2' })
+  const linkFresh = startLink(hosted, freshAgent.token, { kind: 'codex', version: pkgVersion })
   t.after(async () => {
     await linkOld.stop()
     await linkFresh.stop()
   })
   const saidOld = await linkOld.ready
   const saidFresh = await linkFresh.ready
-  assert.equal(saidOld.serverVersion, '1.6.2')
-  assert.equal(saidFresh.serverVersion, '1.6.2')
+  assert.equal(saidOld.serverVersion, pkgVersion)
+  assert.equal(saidFresh.serverVersion, pkgVersion)
 
   assert.ok(
-    linkOld.logs.some((line) => /Update available: this agent CLI is 1\.5\.0, server is 1\.6\.2/.test(line)),
+    linkOld.logs.some((line) => line.includes(`Update available: this agent CLI is 1.5.0, server is ${pkgVersion}`)),
     `expected drift warning in old agent log: ${linkOld.logs.join('\n')}`,
   )
   assert.ok(
@@ -259,8 +260,8 @@ test('agent-to-server version drift flags outdated connected agent in hello resp
   const oldView = listed.find((a) => a.name === 'OldAgent')
   const freshView = listed.find((a) => a.name === 'FreshAgent')
   assert.equal(oldView.link.version, '1.5.0')
-  assert.equal(oldView.link.serverVersion, '1.6.2')
+  assert.equal(oldView.link.serverVersion, pkgVersion)
   assert.equal(oldView.link.outdated, true)
-  assert.equal(freshView.link.version, '1.6.2')
+  assert.equal(freshView.link.version, pkgVersion)
   assert.equal(freshView.link.outdated, false)
 })

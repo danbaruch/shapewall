@@ -148,7 +148,12 @@ export default function AppUpdateDialog({ open, onClose, onCloseAutoFocus, trans
       <div className="space-y-4 p-5 text-sm" data-sw-app-updates>
         <div>
           <p className="font-semibold text-fg">Shapewall {VERSION(BUILD)}</p>
-          <p className="mt-1 text-xs text-muted">Created by Dan Baruch</p>
+          <p className="mt-1 text-xs text-muted">
+            Created by{' '}
+            <a href="https://danbaruch.com" target="_blank" rel="noopener noreferrer" className="text-inherit no-underline hover:text-fg">
+              Dan Baruch
+            </a>
+          </p>
         </div>
         {staticView ? (
           <p className="text-muted">

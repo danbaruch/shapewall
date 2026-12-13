@@ -19,7 +19,7 @@
 
 import express from 'express'
 import { ID_RE } from '../config.js'
-import { JOB_ID_RE, LEASE_RE, PAGE_STATES, RECAPTURE } from '../shared/recapture-job.js'
+import { JOB_ID_RE, JOB_MODES, LEASE_RE, PAGE_STATES, RECAPTURE } from '../shared/recapture-job.js'
 import { HttpError } from './http.js'
 import { roleAtLeast } from './tenancy.js'
 
@@ -95,10 +95,15 @@ export function mountRecaptureRoutes(router, { jobs, handle, boardContext, audit
       limited(req, res)
       const ctx = boardContext(req.t, req.project, req.params.bid)
       const pages = cleanPages(req.body?.pages, ctx.board)
+      const rawMode = req.body?.mode === undefined ? 'capture' : req.body.mode
+      if (!JOB_MODES.includes(rawMode)) throw new HttpError(400, 'invalid_mode', `mode: one of ${JOB_MODES.join(', ')}.`)
+      const seo = Boolean(req.body?.seo)
       const by = { userId: req.user.id, name: req.user.display_name || req.user.handle || null }
-      const { job, merged } = jobs.request(req.t.workspaceId, req.project.id, ctx.board.id, pages, by)
+      const { job, merged } = jobs.request(req.t.workspaceId, req.project.id, ctx.board.id, pages, by, { mode: rawMode, seo })
       auditOf(req, 'recapture_requested', `${req.project.id}/${ctx.board.id}`, {
         job: job.id,
+        mode: rawMode,
+        ...(seo ? { seo: true } : {}),
         pages: pages.length,
         ...(merged ? { merged: true } : {}),
       })

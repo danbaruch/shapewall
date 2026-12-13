@@ -18,7 +18,17 @@ const PENDING_MS = 120_000
 //   agents    the machines ready to take one ([] : show the command instead)
 //   selecting selection mode: the sidebar's pages get checkboxes
 //   pageStates Map(pageId -> { state, error }) for the cards and the sidebar
-export function useRecapture({ boardId, info, canCapture, capture, startCapture, setNotice, refetchView, canRecheck = false }) {
+export function useRecapture({
+  boardId,
+  info,
+  canCapture,
+  capture,
+  startCapture,
+  setNotice,
+  refetchView,
+  refetchChecks = null,
+  canRecheck = false,
+}) {
   const mode = canCapture ? 'local' : info?.hosted && info?.permissions?.recapture === true && !STATIC ? 'hosted' : null
   const url = mode === 'hosted' ? `/api/boards/${encodeURIComponent(boardId)}/recapture` : null
   const [fast, setFast] = useState(false)
@@ -35,8 +45,11 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
   useEffect(() => {
     if (landed === lastLanded.current) return
     lastLanded.current = landed
-    if (job?.done || job?.failed) refetchView?.()
-  }, [landed, job?.done, job?.failed, refetchView])
+    if (job?.done || job?.failed) {
+      refetchView?.()
+      if (job?.mode === 'checks' || job?.mode === 'capture-and-checks') refetchChecks?.()
+    }
+  }, [landed, job?.done, job?.failed, job?.mode, refetchView, refetchChecks])
 
   // An ended job's line stays a few seconds, or until dismissed when pages failed.
   const [dismissed, setDismissed] = useState(null)
@@ -52,8 +65,10 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
   const [selecting, setSelectingState] = useState(false)
   const [selected, setSelected] = useState(() => new Set())
   const [selectionChecks, setSelectionChecks] = useState(false)
-  const setSelecting = useCallback((on, checks = false) => {
+  const [selectionSeo, setSelectionSeo] = useState(true)
+  const setSelecting = useCallback((on, checks = false, seo = true) => {
     setSelectionChecks(Boolean(on && checks))
+    setSelectionSeo(Boolean(seo))
     setSelectingState(Boolean(on))
     if (!on) setSelected(new Set())
   }, [])
@@ -104,7 +119,7 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
     setLocalPages(null)
     if (done.checks && capture?.state !== 'failed') {
       api
-        .post(`/api/boards/${encodeURIComponent(done.boardId)}/checks/run`, { seo: true, pages: done.pages })
+        .post(`/api/boards/${encodeURIComponent(done.boardId)}/checks/run`, { seo: done.seo !== false, pages: done.pages })
         .then(() => setNotice?.({ tone: 'info', text: `Checks running on ${pageCount(done.pages.length)}.` }))
         .catch((error) => setNotice?.({ tone: 'bad', text: error.message || 'Checks did not start.' }))
     }
@@ -112,31 +127,48 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
 
   const [starting, setStarting] = useState(false)
   const start = useCallback(
-    async (pages, { checks = false, all = false } = {}) => {
+    async (pages, { checks = false, seo = true, mode: requestedMode = null, all = false } = {}) => {
       if (!pages?.length || starting) return false
       if (mode === 'hosted' && pages.length > RECAPTURE.pagesMax) {
         setNotice?.({ tone: 'bad', text: `Select up to ${RECAPTURE.pagesMax} pages at a time.` })
         return false
       }
       if (mode === 'local') {
-        pending.current = { boardId, pages, checks: Boolean(checks && canRecheck), at: Date.now(), after: lastStarted.current }
+        pending.current = {
+          boardId,
+          pages,
+          checks: Boolean(checks && canRecheck),
+          seo: Boolean(seo),
+          at: Date.now(),
+          after: lastStarted.current,
+        }
         const ok = await startCapture(null, all ? null : pages)
         if (ok === false) pending.current = null
         else setSelecting(false)
         return ok !== false
       }
       if (mode !== 'hosted') return false
+      const jobMode = requestedMode || (checks ? 'capture-and-checks' : 'capture')
       setStarting(true)
       try {
-        const result = await api.post(url, { pages })
+        const result = await api.post(url, {
+          pages,
+          ...(jobMode !== 'capture' ? { mode: jobMode, seo: Boolean(seo) } : {}),
+        })
         setSelecting(false)
         if (result?.merged)
-          setNotice?.({ tone: 'info', text: `Added to the recapture waiting for an agent (${pageCount(result.job.total)}).` })
+          setNotice?.({
+            tone: 'info',
+            text: `Added to the ${jobMode === 'checks' ? 'checks run' : 'recapture'} waiting for an agent (${pageCount(result.job.total)}).`,
+          })
         setDismissed(null)
         await refetch()
         return true
       } catch (error) {
-        setNotice?.({ tone: 'bad', text: error.message || 'The recapture did not start.' })
+        setNotice?.({
+          tone: 'bad',
+          text: error.message || (jobMode === 'checks' ? 'Checks did not start.' : 'The recapture did not start.'),
+        })
         refetch()
         return false
       } finally {
@@ -173,9 +205,9 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
   const choose = useCallback(
     (pages) => {
       if (mode === 'hosted' && !query.data) return refetch()
-      return mode === 'hosted' && !agents?.length ? showCommand({ pages }) : start(pages, { checks: selectionChecks })
+      return mode === 'hosted' && !agents?.length ? showCommand({ pages }) : start(pages, { checks: selectionChecks, seo: selectionSeo })
     },
-    [mode, agents, showCommand, start, query.data, refetch, selectionChecks],
+    [mode, agents, showCommand, start, query.data, refetch, selectionChecks, selectionSeo],
   )
 
   const pageStates = useMemo(() => {
@@ -194,7 +226,7 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
     unavailable: mode === 'hosted' && !query.data && Boolean(query.error),
     retry: refetch,
     otherBoard: query.data?.otherBoard || null,
-    canRecheck: mode === 'local' && Boolean(canRecheck),
+    canRecheck: mode === 'local' ? Boolean(canRecheck) : mode === 'hosted' && Boolean(query.data?.agents?.length),
     selecting,
     setSelecting,
     selected,

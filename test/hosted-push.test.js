@@ -157,7 +157,9 @@ test('the board API serves the pushed board to members, with live HTML through a
   assert.doesNotMatch(page.headers['content-security-policy'], /allow-same-origin/, 'an opaque origin')
   assert.match(page.headers['content-security-policy'], /frame-ancestors 'self'/)
   assert.equal((await owner.browser.get(`${base}/boards/sample/capture`)).status, 403)
-  assert.equal((await owner.browser.post(`${base}/boards/sample/journeys`, { name: 'x', steps: ['home', 'app'] })).status, 403)
+  const createdJourney = await owner.browser.post(`${base}/boards/sample/journeys`, { name: 'x', steps: ['home', 'app'] })
+  assert.equal(createdJourney.status, 201)
+  assert.equal((await owner.browser.call('DELETE', `${base}/boards/sample/journeys/${createdJourney.json.journey.id}`)).status, 200)
   // Signed out: the board page sends you to sign in; the API says 401.
   const anonymous = await (await import('./helpers.js')).request(hosted.port, 'GET', `/w/${owner.workspaceId}/p/${project.id}/`)
   assert.equal(anonymous.status, 302)
@@ -377,6 +379,7 @@ test('mcp --remote lists, reads with a screenshot crop, replies and resolves; sc
     'add_comment',
     'board_link',
     'compare_captures',
+    'delete_journey',
     'get_comment',
     'get_page_capture',
     'list_comments',
@@ -385,6 +388,7 @@ test('mcp --remote lists, reads with a screenshot crop, replies and resolves; sc
     'list_selectors',
     'reply_to_comment',
     'resolve_comment',
+    'save_journey',
     'set_comment_status',
     'whiteboard_manifest',
   ])

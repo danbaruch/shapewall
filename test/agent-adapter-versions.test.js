@@ -216,6 +216,7 @@ async function connectUntilLink(args, flags = {}) {
     HOME: tempDir('adapter-home'),
     XDG_CONFIG_HOME: tempDir('adapter-xdg'),
     XDG_STATE_HOME: tempDir('adapter-state'),
+    SHAPEWALL_SKIP_AUTH_CHECK: '1',
     SHAPEWALL_TOKEN: `swp_${'a'.repeat(43)}`,
   }
   const out = []

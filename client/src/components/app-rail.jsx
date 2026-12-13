@@ -20,11 +20,15 @@
 // flyout of their own go into the active item's flyout.
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { ArrowUpCircle, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import { Kbd, Tooltip } from './ui'
 import { cn } from '../lib/utils'
 import { createHoverIntent, flyoutMaxHeight } from './rail-flyout'
+import { BUILD, VERSION } from '../lib/app-version'
+import { openAbout } from './app-updates'
+import { useUpdateStatus } from '../lib/update-signal'
+import { updateSignal } from '../../../src/update/signal.js'
 
 const LAST_BOARD_KEY = 'shapewall.lastBoard'
 const EXPANDED_KEY = 'shapewall.sidebar'
@@ -517,6 +521,7 @@ export function AppRail({
       )
     : items
   const railSections = owner ? shown.filter((item) => item.flyout) : shown
+  const update = updateSignal(useUpdateStatus())
   return (
     <div className={cn('relative flex shrink-0', className)}>
       <nav
@@ -586,8 +591,65 @@ export function AppRail({
           <ItemList items={railSections} expanded={expanded} link={link} label={sectionsLabel} flyouts={flyouts} />
           {expanded ? children : null}
         </div>
+        {update ? (
+          expanded ? (
+            <div className="w-full shrink-0">
+              <button
+                type="button"
+                onClick={(event) => openAbout(event.currentTarget)}
+                className="flex w-full items-center gap-2 rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-2 text-left text-xs text-fg transition-colors hover:bg-accent/15 focus-visible:outline-2 focus-visible:outline-accent"
+                data-sw-rail-update-cta={update.latest}
+              >
+                <ArrowUpCircle size={15} className="shrink-0 text-accent" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate font-medium">Update available</span>
+                <span className="shrink-0 rounded bg-accent/15 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-accent tabular-nums">
+                  v{update.latest}
+                </span>
+              </button>
+            </div>
+          ) : (
+            <Tooltip content={`Update available: v${update.latest}`} side="right">
+              <button
+                type="button"
+                onClick={(event) => openAbout(event.currentTarget)}
+                aria-label={`Update available: v${update.latest}`}
+                className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-accent/30 bg-accent/10 text-accent transition-colors hover:bg-accent/15 focus-visible:outline-2 focus-visible:outline-accent"
+                data-sw-rail-update-cta={update.latest}
+              >
+                <ArrowUpCircle size={17} aria-hidden="true" />
+              </button>
+            </Tooltip>
+          )
+        ) : null}
         {profile ? (
           <div className={cn('w-full shrink-0 border-t border-line pt-2', !expanded && 'flex justify-center')}>{profile(expanded)}</div>
+        ) : null}
+        {expanded ? (
+          <div
+            className="flex w-full shrink-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 px-2 pt-0.5 text-[11px] leading-4 text-faint"
+            data-sw-rail-version
+          >
+            <button
+              type="button"
+              onClick={(event) => openAbout(event.currentTarget)}
+              className="rounded-sm tabular-nums text-inherit transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+              aria-label={`About Shapewall ${VERSION(BUILD)}`}
+            >
+              Shapewall v{BUILD.version}
+            </button>
+            <span aria-hidden="true">·</span>
+            <span>
+              Created by{' '}
+              <a
+                href="https://danbaruch.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-sm text-inherit no-underline transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                Dan Baruch
+              </a>
+            </span>
+          </div>
         ) : null}
       </nav>
       {expanded ? (

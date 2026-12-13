@@ -37,7 +37,7 @@ import {
 } from '../compare-captures.js'
 import { mcpInstructions } from '../mcp-instructions.js'
 import { createIssue, engineGithubStore, githubSettings, linkPull } from '../github.js'
-import { pushPages } from './cli.js'
+import { pushBoard, pushPages } from './cli.js'
 import { REMOTE_HEARTBEAT_MS } from './remote-watch.js'
 import { terminalSafe } from './terminal.js'
 import { planWhiteboard } from '../shared/whiteboard.js'
@@ -913,6 +913,53 @@ export async function createRemoteMcpServer({
       )
   }
 
+  if (!readOnly && scopes.has('reply')) {
+    server.registerTool(
+      'save_journey',
+      {
+        title: 'Create or update a journey',
+        description:
+          'Creates a new board journey (omit id) or updates an existing board journey (pass id) on the hosted board. Use list_pages and ' +
+          'whiteboard_manifest to inspect pages and links first, then map ordered steps (page ids, or fork objects { branches: [{ id, label, steps, end? }] }). ' +
+          'Config-defined journeys cannot be modified here.',
+        inputSchema: {
+          board: boardArg,
+          id: z.string().max(64).optional().describe('Existing board journey id to update; omit to create a new journey'),
+          name: z.string().min(1).max(80).describe('Human-readable journey name (e.g. "Sign up", "Checkout")'),
+          description: z.string().max(300).optional().describe('Short summary of what this user flow covers'),
+          steps: z
+            .array(z.union([z.string().max(64), z.record(z.string(), z.unknown())]))
+            .min(2)
+            .max(50)
+            .describe('Ordered list of configured page ids (at least 2), or fork objects { branches: [{ id, label, steps, end? }] }'),
+        },
+      },
+      tool(async ({ board, id, name, description, steps }) => {
+        const target = boardFor(board)
+        const payload = { name, steps, ...(description !== undefined ? { description } : {}) }
+        const res = id ? await remote.updateJourney(target, id, payload) : await remote.createJourney(target, payload)
+        return json({ board: { id: target }, created: !id, journey: res.journey })
+      }),
+    )
+
+    server.registerTool(
+      'delete_journey',
+      {
+        title: 'Delete a board journey',
+        description: 'Deletes a board-created journey by id on the hosted board. Config-defined journeys stay read-only.',
+        inputSchema: {
+          board: boardArg,
+          id: z.string().min(1).max(64).describe('Board journey id from list_journeys'),
+        },
+      },
+      tool(async ({ board, id }) => {
+        const target = boardFor(board)
+        await remote.deleteJourney(target, id)
+        return json({ board: { id: target }, deleted: id, ok: true })
+      }),
+    )
+  }
+
   if (canRecapture) {
     // One capture and push at a time from this server, so pushes land in the
     // order their captures ran. The capture itself holds the board-job lock
@@ -929,11 +976,19 @@ export async function createRemoteMcpServer({
         title: 'Recapture pages',
         description:
           'Captures these pages again on this machine (every viewport, screenshot and live HTML) from the board baseUrl in the local ' +
-          'shapewall.config.json, then pushes only those new captures to the hosted board, so it shows the new version. Every other page there ' +
-          'is left as it is. Returns when both are done.',
-        inputSchema: { board: boardArg, pageIds: z.array(z.string().max(64)).min(1).max(100) },
+          'shapewall.config.json, then pushes only those new captures to the hosted board, so it shows the new version. Fast visual capture ' +
+          'is the default; pass includeChecks: true (and optionally seo: true) only when you explicitly want page checks run and pushed too.',
+        inputSchema: {
+          board: boardArg,
+          pageIds: z.array(z.string().max(64)).min(1).max(100),
+          includeChecks: z
+            .boolean()
+            .optional()
+            .describe('Also run Performance, Accessibility & Reliability checks after capture and push them (default false)'),
+          seo: z.boolean().optional().describe('When includeChecks is true, also run public SEO checks (default false)'),
+        },
       },
-      tool(async ({ board, pageIds }) => {
+      tool(async ({ board, pageIds, includeChecks = false, seo = false }) => {
         const target = boardFor(board)
         // The hosted board must be a board of this project's config, by id:
         // anything else would push this machine's captures to the wrong board.
@@ -970,20 +1025,38 @@ export async function createRemoteMcpServer({
           // Nothing new to show when every shot failed: the hosted board keeps
           // what it has rather than getting a board of failed shots.
           const landed = Object.values(pages).some((viewports) => Object.values(viewports).includes('ok'))
+          let checksResult = null
+          if (includeChecks && landed) {
+            const { runChecks } = await import('../checks/runner.js')
+            const ran = await runChecks({
+              config,
+              boardId: local.id,
+              only: ids,
+              seo: Boolean(seo),
+              limit: Math.max(20, ids.length * 4),
+              log: note,
+            })
+            checksResult = { ok: ran.ok, total: ran.total, failed: ran.failed, seo: Boolean(seo) }
+          }
           let pushed
           if (!landed) pushed = { ok: false, error: 'No page was captured, so nothing was pushed.' }
           else {
             try {
-              // Only the viewports captured now go up (a page push): every
-              // other page on the hosted board stays as it is there, and the
-              // server refuses (stale_capture) if it has a newer capture.
-              const fresh = Object.fromEntries(
-                Object.entries(pages)
-                  .map(([id, viewports]) => [id, Object.keys(viewports).filter((viewport) => viewports[viewport] === 'ok')])
-                  .filter(([, viewports]) => viewports.length),
-              )
-              const answer = await (push || pushPages)({ config, board: local, remote, pages: fresh, out: note })
-              pushed = { ok: true, files: answer.files, pages: answer.sent || fresh, url: answer.url }
+              if (includeChecks) {
+                const answer = await pushBoard({ config, board: local, remote, includeChecks: true, out: note })
+                pushed = { ok: true, files: answer.files, checks: answer.checks, url: answer.url }
+              } else {
+                // Only the viewports captured now go up (a page push): every
+                // other page on the hosted board stays as it is there, and the
+                // server refuses (stale_capture) if it has a newer capture.
+                const fresh = Object.fromEntries(
+                  Object.entries(pages)
+                    .map(([id, viewports]) => [id, Object.keys(viewports).filter((viewport) => viewports[viewport] === 'ok')])
+                    .filter(([, viewports]) => viewports.length),
+                )
+                const answer = await (push || pushPages)({ config, board: local, remote, pages: fresh, out: note })
+                pushed = { ok: true, files: answer.files, pages: answer.sent || fresh, url: answer.url }
+              }
             } catch (error) {
               const code = typeof error?.code === 'string' && error.status >= 400 && error.status < 500 ? `${error.code}: ` : ''
               pushed = { ok: false, error: `${code}${error.message || String(error)}` }
@@ -998,11 +1071,74 @@ export async function createRemoteMcpServer({
               )
             : []
           return json({
-            ok: result.ok && pushed.ok,
+            ok: result.ok && pushed.ok && (checksResult ? checksResult.ok : true),
             shots: result.total,
             failed: result.failed,
             compare,
+            ...(checksResult ? { checks: checksResult } : {}),
             pages,
+            pushed,
+            log: lines.slice(-20),
+          })
+        })
+      }),
+    )
+
+    server.registerTool(
+      'run_checks',
+      {
+        title: 'Run page checks',
+        description:
+          'Runs diagnostic checks (Performance, Accessibility, Reliability, and optionally SEO) on this machine from the local ' +
+          'shapewall.config.json, then pushes the updated board with check reports to the hosted server so they appear in the Checks panel.',
+        inputSchema: {
+          board: boardArg,
+          pageIds: z
+            .array(z.string().max(64))
+            .min(1)
+            .max(100)
+            .optional()
+            .describe('Page ids to check; omit to check all pages on the board'),
+          seo: z.boolean().optional().describe('Include public SEO and social-image checks (default true)'),
+          limit: z.number().int().min(1).max(200).optional().describe('Maximum page/viewport views to check (default 100)'),
+        },
+      },
+      tool(async ({ board, pageIds = null, seo = true, limit = 100 }) => {
+        const target = boardFor(board)
+        const local = config.boards.find((item) => item.id === target)
+        if (!local)
+          throw new Error(
+            `The hosted board "${target}" is not a board in the local config (it has: ${config.boards
+              .map((item) => item.id)
+              .join(', ')}). run_checks pushes only to the hosted board with the same id.`,
+          )
+        const ids = pageIds ? [...new Set(pageIds)] : null
+        if (ids) {
+          const unknown = ids.filter((id) => !local.pages.some((page) => page.id === id))
+          if (unknown.length) throw new Error(`No page ${unknown.map((id) => `"${id}"`).join(', ')} on board "${local.id}".`)
+        }
+        return serial(async () => {
+          const lines = []
+          const note = (line) => {
+            lines.push(line)
+            log(line)
+          }
+          const { runChecks } = await import('../checks/runner.js')
+          const ran = await runChecks({ config, boardId: local.id, only: ids, seo: Boolean(seo), limit, log: note })
+          let pushed
+          try {
+            const answer = await pushBoard({ config, board: local, remote, includeChecks: true, out: note })
+            pushed = { ok: true, files: answer.files, checks: answer.checks, url: answer.url }
+          } catch (error) {
+            const code = typeof error?.code === 'string' && error.status >= 400 && error.status < 500 ? `${error.code}: ` : ''
+            pushed = { ok: false, error: `${code}${error.message || String(error)}` }
+          }
+          return json({
+            board: { id: target },
+            ok: ran.ok && pushed.ok,
+            total: ran.total,
+            failed: ran.failed,
+            seo: Boolean(seo),
             pushed,
             log: lines.slice(-20),
           })

@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import express from 'express'
 import { boardRef, feedbackContext, feedbackItem, fileKind, replyOf } from '../feedback.js'
-import { listJourneys } from '../journeys.js'
+import { createJourney, deleteJourney, listJourneys, updateJourney } from '../journeys.js'
 import { boardViewports, joinUrl } from '../config.js'
 import { MENTION_HANDLE_RE } from '../mentions.js'
 import {
@@ -610,6 +610,53 @@ export function mountTokenApi({
         variants: variantsWithFiles(ctx.config, ctx.board).map(({ files: _files, ...variant }) => variant),
         versions: Object.keys(listVersions(ctx.config, ctx.board.id)).length,
       })
+    }),
+  )
+  // Board-authored journeys over the token API (MCP and connected agents):
+  // config-defined journeys stay read-only (409 config_journey).
+  const journeyBody = express.json({ limit: '64kb' })
+  const journeyPayload = (body) => {
+    const { name, steps, description } = body || {}
+    return { name, steps, description }
+  }
+  v1.get(
+    '/boards/:bid/journeys',
+    scope('read'),
+    handle((req, res) => {
+      const ctx = boardContext(req.t, req.project, req.params.bid)
+      res.json({ journeys: listJourneys(ctx.config, ctx.board) })
+    }),
+  )
+  v1.post(
+    '/boards/:bid/journeys',
+    scope('reply'),
+    journeyBody,
+    handle(async (req, res) => {
+      const ctx = boardContext(req.t, req.project, req.params.bid)
+      const journey = await createJourney(ctx.config, ctx.board, journeyPayload(req.body), { now: now() })
+      auditOf(req, 'journey_created', `${req.project.id}/${ctx.board.id}/${journey.id}`, { name: journey.name, via: 'token' })
+      res.status(201).json({ journey })
+    }),
+  )
+  v1.patch(
+    '/boards/:bid/journeys/:jid',
+    scope('reply'),
+    journeyBody,
+    handle(async (req, res) => {
+      const ctx = boardContext(req.t, req.project, req.params.bid)
+      const journey = await updateJourney(ctx.config, ctx.board, req.params.jid, journeyPayload(req.body), { now: now() })
+      auditOf(req, 'journey_updated', `${req.project.id}/${ctx.board.id}/${journey.id}`, { name: journey.name, via: 'token' })
+      res.json({ journey })
+    }),
+  )
+  v1.delete(
+    '/boards/:bid/journeys/:jid',
+    scope('reply'),
+    handle(async (req, res) => {
+      const ctx = boardContext(req.t, req.project, req.params.bid)
+      await deleteJourney(ctx.config, ctx.board, req.params.jid)
+      auditOf(req, 'journey_deleted', `${req.project.id}/${ctx.board.id}/${req.params.jid}`, { via: 'token' })
+      res.json({ ok: true })
     }),
   )
   // The earlier capture versions of a page a claim token may read: the ones
