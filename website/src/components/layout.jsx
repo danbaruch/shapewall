@@ -107,6 +107,8 @@ function Header() {
             ))}
             <a
               href={DEMO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               onClick={() => track('live-demo', { where: 'nav' })}
               className="rounded-lg px-3 py-2 text-[14.5px] font-medium text-slate transition-colors hover:text-ink"
             >
@@ -188,6 +190,8 @@ function Header() {
                 ))}
                 <a
                   href={DEMO_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   onClick={() => {
                     setOpen(false)
                     track('live-demo', { where: 'mobile-menu' })
@@ -231,7 +235,7 @@ function Footer() {
           title="Product"
           links={[
             { to: '/features', label: 'Features' },
-            { href: DEMO_URL, label: 'Live demo' },
+            { href: DEMO_URL, label: 'Live demo', newTab: true },
             { to: '/docs/getting-started', label: 'Getting started' },
             { to: '/docs', label: 'Docs' },
           ]}
@@ -279,7 +283,12 @@ function FooterColumn({ title, links }) {
                 {link.label}
               </Link>
             ) : (
-              <a href={link.href} className="text-[14.5px] text-slate hover:text-ink">
+              <a
+                href={link.href}
+                target={link.newTab ? '_blank' : undefined}
+                rel={link.newTab ? 'noopener noreferrer' : undefined}
+                className="text-[14.5px] text-slate hover:text-ink"
+              >
                 {link.label}
               </a>
             )}

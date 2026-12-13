@@ -112,7 +112,14 @@ export function GetStarted({ where, size = 'lg', variant = 'primary', label = 'G
 // The live demo is a separate static app, so a full page load, not a router link.
 export function LiveDemo({ where, size = 'lg', variant = 'secondary', label = 'Live demo' }) {
   return (
-    <Button href={DEMO_URL} size={size} variant={variant} onClick={() => track('live-demo', { where })}>
+    <Button
+      href={DEMO_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      size={size}
+      variant={variant}
+      onClick={() => track('live-demo', { where })}
+    >
       <MousePointerClick className="size-[18px]" aria-hidden="true" /> {label}
     </Button>
   )
