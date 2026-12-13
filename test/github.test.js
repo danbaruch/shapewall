@@ -124,13 +124,9 @@ test('config: github takes a repo and URLs; secrets in the file are refused', ()
     board: null,
   })
   assert.equal(normalizeConfig(structuredClone(SAMPLE)).github, null)
-  // github.boardUrl was removed in 2.0: the config names the top-level key.
   assert.throws(
     () => normalizeConfig({ ...structuredClone(SAMPLE), github: { repo: 'acme/site', boardUrl: 'http://board.test/' } }),
-    (error) =>
-      error.problems.includes(
-        'github.boardUrl was removed in Shapewall 1.2; move it to the top-level "boardUrl" (or set SHAPEWALL_BOARD_URL).',
-      ),
+    (error) => error.problems.includes('github.boardUrl: use the top-level "boardUrl" (or set SHAPEWALL_BOARD_URL)'),
   )
   assert.throws(
     () => normalizeConfig({ ...structuredClone(SAMPLE), github: { repo: 'acme/site', token: 'x' } }),

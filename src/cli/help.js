@@ -319,7 +319,7 @@ export const SECTIONS = {
       --browser-comments    visitors may comment; their comments stay in their own browser (static)
       --no-index            ask search engines not to index the export (static)`,
   share: `  share --remote URL        move local captures, history and comments to a shared project
-                            (for a solo engine board, invite people with serve --team instead)
+                            (for a solo engine board, invite people with serve's team mode instead)
       --include-checks      explicitly include private diagnostic reports
       --board ID            move only this board (default all)
       --dry-run             show counts; sends nothing
