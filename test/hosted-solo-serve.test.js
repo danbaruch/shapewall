@@ -13,8 +13,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { loadConfig } from '../src/config.js'
-import { ENGINE_DIR, MIGRATED, MIGRATING, assertMigrationAllows, engineDir, prepareEngineFolder } from '../src/engine-folder.js'
-import { processStartTime } from '../src/lock.js'
+import { ENGINE_DIR, engineDir, prepareEngineFolder } from '../src/engine-folder.js'
 import { quietSqliteWarning } from '../src/hosted/db.js'
 import { startHosted } from '../src/hosted/server.js'
 import { soloFlagGate } from '../src/hosted/solo/flags.js'
@@ -45,13 +44,11 @@ test('the data folder is .shapewall/.engine: a name no board id can have', () =>
   assert.doesNotMatch(ENGINE_DIR, /^[a-z0-9][a-z0-9-]{0,63}$/)
 })
 
-test('exposure flags and local-only flags are refused with a reason (G12, G20)', () => {
-  assert.match(engineFlagProblem({ engine: 'local' }), /"hosted" \(the solo engine, the default\) or "legacy"/)
-  for (const flag of ['host', 'lan', 'tailscale', 'tls-cert', 'allowed-host', 'accounts', 'agent-acp', 'trust-proxy', 'no-identity']) {
-    assert.match(engineFlagProblem({ engine: 'hosted', [flag]: true }), new RegExp(`--${flag} is not for the solo engine`), flag)
-  }
-  for (const flag of ['port', 'open', 'read-only', 'no-chat', 'no-capture', 'print-owner-link', 'chat', 'config'])
-    assert.equal(engineFlagProblem({ engine: 'hosted', [flag]: true }), null, flag)
+test('solo serve flag validation checks --team and --team-port', () => {
+  assert.match(engineFlagProblem({ team: 'maybe' }), /--team: on/)
+  assert.match(engineFlagProblem({ 'team-port': 8443 }), /--team-port goes with --team/)
+  for (const flag of ['port', 'open', 'read-only', 'no-chat', 'no-capture', 'print-owner-link', 'config'])
+    assert.equal(engineFlagProblem({ [flag]: true }), null, flag)
 })
 
 test('startHosted refuses a solo engine with any exposure, and a solo folder as a team server', async () => {
@@ -90,7 +87,7 @@ test('a team folder is refused as a solo engine folder', async () => {
   )
 })
 
-test('serve --engine hosted: refuses a data folder git tracks, and a migration running or stopped midway', async () => {
+test('serve: refuses a data folder git tracks', async () => {
   const { dir, config } = project('solo-serve-git')
   const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' })
   git('init', '-q')
@@ -99,27 +96,13 @@ test('serve --engine hosted: refuses a data folder git tracks, and a migration r
   git('add', '-f', '.')
   assert.throws(() => prepareEngineFolder(config), /git tracks files in/)
   await assert.rejects(
-    serveEngine({ engine: 'hosted', config: config.file, port: 0 }, () => {}, { env: ENV, start: noExit }),
+    serveEngine({ config: config.file, port: 0 }, () => {}, { env: ENV, start: noExit }),
     /git tracks files/,
   )
   git('rm', '-q', '-r', '--cached', '.')
   const folder = prepareEngineFolder(config)
   assert.equal(fs.readFileSync(path.join(folder, '.gitignore'), 'utf8').trim().split('\n').pop(), '*')
   if (process.platform !== 'win32') assert.equal(fs.statSync(folder).mode & 0o777, 0o700)
-
-  fs.writeFileSync(path.join(config.outputDir, MIGRATING), '{}')
-  await assert.rejects(
-    serveEngine({ engine: 'hosted', config: config.file, port: 0 }, () => {}, { env: ENV, start: noExit }),
-    /stopped midway/,
-  )
-  fs.rmSync(path.join(config.outputDir, MIGRATING))
-  fs.writeFileSync(path.join(config.outputDir, 'migrate.lock'), JSON.stringify({ pid: process.pid, start: processStartTime(process.pid) }))
-  assert.throws(() => assertMigrationAllows(config), /shapewall migrate is running/)
-  fs.rmSync(path.join(config.outputDir, 'migrate.lock'))
-  // A board the migration moved: the local server and watch refuse it, the engine does not.
-  fs.writeFileSync(path.join(config.outputDir, MIGRATED), JSON.stringify({ version: 1, runs: [{ boards: { sample: {} } }] }))
-  assert.throws(() => assertMigrationAllows(config, { local: true }), /Board sample was migrated to the solo engine/)
-  assert.deepEqual([...assertMigrationAllows(config)], ['sample'])
 })
 
 // The nonce a sign-in page holds, and what its form sends.
@@ -357,10 +340,6 @@ test('operator commands refuse a solo engine’s folder (a second account would 
 test('F18: failing closers do not skip remaining shutdown cleanup; post-startHosted failure cleans up without exiting', async () => {
   const { CLI_TOKEN_FILE } = await import('../src/hosted/solo/machine-tokens.js')
   const { readLock } = await import('../src/lock.js')
-  // --accounts refusal message drops "(experimental)".
-  const accountsMsg = engineFlagProblem({ engine: 'hosted', accounts: true })
-  assert.match(accountsMsg, /shapewall migrate moves local passkey accounts/)
-  assert.doesNotMatch(accountsMsg, /\(experimental\)/)
 
   // 1. Failing closer during startHosted.stop() still lets later closers (retireMachineTokens, server.close) run.
   const { config: cfg1 } = project('solo-f18-closer')

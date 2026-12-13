@@ -2,7 +2,6 @@
 
 import fs from 'node:fs'
 import { findConfigFile, loadConfig } from '../config.js'
-import { assertMigrationAllows } from '../engine-folder.js'
 import { ENGINE_TARGET } from '../engine-target.js'
 import { assertNotEngineBoard } from './board-home.js'
 import { mentionFlag, startNotifier } from './notify.js'
@@ -11,10 +10,9 @@ import { durationFlag } from './duration.js'
 export async function watch(flags, out, err) {
   const isRemote = flags.remote !== undefined || Boolean(process.env.SHAPEWALL_REMOTE)
   const config = isRemote ? null : loadConfig(flags.config)
-  // A local watch writes the local store: not on an engine project, and not during or after a migration.
+  // A local watch writes the local store: not on an engine project.
   if (config) {
     await assertNotEngineBoard(config, 'shapewall watch', 'Run it without SHAPEWALL_NO_ENGINE, or start shapewall serve.')
-    assertMigrationAllows(config, { local: true, boardIds: typeof flags.board === 'string' ? [flags.board] : null })
   }
   const { watchComments } = await import('../watch.js')
   const number = (name, fallback) => {

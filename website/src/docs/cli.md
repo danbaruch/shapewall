@@ -150,46 +150,17 @@ Commands
                             exit code: 0 every view complete, 2 some partial or failed, 1 error
   serve                     serve the board on this machine (the solo engine; port 4600 by default)
       --port N              default 4600
-      --host ADDR           default 127.0.0.1 (see https://shapewall.com/docs/self-hosting before changing)
-      --tailscale[=print]    private HTTPS over Tailscale; =print changes nothing
-      --no-identity         pair even devices signed in as the Tailscale owner
-      --lan[=IP|INTERFACE]   pair devices on your network (HTTP cookies can be sniffed; deprecated: use --team)
-      --tls-cert FILE       with --lan: HTTPS certificate (also --tls-key FILE)
-      --no-remote-chat      paired devices cannot use the agent
-      --approve-on-host     paired devices cannot approve agent commands
-      --open                also open the board in your browser, with agent settings
-      --print-owner-link    print the private owner link in full (also $SHAPEWALL_PRINT_OWNER_LINK=1)
+      --open                also open the board in your browser (signs you in via a one-time page)
+      --print-owner-link    print the private owner sign-in link in full (also $SHAPEWALL_PRINT_OWNER_LINK=1)
       --read-only           no comments or captures from the UI
-      --accounts            require local passkey accounts after owner setup (Node 22.19+; deprecated: the solo
-                            engine signs its owner in by itself)
-      --accounts-origin URL fixed HTTPS origin (default: loopback URL or --tailscale URL)
       --no-capture          comments allowed, captures only from the CLI
-      --buzz-bridge FILE    owner-only existing Buzz conversation (private operator map; https://shapewall.com/docs/buzz) (experimental)
-      --allowed-host NAME   extra Host header to accept (repeatable; also $SHAPEWALL_ALLOWED_HOSTS, "*" = any)
-      --chat | --no-chat    the board chat with your agent (default on, off when shared beyond this machine)
-      --agent-acp "CMD"     chat with an agent CLI over ACP, e.g. "claude-agent-acp" (installed globally)
-                            (also $SHAPEWALL_AGENT_ACP; never read from the config; https://shapewall.com/docs/agents)
-      --allow-remote-agent  with --chat on a shared board, let an ACP agent run anyway (anyone reaching it acts as you)
-      --engine hosted       the default: the hosted engine for this project, on this machine only: one
-                            owner, signed in by a one-time page (--open), data in .shapewall/.engine/; the first
-                            start in an earlier 1.x project runs shapewall migrate (backup first); takes --port, --open,
-                            --print-owner-link, --read-only, --no-chat, --no-capture, --skip-git-check
-                            (start even when git cannot say whether it tracks .engine/); while it runs,
-                            comments, watch and mcp in this folder go to it, and it runs this project's
-                            agent (a coding agent or a model endpoint) on the link; --no-chat without one
-      --team [on|off]       hosted engine: put this board on your tailnet (tailscale serve, tailnet sign-in) for
-                            the people you invite: the same data, nothing copied, you stay the owner. off: this
-                            machine only again. Kept in .shapewall/.engine/, so the next serve starts the way it
-                            was left; each start prints who can reach it. While the engine runs it switches
-                            there. Invite people in the console does the same
+      --no-chat             serve without connecting the project's agent
+      --skip-git-check      start even when git cannot check whether .engine/ is tracked
+      --team [on|off]       put this board on your tailnet (tailscale serve, tailnet sign-in) for the
+                            people you invite: the same data, nothing copied, you stay the owner.
+                            off: this machine only again. Saved in .shapewall/.engine/ so the next
+                            serve starts the way it was left; switches live while serve runs
       --team-port N         with --team: the HTTPS port on your tailnet (default 443)
-      --engine legacy       the legacy 1.x board server (deprecated, removed in 2.0; also $SHAPEWALL_ENGINE=legacy);
-                            --host, --lan, --tailscale, --accounts, --agent-acp and the other legacy flags pick it too
-  devices list              paired devices and pending requests for this project [--json]
-                            (deprecated: invite people with serve's team mode on your tailnet instead)
-  devices approve CODE      approve after matching the code on your device
-  devices deny CODE         deny a pending request
-  devices revoke ID|--all   revoke a device or all devices immediately
   comments [list]           print comments (instructions for your coding agent)
       --open | --resolved | --all   which ones (default --open)
       --page ID             only comments on this page
@@ -208,8 +179,6 @@ Commands
   comments status ID S      agent status: queued, working, done, needs-human or clear   [--note TEXT] [--author NAME] [--json]
   comments delete ID        delete a comment, its replies and its images for good; asks first
                             [--yes (do not ask; needed without a terminal)] [--json]
-  comments approve --imported  send the comments brought in from 1.x to agents, after reading them; asks first
-                            (solo engine; your own terminal only) [--yes (needed without a terminal)] [--json]
       --board ID            board (default: the first); --remote URL for a hosted board (see push)
   events                    comment events from every process (the shared log); never claims anything
       --follow              keep printing new events until Ctrl+C
@@ -425,26 +394,11 @@ Commands
       --browser-comments    visitors may comment; their comments stay in their own browser (static)
       --no-index            ask search engines not to index the export (static)
   share --remote URL        move local captures, history and comments to a shared project
-                            (a 1.x board; a solo engine board is refused: invite people with serve's team mode)
+                            (for a solo engine board, invite people with serve --team instead)
       --include-checks      explicitly include private diagnostic reports
       --board ID            move only this board (default all)
       --dry-run             show counts; sends nothing
       --no-comments         captures, history and journeys only
-  migrate                   move this project's .shapewall/ into the solo engine (.shapewall/.engine/)
-                            captures, comments, chat and the local account; a backup goes to
-                            .shapewall/backup-1x-<time>/ first; the solo engine serves it after (the first
-                            serve of 1.2 runs it; https://shapewall.com/docs/updates). Refuses while
-                            serve (either engine), capture, watch or an agent runs
-      --dry-run             counts, and every item that would not come along; writes nothing
-      --board ID            only this board (default: every board)
-      --rollback            put every migration back from its backup (checked byte for byte); after a run
-                            that was stopped midway, only that run
-      --all                 with --rollback: every run, also after a stopped one
-      --give-up             with --rollback: end a rollback that keeps failing, keep the folder as it is
-      --abandon             keep what a stopped run left on the engine when its backup is gone,
-                            and record it as done (--rollback is the way while the backup is there)
-      --json                machine-readable result
-                            exit code: 0 done or nothing to do, 1 refused or failed (the folder is put back)
   buzz-bridge               run a private foreground gateway to existing Buzz agents (experimental)
       --bridge-config FILE  private operator map outside project/capture data; Ctrl-C stops it
                             no new agent, session, model, or automatic completion (https://shapewall.com/docs/buzz)

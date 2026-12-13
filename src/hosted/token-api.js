@@ -23,8 +23,7 @@ import {
   variantsWithFiles,
   versionTime,
 } from '../store.js'
-import { agentPolicy, dispatchHash as dispatchHashOf, trustedMember } from './agent-policy.js'
-import { sendImported, waitingImported } from './imported-ok.js'
+import { agentPolicy, trustedMember } from './agent-policy.js'
 import { machineTokenId } from './solo/machine-tokens.js'
 import { COMMENT_ROUTING } from './agents.js'
 import { mountHostedApprovals } from './agent-approvals.js'
@@ -1177,56 +1176,6 @@ export function mountTokenApi({
   )
   // B-20: the 1.x comments that wait for the owner's OK, and the one-step
   // send of `shapewall comments approve --imported`. The solo engine only, and
-  // only this machine's command-line token (cli.token): never an agent's
-  // (watch.token, agent.token, a connected agent), which must not vouch for
-  // text, and never the team listener (team.js keeps machine tokens off it).
-  // Each comment is sent with the dispatch hash of the text the command
-  // showed the owner; one edited since is left waiting.
-  v1.get(
-    '/boards/:bid/waiting-ok',
-    soloOnly,
-    cliOnly,
-    v1Board((req, res, ctx) => {
-      const rows = waitingImported(req.t, req.project.id, ctx.board.id)
-      res.json({
-        board: boardRef(ctx.board),
-        comments: rows.map((row) => {
-          const comment = rowToComment(row)
-          return {
-            id: comment.id,
-            author: comment.author || null,
-            body: comment.body,
-            pageId: comment.pageId,
-            createdAt: comment.createdAt,
-            dispatchHash: dispatchHashOf(row),
-          }
-        }),
-      })
-    }),
-  )
-  v1.post(
-    '/boards/:bid/waiting-ok/send',
-    soloOnly,
-    cliOnly,
-    v1Json,
-    v1Board((req, res, ctx) => {
-      const result = transaction(db, () =>
-        sendImported({
-          t: req.t,
-          policy: policyFor(req.t),
-          agents: agentsFor(req.t),
-          project: req.project.id,
-          board: ctx.board.id,
-          user: req.token.createdBy,
-          role: 'owner',
-          items: req.body?.comments,
-        }),
-      )
-      for (const number of result.sent)
-        auditOf(req, 'comment_vouched', `${ctx.board.id}#${number}`, { project: req.project.id, approve: true, via: 'imported' })
-      res.json({ board: boardRef(ctx.board), ...result })
-    }),
-  )
   v1.use(v1Json)
   if (notifier) {
     const CHANNEL_ID_RE = /^nc_[a-f0-9]{24}$/

@@ -8,7 +8,6 @@ import { formatBroken } from '../broken-links.js'
 import { pageLinks } from '../links.js'
 import { keyWarningLines } from '../config-keys.js'
 import { addAgentDocsOnce } from '../agent-docs.js'
-import { assertMigrationAllows } from '../engine-folder.js'
 import { boardHome } from './board-home.js'
 
 // `capture`: one line per shot and a summary; with --json the summary is one
@@ -22,8 +21,6 @@ export async function capture(flags, out, err) {
   // The first capture in a project adds the Shapewall section to AGENTS.md, once (src/agent-docs.js).
   const agentDocsLine = addAgentDocsOnce(config)
   if (agentDocsLine) (json ? err : out)(agentDocsLine)
-  // Not while `shapewall migrate` runs for the project, or after one stopped midway.
-  assertMigrationAllows(config)
   // Into the solo engine's board folder once the engine holds the project (src/cli/board-home.js).
   const home = await boardHome(config)
   const result = await runCapture({

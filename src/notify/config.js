@@ -12,7 +12,6 @@
 // from the environment too, never written in the config.
 
 import { COMMENT_EVENTS, EVENT_ALIASES } from '../events.js'
-import { removedLine } from '../deprecation.js'
 import { MENTION_HANDLE_RE } from '../mentions.js'
 
 export const CHANNEL_TYPES = ['webhook', 'slack', 'discord', 'telegram', 'email']
@@ -298,9 +297,8 @@ export function normalizeNotifications(raw, { boardIds = [], env = process.env }
     return out
   }
   const value = raw || {}
-  // Removed in 2.0: the top-level boardUrl (or SHAPEWALL_BOARD_URL) is the one board URL.
   if (value.boardUrl !== undefined && value.boardUrl !== null)
-    problems.push(removedLine('notifications.boardUrl', 'move it to the top-level "boardUrl" (or set SHAPEWALL_BOARD_URL)'))
+    problems.push('notifications.boardUrl: use the top-level "boardUrl" (or set SHAPEWALL_BOARD_URL)')
   if (value.retries !== undefined) {
     if (!Number.isInteger(value.retries) || value.retries < 0 || value.retries > RETRIES_MAX) {
       problems.push(`notifications.retries: a whole number from 0 to ${RETRIES_MAX}`)

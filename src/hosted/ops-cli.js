@@ -5,7 +5,6 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { removed } from '../deprecation.js'
 
 const DEFAULT_DATA = 'shapewall-hosted-data'
 // eslint-disable-next-line no-control-regex
@@ -45,7 +44,7 @@ export async function preflightEngine(flags) {
 // `team` (tests): the fake tailscale of test/tailnet-helpers.js; headless always wins.
 export async function startEngineHeadless(config, { env = process.env, team = {}, ephemeral = false } = {}) {
   const { startHosted } = await import('./server.js')
-  return serveEngine({ engine: 'hosted', config: config.file, port: 0, 'no-chat': true }, () => {}, {
+  return serveEngine({ config: config.file, port: 0, 'no-chat': true }, () => {}, {
     // A copy: `mcp` marks its own process.env as an agent's afterwards, which is not the engine's.
     env: { ...env },
     headless: true,
@@ -58,7 +57,6 @@ export async function startEngineHeadless(config, { env = process.env, team = {}
 export async function hostedCommand(positional, flags, out, err = out) {
   const [sub, ...rest] = positional
   if (sub === 'setup') return setup(flags, out)
-  if (!sub && flags.setup) throw removed('hosted --setup', 'use hosted setup')
   if (!sub) return serve(flags, out)
   if (sub === 'setup-link' || sub === 'move-origin') {
     const { operatorCommand } = await import('./access-cli.js')
@@ -143,14 +141,8 @@ async function serve(flags, out) {
   return null
 }
 
-// SHAPEWALL_HOSTED_USERCONTENT_ORIGIN, like the other hosted settings. The
-// older SHAPEWALL_USERCONTENT_ORIGIN (written by 0.x setup) was removed in
-// 2.0: set alone, it stops the server with the new name rather than being
-// silently ignored.
 export function usercontentOriginFromEnv(env = process.env) {
-  if (env.SHAPEWALL_HOSTED_USERCONTENT_ORIGIN) return env.SHAPEWALL_HOSTED_USERCONTENT_ORIGIN
-  if (env.SHAPEWALL_USERCONTENT_ORIGIN) throw removed('SHAPEWALL_USERCONTENT_ORIGIN', 'rename it to SHAPEWALL_HOSTED_USERCONTENT_ORIGIN')
-  return null
+  return env.SHAPEWALL_HOSTED_USERCONTENT_ORIGIN || null
 }
 
 // ---- Mode 2 setup ----

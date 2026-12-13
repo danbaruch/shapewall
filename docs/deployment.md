@@ -11,15 +11,11 @@ npx shapewall serve --team    # share the same board over Tailscale with invited
 
 - **Solo (`serve --open`):** Runs on `127.0.0.1:4600` for you alone, storing data in `.shapewall/.engine/`.
 - **Team mode (`serve --team`):** Exposes your project's board over Tailscale Serve with automatic HTTPS and invite-only roles. Run `shapewall serve --team off` to go back to localhost.
-- **Several local projects:** <a id="several-local-projects"></a> Run each project on its own port (`--port 4601`, `--port 4602`), or open the workspace switcher at the top of the board's sidebar (the board's name on a phone) to switch boards within a project or open the console (at `/` on the solo engine, or `/console` with `--engine legacy`).
+- **Several local projects:** <a id="several-local-projects"></a> Run each project on its own port (`--port 4601`, `--port 4602`), or open the workspace switcher at the top of the board's sidebar (the board's name on a phone) to switch boards within a project or open the console at `/`.
 
 ## Reaching the board from your other devices <a id="your-own-other-devices-local-mode"></a>
 
-The cleanest way to open your local board from your phone or laptop is `shapewall serve --team` over Tailscale (which gives you HTTPS and tailnet sign-in without exposing any public ports). For a quick temporary session without Tailscale on the deprecated legacy server (`shapewall serve --engine legacy`), forward port 4600 over SSH (the default solo engine uses a local one-time sign-in file and a per-project `.shapewall.localhost` host, so use `serve --team` or `shapewall hosted` for remote devices):
-
-```sh
-ssh -L 4600:127.0.0.1:4600 user@workstation
-```
+The cleanest way to open your local board from your phone or laptop is `shapewall serve --team` over Tailscale (which gives you HTTPS and tailnet sign-in without exposing any public ports). For remote access outside Tailscale, run `shapewall hosted` on a server.
 
 ## For a team (always-on server) <a id="for-a-team"></a>
 
