@@ -311,8 +311,13 @@ test('board 1440: the agent panel stays minimal (no capability chips) and links 
   await page.waitForSelector('[data-sw-hosted-agent-name="Solo"]')
   await page.waitForSelector('[data-sw-hosted-agent-name="Open"]')
   assert.equal(await page.locator('[data-sw-hosted-agent-can]').count(), 0, 'board panel hides capability chips')
+  assert.equal(
+    await page.locator('[data-sw-hosted-agent-name="Solo"] [data-sw-hosted-agent-manage-link]').count(),
+    0,
+    'agent row text is not a link; only the settings button opens Manage',
+  )
   assert.match(
-    await page.getAttribute('[data-sw-hosted-agent-name="Solo"] [data-sw-hosted-agent-manage-link]', 'href'),
+    await page.getAttribute('[data-sw-hosted-agent-name="Solo"] [data-sw-hosted-agent-settings]', 'href'),
     new RegExp(`/w/${ws}/projects/${project.id}\\?tab=agents&agent=ag_[a-f0-9]{24}$`),
   )
   await shot(page, 'board-panel-capabilities-1440')

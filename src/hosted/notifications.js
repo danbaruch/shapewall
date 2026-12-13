@@ -1110,7 +1110,7 @@ export function createHostedNotifier({
     const isWorkspace = !project
     const projectId = isWorkspace ? null : project.id
     const row = getChannelRow(t, projectId, channelId)
-    const workspaceRow = isWorkspace ? t.get('SELECT name FROM workspaces WHERE id = :ws') : null
+    const workspaceRow = isWorkspace ? t.get('SELECT name FROM workspaces WHERE workspace_id = :ws') : null
     const testEvent = {
       id: randomUUID(),
       type: 'notify.test',

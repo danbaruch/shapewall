@@ -5,6 +5,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.6.3 - 2026-12-13
+
+### Fixed
+
+- **Workspace-wide notification test button (`HTTP 500`):** Fixed a tenant-scoped `workspaces` query (`WHERE workspace_id = :ws`) in `testWorkspaceChannel` so testing workspace-wide notification channels succeeds instead of returning `500`.
+
+### Improved
+
+- **Centered Console layout on ultrawide screens:** Re-centered the unified `100rem` Console column (`mx-auto max-w-[100rem]`) so ultrawide monitors stay balanced instead of pinning pages hard-left.
+- **API tokens table spacing:** Rebalanced token row columns and padding so token names, prefixes, agent badges, and scope chips have room without crowding against empty metadata columns.
+- **Board Agents drawer links:** Clicking an agent's name or description in the board Agents drawer no longer navigates away to Agent Settings; use the dedicated Settings button beside **Chat** instead.
+
 ## 1.6.2 - 2026-12-13
 
 ### Added
