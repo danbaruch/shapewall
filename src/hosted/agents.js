@@ -908,11 +908,17 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
   // whichever agent takes it first. Returns the agent it was waiting for.
   function release(actor, projectId, boardId, row) {
     const from = addressOf(projectId, row)
-    if (row.agent_id)
+    if (row.agent_id) {
+      const createdMs = row.created_at ? Date.parse(row.created_at) : NaN
+      const bumpedAt =
+        row.dispatch_at && Number.isFinite(createdMs) && row.dispatch_at <= row.created_at
+          ? new Date(Math.max(now().getTime(), createdMs + 1)).toISOString()
+          : row.dispatch_at
       t.run(
-        'UPDATE comments SET agent_id = NULL WHERE workspace_id = :ws AND project_id = :project AND board_id = :board AND number = :number',
-        { project: projectId, board: boardId, number: row.number },
+        'UPDATE comments SET agent_id = NULL, dispatch_at = :at WHERE workspace_id = :ws AND project_id = :project AND board_id = :board AND number = :number',
+        { project: projectId, board: boardId, number: row.number, at: bumpedAt },
       )
+    }
     forget()
     if (from)
       actor.audit('agent_queue_released', `${boardId}#${row.number}`, {

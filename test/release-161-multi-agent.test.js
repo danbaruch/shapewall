@@ -7,6 +7,8 @@ import { checkCliAuth } from '../src/agent/acp/detect.js'
 import { CHAT_LIMITS } from '../src/hosted/chat-store.js'
 import { DEFAULT_AGENT_SETTINGS, DEFAULT_POLICY } from '../src/hosted/agent-policy.js'
 import { createRemote, pushDefinition, pushFiles } from '../src/remote/remote.js'
+import { watchRemote } from '../src/remote/remote-watch.js'
+import { agentHandles } from '../src/agent/triggers.js'
 import { createProject, invite, reauth, signUp, startHostedServer, writeLocalCaptures } from './hosted-helpers.js'
 import { chat as sendChat, connectAgent, startLink } from './hosted-chat-helpers.js'
 import { sampleConfig, tempDir } from './helpers.js'
@@ -251,4 +253,137 @@ test('multi-agent @mention routing in shared threads + archived private chat aut
   const capped = await bea.browser.post(chatUrl('chat-bbbbbbbbbbbbbbbb', '/profile'), { profileId: alpha.agentId })
   assert.equal(capped.status, 409)
   assert.equal(capped.json.error.code, 'too_many_threads')
+})
+
+test('watch skips untagged comments by default, picks up @agent / @handle / explicit Send to agent, and --all opts in', async (t) => {
+  const hosted = await startHostedServer('release-161-watch-default')
+  t.after(() => hosted.close())
+  const ada = await signUp(hosted, { handle: 'ada', displayName: 'Ada' })
+  const ws = ada.workspaceId
+  const project = await createProject(ada, ws, 'WatchApp')
+  const consoleUrl = (sub) => `/api/workspaces/${ws}/projects/${project.id}${sub}`
+  const boardUrl = (sub) => `/w/${ws}/p/${project.id}/api/boards/sample${sub}`
+  const fresh = () => reauth(ada, hosted)
+
+  await fresh()
+  const pushRes = await ada.browser.post(consoleUrl('/tokens'), { name: 'push', scopes: ['read', 'push'] })
+  const config = sampleConfig('release-161-watch-site')
+  writeLocalCaptures(config, 'sample')
+  const pushRemote = createRemote({ origin: hosted.origin, token: pushRes.json.token })
+  const begun = await pushRemote.startPush(pushDefinition(config, config.boards[0]))
+  for (const [area, name, file] of pushFiles(config, config.boards[0]))
+    await pushRemote.pushFile(begun.id, area, name, fs.readFileSync(file))
+  await pushRemote.commitPush(begun.id, {
+    manifest: JSON.parse(fs.readFileSync(path.join(config.outputDir, 'sample', 'captures', 'manifest.json'), 'utf8')),
+    variants: [],
+  })
+
+  await fresh()
+  const claudeTok = (await ada.browser.post(consoleUrl('/tokens'), { name: 'Claude', scopes: ['read', 'reply', 'status', 'claim'] })).json
+    .token
+  await fresh()
+  const codexTok = (await ada.browser.post(consoleUrl('/tokens'), { name: 'Codex', scopes: ['read', 'reply', 'status', 'claim'] })).json
+    .token
+  const agentList = (await ada.browser.get(consoleUrl('/agents'))).json.agents
+  const claudeAgent = agentList.find((a) => a.name === 'Claude')
+  const codexAgent = agentList.find((a) => a.name === 'Codex')
+  await fresh()
+  assert.equal((await ada.browser.call('PUT', consoleUrl('/agent'), { body: { maxOpenClaims: 10, dailyClaims: 50 } })).status, 200)
+  await fresh()
+  assert.equal((await ada.browser.call('PUT', consoleUrl('/default-agent'), { body: { agentId: claudeAgent.id } })).status, 200)
+
+  const pin = { pageId: 'home', viewport: 'desktop', x: 10, y: 10 }
+  const untagged = (await ada.browser.post(boardUrl('/comments'), { ...pin, body: 'Note to self: check pricing later' })).json.comment
+  const forAgent = (await ada.browser.post(boardUrl('/comments'), { ...pin, body: '@agent fix the nav spacing' })).json.comment
+  const forCodex = (await ada.browser.post(boardUrl('/comments'), { ...pin, body: '@codex tighten footer padding' })).json.comment
+  assert.equal(forCodex.agentId, codexAgent.id, '@codex routes directly to Codex even when Claude is Default')
+
+  const claudeRemote = createRemote({ origin: hosted.origin, token: claudeTok })
+  const codexRemote = createRemote({ origin: hosted.origin, token: codexTok })
+
+  // Untagged comment is STILL readable via API/MCP (dispatchable remains true)
+  const listed = await claudeRemote.comments('sample', { status: 'open' })
+  assert.ok(
+    listed.comments.some((c) => c.id === untagged.id),
+    'MCP/API still sees untagged comment',
+  )
+
+  // Default watch on Claude picks up ONLY @agent, skips untagged note
+  const claudeLines = []
+  await watchRemote({
+    remote: claudeRemote,
+    boardId: 'sample',
+    projectId: project.id,
+    handles: agentHandles({ name: 'Claude' }),
+    once: true,
+    cwd: tempDir('watch-161-claude'),
+    out: (line) => claudeLines.push(JSON.parse(line)),
+    log: () => {},
+  })
+  assert.deepEqual(
+    claudeLines.map((l) => l.comment.id),
+    [forAgent.id],
+    'default watch skips untagged comment and takes @agent',
+  )
+
+  // Default watch on Codex picks up @codex
+  const codexLines = []
+  await watchRemote({
+    remote: codexRemote,
+    boardId: 'sample',
+    projectId: project.id,
+    handles: agentHandles({ name: 'Codex' }),
+    once: true,
+    cwd: tempDir('watch-161-codex'),
+    out: (line) => codexLines.push(JSON.parse(line)),
+    log: () => {},
+  })
+  assert.deepEqual(
+    codexLines.map((l) => l.comment.id),
+    [forCodex.id],
+    'default watch on Codex picks up @codex comment',
+  )
+
+  // Explicitly clicking "Send to Claude" on the untagged comment DOES wake Claude's default watch
+  const sentRes = await ada.browser.post(boardUrl(`/comments/${untagged.id}/send-to-agent`), {
+    dispatchHash: untagged.dispatchHash,
+    agentId: claudeAgent.id,
+  })
+  assert.equal(sentRes.status, 200, sentRes.text)
+  const sentLines = []
+  await watchRemote({
+    remote: claudeRemote,
+    boardId: 'sample',
+    projectId: project.id,
+    handles: agentHandles({ name: 'Claude' }),
+    once: true,
+    cwd: tempDir('watch-161-sent'),
+    out: (line) => sentLines.push(JSON.parse(line)),
+    log: () => {},
+  })
+  assert.deepEqual(
+    sentLines.map((l) => l.comment.id),
+    [untagged.id],
+    'explicit Send to agent wakes default watch even on an untagged comment',
+  )
+
+  // With all: true (--all), another untagged comment IS picked up immediately
+  const untagged2 = (await ada.browser.post(boardUrl('/comments'), { ...pin, body: 'Another untagged note' })).json.comment
+  const allLines = []
+  await watchRemote({
+    remote: claudeRemote,
+    boardId: 'sample',
+    projectId: project.id,
+    handles: agentHandles({ name: 'Claude' }),
+    once: true,
+    all: true,
+    cwd: tempDir('watch-161-all'),
+    out: (line) => allLines.push(JSON.parse(line)),
+    log: () => {},
+  })
+  assert.deepEqual(
+    allLines.map((l) => l.comment.id),
+    [untagged2.id],
+    '--all opts into picking up untagged comments',
+  )
 })

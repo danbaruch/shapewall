@@ -1,6 +1,7 @@
 // `shapewall watch`: hand each new open comment to an agent.
 
 import fs from 'node:fs'
+import { agentHandles } from '../agent/triggers.js'
 import { findConfigFile, loadConfig } from '../config.js'
 import { ENGINE_TARGET } from '../engine-target.js'
 import { assertNotEngineBoard } from './board-home.js'
@@ -24,6 +25,9 @@ export async function watch(flags, out, err) {
   // --timeout: 60 minutes unless given; a bare number is minutes, as in 0.x.
   const timeoutMs =
     flags.timeout === undefined ? 60 * 60000 : durationFlag(flags.timeout, { flag: 'timeout', unit: 'm', min: 1000, max: 7 * 24 * 3600000 })
+  if (flags.all && flags.mention) throw new Error('--all and --mention cannot be used together')
+  const mention = mentionFlag(flags.mention)
+  const all = Boolean(flags.all)
   const controller = new AbortController()
   const stop = () => controller.abort()
   process.once('SIGINT', stop)
@@ -71,7 +75,9 @@ export async function watch(flags, out, err) {
         concurrency: number('concurrency', 1),
         newOnly: Boolean(flags['new-only']),
         once: Boolean(flags.once),
-        mention: mentionFlag(flags.mention),
+        mention,
+        all,
+        handles: agentHandles(project.agent || { name: project.token?.name }),
         claim: !(engine && flags['no-claim']),
         timeoutMs,
         signal: controller.signal,
@@ -87,7 +93,8 @@ export async function watch(flags, out, err) {
       concurrency: number('concurrency', 1),
       newOnly: Boolean(flags['new-only']),
       once: Boolean(flags.once),
-      mention: mentionFlag(flags.mention),
+      mention,
+      all,
       claim: !flags['no-claim'],
       recapture: Boolean(flags.recapture),
       timeoutMs,

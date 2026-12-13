@@ -322,13 +322,14 @@ export function createAgentPolicy(t, { handleFor = () => null, now = () => new D
     return {
       dispatchable: Boolean(vouched && mentions && row.run_approved && row.status === 'open'),
       needsRunApproval: Boolean(vouched && !row.run_approved),
+      sentToAgent: Boolean(vouched && row.dispatch_at && row.created_at && row.dispatch_at > row.created_at),
       waitsForOk: isWaitingImported(row),
       vouchedBy: vouched ? handleFor(row.dispatch_by) : null,
     }
   }
   // `expect` (when given): the dispatch hash the person saw. A comment edited
   // since then is refused, so nobody vouches for text they did not read.
-  function vouch(project, board, row, user, { approve = false, role = null, expect = undefined } = {}) {
+  function vouch(project, board, row, user, { approve = false, role = null, expect = undefined, at = null, explicit = false } = {}) {
     const policy = agentPolicy(t, project, board)
     if (!trusted(policy, user)) throw new AgentPolicyError(403, 'untrusted_member', 'Only a trusted member may send work to an agent.')
     if (
@@ -353,13 +354,19 @@ export function createAgentPolicy(t, { handleFor = () => null, now = () => new D
       : null
     const approved =
       approve || !policy.approveNonAdmin || (row.author_user_id === user && roleAtLeast(authorRole, 'admin') && roleAtLeast(role, 'admin'))
+    const createdMs = row.created_at ? Date.parse(row.created_at) : NaN
+    const vouchAt = at
+      ? (at instanceof Date ? at : new Date(at)).toISOString()
+      : explicit && Number.isFinite(createdMs)
+        ? new Date(Math.max(now().getTime(), createdMs + 1)).toISOString()
+        : now().toISOString()
     t.run(
       `UPDATE comments SET dispatch_hash = :hash, dispatch_by = :user, dispatch_at = :at, run_approved = :approved WHERE workspace_id = :ws AND project_id = :project AND board_id = :board AND number = :number`,
-      { project, board, number: row.number, hash: dispatchHash(row), user, at: now().toISOString(), approved: approved ? 1 : 0 },
+      { project, board, number: row.number, hash: dispatchHash(row), user, at: vouchAt, approved: approved ? 1 : 0 },
     )
   }
-  function autoVouch(project, board, row, user, role) {
-    if (trusted(agentPolicy(t, project, board), user)) vouch(project, board, row, user, { role })
+  function autoVouch(project, board, row, user, role, { at = null } = {}) {
+    if (trusted(agentPolicy(t, project, board), user)) vouch(project, board, row, user, { role, at })
   }
   // `agent`: the id of the token's agent (src/hosted/agents.js), kept on
   // the claim. Returns the claim's id.

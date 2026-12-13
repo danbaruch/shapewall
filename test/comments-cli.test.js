@@ -309,7 +309,7 @@ test('watch --once with nothing to hand out says so in one line, on stderr', asy
   assert.deepEqual(log, ['No new comments.'])
   // Something to hand out: no such line.
   const busy = []
-  await watchComments({ config, once: true, claim: false, out: () => {}, log: (line) => busy.push(line) })
+  await watchComments({ config, once: true, all: true, claim: false, out: () => {}, log: (line) => busy.push(line) })
   assert.deepEqual(busy, [])
 })
 
@@ -321,9 +321,9 @@ test('watch --no-claim prints open comments once without claiming, beside a clai
   await createComment(config, board, { pageId: 'home', viewport: 'desktop', x: 5, y: 5, body: 'B', author: 'Robin' })
   const lines = []
   const controller = new AbortController()
-  const claiming = watchComments({ config, signal: controller.signal, out: () => {}, log: () => {}, pollMs: 50, debounceMs: 10 })
+  const claiming = watchComments({ config, all: true, signal: controller.signal, out: () => {}, log: () => {}, pollMs: 50, debounceMs: 10 })
   await new Promise((resolve) => setTimeout(resolve, 100))
-  await watchComments({ config, claim: false, once: true, out: (line) => lines.push(JSON.parse(line)), log: () => {} })
+  await watchComments({ config, all: true, claim: false, once: true, out: (line) => lines.push(JSON.parse(line)), log: () => {} })
   controller.abort()
   await claiming
   assert.deepEqual(

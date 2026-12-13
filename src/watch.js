@@ -145,6 +145,9 @@ export async function watchComments({
   newOnly = false,
   once = false,
   mention = null,
+  // false (default): only comments that mention @agent (written by a person).
+  // true (--all): every open comment, tagged or not.
+  all = false,
   claim = true,
   recapture = false,
   capture = null,
@@ -334,9 +337,10 @@ export async function watchComments({
     log(`#${item.id} needs-human: ${why}`)
   }
 
+  const effectiveMention = mention || (all ? null : 'agent')
   const scan = async () => {
     const context = feedbackContext(config, board)
-    const candidates = listComments(config, board.id, { status: 'open', mention })
+    const candidates = listComments(config, board.id, { status: 'open', mention: effectiveMention })
       // An agent's own comment is never work for an agent (src/agent/triggers.js):
       // an agent that pins "@agent check this" does not start another one.
       .filter((comment) => !isAgentAuthored(comment))
@@ -435,7 +439,7 @@ export async function watchComments({
       }
       poll = setInterval(trigger, pollMs)
       log(
-        `Watching board "${board.id}" for new comments${argv ? ` (running ${path.basename(argv[0])}, ${concurrency} at a time)` : ''}${claim ? '' : ', without claiming them'}. Ctrl+C stops.`,
+        `Watching board "${board.id}" for ${effectiveMention ? `@${effectiveMention} comments` : 'all open comments'}${argv ? ` (running ${path.basename(argv[0])}, ${concurrency} at a time)` : ''}${claim ? '' : ', without claiming them'}. Ctrl+C stops.`,
       )
       // Printing claims too: each comment printed stays queued until whatever
       // reads stdout moves it on, so it is never handed out twice.

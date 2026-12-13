@@ -54,7 +54,7 @@ test('JSON lines: each open, unclaimed comment once, also across restarts', asyn
   const d = await createComment(config, board, { ...valid, body: 'An agent has it' })
   await setAgentStatus(config, board.id, d.id, 'working')
   const lines = []
-  await watchComments({ config, once: true, out: (line) => lines.push(line), log: quiet })
+  await watchComments({ config, once: true, all: true, out: (line) => lines.push(line), log: quiet })
   const items = lines.map((line) => JSON.parse(line))
   assert.deepEqual(
     items.map((item) => [item.board.id, item.comment.id, item.comment.agentStatus]),
@@ -71,11 +71,11 @@ test('JSON lines: each open, unclaimed comment once, also across restarts', asyn
   assert.equal(getComment(config, board.id, b.id).agentStatus, 'queued')
   // A second run (a restart) hands out nothing new.
   lines.length = 0
-  await watchComments({ config, once: true, out: (line) => lines.push(line), log: quiet })
+  await watchComments({ config, once: true, all: true, out: (line) => lines.push(line), log: quiet })
   assert.deepEqual(lines, [])
   // A reopened comment is new work.
   await updateComment(config, board.id, c.id, { status: 'open' })
-  await watchComments({ config, once: true, out: (line) => lines.push(line), log: quiet })
+  await watchComments({ config, once: true, all: true, out: (line) => lines.push(line), log: quiet })
   assert.deepEqual(
     lines.map((line) => JSON.parse(line).comment.id),
     [c.id],
@@ -96,6 +96,7 @@ test('--exec: comment JSON on stdin, ids in env, status from the exit code', asy
   await watchComments({
     config,
     once: true,
+    all: true,
     exec: `"${process.execPath}" "${FAKE_AGENT}" "${outDir}"`,
     log: (line) => logs.push(line),
     out: () => assert.fail('nothing is printed in --exec mode'),
@@ -146,6 +147,7 @@ test('live: new comments are picked up as they arrive; one watcher per board', a
   const running = watchComments({
     config,
     newOnly: true,
+    all: true,
     pollMs: 60000, // only the fs watch can wake it in time
     debounceMs: 20,
     signal: controller.signal,
@@ -179,7 +181,7 @@ test('--exec: a command past its timeout is stopped and handed to a person', asy
   const { config, dir } = setup('watch-timeout')
   const { id } = await createComment(config, config.boards[0], { ...valid, body: 'hang' })
   const started = Date.now()
-  await watchComments({ config, once: true, timeoutMs: 400, exec: `"${process.execPath}" "${FAKE_AGENT}" "${dir}"`, log: quiet })
+  await watchComments({ config, once: true, all: true, timeoutMs: 400, exec: `"${process.execPath}" "${FAKE_AGENT}" "${dir}"`, log: quiet })
   assert.ok(Date.now() - started < 10000)
   const comment = getComment(config, 'sample', id)
   assert.equal(comment.agentStatus, 'needs-human')
@@ -197,7 +199,13 @@ test('--exec: a comment whose run fails before the command starts is handed to a
   // The comment file's path is taken by a folder: writing it throws.
   fs.mkdirSync(path.join(boardDir(config, 'sample'), 'agent', `comment-${id}.json`), { recursive: true })
   const lines = []
-  await watchComments({ config, once: true, exec: `"${process.execPath}" "${FAKE_AGENT}" "${dir}"`, log: (line) => lines.push(line) })
+  await watchComments({
+    config,
+    once: true,
+    all: true,
+    exec: `"${process.execPath}" "${FAKE_AGENT}" "${dir}"`,
+    log: (line) => lines.push(line),
+  })
   assert.equal(getComment(config, 'sample', id).agentStatus, 'needs-human')
   assert.ok(lines.some((line) => line.startsWith(`#${id} error:`)))
 })
@@ -239,7 +247,14 @@ test('stopping --once waits for its command and TERM-resistant descendant', { ti
     "require('node:child_process').spawn(process.execPath, ['descendant.cjs'], {stdio: 'ignore'}); setInterval(() => {}, 1000)",
   )
   const controller = new AbortController()
-  const waiting = watchComments({ config, exec: `"${process.execPath}" "${parent}"`, once: true, signal: controller.signal, log: quiet })
+  const waiting = watchComments({
+    config,
+    exec: `"${process.execPath}" "${parent}"`,
+    once: true,
+    all: true,
+    signal: controller.signal,
+    log: quiet,
+  })
   try {
     for (let i = 0; i < 200 && !fs.existsSync(marker); ++i) await new Promise((resolve) => setTimeout(resolve, 20))
     assert.ok(fs.existsSync(marker))
@@ -290,6 +305,7 @@ test('--exec: a command that finishes after its comment changed hands leaves the
   const watching = watchComments({
     config,
     once: true,
+    all: true,
     exec: `"${process.execPath}" "${script}" "${go}"`,
     log: (line) => logs.push(line),
     out: () => {},
