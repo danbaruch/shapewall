@@ -160,18 +160,22 @@ export function AppShell({ children }) {
   const boardLabel = activeBoard?.label ? `Board · ${activeBoard.label}` : 'Board'
   const signOut = useSignOut()
   // The switcher's project list: the workspace's, loaded each time its menu opens.
-  const [switcherData, setSwitcherData] = useState({ data: null, loading: false, error: null })
+  const [switcherData, setSwitcherData] = useState({ id: null, projects: [], loading: false, error: null })
   const switchRequest = useRef(0)
   const loadSwitcher = (id) => {
     const request = ++switchRequest.current
-    setSwitcherData((value) => ({ ...value, loading: true, error: null }))
+    setSwitcherData((value) => ({ id, projects: value.id === id ? value.projects : [], loading: true, error: null }))
     api.get(wsUrl(id)).then(
       (detail) =>
-        request === switchRequest.current &&
-        setSwitcherData({ data: { id, projects: detail.projects || [] }, loading: false, error: null }),
+        request === switchRequest.current && setSwitcherData({ id, projects: detail.projects || [], loading: false, error: null }),
       () =>
         request === switchRequest.current &&
-        setSwitcherData((value) => ({ ...value, loading: false, error: 'Could not load the projects.' })),
+        setSwitcherData((value) => ({
+          id,
+          projects: value.id === id ? value.projects : [],
+          loading: false,
+          error: 'Could not load the projects.',
+        })),
     )
   }
 
@@ -200,7 +204,8 @@ export function AppShell({ children }) {
   // Where you are: the workspace (and the project, on a project's page), and
   // its menu: the workspace's projects, its home, people and settings, then
   // your other workspaces and a new one (components/workspace-switcher.jsx).
-  const projects = workspace && switcherData.data?.id === workspace.id ? switcherData.data.projects : []
+  const switcherForWs = workspace && switcherData.id === workspace.id ? switcherData : null
+  const projects = switcherForWs ? switcherForWs.projects : []
   const switcherMenu = {
     heading: workspace ? { name: workspace.name, detail: `${ROLE_LABEL[workspace.role]} in this workspace` } : null,
     lists: workspace
@@ -216,8 +221,8 @@ export function AppShell({ children }) {
               current: path.startsWith(`/w/${workspace.id}/projects/${project.id}`),
               'data-sw-switcher-project': project.id,
             })),
-            loading: switcherData.loading,
-            error: switcherData.error,
+            loading: Boolean(switcherForWs?.loading),
+            error: switcherForWs?.error || null,
           },
         ]
       : [],

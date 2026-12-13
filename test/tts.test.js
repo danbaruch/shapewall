@@ -2,7 +2,14 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { DEFAULT_READ_ALOUD, READ_ALOUD_KEY, SPEEDS, loadReadAloud, normalizeReadAloud, saveReadAloud } from '../client/src/chat/tts/settings.js'
+import {
+  DEFAULT_READ_ALOUD,
+  READ_ALOUD_KEY,
+  SPEEDS,
+  loadReadAloud,
+  normalizeReadAloud,
+  saveReadAloud,
+} from '../client/src/chat/tts/settings.js'
 
 function memoryStorage() {
   const data = new Map()

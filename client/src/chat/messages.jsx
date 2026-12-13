@@ -290,7 +290,6 @@ export const AssistantMessage = memo(function AssistantMessage({
   startedAt = null,
   onContinue = null,
   speaker,
-  readAloud,
   touch,
   onAnswer,
   onRead,
@@ -571,7 +570,6 @@ export function MessageList({
   pages,
   agent,
   speaker,
-  readAloud,
   touch,
   onAnswer,
   onRead,
@@ -720,7 +718,6 @@ export function MessageList({
                 onAnswer={call.onAnswer}
                 speaker={speaker}
                 onRead={call.onRead}
-                readAloud={readAloud}
                 touch={touch}
                 onRetry={index === shown.length - 1 && ['error', 'stopped'].includes(message.status) ? call.onRetry : null}
                 tryOther={index === shown.length - 1 && otherAgent && isSetupError(message.error) ? otherAgent : null}
@@ -753,7 +750,6 @@ export function MessageList({
               startedAt={liveRun.startedAt}
               speaker={speaker}
               onRead={call.onRead}
-              readAloud={readAloud}
               touch={touch}
               onAnswer={answerLive}
               face={face}

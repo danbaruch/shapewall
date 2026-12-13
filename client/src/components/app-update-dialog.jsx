@@ -106,8 +106,7 @@ export default function AppUpdateDialog({ open, onClose, onCloseAutoFocus, trans
     try {
       await fetchUpdateStatus(transport, 0)
     } catch (err) {
-      if (alive.current)
-        setError(err.status === 404 ? 'This installation does not report update status yet.' : err.message)
+      if (alive.current) setError(err.status === 404 ? 'This installation does not report update status yet.' : err.message)
     } finally {
       if (alive.current) setLoading(false)
     }

@@ -202,7 +202,6 @@ test('the client is served with its CSP, also from a hidden folder', async () =>
   fs.mkdirSync(path.join(clientDir, 'assets'))
   fs.writeFileSync(path.join(clientDir, 'index.html'), '<!doctype html><title>Shapewall</title>')
   fs.writeFileSync(path.join(clientDir, 'assets', 'app-123.js'), 'console.log(1)')
-  fs.writeFileSync(path.join(clientDir, 'assets', 'tts-tts.worker-123.js'), 'console.log(2)')
   fs.writeFileSync(path.join(clientDir, 'sw.js'), '')
   fs.writeFileSync(path.join(clientDir, 'manifest.webmanifest'), '{}')
   const app = await listen(createApp({ config, clientDir }))
@@ -216,13 +215,6 @@ test('the client is served with its CSP, also from a hidden folder', async () =>
     const bundle = await request(appPort, 'GET', '/assets/app-123.js')
     assert.equal(bundle.status, 200)
     assert.equal(bundle.headers['content-security-policy'], undefined)
-    // The natural voice's worker gets its own policy: WebAssembly and Hugging Face, nothing else.
-    const worker = await request(appPort, 'GET', '/assets/tts-tts.worker-123.js')
-    assert.equal(worker.status, 200)
-    assert.equal(
-      worker.headers['content-security-policy'],
-      "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://huggingface.co https://*.hf.co; base-uri 'none'; form-action 'none'",
-    )
     assert.doesNotMatch(index.headers['content-security-policy'], /huggingface|wasm-unsafe-eval/)
     // The service worker and manifest revalidate, so a new build reaches installed boards.
     for (const name of ['sw.js', 'manifest.webmanifest']) {

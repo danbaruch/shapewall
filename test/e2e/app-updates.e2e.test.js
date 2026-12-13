@@ -38,7 +38,8 @@ for (const width of [1440, 390, 320]) {
     const requests = []
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('request', (request) => {
-      if (request.url().includes('/api/app-update')) requests.push({ method: request.method(), url: request.url(), headers: request.headers() })
+      if (request.url().includes('/api/app-update'))
+        requests.push({ method: request.method(), url: request.url(), headers: request.headers() })
     })
     try {
       await page.goto(`${url}#settings-token=${token}`)
@@ -58,7 +59,10 @@ for (const width of [1440, 390, 320]) {
       assert.match(await page.locator('[data-sw-app-updates]').textContent(), /Created by Dan Baruch/)
       assert.equal(await page.locator('[data-sw-app-update], [data-sw-app-check]').count(), 0)
       assert.ok(requests.every((request) => request.method === 'GET'))
-      assert.ok(requests.every((request) => !request.url.includes(token)), 'owner token stays out of URLs')
+      assert.ok(
+        requests.every((request) => !request.url.includes(token)),
+        'owner token stays out of URLs',
+      )
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
       await page.keyboard.press('Escape')
       await page.locator('[role="dialog"]').waitFor({ state: 'detached' })

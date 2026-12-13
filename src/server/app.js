@@ -955,11 +955,9 @@ export function stopChildren(app) {
 const exited = (child) => child.exitCode !== null || child.signalCode !== null
 
 // The server's graceful stop: children get SIGTERM and up to `graceMs` to
-// exit (a capture marks itself stopped, a checks run saves what it finished),
-// agent processes stop, and an update apply in flight is waited for, however
-// long it takes (it is replacing the installation; it is never killed).
-// `log` hears what is being waited for.
-export async function shutdownApp(app, { graceMs = 5000, log = () => {} } = {}) {
+// exit (a capture marks itself stopped, a checks run saves what it finished)
+// and agent processes stop.
+export async function shutdownApp(app, { graceMs = 5000 } = {}) {
   const children = [...(app.locals.children || [])]
   const agents = stopChildren(app)
   const grace = (promise) =>

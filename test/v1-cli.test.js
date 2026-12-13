@@ -111,23 +111,19 @@ test('agent worktrees live under the configured outputDir', () => {
   assert.ok(fs.statSync(root).isDirectory())
 })
 
-test('an export warns when opened from disk and leaves the voice files out unless asked', async () => {
+test('an export warns when opened from disk', async () => {
   const client = tempDir('v1-export-client')
   fs.mkdirSync(path.join(client, 'assets'))
   fs.writeFileSync(path.join(client, 'index.html'), '<!doctype html><html><head><title>Shapewall</title></head><body></body></html>')
   fs.writeFileSync(path.join(client, 'assets', 'app.js'), '')
-  fs.writeFileSync(path.join(client, 'assets', 'tts-voice.bin'), 'x')
   const config = sampleConfig('v1-export')
   const out = path.join(tempDir('v1-export-out'), 'site')
   const result = await exportStatic(config, { out, clientDir: client })
   const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8')
   assert.match(html, /static-boot\.js/)
   assert.match(fs.readFileSync(path.join(out, 'static-boot.js'), 'utf8'), /file:/)
-  assert.ok(!fs.existsSync(path.join(out, 'assets', 'tts-voice.bin')))
+  assert.ok(fs.existsSync(path.join(out, 'assets', 'app.js')))
   assert.equal(result.comments, 0)
-  const withVoice = path.join(tempDir('v1-export-voice'), 'site')
-  await exportStatic(config, { out: withVoice, clientDir: client, browserComments: true })
-  assert.ok(fs.existsSync(path.join(withVoice, 'assets', 'tts-voice.bin')))
 })
 
 test('every shapewall.com/docs link in the code names a page on the website', () => {

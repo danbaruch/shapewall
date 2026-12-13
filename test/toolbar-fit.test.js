@@ -225,8 +225,6 @@ test("an open journey's name takes the spare room up to its cap and never more t
   assert.equal(fitToolbar({ width: 2504, ...local() }).journey, 0)
 })
 
-// The side panel as dragged: its least, its default, and its most in a window.
-const panelMax = (window) => Math.max(SIDE_PANEL.min, Math.min(SIDE_PANEL.max, Math.floor(window * SIDE_PANEL.share)))
 const togglesOf = (items) => items.right.find((item) => item.id === 'panels')
 
 test('the side panel is never narrower than its toggles need: the least and the default fit them with a long count', () => {

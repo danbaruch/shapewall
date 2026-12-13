@@ -143,7 +143,7 @@ export function useRecapture({ boardId, info, canCapture, capture, startCapture,
         setStarting(false)
       }
     },
-    [mode, starting, startCapture, canRecheck, url, refetch, setNotice, setSelecting],
+    [boardId, mode, starting, startCapture, canRecheck, url, refetch, setNotice, setSelecting],
   )
   const [cancelling, setCancelling] = useState(false)
   const cancel = useCallback(async () => {

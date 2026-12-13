@@ -219,8 +219,9 @@ test('desktop 1440: read aloud is the browser voice and a speed; no model is fet
     assert.equal(await page.locator('[data-sw-tts-settings] [data-sw-option="natural"], [data-sw-tts-voice]').count(), 0)
     assert.equal(await page.locator('[data-sw-chat-voice]').count(), 1)
     await page.click('[data-sw-tts-speed] [data-sw-option="1.2"]')
-    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('shapewall.readAloud'))).speed, 1.2)
-    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('shapewall.readAloud'))).natural, false)
+    const saved = JSON.parse(await page.evaluate(() => localStorage.getItem('shapewall.readAloud')))
+    assert.equal(saved.speed, 1.2)
+    assert.equal(saved.natural, undefined)
     assert.deepEqual(requests, [])
     assert.deepEqual(errors, [])
   } finally {
