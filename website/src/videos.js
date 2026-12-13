@@ -24,27 +24,27 @@ export const FILMS = {
     name: 'Shapewall quickstart',
     cta: 'Watch the quickstart',
     description: 'Set up Shapewall with a coding agent or the terminal, capture your app and pin your first request.',
-    uploadDate: '2026-12-12',
+    uploadDate: '2026-12-13',
   },
   'docs-agent-loop': {
     name: 'Steering coding agents from Shapewall',
     cta: 'Watch a Codex fix',
     description:
       'Follow one pinned request through Codex on an isolated branch, approve the diff in the Agent panel and compare the result.',
-    uploadDate: '2026-12-12',
+    uploadDate: '2026-12-13',
   },
   'docs-auth-states': {
     name: 'Capturing signed-in pages',
     cta: 'Watch signed-in captures',
     description:
       'Record a signed-in session, add its storage state to shapewall.config.json and check that each page shows the right content.',
-    uploadDate: '2026-12-12',
+    uploadDate: '2026-12-13',
   },
   'docs-team-mode': {
     name: 'Sharing a local board with your team',
     cta: 'Watch team setup',
     description: 'Share a local board over Tailscale, invite a teammate, choose a role and switch back to local access.',
-    uploadDate: '2026-12-12',
+    uploadDate: '2026-12-13',
   },
 }
 

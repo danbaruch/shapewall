@@ -4,9 +4,9 @@ import { IconButton, cx } from './ui.jsx'
 import { setChoice, useThemeChoice } from '../theme.js'
 
 const OPTIONS = [
-  { id: 'system', label: 'System', icon: Monitor },
   { id: 'light', label: 'Light', icon: Sun },
   { id: 'dark', label: 'Dark', icon: Moon },
+  { id: 'system', label: 'System', icon: Monitor },
 ]
 
 // Three labelled buttons in a row (footer and mobile menu). The pressed one is the current choice.

@@ -1,10 +1,10 @@
-// The site's appearance: System (the default), Light or Dark. The choice is kept in localStorage; the boot script
+// The site's appearance: Light (the default), Dark, or System. The choice is kept in localStorage; the boot script
 // in index.html applies it to <html data-theme> before the first paint, and this module owns it after that
 // (changes from the theme control, other tabs, and the OS switching while on System).
 import { useSyncExternalStore } from 'react'
 
 export const THEME_KEY = 'shapewall.site.theme'
-export const THEME_CHOICES = ['system', 'light', 'dark']
+export const THEME_CHOICES = ['light', 'dark', 'system']
 // The page background per theme (--color-paper in styles.css), for the browser chrome.
 const CHROME = { light: '#fafaf9', dark: '#17171b' }
 
@@ -25,9 +25,9 @@ export function getChoice() {
   if (unsaved) return unsaved
   try {
     const saved = window.localStorage.getItem(THEME_KEY)
-    return saved === 'light' || saved === 'dark' ? saved : 'system'
+    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'light'
   } catch {
-    return 'system'
+    return 'light'
   }
 }
 
@@ -49,12 +49,12 @@ function changed() {
 
 export function setChoice(choice) {
   unsaved = null
+  const next = THEME_CHOICES.includes(choice) ? choice : 'light'
   try {
-    if (choice === 'light' || choice === 'dark') window.localStorage.setItem(THEME_KEY, choice)
-    else window.localStorage.removeItem(THEME_KEY)
+    window.localStorage.setItem(THEME_KEY, next)
   } catch {
     // Storage blocked: the choice still applies to this page.
-    unsaved = THEME_CHOICES.includes(choice) ? choice : 'system'
+    unsaved = next
   }
   changed()
 }
@@ -71,7 +71,7 @@ function subscribe(listener) {
   return () => listeners.delete(listener)
 }
 
-// The current choice. Prerendered HTML and the first client render say "system"; the saved choice follows at once.
+// The current choice. Prerendered HTML and the first client render say "light"; any saved choice follows at once.
 export function useThemeChoice() {
-  return useSyncExternalStore(subscribe, getChoice, () => 'system')
+  return useSyncExternalStore(subscribe, getChoice, () => 'light')
 }

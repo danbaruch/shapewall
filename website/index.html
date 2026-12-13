@@ -9,7 +9,7 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf9" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17171b" />
-    <!-- Applies the saved theme before the first paint (src/theme.js owns it afterwards). The CSP allows it by hash. -->
+    <!-- Applies Light by default or the saved theme before the first paint (src/theme.js owns it afterwards). The CSP allows it by hash. -->
     <script>
       ;(function () {
         var choice = null
@@ -18,9 +18,10 @@
         } catch (error) {
           choice = null
         }
-        var fixed = choice === 'light' || choice === 'dark'
-        var dark = choice === 'dark'
-        if (!fixed) {
+        var dark = false
+        if (choice === 'dark') {
+          dark = true
+        } else if (choice === 'system') {
           try {
             dark = window.matchMedia('(prefers-color-scheme: dark)').matches
           } catch (error) {
@@ -28,7 +29,7 @@
           }
         }
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
-        if (fixed) {
+        if (choice !== 'system') {
           var metas = document.querySelectorAll('meta[name="theme-color"]')
           for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', dark ? '#17171b' : '#fafaf9')
         }
