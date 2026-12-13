@@ -741,6 +741,8 @@ export async function runAgentLink({
       log(
         `turn ${id}: ${fixing ? `fix for comment #${job.turn.comment}` : job.turn.kind === 'comment' ? `comment #${job.turn.comment}` : 'chat'} on ${job.turn.board}`,
       )
+      const turnPermission = ['read-only', 'ask', 'auto'].includes(job.permissionMode) ? job.permissionMode : null
+      const chatReadOnly = !fixing && turnPermission === 'read-only'
       const boardMcpServers =
         askerIsOwner && origin && token && backend.tools !== 'none'
           ? [
@@ -752,6 +754,7 @@ export async function runAgentLink({
                   'mcp',
                   '--remote',
                   origin,
+                  ...(chatReadOnly ? ['--read-only'] : []),
                   ...(answerConfig?.file ? ['--config', answerConfig.file] : []),
                 ],
                 env: [{ name: 'SHAPEWALL_TOKEN', value: token }],
@@ -870,6 +873,8 @@ export async function runAgentLink({
             // Asked on the board, unless this machine and the server's rule both say "allow".
             // On a machine that said "owner", the rule must also be the connecting person's own doing.
             decide: ({ kind }) =>
+              turnPermission !== 'ask' &&
+              turnPermission !== 'read-only' &&
               job.approvals[kindOf(kind)] === 'auto' &&
               policy.auto.includes(kindOf(kind)) &&
               (policy.approvals !== 'owner' || job.approvals.byOwner === true)
@@ -909,7 +914,8 @@ export async function runAgentLink({
         boardComments(caps)
         fixTurn = { capabilities: toPrompt(caps), sessionKey: sessionKeyOf(caps), extensions: extensionsOf(caps, job, answerEnv) }
         // A backend that takes no tools (a model endpoint, endpoint-backend.js) gets no tool host either.
-        if (answerConfig?.dir && backend.tools !== 'none') {
+        // When the person explicitly picked Read only in chat, skip exec tools for this turn.
+        if (answerConfig?.dir && backend.tools !== 'none' && !chatReadOnly) {
           const checkoutConfig = () => {
             if (!answerConfig.file) return answerConfig
             try {
@@ -940,7 +946,7 @@ export async function runAgentLink({
               approvals: createApprovalStore(approvalsDir(agent?.id, answerEnv)),
               scope: JSON.stringify([origin, agent?.workspace?.id, agent?.project?.id, agent?.id, answerConfig.dir]),
               ask: policy.approvals === 'none' ? null : (card) => askBoard(card, limit.commandCardMs),
-              shellCard: false,
+              shellCard: turnPermission === 'ask',
               onChanged: () => {},
               denyPorts: originPort ? [originPort] : [],
               serve: false,

@@ -5,6 +5,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { parseLogFormat } from './observability.js'
 
 const DEFAULT_DATA = 'shapewall-hosted-data'
 // eslint-disable-next-line no-control-regex
@@ -109,6 +110,8 @@ async function serve(flags, out) {
   const trustEnv = env.SHAPEWALL_HOSTED_TRUST_PROXY
   // "1": a proxy on this host; "uniquelocal" (Compose): one on a private network.
   const trustProxy = flags['trust-proxy'] ? true : trustEnv === '1' ? true : trustEnv === 'uniquelocal' ? 'uniquelocal' : false
+  const logFormat = parseLogFormat(flags['log-format'] ?? env.SHAPEWALL_LOG_FORMAT ?? 'text')
+  const metrics = Boolean(flags.metrics) || env.SHAPEWALL_METRICS === '1'
   try {
     await startHosted({
       dataDir: dataDirOf(flags, env),
@@ -127,6 +130,8 @@ async function serve(flags, out) {
       quotasFile: flags.quotas || env.SHAPEWALL_HOSTED_QUOTAS || null,
       retentionHours: intFlag(flags, 'retention-hours', { min: 0, max: 24 * 30, fallback: undefined }),
       retentionKeep: intFlag(flags, 'retention-keep', { min: 0, max: 100, fallback: undefined }),
+      logFormat,
+      metrics,
       out,
     })
   } catch (error) {

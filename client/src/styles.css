@@ -799,32 +799,22 @@ body {
   }
 }
 
-/* Chat: the caret at the end of a reply that is still being written. */
-.sw-streaming > :is(p, h3, h4, h5, h6):last-child::after,
-.sw-streaming > :is(ul, ol):last-child > li:last-child > :last-child::after,
-.sw-streaming > pre:last-child > code::after,
-.sw-streaming > blockquote:last-child > :last-child::after {
-  content: '';
-  display: inline-block;
-  width: 0.5em;
-  height: 1em;
-  margin-left: 2px;
-  vertical-align: -0.15em;
-  border-radius: 1px;
-  background: var(--accent);
-  opacity: 0.75;
-}
+/* Chat: smooth line/block fade-in while an answer streams (no retro typewriter caret). */
 @media (prefers-reduced-motion: no-preference) {
-  .sw-streaming > :is(p, h3, h4, h5, h6):last-child::after,
-  .sw-streaming > :is(ul, ol):last-child > li:last-child > :last-child::after,
-  .sw-streaming > pre:last-child > code::after,
-  .sw-streaming > blockquote:last-child > :last-child::after {
-    animation: sw-caret 1.06s step-end infinite;
+  .sw-streaming > *,
+  .sw-streaming > :is(ul, ol) > li,
+  .sw-streaming table tbody > tr {
+    animation: sw-stream-fade 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 }
-@keyframes sw-caret {
-  50% {
+@keyframes sw-stream-fade {
+  from {
     opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 

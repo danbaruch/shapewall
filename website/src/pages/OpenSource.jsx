@@ -46,6 +46,43 @@ export default function OpenSource() {
         Functional Source License.
       </PageHeader>
       <Container className="py-16 sm:py-20">
+        <div className="mb-14 grid gap-6 rounded-2xl border border-line bg-card p-6 sm:p-8 lg:grid-cols-2">
+          <div>
+            <Scale className="size-5 text-wall" aria-hidden="true" />
+            <h2 className="mt-3 text-[20px] font-bold tracking-tight text-ink">Apache 2.0 (core)</h2>
+            <p className="mt-2 text-[15px] leading-7 text-slate">
+              The CLI, capture, the board's client, MCP, and the remote clients are open source under Apache 2.0: use them at work, fork
+              them, ship them inside your own tools, and keep the license and NOTICE file when you redistribute.
+            </p>
+            <a
+              href={`${GITHUB_URL}/blob/main/LICENSE`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-wall hover:text-wall-deep"
+            >
+              Read LICENSE <ArrowRight className="size-4" aria-hidden="true" />
+            </a>
+          </div>
+          <div>
+            <Server className="size-5 text-wall" aria-hidden="true" />
+            <h2 className="mt-3 text-[20px] font-bold tracking-tight text-ink">Functional Source License 1.1 (engine)</h2>
+            <p className="mt-2 text-[15px] leading-7 text-slate">
+              The engine (<code className="font-mono text-[13.5px]">src/hosted</code>) -- both the solo engine that{' '}
+              <code className="font-mono text-[13.5px]">shapewall serve</code> runs and the self-hosted team server -- is free to read,
+              modify, and run for yourself or your company, not to offer as a competing hosted service. Each release becomes Apache 2.0 two
+              years later.
+            </p>
+            <a
+              href={`${GITHUB_URL}/blob/main/src/hosted/LICENSE.md`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-wall hover:text-wall-deep"
+            >
+              Read src/hosted/LICENSE.md <ArrowRight className="size-4" aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+
         <div className="grid gap-5 md:grid-cols-2">
           {WAYS.map((way) => (
             <section key={way.title} className="flex min-w-0 flex-col rounded-2xl border border-line bg-card p-6 sm:p-7">
@@ -71,18 +108,7 @@ export default function OpenSource() {
           ))}
         </div>
 
-        <div className="mt-16 grid gap-10 lg:grid-cols-3">
-          <div>
-            <Scale className="size-5 text-wall" aria-hidden="true" />
-            <h2 className="mt-3 text-[19px] font-bold tracking-tight text-ink">Two licenses</h2>
-            <p className="mt-2 text-[15px] leading-7 text-slate">
-              The CLI, capture, the board's client, MCP and the agents are Apache 2.0: use them at work, fork them, ship them inside your
-              own tools, and keep the license and NOTICE file when you redistribute. The engine (src/hosted), both the solo engine that
-              shapewall serve runs and the team server, is under the Functional Source License 1.1: free to use, modify and self-host, not
-              to offer as a competing hosted service, and each release becomes Apache 2.0 two years later. Copyright Dan Baruch and
-              Shapewall contributors.
-            </p>
-          </div>
+        <div className="mt-16 grid gap-10 lg:grid-cols-2">
           <div>
             <Package className="size-5 text-wall" aria-hidden="true" />
             <h2 className="mt-3 text-[19px] font-bold tracking-tight text-ink">The stack</h2>
@@ -98,7 +124,8 @@ export default function OpenSource() {
               {LAUNCHED
                 ? 'Issues and pull requests are welcome. The repository has a contributing guide and a code of conduct.'
                 : 'The repository is invite only. Invited contributors can open issues and pull requests.'}{' '}
-              Security reports go through the private reporting in the security policy, not public issues.
+              Security reports go through the private reporting in the security policy, not public issues. Copyright Dan Baruch and
+              Shapewall contributors.
             </p>
           </div>
         </div>

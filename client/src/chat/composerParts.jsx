@@ -3,7 +3,21 @@
 // (model, thinking, more), and the "Allow for this chat" list in Chat settings.
 
 import { useState } from 'react'
-import { ArrowUp, AtSign, ChevronDown, Clock, FileText, Pencil, ShieldCheck, Square, X } from 'lucide-react'
+import {
+  ArrowUp,
+  AtSign,
+  Check,
+  ChevronDown,
+  Clock,
+  ExternalLink,
+  FileText,
+  Pencil,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  Square,
+  X,
+} from 'lucide-react'
 import {
   Button,
   DropdownMenu,
@@ -562,5 +576,95 @@ export function AutoAllowSettings({ rules, onRevoke, touch }) {
         ))}
       </ul>
     </div>
+  )
+}
+
+// Compact shield permission/mode picker in the composer footer:
+// Read only | Ask first | Auto (warm amber when Auto is active).
+export function PermissionPicker({ permission, onPick, manageHref = null, disabled = false, touch = false }) {
+  if (!permission?.visible) return null
+  const Icon = permission.current === 'auto' ? ShieldAlert : permission.current === 'ask' ? ShieldCheck : Shield
+  const warn = permission.tone === 'warn'
+  return (
+    <DropdownMenu>
+      <Tooltip content={`Permissions: ${permission.label}`}>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label={`Permissions: ${permission.label}`}
+            data-sw-chat-permission-trigger={permission.current}
+            className={cn(
+              'inline-flex shrink-0 items-center gap-1 rounded-full border text-xs font-medium transition-colors outline-none focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50',
+              touch ? 'h-9 px-2.5' : 'h-7 px-2',
+              warn
+                ? 'border-amber-500/35 bg-amber-500/12 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300'
+                : 'border-line bg-surface-2/70 text-muted hover:bg-surface-2 hover:text-fg',
+            )}
+          >
+            <Icon size={13} aria-hidden="true" className={cn('shrink-0', warn ? 'text-amber-600 dark:text-amber-400' : 'text-muted')} />
+            {touch ? null : <span className="max-w-20 truncate">{permission.label}</span>}
+            <ChevronDown size={11} aria-hidden="true" className="shrink-0 opacity-70" />
+          </button>
+        </DropdownMenuTrigger>
+      </Tooltip>
+      <DropdownMenuContent align="end" className="w-72 p-1.5" data-sw-chat-permission-menu="true">
+        <DropdownMenuLabel className="px-2 py-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
+          Chat permissions
+        </DropdownMenuLabel>
+        {permission.choices.map((choice) => {
+          const active = choice.id === permission.current
+          const ChoiceIcon = choice.id === 'auto' ? ShieldAlert : choice.id === 'ask' ? ShieldCheck : Shield
+          return (
+            <DropdownMenuItem
+              key={choice.id}
+              disabled={!choice.available}
+              onSelect={() => onPick?.(choice)}
+              data-sw-chat-permission-option={choice.id}
+              className="flex items-start gap-2 rounded-md px-2 py-2"
+            >
+              <ChoiceIcon
+                size={14}
+                aria-hidden="true"
+                className={cn(
+                  'mt-0.5 shrink-0',
+                  choice.id === 'auto' && choice.available ? 'text-amber-600 dark:text-amber-400' : 'text-muted',
+                )}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5 text-xs font-medium text-fg">
+                  {choice.label}
+                  {active ? <Check size={12} className="ml-auto text-accent" aria-hidden="true" /> : null}
+                </span>
+                <span className="mt-0.5 block text-[11px] leading-4 text-muted">
+                  {choice.available ? choice.description : choice.reason}
+                </span>
+              </span>
+            </DropdownMenuItem>
+          )
+        })}
+        {permission.summary?.length ? (
+          <>
+            <DropdownMenuSeparator />
+            <div className="space-y-1 px-2 py-1.5 text-[11px] leading-4 text-muted">
+              {permission.summary.map((line, index) => (
+                <p key={index}>{line}</p>
+              ))}
+            </div>
+          </>
+        ) : null}
+        {manageHref ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild className="px-2 py-1.5 text-xs text-muted hover:text-fg">
+              <a href={manageHref} data-sw-chat-permission-settings="true" className="flex items-center justify-between gap-2">
+                <span>Agent settings</span>
+                <ExternalLink size={12} aria-hidden="true" />
+              </a>
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

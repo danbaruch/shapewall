@@ -19,7 +19,17 @@ import {
 import { cn } from '../lib/utils'
 import { ATTACH_MAX } from './images'
 import { ComposerInput } from './ComposerInput'
-import { AgentOptions, FileChips, HelpCard, MentionChips, PromptChips, QueuedMessages, UsageRing, VoiceBar } from './composerParts'
+import {
+  AgentOptions,
+  FileChips,
+  HelpCard,
+  MentionChips,
+  PermissionPicker,
+  PromptChips,
+  QueuedMessages,
+  UsageRing,
+  VoiceBar,
+} from './composerParts'
 import { TEXT_ACCEPT, TEXT_FILES_MAX, composerPrompt } from './composerModel.js'
 
 // Starter prompts: on an empty thread, and above the composer until the
@@ -60,6 +70,9 @@ export function Composer({
   options = null,
   optionsLoading = false,
   onChooseOption,
+  permission = null,
+  onChoosePermission = null,
+  manageHref = null,
   onSubmit,
   // A shared thread whose agent answers an @mention or Send to agent only
   // ({ shared, mode, line }, src/agent/triggers.js), and its Send to agent.
@@ -173,11 +186,10 @@ export function Composer({
           ref={inputRef}
           size={touch ? 'touch' : 'md'}
           rows={2}
-          // A fixed two whole lines (py-2 is the 1rem), so the composer never
-          // moves while typing or dictating and no line shows cut in half;
-          // longer drafts scroll.
+          // Auto-grows from 2 lines up to 12 lines on desktop (6 on phone), then scrolls.
+          grow={touch ? { min: 2, max: 6 } : { min: 2, max: 12 }}
           className={cn(
-            'h-[calc(2lh+1rem)] min-h-[calc(2lh+1rem)] resize-none border-0 bg-transparent shadow-none focus-visible:outline-none',
+            'min-h-[calc(2lh+1rem)] resize-none border-0 bg-transparent shadow-none focus-visible:outline-none',
             touch ? 'leading-6' : 'leading-5',
           )}
           readOnly={dictation.listening}
@@ -318,6 +330,13 @@ export function Composer({
                 />
                 {options?.length ? null : <UsageRing usage={usage} touch={touch} />}
               </span>
+              <PermissionPicker
+                permission={permission}
+                onPick={onChoosePermission}
+                manageHref={manageHref}
+                disabled={running}
+                touch={touch}
+              />
               {turnRunning && hasContent ? (
                 <IconButton
                   type="submit"

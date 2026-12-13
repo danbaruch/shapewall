@@ -243,7 +243,7 @@ test('early access (SHAPEWALL_LAUNCHED=0): said in the hero badge and the instal
   checkLinks()
 })
 
-// The shared header owns the badge. Keep it outside the accessible home link.
+// The shared header keeps a clean home link (no Beta pill in the navbar).
 function checkBetaTag() {
   for (const route of [...ROUTES.filter((r) => !r.path.startsWith('/demo')), NOT_FOUND]) {
     const file = route === NOT_FOUND ? path.join(DIST, '404.html') : fileFor(route.path)
@@ -252,8 +252,7 @@ function checkBetaTag() {
     const home = header.match(/<a [^>]*aria-label="([^"]*)"[^>]*href="\/"[^>]*>([\s\S]*?)<\/a>/)
     assert.ok(home, `${route.path}: the header has a home link`)
     assert.equal(home[1], 'Shapewall home', `${route.path}: the home link is not labelled beta`)
-    assert.match(header, /<\/a><span[^>]*>Beta<\/span>/, `${route.path}: Beta beside the home link`)
-    assert.equal((read(file).match(/>Beta<\/span>/g) || []).length, 1, `${route.path}: one Beta badge`)
+    assert.equal((header.match(/>Beta<\/span>/g) || []).length, 0, `${route.path}: no Beta badge in header`)
   }
   const homePage = read(fileFor('/'))
   assert.doesNotMatch(homePage, /data-early-access-note|still working out the mechanics/, 'no early access note on the home page')

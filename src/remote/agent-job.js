@@ -169,6 +169,7 @@ export function cleanJob(raw) {
     approvals: { edits: rule(raw.approvals?.edits), commands: rule(raw.approvals?.commands), byOwner: raw.approvals?.byOwner === true },
     pr: { draft: typeof raw.pr?.draft === 'boolean' ? raw.pr.draft : undefined },
     ...(Object.keys(cleanChoices(raw.choices)).length ? { choices: cleanChoices(raw.choices) } : {}),
+    ...(['read-only', 'ask', 'auto'].includes(raw.permissionMode) ? { permissionMode: raw.permissionMode } : {}),
     messages,
     context: {
       board: {
