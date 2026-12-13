@@ -170,11 +170,7 @@ export function mountSolo(app, deps) {
   // Batch fixes on the chat (G14a): sets features.batchFixes.
   const batch = mountSoloBatch(soloDeps, features)
   if (batch) closers.push(() => batch.close())
-  const update = mountSoloUpdate(app, soloDeps)
-  if (update) {
-    features.appUpdates = true
-    closers.push(() => update.close())
-  }
+  if (mountSoloUpdate(app, soloDeps)) features.appUpdates = true
   return {
     async close() {
       const steps = closers.splice(0).reverse()

@@ -47,8 +47,6 @@ test('members and viewers get no release and never start the check', async () =>
       const answer = await read(people[role])
       assert.equal(answer.status, 200, `${role} ${answer.text}`)
       assert.equal(answer.json.release, null, role)
-      assert.equal(answer.json.canUpdate, false)
-      assert.equal(answer.json.supported, false)
     }
   }
   assert.equal(hits.length, 0, 'nobody who may see it asked yet')
@@ -65,7 +63,6 @@ test('owners and admins see the newer version, with Hosted steps, from one daily
       const answer = await read(user)
       assert.equal(answer.json.release.state, 'available')
       assert.equal(answer.json.release.install, 'hosted')
-      assert.equal(answer.json.canUpdate, false, 'a hosted server never applies an update itself')
     }
   }
   assert.equal(hits.length, 1, 'one request for the whole server')

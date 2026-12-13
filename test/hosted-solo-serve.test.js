@@ -18,7 +18,6 @@ import { processStartTime } from '../src/lock.js'
 import { quietSqliteWarning } from '../src/hosted/db.js'
 import { startHosted } from '../src/hosted/server.js'
 import { soloFlagGate } from '../src/hosted/solo/flags.js'
-import { removeStaleAnswerFolders } from '../src/update/routes.js'
 import { engineFlagProblem, serveEngine } from '../src/hosted/solo/serve.js'
 import { SAMPLE, isolatedEnv, request, tempDir } from './helpers.js'
 import { signUp, startHostedServer } from './hosted-helpers.js'
@@ -89,44 +88,6 @@ test('a team folder is refused as a solo engine folder', async () => {
     }),
     /holds accounts but is not a solo engine folder/,
   )
-})
-
-test('stop() waits for an update apply in flight with the real force timer armed, then exits with the code asked for', async () => {
-  const { config } = project('solo-serve-stop')
-  const exits = []
-  const handle = await startHosted({
-    dataDir: tempDir('solo-serve-stop-data'),
-    port: 0,
-    out: () => {},
-    exitOnStop: true,
-    exit: (code) => exits.push(code),
-    forceExitMs: 50,
-    solo: { signIn: 'local', config, configPath: config.file },
-    origin: (port) => `http://lumen.shapewall.localhost:${port}`,
-  })
-  // An apply in flight, as the solo self-update router reports it (src/update/routes.js lifecycle).
-  let finish
-  const settled = new Promise((resolve) => (finish = resolve))
-  let applying = true
-  let stopped = 0
-  handle.app.locals.appUpdate = {
-    applying: () => applying,
-    settled: () => settled,
-    stop: () => {
-      stopped += 1
-    },
-  }
-  const stopping = handle.stop(75)
-  // Well past the force timeout: still nothing exited, nothing closed.
-  await new Promise((resolve) => setTimeout(resolve, 300))
-  assert.deepEqual(exits, [], 'never exits while the apply runs')
-  assert.equal(stopped, 1, 'no new apply starts once stopping')
-  assert.equal(handle.server.listening, true)
-  applying = false
-  finish()
-  await stopping
-  assert.deepEqual(exits, [75], 'the restart code, once, after the apply settled')
-  assert.equal(handle.server.listening, false)
 })
 
 test('serve --engine hosted: refuses a data folder git tracks, and a migration running or stopped midway', async () => {
@@ -332,45 +293,6 @@ test('a stray .git above the project that git does not see is no repository; oth
   }
 })
 
-test('SHAPEWALL_UPDATE_RESTART=1: a finished update apply stops the engine with the restart code (PR #53 review, F3)', async () => {
-  const { config } = project('solo-serve-restart')
-  const calls = []
-  let options
-  const start = async (given) => {
-    options = given
-    const handle = await noExit(given)
-    const stop = handle.stop
-    return {
-      ...handle,
-      stop: (code) => {
-        calls.push(code)
-        return stop()
-      },
-    }
-  }
-  const handle = await serveEngine({ engine: 'hosted', config: config.file, port: 0 }, () => {}, {
-    env: { ...ENV, SHAPEWALL_UPDATE_RESTART: '1' },
-    start,
-  })
-  assert.equal(typeof options.solo.appUpdate.onRestart, 'function')
-  await options.solo.appUpdate.onRestart()
-  assert.deepEqual(calls, [75])
-  assert.equal(handle.server.listening, false)
-
-  // Without the opt-in there is no restart hook: the installer restarts nothing.
-  const other = project('solo-serve-norestart')
-  let plain
-  const again = await serveEngine({ engine: 'hosted', config: other.config.file, port: 0 }, () => {}, {
-    env: ENV,
-    start: async (given) => {
-      plain = given
-      return noExit(given)
-    },
-  })
-  assert.equal(plain.solo.appUpdate.onRestart, undefined)
-  await again.stop()
-})
-
 test('--read-only and --no-chat: the board API refuses writes and chat, the command line is untouched (G20)', () => {
   const run = (gate, method, url) => {
     const result = { next: false, status: 200, body: null }
@@ -407,61 +329,6 @@ test('--read-only and --no-chat: the board API refuses writes and chat, the comm
   assert.equal(run(noChat, 'POST', '/w/ws1/p/p1/api/boards/sample/comments').next, true)
 })
 
-test('with the real self-update router: Ctrl+C during an apply waits past the force timer, then exits 75 for the restart (rev54 F6)', async () => {
-  const { config } = project('solo-serve-f6')
-  const helperDir = tempDir('solo-serve-f6-helper')
-  const helper = path.join(helperDir, 'update')
-  const answer = (extra) => JSON.stringify({ latest: { version: '9.9.9', revision: 'abcdef1234567' }, updateAvailable: true, ...extra })
-  fs.writeFileSync(
-    helper,
-    `#!${process.execPath}\nif (process.argv[2] === 'apply') await new Promise((resolve) => setTimeout(resolve, 600))\nconsole.log(${JSON.stringify(answer({ restartRequired: true }))})\n`,
-    { mode: 0o700 },
-  )
-  const exits = []
-  const start = (options) => startHosted({ ...options, exitOnStop: true, exit: (code) => exits.push(code), forceExitMs: 50 })
-  const handle = await serveEngine({ engine: 'hosted', config: config.file, port: 0, 'print-owner-link': true }, () => {}, {
-    env: { ...ENV, SHAPEWALL_UPDATE_RESTART: '1', SHAPEWALL_UPDATE_HELPER: helper },
-    start,
-  })
-  // The engine's own lifecycle, from src/update/routes.js, not a stand-in.
-  const lifecycle = handle.app.locals.appUpdate
-  assert.equal(typeof lifecycle?.applying, 'function')
-  assert.equal(typeof lifecycle.restartPending, 'function')
-
-  const page = fs.readdirSync(engineDir(config.outputDir)).find((name) => name.startsWith('open-'))
-  const signedIn = await redeem(handle.origin, nonceOf(path.join(engineDir(config.outputDir), page)))
-  const cookie = String([].concat(signedIn.headers['set-cookie'])[0]).split(';')[0]
-  const { owner } = handle.app.locals.solo
-  const url = new URL(handle.origin)
-  const call = (method, pathname, extra = {}) =>
-    request(Number(url.port), method, `/w/${owner.workspaceId}/p/${owner.projectId}/api/app-update${pathname}`, {
-      body: method === 'POST' ? {} : undefined,
-      headers: { Host: url.host, Cookie: cookie, ...(method === 'POST' ? { Origin: handle.origin } : {}), ...extra },
-    })
-  assert.equal((await call('GET', '')).json.canUpdate, true, 'the signed-in owner on this machine may update')
-  assert.equal((await call('POST', '/check')).status, 202)
-  for (let i = 0; i < 300 && (await call('GET', '')).json.job?.state === 'running'; i++)
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  // The local session confirms the apply by typing the workspace's name (PR #53 F4).
-  const asked = await call('POST', '/apply')
-  assert.equal(asked.status, 403)
-  assert.equal(asked.json.error.code, 'confirm_required')
-  assert.equal((await call('POST', '/apply', { 'X-Shapewall-Confirm': encodeURIComponent(asked.json.error.confirm) })).status, 202)
-  assert.equal(lifecycle.applying(), true)
-
-  // Ctrl+C now: well past the 50 ms force timer, nothing exits while the helper runs.
-  const stopping = handle.stop(0)
-  await new Promise((resolve) => setTimeout(resolve, 300))
-  assert.deepEqual(exits, [], 'no exit during the apply')
-  assert.equal(handle.server.listening, true)
-  await stopping
-  assert.deepEqual(exits, [75], 'a finished apply that needs a restart exits 75, even from Ctrl+C')
-  assert.equal(lifecycle.restartPending(), true)
-  // onRestart (its own timer) finds the stop under way: no second exit.
-  await new Promise((resolve) => setTimeout(resolve, 1700))
-  assert.deepEqual(exits, [75])
-})
-
 test('operator commands refuse a solo engine’s folder (a second account would lock the owner out)', async () => {
   const { config } = project('solo-serve-ops')
   const dataDir = tempDir('solo-serve-ops-data')
@@ -485,36 +352,6 @@ test('operator commands refuse a solo engine’s folder (a second account would 
   await signUp(team, { handle: 'ada' })
   await team.close()
   assert.equal(await hostedCommand(['admin', 'list'], { data: team.dataDir }, () => {}), 0)
-})
-
-test('update answers: stale folders of this user are removed after a day; nothing else is touched (#53 RR1-L2)', () => {
-  const tmp = tempDir('solo-serve-update-tmp')
-  const now = Date.now()
-  const make = (name, ageMs) => {
-    const dir = path.join(tmp, name)
-    fs.mkdirSync(dir)
-    fs.writeFileSync(path.join(dir, 'answer'), 'x')
-    const when = new Date(now - ageMs)
-    fs.utimesSync(dir, when, when)
-    return dir
-  }
-  const stale = make('shapewall-update-old', 2 * 86_400_000)
-  const fresh = make('shapewall-update-new', 60_000)
-  const other = make('something-else', 3 * 86_400_000)
-  const target = make('shapewall-update-target', 3 * 86_400_000)
-  fs.symlinkSync(target, path.join(tmp, 'shapewall-update-link'))
-  const linkTime = new Date(now - 3 * 86_400_000)
-  fs.lutimesSync(path.join(tmp, 'shapewall-update-link'), linkTime, linkTime)
-  assert.equal(removeStaleAnswerFolders({ tmp, now }), 2)
-  assert.equal(fs.existsSync(stale), false)
-  assert.equal(fs.existsSync(target), false, 'a stale folder of its own')
-  assert.equal(fs.existsSync(fresh), true, 'an apply may still be using it')
-  assert.equal(fs.existsSync(other), true)
-  assert.equal(fs.lstatSync(path.join(tmp, 'shapewall-update-link')).isSymbolicLink(), true, 'a link is never followed or removed')
-  // Another user's folder is left alone.
-  const mine = make('shapewall-update-theirs', 2 * 86_400_000)
-  assert.equal(removeStaleAnswerFolders({ tmp, now, uid: (process.getuid?.() ?? 0) + 1 }), 0)
-  assert.equal(fs.existsSync(mine), true)
 })
 
 test('F18: failing closers do not skip remaining shutdown cleanup; post-startHosted failure cleans up without exiting', async () => {

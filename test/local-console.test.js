@@ -81,6 +81,6 @@ test('Console never bypasses pairing or grants protected settings and update wri
   assert.equal((await request(port, 'GET', '/api/agent/settings')).status, 404)
   assert.equal(
     (await request(port, 'POST', '/api/app-update/apply', { body: {}, headers: { Origin: `http://127.0.0.1:${port}` } })).status,
-    403,
+    404,
   )
 })

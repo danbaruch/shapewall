@@ -165,8 +165,6 @@ export function boardView(config, board) {
 // - shared: reachable beyond this machine (default: when allowedHosts is
 //   null). Turns Settings > Agent off and refuses an ACP agent unless
 //   allowRemoteAgent (serve --allow-remote-agent).
-// - appUpdate: optional fixed installation helper (or SHAPEWALL_UPDATE_HELPER).
-//   Updates are owner-only manual actions; no helper means manual installation.
 export function createApp({
   config,
   readOnly = false,
@@ -184,7 +182,6 @@ export function createApp({
   settingsToken = null,
   allowRemoteAgent = false,
   remote = null,
-  appUpdate = {},
   localAccounts = null,
   buzzBridge = null,
 } = {}) {
@@ -377,9 +374,7 @@ export function createApp({
         })
       : null
   if (buzz) app.use('/api/buzz', buzz.router)
-  const updates = appUpdateRouter({ env, settingsToken, shared, readOnly, appUpdate })
-  // Its helper is tracked apart from `children`: shutdown waits for an apply (shutdownApp).
-  app.locals.appUpdate = updates.lifecycle
+  const updates = appUpdateRouter({ env, settingsToken, shared, readOnly })
   app.use('/api/app-update', updates)
   app.use(
     '/api/share',
@@ -947,7 +942,6 @@ export function stopChildren(app) {
   const agents = app.locals.agentRouter?.close()
   app.locals.openPages?.close()
   app.locals.boardEvents?.close()
-  app.locals.appUpdate?.stop()
   for (const child of app.locals.children || []) {
     try {
       child.kill('SIGTERM')
@@ -973,7 +967,5 @@ export async function shutdownApp(app, { graceMs = 5000, log = () => {} } = {}) 
   const childrenExited = Promise.all(
     children.filter((child) => !exited(child)).map((child) => new Promise((resolve) => child.once('exit', resolve))),
   )
-  const update = app.locals.appUpdate
-  if (update?.applying()) log('Waiting for the update in progress to finish before stopping.')
-  await Promise.all([grace(childrenExited), grace(agents), update?.settled()])
+  await Promise.all([grace(childrenExited), grace(agents)])
 }
