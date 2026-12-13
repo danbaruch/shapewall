@@ -491,7 +491,6 @@ export function voiced(steps, voice = 'demo') {
   })
 }
 
-const words = (text) => text.match(/\S+\s*|\s+/g) || []
 // Rough token counts for the demo's usage ring (about 4 characters a token).
 const tokens = (text) => Math.max(1, Math.round(String(text || '').length / 4))
 
@@ -517,12 +516,16 @@ export async function* runScriptedTurn({ text, context, signal, run, now = () =>
     return ['tool', reply.cards[index >= 0 ? index : reply.cards.length - 1]]
   }
   async function* say(value) {
-    for (const word of words(value)) {
+    // Emit in natural phrase/line chunks so streaming glides and fades in cleanly instead of ticking word-by-word.
+    const parts = String(value)
+      .split(/(?<=\n)|(?<=[.!?]\s+)|(?<=,\s+)/)
+      .filter(Boolean)
+    for (const part of parts) {
       if (signal.aborted) return
-      const piece = flow.piece(word)
+      const piece = flow.piece(part)
       reply.text += piece
       yield ['text', { text: piece }]
-      await sleep(18 + Math.random() * 30, signal)
+      await sleep(55 + Math.random() * 45, signal)
     }
   }
   yield ['status', { text: 'Thinking' }]

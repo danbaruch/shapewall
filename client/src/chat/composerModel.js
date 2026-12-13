@@ -661,3 +661,131 @@ export function composerPrompt({ agentName = null, comment = false, touch = fals
   const lead = agentName ? `Message ${agentName}` : comment ? 'Ask about this comment' : 'Ask about this board'
   return touch ? lead : `${lead}, @ to mention, / for commands`
 }
+
+// Unified chat permission mode ("read-only" | "ask" | "auto") for the composer
+// shield picker: maps cleanly to local ACP mode options and hosted agent
+// ceilings without ever escalating past what the connected machine permits.
+export const PERMISSION_PREFS_KEY = 'shapewall.chat.permission'
+const VALID_PERMISSIONS = new Set(['read-only', 'ask', 'auto'])
+
+export function loadPermissionPref(agentKey, storage = globalThis.localStorage) {
+  if (!agentKey) return null
+  try {
+    const raw = JSON.parse(storage?.getItem(PERMISSION_PREFS_KEY) || 'null')
+    const picked = raw && typeof raw === 'object' ? raw[agentKey] : null
+    return VALID_PERMISSIONS.has(picked) ? picked : null
+  } catch {
+    return null
+  }
+}
+
+export function savePermissionPref(agentKey, mode, storage = globalThis.localStorage) {
+  if (!agentKey || !VALID_PERMISSIONS.has(mode)) return
+  try {
+    const raw = JSON.parse(storage?.getItem(PERMISSION_PREFS_KEY) || 'null')
+    const next = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {}
+    next[agentKey] = mode
+    storage?.setItem(PERMISSION_PREFS_KEY, JSON.stringify(next))
+  } catch {
+    /* ignore storage failures */
+  }
+}
+
+export function chatPermissionState({ hosted = false, agent = null, options = null, pickedMode = null } = {}) {
+  const labels = { 'read-only': 'Read only', ask: 'Ask first', auto: 'Auto' }
+  const tones = { 'read-only': 'muted', ask: 'default', auto: 'warn' }
+
+  if (!hosted) {
+    const modeOption = (options || []).find((option) => option.category === 'mode') || null
+    if (!modeOption?.values?.length) return { visible: false, current: 'ask', label: labels.ask, tone: 'default', choices: [], summary: [] }
+    const findVal = (perm) => modeOption.values.find((item) => item.permission === perm) || null
+    const readVal = findVal('reads')
+    const askVal = findVal('asks')
+    const actVal = findVal('acts')
+    const curVal = modeOption.values.find((item) => item.value === modeOption.currentValue)
+    const current = curVal?.permission === 'reads' ? 'read-only' : curVal?.permission === 'acts' ? 'auto' : 'ask'
+    const choices = [
+      {
+        id: 'read-only',
+        label: 'Read only',
+        description: 'Inspect code and board without changing files or running commands.',
+        available: Boolean(readVal),
+        reason: readVal ? null : 'This agent does not advertise a read-only mode.',
+        localOption: readVal ? { id: modeOption.id, value: readVal.value } : null,
+      },
+      {
+        id: 'ask',
+        label: 'Ask first',
+        description: 'Asks for approval here before edits or commands.',
+        available: Boolean(askVal),
+        reason: askVal ? null : 'This agent does not advertise an approval mode.',
+        localOption: askVal ? { id: modeOption.id, value: askVal.value } : null,
+      },
+      {
+        id: 'auto',
+        label: 'Auto',
+        description: 'Acts without asking within the agent’s own settings.',
+        available: Boolean(actVal),
+        reason: actVal ? null : 'Auto mode is off for this agent session.',
+        localOption: actVal ? { id: modeOption.id, value: actVal.value } : null,
+      },
+    ]
+    const activeLine = localPermissionLine(modeInEffect(options))
+    return { visible: true, current, label: labels[current], tone: tones[current], choices, summary: [activeLine] }
+  }
+
+  if (!agent?.configured)
+    return { visible: false, current: 'read-only', label: labels['read-only'], tone: 'muted', choices: [], summary: [] }
+
+  const lines = Array.isArray(agent.chatCan?.lines) ? agent.chatCan.lines : []
+  const stateOf = (id) => lines.find((line) => line.id === id)?.state || null
+  const hasCommands = ['shell', 'commands', 'browser'].some((id) => ON_STATES.includes(stateOf(id)))
+  const autoCommands = ['shell', 'commands', 'browser'].some((id) => stateOf(id) === 'on')
+  const editMode = agent.edits?.mode || 'none'
+  const isOwner = agent.edits?.owner === true
+  const canAsk = editMode !== 'none' || hasCommands || isOwner
+  const canAuto = editMode === 'auto' || autoCommands
+
+  const defaultMode = canAuto ? 'auto' : canAsk ? 'ask' : 'read-only'
+  const wanted = VALID_PERMISSIONS.has(pickedMode) ? pickedMode : defaultMode
+  const current = wanted === 'auto' && !canAuto ? (canAsk ? 'ask' : 'read-only') : wanted === 'ask' && !canAsk ? 'read-only' : wanted
+
+  const choices = [
+    {
+      id: 'read-only',
+      label: 'Read only',
+      description: 'Read files, inspect the board, and answer without acting.',
+      available: true,
+      reason: null,
+    },
+    {
+      id: 'ask',
+      label: 'Ask first',
+      description: isOwner
+        ? 'Use board tools (journeys, checks) and ask before commands or branch edits.'
+        : 'Ask for approval on the board before commands or branch edits.',
+      available: canAsk,
+      reason: canAsk ? null : 'This machine is connected read-only. Reconnect with --approvals to allow actions.',
+    },
+    {
+      id: 'auto',
+      label: 'Auto',
+      description: 'Run allowed edits and commands without asking on each step.',
+      available: canAuto,
+      reason: canAuto
+        ? null
+        : editMode === 'none'
+          ? 'Edits and commands are off on this machine. Reconnect with --approvals --auto.'
+          : 'Machine requires per-action approval. Reconnect with --auto edits (or commands) to allow Auto.',
+    },
+  ]
+  const hostedLines = hostedAgentLines(agent)
+  return {
+    visible: true,
+    current,
+    label: labels[current],
+    tone: tones[current],
+    choices,
+    summary: [hostedLines.chat, hostedLines.fix],
+  }
+}

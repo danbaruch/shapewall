@@ -33,8 +33,13 @@ Open **Checks** from the top toolbar (or the phone **More** menu):
 - **Performance tab:** Lighthouse scores, `LCP` / `TBT` / `CLS` metrics, and budget bars.
 - **History tab:** Pick any **Before** and **After** report to compare metric deltas and added/resolved findings.
 
+## Hosted boards & MCP
+
+- **From a hosted board:** When a push-capable agent or recapture runner is connected, click **Run checks** right inside the **Checks** panel (or toggle **Run checks after** and **Include SEO** in the top-nav **Capture** menu) to dispatch checks to your connected machine and push results back automatically. Without a connected runner, the Checks panel shows the exact CLI command to copy.
+- **From MCP & Agent Chat:** Coding agents can call **`run_checks`** (`pageIds?`, `seo?`, `limit?`) explicitly, or pass opt-in `includeChecks: true` (and `seo?: boolean`) to **`recapture_pages`**. Fast visual capture remains the default so tight edit/recapture loops stay quick.
+
 ## Privacy and sharing
 
 - Reports stay local under `<outputDir>/<board>/checks/` and are excluded from static exports and hosted pushes by default.
-- To upload checks to a hosted board explicitly, pass `shapewall push --include-checks`.
-- Hosted servers only display uploaded check artifacts; they never crawl or probe URLs on their own.
+- To upload checks to a hosted board explicitly, pass `shapewall push --include-checks` (or run checks from the hosted UI / MCP via a connected runner).
+- Hosted servers never crawl or probe URLs on their own; checks always run on your machine or in CI.

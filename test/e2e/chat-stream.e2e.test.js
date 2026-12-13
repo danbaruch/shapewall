@@ -111,7 +111,7 @@ async function liveTurn(page, { touch = false, prefix = 'desk' } = {}) {
   await label(page).getByText('Reading src/pages/pricing.html', { exact: true }).waitFor()
   await push(page, 'tool', { id: 't2', kind: 'tool', name: 'read', label: 'Read src/pages/pricing.html', state: 'done' })
 
-  // Prose streams in: a half-typed "**" never shows, the caret follows the text.
+  // Prose streams in: a half-typed "**" never shows, and blocks fade in smoothly (no retro blinking caret).
   await push(page, 'text', { text: 'Two comments are **op' })
   await label(page).getByText('Writing the answer', { exact: true }).waitFor()
   await live(page).locator('[data-sw-markdown] strong').getByText('op', { exact: true }).waitFor()
@@ -119,9 +119,9 @@ async function liveTurn(page, { touch = false, prefix = 'desk' } = {}) {
   assert.equal(
     await live(page)
       .locator('[data-sw-markdown].sw-streaming > p:last-child')
-      .evaluate((el) => getComputedStyle(el, '::after').content),
-    '""',
-    'the caret is drawn at the end of the text',
+      .evaluate((el) => getComputedStyle(el).animationName),
+    'sw-stream-fade',
+    'streaming blocks fade in smoothly',
   )
   await push(page, 'text', { text: 'en** on Pricing:\n\n| Page | Open |\n' })
   await page.waitForFunction(() =>

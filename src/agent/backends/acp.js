@@ -187,7 +187,7 @@ const CLAUDE_ACTING_TOOLS = [
 // read-style commands and the browser a turn may get (hosted chat on a solo
 // turn, comment pickup): each of its tools checks, and asks where it must,
 // inside Shapewall, so it needs no permission request of its own.
-export function readOnlySession(kind, { exec = false, boardMcp = false, denyRead = [] } = {}) {
+export function readOnlySession(kind, { exec = false, boardMcp = false, denyRead = [], ephemeral = false } = {}) {
   if (kind !== 'claude') return {}
   const allowedTools = [...(exec ? ['mcp__' + EXEC_MCP_NAME] : []), ...(boardMcp ? ['mcp__shapewall'] : [])]
   return {
@@ -203,6 +203,7 @@ export function readOnlySession(kind, { exec = false, boardMcp = false, denyRead
           ...(allowedTools.length ? { allowedTools } : {}),
           disallowedTools: CLAUDE_ACTING_TOOLS,
           allowDangerouslySkipPermissions: false,
+          ...(ephemeral ? { persistSession: false } : {}),
           // Claude Code's auto memory off (see connectedEnv).
           settings: sessionSettings(denyRead),
         },
@@ -1036,6 +1037,7 @@ class AcpProcess {
                 exec: this.hasExec,
                 boardMcp: this.hasBoardMcp,
                 denyRead: this.sandbox?.denyRead || [],
+                ephemeral: this.thread === 'doctor',
               })
             : this.remoteEdit
               ? remoteEditSession(acpAgentKind(this.argv), {

@@ -4,13 +4,13 @@
 // same list. Plus the live prose (streamed Markdown with a caret) and the
 // "Jump to latest" button of the message list.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowDown, CheckCircle2, ChevronDown, XCircle } from 'lucide-react'
 import { Button } from '../components/ui'
 import { cn } from '../lib/utils'
 import Loader from './Loader'
 import Markdown from './Markdown'
-import { revealLength, streamingMarkdown } from './livetext'
+import { streamingMarkdown } from './livetext'
 import { activitySummary, currentActivity, formatElapsed, runningLabel, stepsOf } from './steps'
 import { useHostedAnswer } from './hostedPermissions.js'
 
@@ -164,35 +164,12 @@ export function ActivitySummary({ cards, durationMs, touch = false }) {
   )
 }
 
-const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-
-// Received text, revealed smoothly (all at once with reduced motion), as
-// Markdown that never shows a half-typed marker, with a caret at the end.
+// Received text, rendered as streaming Markdown (no half-typed markers)
+// with smooth block/line fade-in via .sw-streaming (styles.css).
 export function LiveMarkdown({ text, className }) {
-  const [shown, setShown] = useState(() => (reduceMotion() ? text.length : 0))
-  const shownRef = useRef(shown)
-  const target = useRef(text)
-  target.current = text
-  useEffect(() => {
-    if (shownRef.current >= text.length) return undefined
-    if (reduceMotion()) {
-      shownRef.current = text.length
-      setShown(text.length)
-      return undefined
-    }
-    let last = performance.now()
-    let frame = requestAnimationFrame(function step(time) {
-      const next = revealLength(Math.min(shownRef.current, target.current.length), target.current, time - last)
-      last = time
-      shownRef.current = next
-      setShown(next)
-      if (next < target.current.length) frame = requestAnimationFrame(step)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [text])
-  const visible = text.slice(0, Math.min(shown, text.length))
-  if (!visible.trim()) return null
-  return <Markdown text={streamingMarkdown(visible)} className={cn(className, 'sw-streaming')} />
+  const value = String(text || '')
+  if (!value.trim()) return null
+  return <Markdown text={streamingMarkdown(value)} className={cn(className, 'sw-streaming')} />
 }
 
 // Shown when the reader scrolled up from the newest message.

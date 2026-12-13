@@ -5,6 +5,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.8.0 - 2026-12-13
+
+### Added
+
+- **Chat composer permission picker (`Read only`, `Ask first`, `Auto`):** Added a compact shield control right in the Agent Chat composer footer (warm amber when `Auto` is active, synced with local ACP agent modes and bounded honestly by the connected machine's ceiling on hosted boards, with disabled reasons and a quick **Agent settings** link). Hosted chat turns pass `permissionMode` to the connected agent so you can drop down to **Read only** or **Ask first** per turn without leaving the board.
+
+### Improved
+
+- **Auto-growing chat composer & comment replies:** Replaced the fixed 2-line chat textarea with smooth auto-grow up to 12 lines on desktop (6 on phone) before scrolling, bumped comment reply auto-grow to 2--8 lines, and raised the maximum right-panel drag width to `640px`.
+- **Smooth fade-in streaming replies:** Replaced the character-by-character typewriter throttle and blinking block cursor with natural chunk streaming and smooth line/block fade-in animations (honoring `prefers-reduced-motion`).
+- **Ephemeral Claude handshake probes:** Startup `acpHandshake` probes for Claude Code now pass `persistSession: false` so health checks do not add empty sessions to Claude's session history.
+- **Website & documentation polish:** Folded **Buzz** into **Integrations** (removing the separate experimental bridges section), refreshed `docs/journeys.md`, `docs/page-checks.md`, `docs/agents.md`, `website/src/docs/cli.md`, and `README.md` for `1.7.0`--`1.8.0`, elevated the two-license breakdown with direct GitHub links on `/open-source`, linked **Dan Baruch** to `danbaruch.com` in plain text in the site footer, and removed the navbar `Beta` pill.
+
+### Fixed
+
+- **Hosted chat preamble contradicting attached board MCP tools:** Updated `remotePreamble()` in `src/agent/context.js` so hosted chat agents are explicitly told they can use attached `shapewall` MCP tools (`save_journey`, `delete_journey`, `run_checks`, `recapture_pages`, etc.) and `<shapewall-capabilities>` sandboxed commands instead of being told every acting tool is refused automatically.
+
 ## 1.7.0 - 2026-12-13
 
 ### Added

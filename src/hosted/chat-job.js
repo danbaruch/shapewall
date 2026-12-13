@@ -163,6 +163,7 @@ export function buildJob({
   narrowing = null,
   trust = null,
   choices = null,
+  permissionMode = null,
 }) {
   // The conversation up to the message that started this turn, never past
   // it: a message written while the turn waited for the machine is not the
@@ -269,6 +270,7 @@ export function buildJob({
     asker,
     ...(trust ? { trust } : {}),
     ...(choices && typeof choices === 'object' && Object.keys(choices).length ? { choices } : {}),
+    ...(permissionMode && ['read-only', 'ask', 'auto'].includes(permissionMode) ? { permissionMode } : {}),
     ...(turn.kind === 'fix'
       ? {
           approvals: {
