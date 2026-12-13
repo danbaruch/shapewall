@@ -365,7 +365,7 @@ export function Composer({
                       size="touch"
                       variant="secondary"
                       className="shrink-0 rounded-full px-3.5"
-                      disabled={selectingProfile || dictation.listening || !hasContent}
+                      disabled={selectingProfile || !hasContent}
                       onClick={onAsk}
                       data-sw-chat-ask="true"
                     >
@@ -380,7 +380,7 @@ export function Composer({
                       className={cn(iconSize, 'rounded-full')}
                       label="Send to agent"
                       tooltip={touch ? 'Send to agent' : 'Send to agent (Ctrl+Enter)'}
-                      disabled={selectingProfile || dictation.listening || !hasContent}
+                      disabled={selectingProfile || !hasContent}
                       onClick={onAsk}
                       data-sw-chat-ask="true"
                     >
@@ -389,15 +389,13 @@ export function Composer({
                   ) : null}
                   <Tooltip
                     content={
-                      dictation.listening
-                        ? 'Stop dictation before sending.'
-                        : askable
-                          ? touch
-                            ? 'Post without asking the agent'
-                            : 'Post without asking the agent (Enter)'
-                          : touch
-                            ? 'Send message'
-                            : 'Send message (Enter)'
+                      askable
+                        ? touch
+                          ? 'Post without asking the agent'
+                          : 'Post without asking the agent (Enter)'
+                        : touch
+                          ? 'Send message'
+                          : 'Send message (Enter)'
                     }
                   >
                     <Button
@@ -406,7 +404,7 @@ export function Composer({
                       variant="default"
                       className={cn(iconSize, 'rounded-full')}
                       aria-label={askable ? 'Post without asking the agent' : 'Send message'}
-                      disabled={selectingProfile || dictation.listening || !hasContent}
+                      disabled={selectingProfile || !hasContent}
                       data-sw-chat-send="true"
                     >
                       <ArrowUp size={18} aria-hidden="true" />

@@ -27,7 +27,6 @@ import { boardJobLabel, captureBlocked } from '../lib/boardJob'
 import { BoardProfile } from './BoardProfile'
 import { BoardSwitcher } from './BoardSwitcher'
 import { viewportIcon } from './viewports'
-import { useSidePanelWidth } from './sidePanelWidth'
 import { FIT_STEPS, TOOLBAR, collapsed, fitToolbar, toolbarItems } from './toolbarFit'
 
 // Text widths for the toolbar fit, measured on a canvas in the page's font.
@@ -173,12 +172,8 @@ const activityWords = (shown, activity) => (shown === 'done' ? ['Agent done', ac
 // track, the open panel's one raised (Toggle `segment`, the same chip as the
 // chosen screen size), none raised while the panel is closed. Each also
 // opens its own entry point (unchanged hooks).
-// `stretched`: a panel is open and the track is its header, as wide as the
-// panel, the buttons sharing the width equally (a button whose words need
-// more than its share keeps them, and the others share the rest).
 function PanelSwitch({
   labels,
-  stretched,
   allOpen,
   unreadMentions = 0,
   panelHidden,
@@ -205,9 +200,9 @@ function PanelSwitch({
   const commentsExtras = [onComments ? words : '', mentionWords].filter(Boolean).join('. ')
   const activityHooks = { 'data-sw-agent-activity': shown, 'data-sw-agent-activity-count': activity.count || undefined }
   // Each button keeps one name; aria-pressed says whether its panel is open.
-  const segment = cn(SEGMENT, !labels && 'px-2', stretched && 'flex-1 basis-0')
+  const segment = cn(SEGMENT, !labels && 'px-2')
   return (
-    <div className={cn(TRACK, stretched && 'w-full')} role="group" aria-label="Side panel" data-sw-panel-switch="true">
+    <div className={TRACK} role="group" aria-label="Side panel" data-sw-panel-switch="true">
       <Tooltip
         content={`${commentsOn ? 'Hide' : 'Show'} comments (${allOpen} open)${commentsExtras ? `. ${commentsExtras}` : ''}`}
         side="bottom"
@@ -383,7 +378,6 @@ export function BoardToolbar({
   const viewer = !canComment && info?.hosted && info?.role === 'viewer'
   const headerRef = useRef(null)
   const toolbarWidth = useWidth(headerRef, wide)
-  const panelWidth = useSidePanelWidth()
   // Checks or an agent Apply holding the board show like a capture, with their name.
   const job = boardJobLabel(capture)
   const statusKind = capture?.running || job ? 'running' : capture?.state === 'failed' && capture.error ? 'failed' : 'dot'
@@ -396,7 +390,6 @@ export function BoardToolbar({
     () =>
       fitToolbar({
         width: toolbarWidth,
-        panel: panelWidth,
         ...toolbarItems({
           text: textWidth,
           title: boardTitle,
@@ -416,7 +409,6 @@ export function BoardToolbar({
       }),
     [
       toolbarWidth,
-      panelWidth,
       boardTitle,
       viewportLabels,
       canRecapture,
@@ -433,9 +425,6 @@ export function BoardToolbar({
     ],
   )
   const off = collapsed(fit.step)
-  // The panel tabs keep their own width whether a panel is open or not, and
-  // however wide it is dragged: only the panel under them resizes.
-  const stretched = false
   const profile = (
     <BoardProfile
       info={info}
@@ -704,16 +693,9 @@ export function BoardToolbar({
             <Settings size={16} aria-hidden="true" />
           </IconButton>
         ) : null}
-        {/* The panel's column of the bar while a panel is open: out to the
-            bar's right edge, with the bar's padding on both sides of the track. */}
-        <div
-          className={cn('shrink-0', stretched && '-mr-3 px-3')}
-          style={stretched ? { width: panelWidth } : undefined}
-          data-sw-panel-tabs={stretched ? 'stretched' : 'compact'}
-        >
+        <div className="shrink-0" data-sw-panel-tabs="compact">
           <PanelSwitch
-            labels={stretched || !off.panels}
-            stretched={stretched}
+            labels={!off.panels}
             allOpen={allOpen}
             unreadMentions={unreadMentions}
             panelHidden={panelHidden}

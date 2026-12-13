@@ -205,10 +205,9 @@ function pieSlice(center, radius, percent) {
 }
 
 // Context used and the last answer's tokens, when the backend reports them.
-// `ringOnly`: a tight footer: the percent alone, without the pie.
 // Below this much of the context used, the pie alone: "1%" next to it reads as noise.
 const USAGE_NUMBER_AT = 50
-export function UsageRing({ usage, touch, ringOnly = false }) {
+export function UsageRing({ usage, touch }) {
   const summary = usageSummary(usage)
   if (!summary) return null
   const size = 16
@@ -257,7 +256,7 @@ export function UsageRing({ usage, touch, ringOnly = false }) {
             ) : null}
             {/* A still pie, never a spinning arc; the percent beside it when there is room
                 (in a tight footer the pie alone, with the numbers in its tooltip and label). */}
-            {percent === null || (!ringOnly && percent >= USAGE_NUMBER_AT) ? <span className="text-caption">{summary.label}</span> : null}
+            {percent === null || percent >= USAGE_NUMBER_AT ? <span className="text-caption">{summary.label}</span> : null}
           </Button>
         </PopoverTrigger>
       </Tooltip>
@@ -345,7 +344,6 @@ function OptionMenu({
   label,
   ariaLabel,
   tooltip,
-  icon = null,
   options,
   onChoose,
   disabled,
@@ -379,7 +377,7 @@ function OptionMenu({
             size={touch ? 'touch' : 'sm'}
             className={cn(
               'max-w-full min-w-0 shrink gap-0.5 font-normal text-muted',
-              icon && !label ? (touch ? 'w-11 px-0' : 'w-7 px-0') : touch ? 'px-1.5' : 'px-1',
+              touch ? 'px-1.5' : 'px-1',
               disabled && 'cursor-default opacity-60 hover:bg-transparent hover:text-muted',
               className,
             )}
@@ -387,7 +385,6 @@ function OptionMenu({
             aria-disabled={disabled || undefined}
             data-sw-chat-options-trigger={hook}
           >
-            {icon}
             {label ? <span className="min-w-0 truncate">{label}</span> : null}
             {busy ? <Spinner size={11} /> : label ? <ChevronDown size={12} className="shrink-0 text-faint" aria-hidden="true" /> : null}
           </Button>
