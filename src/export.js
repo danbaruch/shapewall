@@ -56,8 +56,6 @@ if (location.protocol === 'file:') {
 // Options: includeComments (default true); browserComments lets visitors add,
 // resolve and reply to comments that stay in their own browser
 // (IndexedDB), for a public demo; noindex asks search engines to skip it.
-// The read-aloud voice files (tts-*) are for the agent chat, which an export
-// does not have; they are left out unless visitors may comment.
 export async function exportStatic(
   config,
   {
@@ -78,8 +76,7 @@ export async function exportStatic(
     throw new Error(`${target} is not empty and is not a previous Shapewall export; pick another folder.`)
   }
   fs.rmSync(target, { recursive: true, force: true })
-  const voiceFile = (file) => /^tts-/.test(path.basename(file)) && path.basename(path.dirname(file)) === 'assets'
-  fs.cpSync(clientDir, target, { recursive: true, filter: (file) => browserComments || !voiceFile(file) })
+  fs.cpSync(clientDir, target, { recursive: true })
   fs.writeFileSync(path.join(target, 'static-boot.js'), FILE_WARNING_SCRIPT)
   const indexFile = path.join(target, 'index.html')
   const index = fs.readFileSync(indexFile, 'utf8')

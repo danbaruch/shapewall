@@ -5,7 +5,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import express from 'express'
-import { assetHeaders } from '../server/app.js'
 import { ID_PATTERNS, randomToken } from './crypto.js'
 import { createProjectStore } from './projects.js'
 import { readPublic } from './public.js'
@@ -85,7 +84,7 @@ export function mountPages(app, { db, dataDir, consoleDir, clientDir, turnstile,
   if (clientBuilt) {
     app.use(
       '/w/:ws/p/:pid/assets',
-      express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false, setHeaders: assetHeaders }),
+      express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }),
     )
     app.use('/w/:ws/p/:pid', express.static(clientDir, { index: false, maxAge: '1h' }))
   }
@@ -119,7 +118,7 @@ export function mountPages(app, { db, dataDir, consoleDir, clientDir, turnstile,
   if (clientBuilt) {
     app.use(
       '/p/:pubid/assets',
-      express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false, setHeaders: assetHeaders }),
+      express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }),
     )
     app.use('/p/:pubid', express.static(clientDir, { index: false, maxAge: '1h' }))
   }
@@ -140,7 +139,7 @@ export function mountPages(app, { db, dataDir, consoleDir, clientDir, turnstile,
   if (clientBuilt) {
     app.use(
       '/s/:sid/assets',
-      express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false, setHeaders: assetHeaders }),
+      express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }),
     )
     app.use('/s/:sid', express.static(clientDir, { index: false, maxAge: '1h' }))
   }

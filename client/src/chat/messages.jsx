@@ -8,7 +8,7 @@ import { cn } from '../lib/utils'
 import Markdown, { speakableText } from './Markdown'
 import Loader from './Loader'
 import { ActivitySummary, JumpToLatest, LiveActivity, LiveMarkdown } from './Activity'
-import { canSpeak, useNatural } from './speech'
+import { canSpeak } from './speech'
 import { attachmentUrl } from './stream'
 import { Card, Reasoning, RunSummary } from './cards'
 import { UsedRefs } from './RefChip'
@@ -324,8 +324,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   const pending = live || current.starter?.state === 'running'
   // An earlier version is for reading: Undo and Continue belong to the one in the thread.
   const earlier = shownIndex < versions.length
-  const natural = useNatural()
-  const canRead = canSpeak || (readAloud?.settings.natural && natural.status === 'ready')
+  const canRead = canSpeak
   // Tool calls are the activity's steps; plans, notes and permission requests stay cards.
   // The model and level an older answer noted ("Configured model: ...") are
   // its meta line now, not cards.

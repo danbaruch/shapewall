@@ -78,17 +78,6 @@ export const OPEN_LINK_HEADLESS_TTL_MS = 5 * 60 * 1000
 // only from this origin; live pages only in same-origin frames.
 const BASE_APP_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
-// The natural voice's worker (client/src/chat/tts, built as assets/tts-*):
-// it compiles ONNX Runtime's WebAssembly and downloads the Kokoro model and
-// voices from Hugging Face. A dedicated worker takes its CSP from its own
-// script's response, so the board page keeps connect-src 'self' and only
-// this worker may reach Hugging Face. Text never leaves the browser.
-export const TTS_WORKER_CSP =
-  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://huggingface.co https://*.hf.co; base-uri 'none'; form-action 'none'"
-export const isTtsAsset = (file) => /(^|[\\/])tts-[^\\/]*\.m?js$/.test(file)
-export function assetHeaders(res, file) {
-  if (isTtsAsset(file)) res.setHeader('Content-Security-Policy', TTS_WORKER_CSP)
-}
 // The live HTML documents: no script source at all, images and fonts only as
 // data: URIs, inline styles only, and only Shapewall may frame them. The CSP
 // sandbox gives a document with an element map an opaque origin, even when
@@ -890,10 +879,7 @@ export function createApp({
 
   // The client: hashed assets cached forever, index.html never.
   if (fs.existsSync(path.join(clientDir, 'index.html'))) {
-    app.use(
-      '/assets',
-      express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false, setHeaders: assetHeaders }),
-    )
+    app.use('/assets', express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }))
     // Mark only a paired-owner server's shell: static exports, hosted and
     // demo clients must never probe the local pairing endpoint.
     const shellMeta = `${remote ? '<meta name="shapewall-remote">\n' : ''}${account ? '<meta name="shapewall-local-accounts">\n' : ''}${errorMeta(errors)}`
