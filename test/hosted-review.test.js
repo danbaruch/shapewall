@@ -492,6 +492,7 @@ test('watch --remote keeps the token from --exec commands and checks ids before 
       projectId: 'pr_000000000000000000000000',
       exec: `${process.execPath} ${agent} ${outDir}`,
       once: true,
+      all: true,
       cwd: tempDir('review-watch'),
       env: { ...process.env, SHAPEWALL_TOKEN: 'swp_secret_for_the_test' },
       passToken,

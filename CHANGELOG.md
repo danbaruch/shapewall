@@ -5,6 +5,21 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.6.1 - 2026-12-13
+
+### Fixed
+
+- **Antigravity (`agy acp`) branch edits & diff approvals:** Accept Antigravity's `edit_file` (`Path`, `Target`, `Replacement`), `write_file` (`Path`, `Content`), and ACP `locations` / snippet `diff` blocks in remote edit approval so **Fix with Antigravity** presents the full diff approval card instead of refusing the tool call.
+- **Unauthenticated CLI detection at connect:** Auto-selection in `shapewall serve` and `shapewall agent connect` now prefers an authenticated CLI when multiple agents are installed, and logs a clear startup warning when Claude Code or Codex is not logged in.
+
+### Changed
+
+- **`shapewall watch` only picks up tagged or explicitly sent comments by default (`--all` opts in):** Background watchers now ignore untagged open comments unless they mention `@agent` (or that agent's `@handle`) or were explicitly sent via **Send to `<agent>`** / **Let any agent take it**, while Agent Chat and MCP keep full read access to normal board comments. Pass `--all` to `shapewall watch` to pick up untagged comments.
+- **Multi-agent `@mention` routing in shared threads & comments:** Mentioning another connected agent by its own `@handle` (e.g. `@codex`, `@antigravity`, `@claude`) inside a shared Board chat, comment thread, or new hosted comment routes the work directly to that agent without switching the header picker first (keeping audience checks and the agent loop breaker enforced).
+- **Private chat allowance raised to 500 with auto-prune:** Raised the per-member private chat limit from 50 to 500 per board (matching local boards) and automatically prunes the oldest archived private chat when full instead of blocking with an error.
+- **Explicit Fix works with `onlyMentions` on:** Clicking **Fix with `<agent>`** or addressing a comment to a specific agent now works even when **Only `@agent` mentions** is enabled for watchers, so background watchers stay quiet on untagged comments without blocking manual Fix clicks.
+- **Cleaner solo & phone copy:** Agents you connected yourself now read *"Edits on a branch, each approved by you here"*, and narrow phone viewports show touch-friendly onboarding copy without desktop keyboard shortcuts.
+
 ## 1.6.0 - 2026-12-12
 
 Shapewall 1.6.0 brings the full solo engine, multi-agent connection, board review workflow, and self-hosted team server together as one clean release. See [stability and compatibility](docs/stability.md) for what is covered by the public contract.

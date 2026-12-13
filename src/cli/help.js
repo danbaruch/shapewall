@@ -115,7 +115,7 @@ export const SECTIONS = {
   links: `  links                     links between the board's pages, from the last capture
       --broken              only links that lead to an error (4xx/5xx or no answer)
       --board ID | --env ID | --json`,
-  watch: `  watch                     hand each new open comment to an agent (runs until Ctrl+C)
+  watch: `  watch                     hand each tagged or sent open comment to an agent (runs until Ctrl+C)
       --exec "CMD ARGS"     run this command per comment (comment JSON on stdin; no shell)
                             without --exec, print one JSON line per comment and mark it queued
                             (the reader sets its status with "comments status"; --no-claim marks none)
@@ -124,11 +124,12 @@ export const SECTIONS = {
       --new-only            skip comments that exist when the watch starts
       --once                hand out what is open now, wait for the commands, exit
       --timeout DURATION    stop a command after this long, e.g. 90s, 30m or 2h (default 60m; a number alone is minutes)
-      --mention NAME        only comments that mention @NAME, e.g. --mention agent (mentions people wrote;
-                            text an agent wrote never counts)
+      --mention NAME        only comments that mention @NAME (default: @agent, this agent's @handle, or
+                            comments sent to it on a hosted board; text an agent wrote never counts)
+      --all                 hand out every open comment, even without an @mention
       --no-board-recapture  with --remote: do not take recaptures asked for on the board (taken by default
                             when the token has the "push" scope and a shapewall.config.json is here)
-      --no-claim            hand out every open comment once without claiming it (no agent status, beside other watchers)
+      --no-claim            hand out every matching open comment once without claiming it (no agent status, beside other watchers)
                             a command that exits 0 must reply or set a status itself, else the
                             comment becomes needs-human (https://shapewall.com/docs/agents)`,
   agent: `  agent setup               register the shapewall MCP server with Claude Code and Codex (each one on PATH),

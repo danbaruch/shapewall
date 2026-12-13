@@ -291,6 +291,7 @@ test("watch-exec: the command gets SHAPEWALL_CAPABILITIES_FILE; the owner's comm
     config,
     exec: `${process.execPath} ${script} ${seen}`,
     once: true,
+    all: true,
     claim: false,
     env,
     out: () => {},

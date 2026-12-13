@@ -295,6 +295,7 @@ test('watch --remote hands each new comment out once', async () => {
     boardId: 'sample',
     projectId: project.id,
     once: true,
+    all: true,
     cwd,
     out: (line) => lines.push(JSON.parse(line)),
     log: () => {},
@@ -303,7 +304,16 @@ test('watch --remote hands each new comment out once', async () => {
   assert.deepEqual(lines.map((line) => line.comment.body).sort(), ['First for the agent', 'Make @agent fix the price', 'fail'])
   assert.ok(lines.every((line) => line.comment.agentStatus === 'queued'))
   const again = []
-  await watchRemote({ remote, boardId: 'sample', projectId: project.id, once: true, cwd, out: (line) => again.push(line), log: () => {} })
+  await watchRemote({
+    remote,
+    boardId: 'sample',
+    projectId: project.id,
+    once: true,
+    all: true,
+    cwd,
+    out: (line) => again.push(line),
+    log: () => {},
+  })
   assert.equal(again.length, 0, 'claimed comments are not handed out twice')
 
   // With --exec: clear two, run the fake agent on them.
@@ -314,6 +324,7 @@ test('watch --remote hands each new comment out once', async () => {
     boardId: 'sample',
     projectId: project.id,
     once: true,
+    all: true,
     cwd,
     exec: `${process.execPath} ${path.join(FIXTURES, 'fake-agent.mjs')} ${outDir}`,
     log: () => {},
@@ -339,6 +350,7 @@ test('watch --remote hands each new comment out once', async () => {
     boardId: 'sample',
     projectId: project.id,
     once: true,
+    all: true,
     cwd,
     passToken: true,
     env: { ...process.env, SHAPEWALL_TOKEN: token },

@@ -1489,9 +1489,9 @@ class AcpProcess {
     if (input) {
       const edits = Array.isArray(input.edits) ? input.edits : [input]
       const pairs = edits.map((edit) => ({
-        oldText: text(edit?.old_string ?? edit?.old_str ?? edit?.oldText),
-        newText: text(edit?.new_string ?? edit?.new_str ?? edit?.newText),
-        all: edit?.replace_all === true,
+        oldText: text(edit?.old_string ?? edit?.old_str ?? edit?.oldText ?? edit?.Target),
+        newText: text(edit?.new_string ?? edit?.new_str ?? edit?.newText ?? edit?.Replacement),
+        all: edit?.replace_all === true || (edit?.Target !== undefined && edit?.Replacement !== undefined),
       }))
       if (pairs.length && pairs.every((pair) => pair.oldText !== null && pair.newText !== null)) {
         next = current
@@ -1499,7 +1499,7 @@ class AcpProcess {
           if (next === null || !pair.oldText || !next.includes(pair.oldText)) return null
           next = pair.all ? next.split(pair.oldText).join(pair.newText) : next.replace(pair.oldText, () => pair.newText)
         }
-      } else next = text(input.content ?? input.file_text ?? input.text)
+      } else next = text(input.content ?? input.file_text ?? input.text ?? input.Content)
     }
     if (next === null) {
       const sent = Array.isArray(call?.content) ? diffContent(call.content) : known?.diffs
@@ -1511,8 +1511,20 @@ class AcpProcess {
       } catch {
         same = false
       }
-      if (!same || (only.oldText ?? null) !== current) return null
-      next = only.newText
+      if (!same) return null
+      if ((only.oldText ?? null) === current) {
+        next = only.newText
+      } else if (
+        typeof current === 'string' &&
+        typeof only.oldText === 'string' &&
+        only.oldText.length > 0 &&
+        current.includes(only.oldText) &&
+        current.indexOf(only.oldText) === current.lastIndexOf(only.oldText)
+      ) {
+        next = current.replace(only.oldText, () => only.newText)
+      } else {
+        return null
+      }
     }
     return { file: real, rel, current, next }
   }
@@ -1856,14 +1868,24 @@ class AcpProcess {
       input?.cmd ??
       input?.file_path ??
       input?.path ??
+      input?.Path ??
+      input?.TargetFile ??
       relativeTo(this.root, call.locations?.[0]?.path || known.location || '')
     if (Array.isArray(detail)) detail = detail.map(String).join(' ')
     else if (detail && typeof detail !== 'string') detail = JSON.stringify(detail)
     if (detail) detail = showable(detail)
     // A file outside the project says so on the card.
-    const target = [input?.file_path, input?.path, input?.filePath, call.locations?.[0]?.path, known.location].find(
-      (value) => typeof value === 'string' && value,
-    )
+    const sentDiffs = Array.isArray(call.content) ? diffContent(call.content) : known.diffs
+    const target = [
+      input?.file_path,
+      input?.path,
+      input?.filePath,
+      input?.Path,
+      input?.TargetFile,
+      call.locations?.[0]?.path,
+      known.location,
+      sentDiffs?.[0]?.path,
+    ].find((value) => typeof value === 'string' && value)
     if (detail && target && outsideProject(this.root, target)) {
       detail = `${detail}\n[Outside the project: ${showable(path.resolve(this.root, target))}]`
     }
@@ -1904,7 +1926,7 @@ class AcpProcess {
       const reject = options.find((item) => item.kind === 'reject_once') || options.find((item) => item.kind === 'reject_always')
       const no = () => (reject ? { outcome: { outcome: 'selected', optionId: reject.optionId } } : { outcome: { outcome: 'cancelled' } })
       const allow = options.find((item) => item.kind === 'allow_once')
-      const file = [input?.file_path, input?.path, input?.filePath].find((value) => typeof value === 'string' && value)
+      const file = target
       const command = typeof input?.command === 'string' ? input.command : null
       let request = null
       if (kind === 'edit' && file) request = { kind: 'edit', file, call, known, input }
@@ -1956,15 +1978,16 @@ class AcpProcess {
         )
       }
       if (!input) return null
-      const file = [input.file_path, input.path, input.filePath].find((value) => typeof value === 'string') || ''
+      const file =
+        [input.file_path, input.path, input.filePath, input.Path, input.TargetFile].find((value) => typeof value === 'string') || ''
       const shown = file ? relativeTo(this.root, file) : null
       const outside = Boolean(file) && outsideProject(this.root, file)
       const text = (value) => (typeof value === 'string' && value.length <= DIFF_INPUT_MAX ? value : null)
       const edits = Array.isArray(input.edits) ? input.edits : [input]
       const pairs = edits
         .map((edit) => ({
-          oldText: text(edit?.old_string ?? edit?.old_str ?? edit?.oldText),
-          newText: text(edit?.new_string ?? edit?.new_str ?? edit?.newText),
+          oldText: text(edit?.old_string ?? edit?.old_str ?? edit?.oldText ?? edit?.Target),
+          newText: text(edit?.new_string ?? edit?.new_str ?? edit?.newText ?? edit?.Replacement),
         }))
         .filter((pair) => pair.oldText !== null && pair.newText !== null)
       if (pairs.length) {
@@ -1982,7 +2005,7 @@ class AcpProcess {
         if (next !== null) return diffForFiles([{ path: shown, oldText: current, newText: next, outside }])
         return diffForFiles(pairs.map((pair) => ({ path: shown, outside, ...pair })))
       }
-      const whole = text(input.content ?? input.file_text ?? input.text)
+      const whole = text(input.content ?? input.file_text ?? input.text ?? input.Content)
       if (whole === null || !file) return null
       return diffForFiles([{ path: shown, oldText: this.currentText(file), newText: whole, outside }])
     } catch {

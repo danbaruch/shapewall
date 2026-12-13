@@ -1345,10 +1345,10 @@ test('compatibility: two unchanged `shapewall watch --remote --exec` watchers; a
     // agent is what addresses it before any watcher can take it.
     const setDefault = async (agentId) => assert.equal((await api(ada, 'PUT', consoleUrl('/default-agent'), { agentId })).status, 200)
     await setDefault(fixerAgent.id)
-    const forFixer = await comment(ada, 'Fixer, please')
+    const forFixer = await comment(ada, '@agent Fixer, please')
     assert.equal(forFixer.agentId, fixerAgent.id)
     await setDefault(builderAgent.id)
-    const forBuilder = await comment(ada, 'Builder, please')
+    const forBuilder = await comment(ada, '@agent Builder, please')
     assert.equal(forBuilder.agentId, builderAgent.id)
     await setDefault(null)
     await until(() => ran().length >= 2, `both commands to run\n${one.state.stderr}\n${two.state.stderr}`)
@@ -1357,8 +1357,8 @@ test('compatibility: two unchanged `shapewall watch --remote --exec` watchers; a
     const finished = async (id) => (await seen(ada, id)).agentStatus === 'needs-human'
     await until(async () => (await finished(forFixer.id)) && (await finished(forBuilder.id)), 'both runs to finish')
     assert.deepEqual(ran().sort(), [`builder sample#${forBuilder.id}`, `fixer sample#${forFixer.id}`])
-    // An unaddressed comment is taken once, by whichever is first, as before.
-    const open = await comment(ada, 'Whoever is free')
+    // An unaddressed @agent comment is taken once, by whichever is first, as before.
+    const open = await comment(ada, '@agent Whoever is free')
     await until(() => finished(open.id), 'the open one')
     assert.equal(ran().filter((line) => line.endsWith(`#${open.id}`)).length, 1)
     assert.equal(one.child.exitCode, null, one.state.stderr)

@@ -51,7 +51,7 @@ import { randomBytes } from 'node:crypto'
 import express from 'express'
 import { listJourneys } from '../journeys.js'
 import { MENTION_HANDLE_RE } from '../mentions.js'
-import { RESPOND_MODES, effectiveRespond, isPrivateThread, respondLine, shouldRespond } from '../agent/triggers.js'
+import { RESPOND_MODES, effectiveRespond, isPrivateThread, mentionsAgent, respondLine, shouldRespond } from '../agent/triggers.js'
 import { FIXABLE_FROM, commentText } from '../comment-fields.js'
 import { validateFiles } from '../agent/composer.js'
 import { validateUserMessage } from '../agent/threads.js'
@@ -574,17 +574,17 @@ export function mountChatRoutes(
       const policy = policyFor(req.t)
       const comment = ctx.comments.get(number)
       if (comment.status !== 'open' || ['queued', 'working'].includes(comment.agent_status)) return false
-      if (policy.state(req.project.id, ctx.board.id, comment).dispatchable) return false
+      if (policy.state(req.project.id, ctx.board.id, comment, { explicit: true }).dispatchable) return false
       const admin = roleAtLeast(req.role, 'admin')
       policy.vouch(req.project.id, ctx.board.id, comment, req.user.id, { role: req.role, approve: false, expect })
       let now2 = ctx.comments.get(number)
-      if (!policy.state(req.project.id, ctx.board.id, now2).dispatchable && admin) {
+      if (!policy.state(req.project.id, ctx.board.id, now2, { explicit: true }).dispatchable && admin) {
         // An admin's Fix is also their approval of the run: the passkey again when "Approve agent run" asks for it.
         stepUpOrThrow(req, 'cards')
         policy.vouch(req.project.id, ctx.board.id, now2, req.user.id, { role: req.role, approve: true, expect })
         now2 = ctx.comments.get(number)
       }
-      const approvedNow = policy.state(req.project.id, ctx.board.id, now2).dispatchable
+      const approvedNow = policy.state(req.project.id, ctx.board.id, now2, { explicit: true }).dispatchable
       agents.address(req.project.id, ctx.board.id, now2, { userId: req.user.id, role: req.role }, agent.id)
       said(req)('comment_vouched', `${ctx.board.id}#${number}`, {
         project: req.project.id,
@@ -610,7 +610,7 @@ export function mountChatRoutes(
         throw new HttpError(409, 'comment_busy', 'This comment is already with an agent.')
       if (comment.agent_status === 'branch-ready')
         throw new HttpError(409, 'comment_busy', 'A fix for this comment is waiting on a branch. Apply or discard it first.')
-      if (!policy.state(req.project.id, ctx.board.id, comment).dispatchable)
+      if (!policy.state(req.project.id, ctx.board.id, comment, { explicit: true }).dispatchable)
         throw new HttpError(409, 'run_needs_approval', 'An admin has to approve this agent run first (Approve agent run, on the comment).')
       if (!agents.trusted(req.project.id, ctx.board.id, req.user.id))
         throw new HttpError(403, 'untrusted_member', 'Only a trusted member may send work to an agent.')
@@ -619,7 +619,7 @@ export function mountChatRoutes(
         throw new HttpError(409, 'comment_changed', 'This comment changed since you opened it. Read it again, then send it.')
       agents.address(req.project.id, ctx.board.id, comment, { userId: req.user.id, role: req.role }, agent.id)
       const fresh = agentsFor(req.t)
-      const check = fresh.claimCheck(fresh.get(req.project.id, agent.id), req.project.id, comment)
+      const check = fresh.claimCheck(fresh.get(req.project.id, agent.id), req.project.id, comment, { explicit: true })
       if (!check.ok) throw new HttpError(403, check.code, check.message)
       // The claim, in the agent's name: the same budgets as a claim it makes itself.
       const claimId = policy.claim(req.project.id, ctx.board.id, comment, row.token_id, row.id)
@@ -903,11 +903,11 @@ export function mountChatRoutes(
       // Which agent, and whether this message is for it at all.
       const agents = agentsFor(req.t)
       const found = chatAgents(req, ctx.board.id)
-      const { agent, gone } = agentOfThread(found, at.row)
+      let { agent, gone } = agentOfThread(found, at.row)
       const author = { name: req.user.display_name, handle: req.user.handle }
       const explicit = body.ask === true
-      const named = agent || (at.row?.agent_id ? agents.get(req.project.id, at.row.agent_id) : null)
-      const decision = shouldRespond({
+      let named = agent || (at.row?.agent_id ? agents.get(req.project.id, at.row.agent_id) : null)
+      let decision = shouldRespond({
         threadId,
         message: { text, mentions },
         // A member's handle is a person mention, never this agent's trigger.
@@ -916,6 +916,30 @@ export function mountChatRoutes(
         explicit,
         machine: named ? agents.machinePolicy(agents.get(req.project.id, named.id) || named).respond : 'mention',
       })
+      // Multi-agent @mention routing in shared threads: when a board has
+      // several connected agents and a member @mentions one of the other
+      // agents by its own handle (never generic "@agent"), route the turn
+      // directly to that agent without making them flip the header picker.
+      if (!decision.ok && decision.reason === 'not_addressed' && !isPrivateThread(threadId) && !explicit) {
+        const mentioned = (found.agents || []).filter((candidate) => {
+          if (named && candidate.id === named.id) return false
+          const specific = agents.triggerHandles(candidate).filter((h) => h !== 'agent')
+          return specific.length > 0 && mentionsAgent({ text, mentions }, specific)
+        })
+        if (mentioned.length === 1) {
+          agent = mentioned[0]
+          named = mentioned[0]
+          gone = false
+          decision = shouldRespond({
+            threadId,
+            message: { text, mentions },
+            handles: agents.triggerHandles(named),
+            respond: 'mention',
+            explicit: false,
+            machine: agents.machinePolicy(agents.get(req.project.id, named.id) || named).respond,
+          })
+        }
+      }
       // People talking in a shared thread: the message is kept and shown,
       // and no agent turn starts (src/agent/triggers.js). The agent reads it
       // with the next message that is for it, when its author is in its audience.

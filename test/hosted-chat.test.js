@@ -924,6 +924,7 @@ test('watch --remote and MCP are unchanged beside a connected agent: a watcher s
     projectId: project.id,
     exec: `${process.execPath} ${TOUCH}`,
     once: true,
+    all: true,
     cwd: tempDir('hosted-chat-watch-cwd'),
     env: { ...process.env, SW_TOUCH_FILE: ranFile, SW_TOUCH_LABEL: 'fixer', SW_TOUCH_MS: '0' },
     out: (line) => lines.push(line),

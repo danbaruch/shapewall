@@ -248,6 +248,7 @@ test('watch --recapture captures a silent successful command; a failed capture n
       exec: `${process.execPath} -e ''`,
       recapture: true,
       once: true,
+      all: true,
       log: () => {},
       capture: async (input) => {
         captures++

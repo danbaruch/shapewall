@@ -237,6 +237,7 @@ test('shutdown during a remote download cancels the read and never starts the co
     cwd: tempDir('cancel-download'),
     signal: controller.signal,
     once: true,
+    all: true,
     exec: process.execPath,
     log: () => {},
   })
@@ -263,6 +264,7 @@ test('a competing worker that already started owns the command and final status'
     projectId: 'pr_' + '1'.repeat(24),
     cwd: tempDir('competing'),
     once: true,
+    all: true,
     exec: process.execPath,
     log: () => {},
   })

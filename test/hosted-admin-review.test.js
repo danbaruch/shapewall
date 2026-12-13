@@ -220,6 +220,7 @@ test('guest comments reach agents only when asked: token API, watch --remote, MC
       boardId: 'sample',
       projectId: project.id,
       once: true,
+      all: true,
       includeGuests: true,
       cwd: tempDir('review-guest-watch-2'),
       out: (line) => opted.push(JSON.parse(line)),

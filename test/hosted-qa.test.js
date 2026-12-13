@@ -126,7 +126,7 @@ test('watch --remote keeps running, picks up a comment posted after it started, 
     // Longer than one poll: the first version exited after it.
     await new Promise((resolve) => setTimeout(resolve, 3500))
     assert.equal(run.child.exitCode, null, `still running\n${run.state.stderr}`)
-    const comment = await memberComment(owner, 'Posted after the watch started')
+    const comment = await memberComment(owner, '@agent Posted after the watch started')
     await run.waitFor((state) => state.stdout.includes(comment.id), 'the new comment')
     run.child.kill('SIGINT')
     const { code, signal } = await run.exitWithin()

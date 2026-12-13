@@ -215,6 +215,7 @@ const watchOnce = (command, extra = {}) =>
     projectId: project.id,
     exec: command.exec,
     once: true,
+    all: true,
     cwd: command.dir,
     log: () => {},
     out: () => {},
