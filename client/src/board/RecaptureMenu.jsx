@@ -54,10 +54,14 @@ function menuNote(recapture, blocked) {
   return `Connected: ${names}. It captures the pages and pushes them here.`
 }
 
+function menuDisabled(recapture, blocked) {
+  const running = recapture.mode === 'hosted' && (jobActive(recapture.job) || Boolean(recapture.otherBoard))
+  return !recapture.loaded || Boolean(blocked) || recapture.starting || (running && recapture.job?.state !== 'queued')
+}
+
 export function RecaptureMenu({ recapture, scopes, blocked = null, boxed = '', enterSelection }) {
   const [checks, setChecks] = useState(false)
-  const running = recapture.mode === 'hosted' && (jobActive(recapture.job) || Boolean(recapture.otherBoard))
-  const off = !recapture.loaded || Boolean(blocked) || recapture.starting || (running && recapture.job?.state !== 'queued')
+  const off = menuDisabled(recapture, blocked)
   const note = menuNote(recapture, blocked)
   return (
     <DropdownMenu>
@@ -132,15 +136,7 @@ export function RecaptureMenu({ recapture, scopes, blocked = null, boxed = '', e
               aria-checked={checks}
               data-sw-recapture-checks={checks ? 'on' : 'off'}
             >
-              <span
-                className={cn(
-                  'inline-flex h-4 w-4 items-center justify-center rounded border',
-                  checks ? 'border-accent bg-accent text-accent-fg [&_svg]:!text-accent-fg' : 'border-line-strong',
-                )}
-                aria-hidden="true"
-              >
-                {checks ? <Check size={12} /> : null}
-              </span>
+              <Tick on={checks} className="[&_svg]:!text-accent-fg" />
               Run checks after
             </DropdownMenuItem>
           </>
@@ -239,8 +235,7 @@ export function RecaptureStatus({ recapture, titleOf = (id) => id, touch = false
 export function RecaptureSection({ recapture, scopes, groups = [], blocked = null, onDone = () => {} }) {
   const [picking, setPicking] = useState(false)
   const [checks, setChecks] = useState(false)
-  const running = recapture.mode === 'hosted' && (jobActive(recapture.job) || Boolean(recapture.otherBoard))
-  const off = !recapture.loaded || Boolean(blocked) || recapture.starting || (running && recapture.job?.state !== 'queued')
+  const off = menuDisabled(recapture, blocked)
   const note = menuNote(recapture, blocked)
   const pick = async (scope) => {
     if (scope.id === 'selected' && !scope.pages.length) return setPicking(true)
@@ -359,12 +354,13 @@ export function RecaptureSection({ recapture, scopes, groups = [], blocked = nul
   )
 }
 
-function Tick({ on }) {
+function Tick({ on, className }) {
   return (
     <span
       className={cn(
         'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border',
         on ? 'border-accent bg-accent text-accent-fg' : 'border-line-strong bg-surface',
+        className,
       )}
       aria-hidden="true"
     >
@@ -425,27 +421,28 @@ export function RecaptureCommand({ recapture, boardId, origin, wide }) {
   )
 }
 
+const pageStateLabel = (entry) =>
+  entry.state === 'failed'
+    ? `Recapture failed: ${entry.error || 'Not captured'}`
+    : entry.state === 'capturing'
+      ? 'Capturing'
+      : 'Waiting to capture'
+
 // A page's recapture state in the sidebar row.
 export function RecapturePageMark({ pageId }) {
   const recapture = useContext(RecaptureContext)
   const entry = recapture?.pageStates?.get(pageId)
   if (!entry) return null
-  if (entry.state === 'failed')
-    return (
-      <span
-        className="inline-flex shrink-0 text-bad"
-        title={entry.error || 'Not captured'}
-        data-sw-recapture-page={pageId}
-        data-sw-recapture-page-state="failed"
-      >
-        <TriangleAlert size={13} aria-hidden="true" />
-        <span className="sr-only">Recapture failed: {entry.error}</span>
-      </span>
-    )
+  const failed = entry.state === 'failed'
   return (
-    <span className="inline-flex shrink-0 text-accent" data-sw-recapture-page={pageId} data-sw-recapture-page-state={entry.state}>
-      <Spinner size={11} />
-      <span className="sr-only">{entry.state === 'capturing' ? 'Capturing' : 'Waiting to capture'}</span>
+    <span
+      className={cn('inline-flex shrink-0', failed ? 'text-bad' : 'text-accent')}
+      title={failed ? entry.error || 'Not captured' : undefined}
+      data-sw-recapture-page={pageId}
+      data-sw-recapture-page-state={entry.state}
+    >
+      {failed ? <TriangleAlert size={13} aria-hidden="true" /> : <Spinner size={11} />}
+      <span className="sr-only">{pageStateLabel(entry)}</span>
     </span>
   )
 }
@@ -454,13 +451,8 @@ export function RecapturePageMark({ pageId }) {
 export function RecaptureBadge({ state }) {
   if (!state) return null
   const failed = state.state === 'failed'
-  const label = failed
-    ? `Recapture failed: ${state.error || 'Not captured'}`
-    : state.state === 'capturing'
-      ? 'Capturing'
-      : 'Waiting to capture'
   return (
-    <CardTip content={label}>
+    <CardTip content={pageStateLabel(state)}>
       <span
         tabIndex={-1}
         className={cn(

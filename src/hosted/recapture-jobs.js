@@ -195,6 +195,15 @@ export function createRecaptureJobs({ now = () => new Date(), limits = RECAPTURE
       return true
     },
 
+    // Roll back spendPush when pushes.start() fails before opening a push row,
+    // so validation or board-contention errors do not strand the active job.
+    releasePush(ws, project, jobId, { tokenId, lease }) {
+      const entry = slot(ws, project)
+      const job = entry.active
+      if (job?.id === jobId && job.pushed && job.claimedBy?.tokenId === tokenId && job.lease === lease)
+        entry.active = { ...job, pushed: false }
+    },
+
     // A lease belongs to one job for its entire life. Never store the lease on disk.
     // Both checks and the board swap run synchronously, so Cancel cannot interleave.
     commitPush(ws, project, id, board, tokenId, pages, commit) {

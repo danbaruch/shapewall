@@ -2,6 +2,9 @@
 // choice covers, the words for a count, the terminal command for a board
 // with no agent connected, and the per-page state of a running job. Pure;
 // tested in test/recapture-client.test.js.
+import { ACTIVE_STATES as JOB_ACTIVE, isActive as jobActive } from '../../../src/shared/recapture-job.js'
+
+export { JOB_ACTIVE, jobActive }
 
 // "1 page", "12 pages".
 export const pageCount = (count) => `${count} ${count === 1 ? 'page' : 'pages'}`
@@ -43,9 +46,6 @@ export function recaptureCommand({ origin, board, pages }) {
   const remote = origin ? ` --remote ${origin}` : ''
   return `npx shapewall push${remote} --board ${board} --pages "${pages.join(',')}" --capture`
 }
-
-export const JOB_ACTIVE = ['queued', 'claimed', 'capturing']
-export const jobActive = (job) => Boolean(job) && JOB_ACTIVE.includes(job.state)
 
 // Each page's state on the board while a job runs (and the failures of the
 // one that just ended): Map(pageId -> { state, error }). Pages done are left

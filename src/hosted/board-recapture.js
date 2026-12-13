@@ -19,7 +19,7 @@
 
 import express from 'express'
 import { ID_RE } from '../config.js'
-import { PAGE_STATES, RECAPTURE } from '../shared/recapture-job.js'
+import { JOB_ID_RE, LEASE_RE, PAGE_STATES, RECAPTURE } from '../shared/recapture-job.js'
 import { HttpError } from './http.js'
 import { roleAtLeast } from './tenancy.js'
 
@@ -27,8 +27,6 @@ export const RECAPTURE_LIMITS = {
   // Requests and cancels per person.
   person: { limit: 60, windowMs: 60 * 60_000 },
 }
-const JOB_ID_RE = /^rj_[a-f0-9]{24}$/
-const LEASE_RE = /^[a-f0-9]{48}$/
 const BOARDS_MAX = 50
 
 // Page ids a person asked for, checked against the board: a list of 1 to

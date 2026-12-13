@@ -17,12 +17,10 @@
 
 import { setTimeout as sleep } from 'node:timers/promises'
 import { ID_RE } from '../config.js'
-import { RECAPTURE } from '../shared/recapture-job.js'
+import { JOB_ID_RE, LEASE_RE, RECAPTURE } from '../shared/recapture-job.js'
 import { readManifest } from '../store.js'
 import { pushPages } from './cli.js'
 
-const JOB_ID_RE = /^rj_[a-f0-9]{24}$/
-const LEASE_RE = /^[a-f0-9]{48}$/
 const STOP_CODES = new Set(['job_ended', 'unknown_job', 'not_your_job', 'lease_expired'])
 
 const short = (error) => String(error?.message || error || 'failed').slice(0, 200)
@@ -155,6 +153,13 @@ export function createRecaptureWorker({
       // Cancelled on the board, or stopped here, while it captured: nothing is pushed.
       if (stopped) return
       if (signal?.aborted) return await abandon(pages)
+      // Deliver any per-page capture failures before pushPages commits and seals the job,
+      // otherwise commitPush marks unreported pages with generic "Not captured".
+      if (Object.keys(pages).length) {
+        await report(pages)
+        if (stopped) return
+        if (signal?.aborted) return await abandon(pages)
+      }
       try {
         await (push || pushPages)({ config, board, remote, pages: fresh, out: log, recaptureJob: { id: job.id, lease } })
         for (const id of Object.keys(fresh)) pages[id] ??= { state: 'done' }
