@@ -33,11 +33,6 @@ import {
   DropdownMenuTrigger,
   EmptyState,
   Input,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Spinner,
 } from '../../components/ui'
 import { fade, m } from '../../lib/animate'
@@ -55,6 +50,7 @@ import {
   Loading,
   Notice,
   PageHeader,
+  SectionMenu,
   Switch,
   Time,
 } from '../components'
@@ -295,27 +291,16 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
             testAttr="data-sw-project-tab"
           />
         ) : (
-          <Select value={activeTab} onValueChange={(id) => navigateSoon(tabPath(id))}>
-            <SelectTrigger
-              size="touch"
-              className="mb-4 w-full border-accent/40 bg-accent/5"
-              aria-label="Project section"
-              data-sw-project-section
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {projectTabs.map(({ id, label, icon: Icon, count }) => (
-                <SelectItem key={id} value={id} data-sw-project-tab={id}>
-                  <span className="inline-flex items-center gap-2">
-                    <Icon size={16} aria-hidden="true" />
-                    {label}
-                    {count !== undefined ? <span className="text-xs text-muted tabular-nums">{count}</span> : null}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <SectionMenu
+            items={projectTabs}
+            active={activeTab}
+            label="Project section"
+            onPick={(item) => navigate(tabPath(item.id))}
+            itemAttr="data-sw-project-tab"
+            current="page"
+            className="mb-4"
+            data-sw-project-section
+          />
         ))}
       <m.div key={`${activeTab}:${selectedAgentId || ''}`} {...fade} className="grid gap-5">
         {activeTab === 'boards' ? (

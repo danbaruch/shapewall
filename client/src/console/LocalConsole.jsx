@@ -18,13 +18,12 @@ import { setAgentEventsOwner, useAgentsChanged } from '../lib/agentEvents'
 import { setSettingsCommand } from '../settings/SettingsHint'
 import { leavePage, useMediaQuery, useParams, useResource } from '../lib/hooks'
 import { DESKTOP_LAYOUT_QUERY } from '../lib/layout'
-import { cn } from '../lib/utils'
 import { Badge, Button, EmptyState, Spinner, TooltipProvider } from '../components/ui'
 import { ProfileMenu } from '../components/profile-menu'
 import { ConsoleFooter } from './legal-links'
 import { PairingScreen } from '../pairing/Pairing'
 import { GeneralSettings } from '../settings/LocalSettings'
-import { Card, HubHeaderContext, LoadError, Loading, Logo, PageHeader } from './components'
+import { Card, HubHeaderContext, LoadError, Loading, Logo, PageHeader, SectionMenu } from './components'
 import { AgentFeedbackView } from './pages/agent-feedback'
 import { AGENTS_DESCRIPTION, AgentsPage } from './pages/local-agents'
 import { PanelBoundary, lazyPanel } from '../components/chunk-boundary'
@@ -71,10 +70,6 @@ export default function LocalConsole({ account = null, onSignOut = null }) {
   useEffect(() => {
     const title = section === 'feedback' ? 'Agent ratings' : SECTIONS.find(([id]) => id === section)?.[1] || 'Boards'
     document.title = `${title} · Shapewall`
-  }, [section])
-  // Phones: the section pills scroll sideways; keep the current one in view.
-  useEffect(() => {
-    document.querySelector('[data-sw-local-nav-pills] [aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [section])
   // Rewrite that old link to the Agents page's own address, so Settings opens Settings again.
   useEffect(() => {
@@ -234,50 +229,19 @@ export default function LocalConsole({ account = null, onSignOut = null }) {
             </div>
           </header>
           <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-3 pt-5 pb-10 sm:px-6 sm:pt-8">
-            <div className="mb-4 flex min-w-0 items-center gap-2 lg:hidden">
-              <h1 className="truncate text-lg font-semibold text-fg">{name}</h1>
-              <Badge>Local</Badge>
-            </div>
             <div>
               {/* On a desktop the app sidebar lists the sections. */}
               {wide ? null : (
                 <nav aria-label="Console" className="mb-5">
-                  <div className="hidden px-2 pb-3 lg:block">
-                    <p className="truncate text-sm font-semibold text-fg">{name}</p>
-                    <Badge className="mt-1">Local installation</Badge>
-                  </div>
-                  <ul className="sw-scroll-x -mx-3 flex gap-1 overflow-x-auto px-3 sm:-mx-6 sm:px-6" data-sw-local-nav-pills>
-                    {sections.map(([id, label, Icon]) => (
-                      <li key={id}>
-                        <Button
-                          asChild
-                          size="touch"
-                          variant="ghost"
-                          className={cn(
-                            'gap-2.5 rounded-full border px-3.5 text-sm lg:h-9 lg:w-full lg:justify-start lg:rounded-md lg:border-transparent lg:px-2.5',
-                            navActive === id
-                              ? 'border-accent/40 bg-accent/10 text-fg'
-                              : 'border-line bg-surface text-muted lg:bg-transparent',
-                          )}
-                        >
-                          <a
-                            href={id === 'projects' ? '/console' : `/console?section=${id}`}
-                            onClick={(event) => {
-                              if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-                                event.preventDefault()
-                                navigate(id)
-                              }
-                            }}
-                            aria-current={navActive === id ? 'page' : undefined}
-                            data-sw-nav={id}
-                          >
-                            <Icon size={16} aria-hidden="true" className={navActive === id ? 'text-accent' : ''} />
-                            {label}
-                          </a>
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
+                  <SectionMenu
+                    items={sections.map(([id, label, icon]) => ({ id, label, icon }))}
+                    active={navActive}
+                    label="Console section"
+                    onPick={(item) => navigate(item.id)}
+                    itemAttr="data-sw-nav"
+                    current="page"
+                    data-sw-local-section
+                  />
                 </nav>
               )}
               <HubHeaderContext.Provider value={agentHubHeader}>

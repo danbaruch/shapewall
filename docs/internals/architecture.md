@@ -1,9 +1,6 @@
 # Architecture
 
-Shapewall is three parts that share one project folder: capture, the board server and the React client. From 1.2 the board
-server is the solo engine (the hosted server's code, `src/hosted`, run for one project), which keeps comments and chat in SQLite
-and the captures as files ([Storage](#storage)). The diagram shows the files capture writes, which both engines read; the 1.x
-board server (`serve --engine legacy`, deprecated) keeps everything as the plain files below.
+Shapewall is three parts that share one project folder: capture, the solo engine (`src/hosted`, run for one project), and the React client. The engine keeps comments and chat in SQLite and captures as files ([Storage](#storage)).
 
 ```
 shapewall.config.json ──► capture (Playwright) ──► .shapewall/<board>/captures/*.png|*.thumb.png|*.html + manifest.json
@@ -290,11 +287,10 @@ engine refuses to start while git tracks anything there):
 
 `shapewall capture`, `links`, `push`, `journeys`, `variant` and `checks` write and read `files/` directly; comments, chat and
 everything people do on the board go through the engine's API, so `comments`, `watch` and `mcp` talk to the running engine (and
-start it for themselves when none runs). `shapewall migrate` moves a 1.x `.shapewall/<board>/` into this layout, after a backup
-in `.shapewall/backup-1x-<time>/`, and `.shapewall/MIGRATED-TO-2` records each run.
-`.shapewall/events.jsonl` stays beside it, and the engine writes it as the 1.x board did.
+start it for themselves when none runs). Initial captures written before the first `shapewall serve` are adopted into `files/` automatically.
+`.shapewall/events.jsonl` stays beside it.
 
-**The 1.x files** (`serve --engine legacy`, and the board folders capture writes):
+**Board capture folder layout:**
 
 All JSON is written to a temporary file, fsynced and renamed over the old one. Comment and variant changes run under
 `<file>.lock` (exclusive create, with stale-lock takeover), so concurrent writers never lose an update and never see a partial file.
@@ -317,13 +313,6 @@ those: network first for the page, cache first for the hashed files, and a new c
 images, live HTML) or a static export's `data/`, so captures and comments are always fresh. It registers only in production builds on
 secure origins (https or localhost); the board works the same without it.
 
-## Local Console
+## Console
 
-Default `shapewall serve` (the solo engine) serves the hosted Console (`client/src/console/App.jsx`) at `/` and `/w/:ws/...` behind the solo owner's local session.
-
-The deprecated legacy server (`shapewall serve --engine legacy`) instead serves `/console` and its `/_console/` assets behind the same Host and remote-access gates as the board.
-The shell carries a fixed `shapewall-local-console` marker and a fresh style nonce under a strict CSP. The console entry selects
-`LocalConsole` (`client/src/console/LocalConsole.jsx`), which reads the existing `/api/info` and `/api/boards` APIs; it never starts a hosted sign-in or creates a hosted session.
-Board links preserve the selected board id. General preferences reuse the board settings content, and the existing Agent and update
-capabilities still decide whether protected controls can mount or mutate anything. Local API requests are absolute so trailing slashes
-and direct Console links work.
+`shapewall serve` (the solo engine) serves the Console (`client/src/console/App.jsx`) at `/` and `/w/:ws/...` behind the solo owner's local session.

@@ -484,3 +484,46 @@ test('a committed recapture stays published even if the acknowledgement is lost'
   await finish(job.id, job.lease, { home: { state: 'failed', error: 'no response' } })
   assert.equal((await view()).json.job.state, 'done')
 })
+
+test('a partial multi-page capture preserves the failed page error before commitPush seals the job', async () => {
+  await settleBoard()
+  await ask(['home', 'pricing'])
+  const file = path.join(config.outputDir, 'sample', 'captures', 'manifest.json')
+  const original = fs.readFileSync(file)
+  try {
+    const manifest = readManifest(config, 'sample')
+    manifest.pages.pricing = {
+      desktop: { status: 'error', error: 'HTTP 500 on /pricing' },
+      phone: { status: 'error', error: 'HTTP 500 on /pricing' },
+    }
+    fs.writeFileSync(file, JSON.stringify(manifest))
+    const worker = createRecaptureWorker({
+      remote: createRemote({ origin: hosted.origin, token: pusher }),
+      config,
+      capture: async () => ({ ok: false }),
+    })
+    await worker.tick()
+    const job = (await view()).json.job
+    assert.equal(job.state, 'done')
+    assert.equal(job.pages.home.state, 'done')
+    assert.equal(job.pages.pricing.state, 'failed')
+    assert.match(job.pages.pricing.error, /HTTP 500 on \/pricing/)
+  } finally {
+    fs.writeFileSync(file, original)
+  }
+})
+
+test('a failed pushes.start() rolls back spendPush so the active recapture job can still upload', async () => {
+  await settleBoard()
+  await ask(['home'])
+  const job = (await claim()).json.job
+  const bad = await tokenCall(hosted, pusher, 'POST', '/api/v1/pushes', {
+    headers: { 'x-shapewall-recapture': `${job.id}.${job.lease}` },
+    body: { mode: 'invalid-mode', board: 'sample' },
+  })
+  assert.equal(bad.status, 400, bad.text)
+  const remote = createRemote({ origin: hosted.origin, token: pusher })
+  const { pushPages } = await import('../src/remote/cli.js')
+  await pushPages({ config, board: config.boards[0], pages: ['home'], recaptureJob: job, remote })
+  assert.equal((await view()).json.job.state, 'done')
+})

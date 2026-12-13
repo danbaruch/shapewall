@@ -716,6 +716,7 @@ export function SectionMenu({
       >
         <Icon size={16} aria-hidden="true" className="shrink-0 text-accent" />
         <span className="min-w-0 flex-1 truncate">{current.label}</span>
+        {current.count !== undefined ? <span className="text-xs text-muted tabular-nums">{current.count}</span> : null}
         <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-muted" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width)">
@@ -738,6 +739,7 @@ export function SectionMenu({
                   >
                     <ItemIcon size={16} aria-hidden="true" className={here ? 'text-accent' : ''} />
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {item.count !== undefined ? <span className="text-xs text-muted tabular-nums">{item.count}</span> : null}
                     {here ? <Check size={14} aria-hidden="true" className="shrink-0 text-accent" /> : null}
                   </DropdownMenuItem>
                 )

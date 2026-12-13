@@ -104,16 +104,12 @@ npx shapewall agent setup
 
 ## Fix a comment with your agent
 
-**Using npm version 1.4.0?** Open **Agent**, connect your coding agent and choose **Fix with** that agent on the pin. Review the changes on its branch. To refresh the board from the terminal, run `npx shapewall capture`.
+1. Pin a comment to any element on a screen, then click **Fix with <agent>** (or `@mention` your agent) to fix it right away -- or leave it open for a background watcher (`npx shapewall watch`).
+2. `shapewall serve` connects your installed coding agent automatically (**Claude Code**, **Codex**, **Antigravity**, **goose**, or **Gemini CLI**). Open **Agent** anytime to chat directly with it.
+3. Every fix runs on a separate branch and asks you to **Allow** or **Deny** each edit before writing.
+4. Once recaptured, compare **Before** and **After** right on the pin, then **Resolve** when it looks right.
 
-In Shapewall 1.5.0 or later, **Fix with a local agent** works directly in the current checkout.
-
-1. With your app and local board running, pin a short text request to a page.
-2. Open **Fix with a local agent**. Pick Codex, Claude Code, Antigravity or goose. Install and sign in to its CLI first.
-3. Select **Review fix** on the machine running the board. Check the request and project folder, then click **Run** with your chosen agent. The agent edits this checkout using your account.
-4. Shapewall recaptures the page and replies on the pin. Compare **Before** and **After**, then **Resolve** if the change looks right.
-
-For other MCP or ACP clients, choose **Copy request** and paste it into your agent. See [Steering coding agents](/docs/agents) for permissions, retries and direct board chat.
+Prefer driving from your terminal or IDE? Run `npx shapewall agent setup` so Claude Code or Codex pulls comments and recaptures over MCP. See [Steering coding agents](/docs/agents) for adapters, hosted connections, and `shapewall watch`.
 
 ## Share the board
 

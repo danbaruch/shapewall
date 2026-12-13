@@ -1,17 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ArrowRight, Check } from 'lucide-react'
-import { Badge, Container, Eyebrow, GetStarted, LiveDemo, Shot } from '../components/ui.jsx'
+import { Container, Eyebrow, GetStarted, LiveDemo, Shot } from '../components/ui.jsx'
 import {
   BeforeAfter,
   CapabilitiesIllustration,
   CaptureIllustration,
   FollowIllustration,
   GithubIllustration,
-  JourneyIllustration,
-  MapIllustration,
   NotifyIllustration,
-  PhonePair,
   SetupIllustration,
   TriggersIllustration,
 } from '../components/illustrations.jsx'
@@ -20,11 +17,8 @@ import { FinalCta } from './Home.jsx'
 import liveComment960 from '../assets/shots/live-comment-960.webp'
 import liveComment1440 from '../assets/shots/live-comment-1440.webp'
 import liveComment2048 from '../assets/shots/live-comment-2048.webp'
-import compareComment960 from '../assets/shots/compare-comment-960.webp'
-import compareComment1440 from '../assets/shots/compare-comment-1440.webp'
 import variant960 from '../assets/shots/variant-960.webp'
 import variant1440 from '../assets/shots/variant-1440.webp'
-import phoneComment from '../assets/shots/phone-comment.webp'
 import { hashId } from '../links.js'
 import { Clip, ClipTabs } from '../components/video.jsx'
 
@@ -65,7 +59,6 @@ const SECTIONS = [
     text: 'Zoom out to spot gaps across the app. Zoom in to read the text on one screen.',
     points: ['Find your place with the minimap', 'Inspect live HTML up close', 'Share a link to the exact view'],
     links: [{ href: DEMO_URL, label: 'Explore the live board' }],
-    art: <MapIllustration />,
   },
   {
     id: 'journeys',
@@ -79,7 +72,6 @@ const SECTIONS = [
       'Export a flow to Mermaid, Excalidraw or tldraw',
     ],
     links: [{ to: '/docs/journeys', label: 'Map a journey' }],
-    art: <JourneyIllustration />,
   },
   {
     id: 'comments',
@@ -96,16 +88,6 @@ const SECTIONS = [
       'Read the agent’s reply on the same pin',
     ],
     links: [{ href: DEMO_URL, label: 'Try pinning a comment' }],
-    art: (
-      <Shot
-        src={liveComment1440}
-        srcSet={`${liveComment960} 960w, ${liveComment1440} 1440w`}
-        sizes="(min-width: 1024px) 560px, 100vw"
-        width="1440"
-        height="900"
-        alt="A new instruction on the Growth plan's Start free trial button on live HTML, its box holding image and drawing tools, a microphone and Post"
-      />
-    ),
   },
   {
     id: 'agent',
@@ -191,28 +173,6 @@ const SECTIONS = [
       'Turn a finding into a draft request for your agent',
     ],
     links: [{ to: '/docs/page-checks', label: 'Read about page checks' }],
-    art: (
-      <div className="space-y-4 rounded-2xl border border-line bg-card p-6 text-ink shadow-sm">
-        <div className="flex items-center justify-between gap-3">
-          <strong>Page checks</strong>
-          <Badge>Example</Badge>
-        </div>
-        <p className="text-sm text-slate">Pricing · phone · separate lab samples</p>
-        <div className="grid grid-cols-3 gap-3 text-sm">
-          <span>Metric</span>
-          <span>Before</span>
-          <span>After</span>
-          <strong>LCP</strong>
-          <span>3.8 s</span>
-          <strong className="text-wall">2.1 s</strong>
-          <strong>TBT</strong>
-          <span>430 ms</span>
-          <strong className="text-wall">120 ms</strong>
-        </div>
-        <p className="border-t border-line pt-3 text-sm text-slate">Recorded budget: LCP under 2.5 seconds</p>
-        <p className="text-xs text-faint">Example values.</p>
-      </div>
-    ),
   },
   {
     id: 'compare',
@@ -222,16 +182,6 @@ const SECTIONS = [
     text: 'Compare the same page across environments. Pins stay with the version you marked.',
     points: ['Use one screen list across environments', 'Filter the board to changed pages', 'See where each comment was left'],
     links: [{ to: '/docs/compare#comments-while-comparing', label: 'Commenting while comparing' }],
-    art: (
-      <Shot
-        src={compareComment1440}
-        srcSet={`${compareComment960} 960w, ${compareComment1440} 1440w`}
-        sizes="(min-width: 1024px) 560px, 100vw"
-        width="1440"
-        height="900"
-        alt="Compare mode: Pricing on staging beside production, changed pixels in red, and a comment thread marked Left on Production"
-      />
-    ),
   },
   {
     id: 'variants',
@@ -298,7 +248,6 @@ const SECTIONS = [
       { href: `${DEMO_CONSOLE}/usage`, label: 'See Usage in the live demo' },
       { href: `${DEMO_CONSOLE}/activity`, label: 'See Activity in the live demo' },
     ],
-    art: <RolesIllustration />,
   },
   {
     id: 'phone',
@@ -308,61 +257,10 @@ const SECTIONS = [
     text: 'Open the board on your phone, tap an element and send a request. Install it on your home screen over HTTPS.',
     points: ['Pinch to zoom in on a screen', 'Dictate a request while you review', 'Pick up the same thread on desktop'],
     links: [{ href: DEMO_URL, label: 'Open the live board' }],
-    art: (
-      <div className="wall-dots flex items-center justify-center gap-4 rounded-2xl p-6">
-        <div className="w-44 overflow-hidden rounded-[22px] border-4 border-device shadow-xl sm:w-52">
-          <img
-            src={phoneComment}
-            alt="The Shapewall board on a phone comparing staging with production, a comment on the Production headline open in a sheet"
-            width="640"
-            height="1385"
-            loading="lazy"
-            className="block h-auto w-full"
-          />
-        </div>
-        <div className="hidden sm:block">
-          <PhonePair />
-        </div>
-      </div>
-    ),
   },
 ]
 
 const CLIP_SIZES = '(min-width: 1280px) 560px, (min-width: 1024px) 45vw, 100vw'
-
-const ROLES = [
-  ['Robin', 'Owner', 'Everything, including deleting the workspace'],
-  ['Jo', 'Admin', 'Invites, share links, tokens, audit log'],
-  ['Mei', 'Member', 'Comments, replies, resolves, chats with the agent'],
-  ['Alex', 'Viewer', 'Reads the board'],
-  ['Taylor', 'Guest', 'One project, through a share link'],
-]
-
-function RolesIllustration() {
-  return (
-    <div className="wall-dots rounded-2xl p-6">
-      <ul className="mx-auto max-w-md divide-y divide-line overflow-hidden rounded-xl border border-line bg-card shadow-lg">
-        {ROLES.map(([name, role, can]) => (
-          <li key={name} className="flex items-center gap-3 px-4 py-3">
-            <span
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-wall/10 text-[13px] font-semibold text-wall-deep"
-              aria-hidden="true"
-            >
-              {name[0]}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[14.5px] font-semibold text-ink">
-                {name} <span className="font-normal text-slate">· {role}</span>
-              </span>
-              <span className="block truncate text-[13px] text-slate">{can}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-4 text-center text-[13px] text-slate">The people in the live demo, all fictional.</p>
-    </div>
-  )
-}
 
 // The page's hero: the promise on the left, one still of the thing it describes on the right (a comment being left on
 // the exact button, the "change this" half of the headline). Stacks on phones: text, buttons, then the screenshot. The

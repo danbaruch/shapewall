@@ -20,7 +20,6 @@
 
 import { getBoard, loadConfig } from '../config.js'
 import { boardHome } from './board-home.js'
-import { assertMigrationAllows } from '../engine-folder.js'
 import { ENGINE_TARGET, ENGINE_TOKEN, EngineTargetError, NO_ENGINE_VAR, engineTarget, verifyEngine } from '../engine-target.js'
 
 export const ENGINE_COMMANDS = ['comments', 'watch', 'mcp', 'export', 'github', 'open']
@@ -105,7 +104,6 @@ export async function engineMode(command, flags, { env = process.env, err = () =
   if ((command === 'export' && flags['no-comments']) || whiteboardExport) {
     const held = (await boardHome(config, { env })).engine
     if (held) return { target: null, config, stop: null }
-    assertMigrationAllows(config, { local: true })
     return null
   }
   // watch --no-claim only looks (src/remote/remote-watch.js): the command line's read token, which sees every open
@@ -126,7 +124,6 @@ export async function engineMode(command, flags, { env = process.env, err = () =
     )
   // Not running (or only an unattachable ephemeral/headless engine): wait and attach or start one for this command.
   if (needsEngine && startEngine && env[NO_ENGINE_VAR] !== '1' && (await boardHome(config, { env })).engine) {
-    assertMigrationAllows(config)
     ;({ target, stop = null } = await engineForCommand(config, command, which, startEngine, err))
   } else if (probed.busy) {
     throw probed.error
@@ -148,21 +145,18 @@ export async function engineMode(command, flags, { env = process.env, err = () =
     if (command === 'comments' && !flags.json && !flags['for-agent']) err(`Solo engine: ${target.url}`)
     return { target, config, stop }
   }
-  // No engine runs. Once the engine holds the project, its board is in the engine's database, not the JSON files.
+  // No engine runs. Once the engine holds the project, its board is in the engine's database.
   const held = (await boardHome(config, { env })).engine
   if (command === 'export') {
     if (held)
       throw new Error(
-        `The solo engine holds this project's comments (${config.outputDir}/.engine/); export reads the 1.x board files. Add --no-comments to export the captures only.`,
+        `The solo engine holds this project's comments (${config.outputDir}/.engine/). Start shapewall serve, or add --no-comments to export captures only.`,
       )
-    assertMigrationAllows(config, { local: true })
     return null
   }
-  const boardIds = command === 'mcp' ? null : [getBoard(config, flags.board).id]
-  assertMigrationAllows(config, { local: true, boardIds })
   if (held)
     throw new Error(
-      `The solo engine holds this project's board, and it is not running. Start it with shapewall serve (in another terminal, or as a service), then run shapewall ${command} again; while it runs, ${command} here goes to it. SHAPEWALL_ENGINE=legacy reads the 1.x board files instead (deprecated).`,
+      `The solo engine holds this project's board, and it is not running. Start it with shapewall serve (in another terminal, or as a service), then run shapewall ${command} again; while it runs, ${command} here goes to it.`,
     )
   return null
 }

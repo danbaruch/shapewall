@@ -85,7 +85,6 @@ import { useBoardData } from './hooks/useBoardData'
 import { useBoardEvents } from './hooks/useBoardEvents'
 // Only once there is someone to follow: its own chunk.
 const FollowAgent = lazy(() => import('./FollowAgent'))
-const ImportedOk = lazy(() => import('./ImportedOk'))
 import { useJourneyState } from './hooks/useJourneyState'
 import { LANDED_MS, useFlyToPending, usePhoneStartView, useRefitOnChange } from './hooks/useCameraMoves'
 import { useCommentLink } from './hooks/useCommentLink'
@@ -114,7 +113,7 @@ import { BatchConfirm, useBatchFixes } from './BatchFixes'
 import { captureBlocked } from '../lib/boardJob'
 import { motionDuration } from '../lib/motion'
 import { AnimatePresence, useSheetLayout } from '../lib/animate'
-import { hostedOrSolo, soloOwner } from './solo'
+import { hostedOrSolo } from './solo'
 
 const noop = () => {}
 const NO_IDS = new Set()
@@ -157,21 +156,11 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // once, not on the next poll (hooks/useBoardEvents.js).
   const refetchView = view.refetch
   const refetchComments = commentsQuery.refetch
-  const [importedRefresh, setImportedRefresh] = useState(0)
-  const [importedOkShown, setImportedOkShown] = useState(false)
   // Phones: where the presence and Follow chips go, one compact row (B-07).
   const [chipSlot, setChipSlot] = useState(null)
-  const prevCommentsData = useRef(commentsQuery.data)
-  useEffect(() => {
-    if (commentsQuery.data === prevCommentsData.current) return
-    const hadPrev = prevCommentsData.current !== null && prevCommentsData.current !== undefined
-    prevCommentsData.current = commentsQuery.data
-    if (hadPrev) setImportedRefresh((count) => count + 1)
-  }, [commentsQuery.data])
   useBoardEvents(boardId, Boolean(info?.boardEvents) && !STATIC, () => {
     refetchView()
     refetchComments()
-    setImportedRefresh((count) => count + 1)
   })
   const projectQuery = useResource(info?.localProjectsEnabled ? '/api/local-projects' : null, { pollMs: 30000 })
   const localProjects = projectQuery.data?.projects || []
@@ -432,9 +421,9 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   }, [])
   // Where the Follow bar can show for a hosted member (followEnabled below, once its agents are online).
   const followRow = Boolean(info?.hosted && !DEMO && !STATIC && !info?.guest && info?.role && boardId)
-  // Room above the board for CanvasNotes (first-run tip or ImportedOk banner) and, on hosted/solo boards,
+  // Room above the board for CanvasNotes (first-run tip) and, on hosted/solo boards,
   // the Follow and Presence bars.
-  const noteRow = (tipOpen && !tryOpen) || importedOkShown
+  const noteRow = tipOpen && !tryOpen
   const topRoom = wide
     ? followRow
       ? noteRow
@@ -1449,11 +1438,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
       ? [{ id: 'any', name: 'agent' }]
       : []
   // The hosted Agent panel, beside the canvas or as a phone's sheet.
-  const localClients = soloOwner(info) && !DEMO ? info.localClients || [] : null
   const hostedAgentProps = hostedAgent
     ? {
-        localClients,
-        localPinEditor: info?.localPinEditor,
         agents: agentList,
         listening: data?.agentListening || null,
         activity,
@@ -1564,9 +1550,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // The open thread (popover at its pin on desktop, sheet on a phone).
   const threadProps = selectedComment
     ? {
-        localClients,
-        localPinEditor: info?.localPinEditor,
-        localUseNpx: info?.localUseNpx,
         comment: selectedComment,
         page: findPage(selectedComment.pageId),
         title: targetTitle(selectedComment.pageId),
@@ -2120,7 +2103,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     capture,
     canCapture,
     busy,
-    setCaptureConfirm,
     recapture,
     recaptureScopes: recaptureScopeList,
     recaptureTitle: targetTitle,
@@ -2130,7 +2112,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     hasCanvasNote({
       wide,
       covered: phoneCovered,
-      lead: importedOkShown,
       showLinks,
       activePage,
       shownSteps,
@@ -2139,7 +2120,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
       hiddenLinkTargets,
       showAllLinks,
       tipOpen,
-      hideTip: importedOkShown,
       tryOpen,
       commentMode,
       composing: commentState === 'composing',
@@ -2153,24 +2133,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // The canvas notes (tips, links, the view notice): under the chips on a phone, alone elsewhere.
   const canvasNotes = drawingOn ? null : (
     <CanvasNotes
-      lead={
-        hostedMember && ['admin', 'owner'].includes(info?.role) ? (
-          <Suspense fallback={null}>
-            <ImportedOk
-              boardId={boardId}
-              wide={wide}
-              titleOf={targetTitle}
-              refreshKey={importedRefresh}
-              onVisibleChange={setImportedOkShown}
-              onSent={() => {
-                commentsQuery.refetch()
-                agentsQuery.refetch()
-              }}
-            />
-          </Suspense>
-        ) : null
-      }
-      hideTip={importedOkShown}
       wide={wide}
       commentMode={commentMode}
       canComment={canComment}
@@ -2409,7 +2371,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
                       view.refetch()
                       // An agent took or finished something.
                       agentsQuery.refetch()
-                      setImportedRefresh((count) => count + 1)
                     }}
                   />
                 ) : null}

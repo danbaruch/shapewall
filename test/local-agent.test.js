@@ -123,12 +123,24 @@ async function ask(user, agentId, text) {
 }
 
 test('the plan: a coding agent, a model endpoint, or off with the reason', () => {
-  assert.match(planLocalAgent(project('local-plan-off'), isolatedEnv('local-plan-off')).off, /No agent that can be connected/)
+  assert.match(planLocalAgent(project('local-plan-off'), isolatedEnv('local-plan-off')).off, /No coding agent with ACP was found/)
   if (POSIX) {
     const plan = planLocalAgent(project('local-plan-acp'), acpEnv('local-plan-acp'))
     assert.equal(plan.endpoint, false)
     assert.equal(plan.identity.kind, 'claude')
     assert.equal(plan.edits, false)
+    // Auto-detects Codex, Antigravity, goose, and Gemini CLI too, and enables owner-approved fixes in a git repo.
+    const repoConfig = project('local-plan-codex-git')
+    gitRepo(repoConfig.dir, { 'index.html': '<h1>Hi</h1>\n', 'shapewall.config.json': fs.readFileSync(repoConfig.file, 'utf8') })
+    const codexBin = tempDir('local-plan-codex-bin')
+    fs.writeFileSync(path.join(codexBin, 'codex-acp'), `#!/bin/sh\nexec "${process.execPath}" "${STUB}" --ro-modes "$@"\n`, {
+      mode: 0o755,
+    })
+    const codexEnv = { ...isolatedEnv('local-plan-codex'), PATH: codexBin }
+    const codexPlan = planLocalAgent(repoConfig, codexEnv)
+    assert.equal(codexPlan.endpoint, false)
+    assert.equal(codexPlan.identity.kind, 'codex')
+    assert.equal(codexPlan.edits, true)
   }
   const endpoint = planLocalAgent(
     project('local-plan-endpoint', { agent: { baseUrl: 'http://127.0.0.1:9/v1', model: 'stub-model', label: 'Stub' } }),
@@ -394,10 +406,10 @@ test('the machine policy key: a solo engine by its host name (any port), every o
 })
 
 test(
-  "rev57 R57-5: branch mode taken out of the config takes the local agent's fixes away at the next start",
+  "rev57 R57-5: setting branchMode false takes the local agent's fixes away at the next start (nothing saved)",
   { skip: !POSIX },
   async (t) => {
-    const config = project('local-agent-branch-off', { agent: { branchMode: true } })
+    const config = project('local-agent-branch-off')
     gitRepo(config.dir, { 'index.html': '<h1>Hello</h1>\n', 'shapewall.config.json': fs.readFileSync(config.file, 'utf8') })
     const env = acpEnv('local-agent-branch-off')
     const first = await start(config, env)
@@ -407,9 +419,9 @@ test(
     assert.equal(fixed.status, 200, fixed.text)
     await first.handle.stop()
 
-    // The config line goes: nothing saved brings it back.
+    // Turning branchMode off in config removes fixes cleanly at the next start.
     const plain = JSON.parse(fs.readFileSync(config.file, 'utf8'))
-    delete plain.agent
+    plain.agent = { branchMode: false }
     fs.writeFileSync(config.file, JSON.stringify(plain, null, 2))
     const again = await start(loadConfig(config.file), env)
     t.after(() => again.handle.stop())
@@ -419,6 +431,32 @@ test(
     const refused = await fixWith(user2, await comment(again.handle, user2, 'Make the heading smaller'))
     assert.equal(refused.status, 409, refused.text)
     assert.equal(refused.json.error.code, 'read_only_agent')
+  },
+)
+
+test(
+  'non-Claude agents (Codex, goose) auto-connect on the solo engine, chat and run owner-approved fixes in a git repo',
+  { skip: !POSIX },
+  async (t) => {
+    const config = project('local-agent-codex-live')
+    gitRepo(config.dir, { 'index.html': '<h1>Hello</h1>\n', 'shapewall.config.json': fs.readFileSync(config.file, 'utf8') })
+    const bin = tempDir('local-agent-codex-bin')
+    fs.writeFileSync(path.join(bin, 'codex-acp'), `#!/bin/sh\nexec "${process.execPath}" "${STUB}" --codex-modes "$@"\n`, { mode: 0o755 })
+    const env = {
+      ...isolatedEnv('local-agent-codex-live', { SHAPEWALL_USER_NAME: 'Robin Tester' }),
+      PATH: bin + path.delimiter + '/usr/bin:/bin',
+    }
+    const engine = await start(config, env)
+    t.after(() => engine.handle.stop())
+    const user = await owner(engine.handle)
+    const agent = await onlineAgent(engine.handle, user, engine)
+    assert.equal(agent.label, 'Codex')
+    const answer = await ask(user, agent.id, 'What is on the home page?')
+    assert.match(answer.final.text, /Hello from the ACP stub/)
+    const made = await comment(engine.handle, user, 'Make the heading bigger')
+    const fixed = await fixWith(user, made)
+    assert.equal(fixed.status, 200, fixed.text)
+    assert.match(fixed.text, /event: done/)
   },
 )
 
@@ -446,7 +484,7 @@ async function cliEngine(name) {
   const config = project(name)
   const env = acpEnv(name)
   const bin = fileURLToPath(new URL('../bin/shapewall.js', import.meta.url))
-  const child = spawn(process.execPath, [bin, 'serve', '--engine', 'hosted', '--port', '0'], {
+  const child = spawn(process.execPath, [bin, 'serve', '--port', '0'], {
     cwd: config.dir,
     env,
     stdio: ['ignore', 'pipe', 'pipe'],

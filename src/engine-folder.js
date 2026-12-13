@@ -1,75 +1,19 @@
-// Where the solo engine keeps a project's data, and the state `shapewall
-// migrate` leaves in the output directory: what `serve` (both engines) and
-// `watch` check before they start. Core on purpose: the checks need nothing
-// from the engine.
+// Where the solo engine keeps a project's data: <outputDir>/.engine/.
+// Core on purpose: needs nothing from src/hosted/.
 //
-// The engine's folder is <outputDir>/.engine/ (gap G18). Board folders are
-// named by board id (ID_RE: a lowercase letter or digit first), so a dotted
-// name can never be a board's, and no board id has to be reserved for it.
-//
-// Files `shapewall migrate` leaves in <outputDir> (names shared with
-// src/migrate/files.js):
-//   migrate.lock    a migration (or rollback) is running (pid + start time)
-//   MIGRATING-TO-2  a run started and did not finish
-//   MIGRATED-TO-2   { version: 1, runs: [{ boards: { <id>: counts }, ... }] }:
-//                   the boards listed there live on the engine now
-//   ROLLING-BACK    a rollback started and did not finish: the backups it
-//                   restores, newest first (run it again to finish)
+// Board folders are named by board id (ID_RE: a lowercase letter or digit
+// first), so a dotted name can never be a board's, and no board id has to be
+// reserved for it.
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { isLockLive, readLock } from './lock.js'
-import { ID_RE } from './config.js'
 
 export const ENGINE_DIR = '.engine'
+export const ENGINE_DB = 'shapewall.db'
 export const engineDir = (outputDir) => path.join(outputDir, ENGINE_DIR)
 
-export const MIGRATE_LOCK = 'migrate.lock'
-export const MIGRATING = 'MIGRATING-TO-2'
-export const MIGRATED = 'MIGRATED-TO-2'
-export const ROLLING_BACK = 'ROLLING-BACK'
-
 export class EngineFolderError extends Error {}
-
-// The boards MIGRATED-TO-2 says live on the engine now (a Set of ids).
-export function migratedBoards(outputDir) {
-  const ids = new Set()
-  let marker
-  try {
-    marker = JSON.parse(fs.readFileSync(path.join(outputDir, MIGRATED), 'utf8'))
-  } catch {
-    return ids
-  }
-  for (const run of Array.isArray(marker?.runs) ? marker.runs : []) {
-    for (const id of Object.keys(run?.boards || {})) if (ID_RE.test(id)) ids.add(id)
-  }
-  return ids
-}
-
-function isFinishedJournal(outputDir) {
-  try {
-    const journal = JSON.parse(fs.readFileSync(path.join(outputDir, MIGRATING), 'utf8'))
-    if (!journal?.backup) return false
-    const marker = JSON.parse(fs.readFileSync(path.join(outputDir, MIGRATED), 'utf8'))
-    return marker?.version === 1 && Array.isArray(marker.runs) && marker.runs.some((run) => run?.backup === journal.backup)
-  } catch {
-    return false
-  }
-}
-
-// { running, stopped, finishedJournal, rollingBack, migrated } for the project's output directory.
-export function migrationState(outputDir) {
-  const lock = readLock(path.join(outputDir, MIGRATE_LOCK))
-  const stopped = fs.existsSync(path.join(outputDir, MIGRATING))
-  return {
-    running: Boolean(lock && isLockLive(lock)),
-    stopped,
-    finishedJournal: stopped && isFinishedJournal(outputDir),
-    // A rollback that started and did not finish (B-4): its journal.
-    rollingBack: fs.existsSync(path.join(outputDir, ROLLING_BACK)),
-    migrated: migratedBoards(outputDir),
-  }
-}
 
 // The project's own output folder for an outputDir that may be the engine's
 // project folder (<root>/.engine/files/<workspace>/<project>, what
@@ -83,45 +27,57 @@ export function projectRoot(outputDir) {
   return { root: dir, engine: false }
 }
 
-// Throws when nothing may start in the folder now: a migration (or a
-// rollback) is running, or one was stopped midway. Read from the project's
-// own output folder, also for a writer given the engine's folder (B-1).
-// `local` (the 1.x board server, watch, the 1.x writers): also when any
-// board of `boardIds` (default: every board of the config) was moved to the
-// engine; its comments live there now, and a local writer would start a
-// second copy. A writer in the engine's folder is the engine's board, never
-// that second copy. Returns the migrated board ids otherwise.
-export function assertMigrationAllows(config, { local = false, boardIds = null } = {}) {
-  const { root, engine } = projectRoot(config.outputDir)
-  const state = migrationState(root)
-  if (state.running) throw new EngineFolderError('shapewall migrate is running for this project; wait for it to finish.')
-  if (state.rollingBack)
-    throw new EngineFolderError(
-      'An earlier shapewall migrate --rollback was stopped midway. Run shapewall migrate --rollback again to finish it.',
-    )
-  if (state.finishedJournal)
-    throw new EngineFolderError(
-      `An earlier shapewall migrate finished (${MIGRATED} lists it) but left ${MIGRATING} behind. Run shapewall migrate to clear ${MIGRATING}.`,
-    )
-  if (state.stopped)
-    throw new EngineFolderError('An earlier shapewall migrate was stopped midway. Run shapewall migrate --rollback, then migrate again.')
-  if (local && !engine) {
-    const ids = boardIds || config.boards.map((board) => board.id)
-    const moved = ids.filter((id) => state.migrated.has(id))
-    if (moved.length)
-      throw new EngineFolderError(
-        `${moved.length === 1 ? `Board ${moved[0]} was` : `Boards ${moved.join(', ')} were`} migrated to the solo engine (${MIGRATED}). Run shapewall serve (the solo engine), or shapewall migrate --rollback to go back.`,
-      )
+// The engine's workspace and project ids, read from a private copy of its
+// database (so a WAL database is never touched on disk): { workspaceId,
+// projectId, problem }, or null when the engine has no database yet.
+export async function readSoloProjectIds(outputDir) {
+  const file = path.join(engineDir(outputDir), ENGINE_DB)
+  if (!fs.existsSync(file)) return null
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shapewall-engine-'))
+  let db
+  try {
+    for (const suffix of ['', '-wal']) if (fs.existsSync(file + suffix)) fs.copyFileSync(file + suffix, path.join(dir, ENGINE_DB + suffix))
+    const { DatabaseSync } = await import('node:sqlite')
+    db = new DatabaseSync(path.join(dir, ENGINE_DB))
+    const hasTable = (name) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name))
+    if (hasTable('solo_binding')) {
+      const bound = db.prepare('SELECT workspace_id, project_id FROM solo_binding WHERE id = 1').get()
+      if (bound) return { workspaceId: bound.workspace_id, projectId: bound.project_id, problem: null }
+    }
+    if (!hasTable('users') || !hasTable('workspaces') || !hasTable('projects')) return { workspaceId: null, projectId: null, problem: null }
+    const users = db.prepare('SELECT id FROM users ORDER BY created_at').all()
+    const workspaces = db.prepare('SELECT id FROM workspaces ORDER BY created_at').all()
+    if (!users.length && !workspaces.length) return { workspaceId: null, projectId: null, problem: null }
+    if (users.length !== 1 || workspaces.length !== 1)
+      return {
+        workspaceId: null,
+        projectId: null,
+        problem: 'The engine folder holds more than one account or workspace, so it is not a solo engine.',
+      }
+    const projects = db.prepare('SELECT id FROM projects WHERE workspace_id = ?').all(workspaces[0].id)
+    if (projects.length > 1)
+      return {
+        workspaceId: null,
+        projectId: null,
+        problem: 'The engine folder holds more than one project, so it is not a solo engine.',
+      }
+    return { workspaceId: workspaces[0].id, projectId: projects[0]?.id || null, problem: null }
+  } finally {
+    try {
+      db?.close()
+    } catch {
+      /* already closed */
+    }
+    fs.rmSync(dir, { recursive: true, force: true })
   }
-  return state.migrated
 }
 
 // The engine's folder must never be committed: it holds the database, the
 // signing secret and sign-in keys. Refuses when git tracks anything in it,
 // and drops a .gitignore of `*` in it (for an outputDir that `shapewall
 // init` did not add to the project's .gitignore). Returns the folder.
-// skipGitCheck (serve --engine hosted --skip-git-check): for a folder git
-// cannot be asked about; the person checks it themselves.
+// skipGitCheck (serve --skip-git-check): for a folder git cannot be asked
+// about; the person checks it themselves.
 export function prepareEngineFolder(config, { git = 'git', skipGitCheck = false } = {}) {
   const dir = engineDir(config.outputDir)
   const tracked = skipGitCheck ? [] : gitTracked(dir, { git })

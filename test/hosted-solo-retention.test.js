@@ -85,9 +85,8 @@ test('the solo engine prunes nothing on its first start, and to keepVersions on 
   }
 })
 
-test('F12: headless engine commands never consume solo_retention or prune migrated 1.x versions before first serve', async () => {
+test('F12: headless engine commands never consume solo_retention or prune adopted versions before first serve', async () => {
   const { loadConfig } = await import('../src/config.js')
-  const { autoMigrate } = await import('../src/cli/serve-command.js')
   const { startEngineHeadless } = await import('../src/hosted/ops-cli.js')
   const { startHosted } = await import('../src/hosted/server.js')
   const { engineDir } = await import('../src/engine-folder.js')
@@ -108,10 +107,9 @@ test('F12: headless engine commands never consume solo_retention or prune migrat
       fs.writeFileSync(path.join(vDir1x, `home.desktop.2026110${i}T100000000Z-ab12.${suffix}`), 'x')
 
   const env = isolatedEnv('f12-env', { SHAPEWALL_USER_NAME: 'Robin Tester' })
-  assert.equal((await autoMigrate(config, () => {}, { env })).migrated, true)
   const data = engineDir(config.outputDir)
 
-  // Two headless engine starts (as comments/mcp would run): 0 versions pruned, solo_retention untouched.
+  // Two headless engine starts (first adopts initial captures/versions; neither prunes or consumes solo_retention).
   for (let run = 0; run < 2; run += 1) {
     const h = await startEngineHeadless(config, { env })
     await h.stop()

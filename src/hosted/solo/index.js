@@ -46,12 +46,13 @@
 // deps.engineJobs: the jobs that run a browser on this machine (capture,
 // checks) register here, and each refuses to start while another runs: one
 // job at a time on the engine, whatever board.
+import fs from 'node:fs'
+import path from 'node:path'
 import { mountSoloBatch } from './batch.js'
 import { mountSoloCapture } from './capture.js'
 import { mountSoloChecks } from './checks.js'
 import { createSoloBoards } from './config.js'
 import { mountSoloEvents } from './events.js'
-import { mountPinEditor } from './pin-editor.js'
 import { mountSoloInfo } from './info.js'
 import { mountSoloJourneys } from './journeys.js'
 import { ensureSoloOwner, mountSoloSignIn } from './signin.js'
@@ -59,8 +60,46 @@ import { mountSoloTeamRoutes } from './team-routes.js'
 import { mountSoloUpdate } from './update.js'
 import { mintMachineToken, retireMachineTokens } from './machine-tokens.js'
 import { engineProof } from '../../engine-target.js'
-import { countWaitingImported } from '../imported-ok.js'
-import { tenant } from '../tenancy.js'
+
+const INITIAL_ENTRIES = ['captures', 'envs', 'variants', 'variants.json', 'versions', 'diffs', 'checks', 'journeys.json', 'status.json']
+
+// Adopts initial board captures created by `shapewall init && shapewall capture`
+// before the first `shapewall serve` into the solo engine's files directory.
+function adoptInitialCaptures(config, dataDir, owner) {
+  if (!config?.outputDir || !Array.isArray(config.boards)) return
+  for (const board of config.boards) {
+    const srcBoard = path.join(config.outputDir, board.id)
+    if (!fs.existsSync(srcBoard)) continue
+    let st
+    try {
+      st = fs.lstatSync(srcBoard)
+    } catch {
+      continue
+    }
+    if (!st.isDirectory()) continue
+    const dstBoard = path.join(dataDir, 'files', owner.workspaceId, owner.projectId, board.id)
+    for (const entry of INITIAL_ENTRIES) {
+      const from = path.join(srcBoard, entry)
+      const to = path.join(dstBoard, entry)
+      if (!fs.existsSync(from) || fs.existsSync(to)) continue
+      try {
+        if (fs.lstatSync(from).isSymbolicLink()) continue
+        fs.mkdirSync(dstBoard, { recursive: true })
+        fs.renameSync(from, to)
+      } catch (error) {
+        if (error?.code === 'EXDEV') {
+          fs.cpSync(from, to, { recursive: true })
+          fs.rmSync(from, { recursive: true, force: true })
+        }
+      }
+    }
+    try {
+      if (fs.readdirSync(srcBoard).length === 0) fs.rmdirSync(srcBoard)
+    } catch {
+      /* non-empty or gone */
+    }
+  }
+}
 
 function mountOwner(app, deps, closers) {
   const solo = deps.solo
@@ -81,6 +120,7 @@ function mountOwner(app, deps, closers) {
   mountSoloTeamRoutes(app, { ...deps, owner, localGate: deps.localGate, keyAdmits: signIn.keyAdmits })
   const boards = createSoloBoards({ db: deps.db, ids: owner, configPath: solo.configPath, now: deps.now, log: deps.log })
   boards.sync({ force: true })
+  adoptInitialCaptures(solo.config, deps.dataDir, owner)
   // Before every other solo board route: the boards follow the file.
   deps.boardApi?.use((req, res, next) => {
     if (req.project?.id === owner.projectId) boards.sync()
@@ -115,15 +155,7 @@ function mountOwner(app, deps, closers) {
       if (!/^[A-Za-z0-9_-]{16,64}$/.test(challenge)) return res.status(400).json({ error: { code: 'bad_challenge' } })
       res.set('Cache-Control', 'no-store').json({ proof: engineProof(solo.proofKey, challenge) })
     })
-  // B-20: how many comments brought in from 1.x wait for the owner's OK (serve says so at start).
-  const waitingOk = () => {
-    try {
-      return countWaitingImported(tenant(deps.db, owner.workspaceId), owner.projectId)
-    } catch {
-      return 0
-    }
-  }
-  app.locals.solo = { owner, boardUrl, boards, tokenFiles, waitingOk }
+  app.locals.solo = { owner, boardUrl, boards, tokenFiles }
   return { ...deps, solo: { ...solo, workspaceId: owner.workspaceId, projectId: owner.projectId, boardUrl } }
 }
 
@@ -157,11 +189,6 @@ export function mountSolo(app, deps) {
   // In-process capture and recapture_pages on /mcp (G3): sets features.capture.
   const capture = mountSoloCapture(app, soloDeps, features)
   if (capture) closers.push(() => capture.close())
-  const editor = mountPinEditor(soloDeps, capture)
-  if (editor) {
-    app.locals.pinEditor = editor
-    closers.push(() => editor.close())
-  }
   // Checks run control and the SEO tab's previews (G6): sets features.checksRun.
   const checks = mountSoloChecks(app, soloDeps, features)
   if (checks) closers.push(() => checks.close())
@@ -170,11 +197,7 @@ export function mountSolo(app, deps) {
   // Batch fixes on the chat (G14a): sets features.batchFixes.
   const batch = mountSoloBatch(soloDeps, features)
   if (batch) closers.push(() => batch.close())
-  const update = mountSoloUpdate(app, soloDeps)
-  if (update) {
-    features.appUpdates = true
-    closers.push(() => update.close())
-  }
+  if (mountSoloUpdate(app, soloDeps)) features.appUpdates = true
   return {
     async close() {
       const steps = closers.splice(0).reverse()

@@ -6,7 +6,7 @@
 // ACP stub only: never a real agent.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -18,12 +18,10 @@ import { KNOWN_AGENTS, detectAgents } from '../src/agent/acp/detect.js'
 import { gitUserName, localUserName } from '../src/server/local-user.js'
 import { SAFE_GIT_FLAGS } from '../src/agent/starter/worktree.js'
 import { lookupProgram } from '../src/which.js'
-import { detectedAgentsLine } from '../src/cli.js'
 import { SAMPLE, request, tempDir } from './helpers.js'
 
 const TOKEN = 'connect-token-for-tests-0123456789ab'
 const STUB_ACP = fileURLToPath(new URL('./fixtures/acp-stub.mjs', import.meta.url))
-const CLI = fileURLToPath(new URL('../bin/shapewall.js', import.meta.url))
 const POSIX = process.platform !== 'win32'
 const dirs = []
 after(() => {
@@ -491,181 +489,4 @@ test('open link: a 0600 page posts a one-use nonce, a minute, local and direct o
   // A shared board has no settings token, so no open link either.
   const shared = createApp({ config: project('connect-open-shared'), clientDir: tempDir('connect-open-client'), env, allowedHosts: null })
   assert.equal(shared.locals.openLink, null)
-})
-
-for (const headless of [false, true])
-  test(
-    `serve --open${headless ? ' with no browser' : ''}: the opener argv holds neither the token nor the nonce, and no output holds the nonce`,
-    { skip: !POSIX },
-    async () => {
-      // The real serve: a fake xdg-open records what it was given (and, headless, fails as with no display).
-      const bin = privateDir('shapewall-connect-opener-')
-      const log = path.join(bin, 'args.txt')
-      fs.writeFileSync(
-        path.join(bin, 'xdg-open'),
-        `#!/bin/sh\nprintf '%s\\n' "$@" > "${log}.tmp"\nmv "${log}.tmp" "${log}"\n${headless ? 'exit 3\n' : ''}`,
-        { mode: 0o755 },
-      )
-      const home = privateDir('shapewall-connect-home-')
-      const dir = tempDir('connect-serve-argv')
-      fs.writeFileSync(path.join(dir, 'shapewall.config.json'), JSON.stringify(SAMPLE))
-      const env = {
-        PATH: [bin, path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter),
-        HOME: home,
-        XDG_CONFIG_HOME: home,
-        SHAPEWALL_PRINT_OWNER_LINK: '1',
-      }
-      const child = spawn(
-        process.execPath,
-        [CLI, 'serve', '--engine', 'legacy', '--port', '0', '--open', '--no-chat', '--config', path.join(dir, 'shapewall.config.json')],
-        {
-          env,
-          stdio: ['ignore', 'pipe', 'pipe'],
-        },
-      )
-      let output = ''
-      child.stdout.on('data', (chunk) => (output += chunk))
-      child.stderr.on('data', (chunk) => (output += chunk))
-      const ended = new Promise((resolve) => child.once('exit', resolve))
-      try {
-        const deadline = Date.now() + 15000
-        while (!fs.existsSync(log) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100))
-        if (headless)
-          while (!/open this link/.test(output) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50))
-        const token = /#settings-token=([A-Za-z0-9_-]+)/.exec(output)?.[1]
-        assert.ok(token, output)
-        const argv = fs.readFileSync(log, 'utf8')
-        const args = argv.trim().split('\n')
-        assert.equal(args.length, 1)
-        assert.equal(new URL(args[0]).protocol, 'file:')
-        const page = openPageOf(args[0])
-        assert.equal(path.dirname(page.file), path.join(dir, '.shapewall'))
-        assert.equal(fs.statSync(page.file).mode & 0o777, 0o600)
-        assert.ok(!argv.includes(page.nonce), 'the nonce is not in the opener arguments')
-        assert.ok(!argv.includes(token), 'the token is not in the opener arguments')
-        assert.ok(!output.includes(page.nonce), 'the nonce is not in the output')
-        if (headless) assert.match(output, /open this link: file:\/\/.*expires in 5 minutes/)
-        const opened = new URL(page.action)
-        assert.equal(opened.pathname, '/open')
-        const post = (nonce) =>
-          request(Number(opened.port), 'POST', '/open', {
-            body: `nonce=${nonce}`,
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: 'null' },
-          })
-        if (!headless) {
-          const answer = await post(page.nonce)
-          assert.equal(handoffOf(answer).token, token)
-          assert.equal(fs.existsSync(page.file), false, 'the page is removed once used')
-          assert.equal((await post(page.nonce)).status, 410)
-        }
-        // A page still waiting at stop (headless: not used) is removed.
-        child.kill('SIGTERM')
-        await ended
-        assert.deepEqual(
-          fs.readdirSync(path.join(dir, '.shapewall')).filter((name) => name.startsWith('open-')),
-          [],
-        )
-        assert.ok(!output.includes(page.nonce), 'the nonce is not in the output')
-      } finally {
-        child.kill('SIGKILL')
-      }
-    },
-  )
-
-for (const chat of [true, false])
-  test(
-    `serve --open with chat ${chat ? 'on' : 'off'}: private owner link keeps the token off command lines`,
-    { skip: !POSIX },
-    async () => {
-      // The real serve: a fake xdg-open records what it was given.
-      const bin = privateDir('shapewall-connect-opener-')
-      const log = path.join(bin, 'args.txt')
-      fs.writeFileSync(path.join(bin, 'xdg-open'), `#!/bin/sh\nprintf '%s\\n' "$@" > "${log}.tmp"\nmv "${log}.tmp" "${log}"\n`, {
-        mode: 0o755,
-      })
-      const { dir: agents } = binDir({ 'claude-agent-acp': 'marker' })
-      const home = privateDir('shapewall-connect-home-')
-      const dir = tempDir('connect-serve')
-      fs.writeFileSync(path.join(dir, 'shapewall.config.json'), JSON.stringify(SAMPLE))
-      const env = {
-        PATH: [bin, agents, path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter),
-        HOME: home,
-        XDG_CONFIG_HOME: home,
-        // Not a terminal here: the owner link is printed only on request.
-        SHAPEWALL_PRINT_OWNER_LINK: '1',
-      }
-      const child = spawn(
-        process.execPath,
-        [
-          CLI,
-          'serve',
-          '--engine',
-          'legacy',
-          '--port',
-          '0',
-          '--open',
-          ...(!chat ? ['--no-chat'] : []),
-          '--config',
-          path.join(dir, 'shapewall.config.json'),
-        ],
-        {
-          env,
-          stdio: ['ignore', 'pipe', 'pipe'],
-        },
-      )
-      let output = ''
-      child.stdout.on('data', (chunk) => (output += chunk))
-      try {
-        const deadline = Date.now() + 15000
-        while (!fs.existsSync(log) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100))
-        const token = /#settings-token=([A-Za-z0-9_-]+)/.exec(output)?.[1]
-        assert.ok(token, output)
-        if (chat) assert.match(output, /Agents found on this machine: Claude Code\. Connect one in the Agent panel/)
-        const args = fs.readFileSync(log, 'utf8').trim().split('\n')
-        assert.equal(args.length, 1)
-        const page = openPageOf(args[0])
-        const opened = new URL(page.action)
-        assert.equal(opened.protocol, 'http:')
-        assert.equal(opened.hostname, '127.0.0.1')
-        assert.equal(opened.pathname, '/open')
-        assert.ok(!args[0].includes(token), 'the token is not in the opener arguments')
-        assert.ok(!args[0].includes(page.nonce), 'the nonce is not in the opener arguments')
-        const post = () =>
-          request(Number(opened.port), 'POST', '/open', {
-            body: `nonce=${page.nonce}`,
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: 'null' },
-          })
-        const answer = await post()
-        assert.equal(handoffOf(answer).token, token)
-        assert.equal((await post()).status, 410)
-        const info = await request(Number(opened.port), 'GET', '/api/info', { headers: { 'X-Shapewall-Settings-Token': token } })
-        assert.equal(info.json.shareEnabled, true, 'sharing remains available with chat off')
-        if (!chat) assert.equal(info.json.agent, null)
-      } finally {
-        child.kill('SIGTERM')
-      }
-    },
-  )
-
-test('serve line: ready agents, ones missing their adapter or needing a shell, nothing when none', () => {
-  assert.equal(
-    detectedAgentsLine([
-      { label: 'Claude Code', state: 'ready' },
-      { label: 'goose', state: 'ready' },
-      { label: 'Codex', state: 'needs-adapter' },
-      { label: 'Gemini CLI', state: 'needs-shell' },
-    ]),
-    'Agents found on this machine: Claude Code, goose. Connect one in the Agent panel (open the link above). Installed without their ACP adapter: Codex (the Agent panel shows the install line). Installed only as .cmd wrappers, which need a shell: Gemini CLI (see the chat docs).',
-  )
-  assert.equal(detectedAgentsLine([]), null)
-  // A first run that did not ask for chat: only agents ready to connect, no adapter or shell jargon.
-  const found = [
-    { label: 'Claude Code', state: 'needs-adapter' },
-    { label: 'Gemini CLI', state: 'needs-shell' },
-  ]
-  assert.equal(detectedAgentsLine(found, { detail: false }), null)
-  assert.equal(
-    detectedAgentsLine([{ label: 'goose', state: 'ready' }, ...found], { detail: false }),
-    'Agents found on this machine: goose. Connect one in the Agent panel (open the link above).',
-  )
 })

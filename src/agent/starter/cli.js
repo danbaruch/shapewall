@@ -4,15 +4,13 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { getBoard, loadConfig, findConfigFile } from '../../config.js'
-import { EngineFolderError, assertMigrationAllows } from '../../engine-folder.js'
+import { loadConfig, findConfigFile } from '../../config.js'
 import { withNotifications } from '../../cli/notify.js'
 import { formatPullRequestBody, githubSettings, linkPull, openPullRequest } from '../../github.js'
 import { createRuntime, detectRuntime, agentImage } from './runtime.js'
 import { starterSettings } from './settings.js'
 import { localSource, remoteSource } from './source.js'
 import { git, workRoot } from './worktree.js'
-import { removed } from '../../deprecation.js'
 
 const SANDBOX_ACTIONS = ['run', 'watch', 'doctor', 'build-image']
 const USAGE =
@@ -30,20 +28,6 @@ function configFor(flags) {
 
 async function sourceFor(config, flags) {
   if (flags.remote === undefined) {
-    // The 1.x board files: not while `shapewall migrate` runs or after one stopped midway, nor for a board it moved to
-    // the solo engine (whose comments live in the engine; the starter reaches it with --remote).
-    try {
-      assertMigrationAllows(config, { local: true, boardIds: [getBoard(config, flags.board || null).id] })
-    } catch (error) {
-      if (error instanceof EngineFolderError)
-        throw new Error(
-          `${error.message} The starter agent works on the engine's board with --remote <its address> (shapewall serve prints it).`,
-          {
-            cause: error,
-          },
-        )
-      throw error
-    }
     return localSource(config, flags.board || null)
   }
   const { createRemote, remoteSettings } = await import('../../remote/remote.js')
@@ -102,15 +86,11 @@ function pullRequester(config, settings, source, env) {
 
 export async function agentCommand(positional, flags, out, err, { env = process.env, stdin = process.stdin } = {}) {
   let action = positional[0]
-  if (action === 'fix') {
-    const { agentFix } = await import('../../cli/agent-fix.js')
-    return agentFix(positional, flags, out, err, { env, stdin })
-  }
   if (action === 'sandbox' && positional[1] !== undefined) {
     if (!SANDBOX_ACTIONS.includes(positional[1])) throw new Error(USAGE)
     action = positional[1]
   } else if (SANDBOX_ACTIONS.includes(action)) {
-    throw removed(`agent ${action}`, `use agent sandbox ${action}`)
+    throw new Error(USAGE)
   }
   if (action === 'setup' || action === 'docs') {
     // How a coding agent opened in the project finds the board (src/agent-setup.js, src/agent-docs.js).

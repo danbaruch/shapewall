@@ -2,7 +2,6 @@
 
 import { AUTH_FLAGS, AUTH_BOOLEAN_FLAGS } from '../auth/record.js'
 import { cliCommand } from '../invocation.js'
-import { removed } from '../deprecation.js'
 
 const BOOLEAN_FLAGS = new Set([
   ...AUTH_BOOLEAN_FLAGS,
@@ -10,12 +9,7 @@ const BOOLEAN_FLAGS = new Set([
   'no-seo',
   'no-discover',
   'include-checks',
-  'accounts',
   'tailscale',
-  'lan',
-  'no-identity',
-  'no-remote-chat',
-  'approve-on-host',
   'for-agent',
   'force',
   'read-only',
@@ -29,7 +23,6 @@ const BOOLEAN_FLAGS = new Set([
   'no-comments',
   'no-arrows',
   'browser-comments',
-  'noindex',
   'no-index',
   'help',
   'version',
@@ -46,9 +39,7 @@ const BOOLEAN_FLAGS = new Set([
   'browser-no-sandbox',
   'include-guests',
   'dry-run',
-  'chat',
   'no-chat',
-  'allow-remote-agent',
   'pr',
   'retry',
   'trust-comment',
@@ -61,12 +52,9 @@ const BOOLEAN_FLAGS = new Set([
   'no-claim',
   'no-board-recapture',
   'capture',
-  'imported',
-  'tailscale',
   'funnel',
   'tailnet-sign-in',
   'tailnet-passkeys',
-  'yes',
   'link',
   'setup',
   'start',
@@ -82,21 +70,10 @@ const BOOLEAN_FLAGS = new Set([
   'remove',
   'write',
   'no-agent-docs',
-  'rollback',
-  'abandon',
-  'give-up',
   'smtp-secure',
 ])
-// Flag spellings removed in 2.0 (deprecated through 1.x), per command (or
-// command and action, as actionScope names it): what to use instead. A strict parse refuses one with a one-line error naming
-// the replacement, not "unknown option".
-export const REMOVED_FLAGS = {
-  export: { noindex: 'use --no-index' },
-  'checks lighthouse': { production: 'use --build-mode' },
-  capture: { yes: 'leave it out: capture never prompts' },
-}
 
-const REPEATABLE = new Set(['only', 'allowed-host', 'exclude', 'allow-host', 'trusted'])
+const REPEATABLE = new Set(['only', 'exclude', 'allow-host', 'trusted'])
 // Flags that take a value but also work alone ("init --sitemap": the base
 // URL's sitemap.xml). Alone, the flag is true.
 const OPTIONAL_VALUE = new Set(['sitemap', 'compare'])
@@ -139,38 +116,10 @@ export const COMMAND_FLAGS = {
   auth: AUTH_FLAGS,
   init: ['base-url', 'sitemap', 'no-discover', 'force', 'limit', 'group', 'exclude', 'ci', 'no-agent-docs'],
   sitemap: ['limit', 'group', 'exclude', 'board', 'dry-run', 'json'],
-  migrate: ['dry-run', 'board', 'rollback', 'all', 'abandon', 'give-up', 'json'],
   capture: ['board', 'only', 'env', 'json', 'check-external'],
   // Every flag any `checks` action takes; SUBCOMMAND_FLAGS narrows it per action.
   checks: [...new Set([...CHECKS_FLAGS, ...LIGHTHOUSE_FLAGS])],
-  serve: [
-    'engine',
-    'skip-git-check',
-    'buzz-bridge',
-    'accounts',
-    'accounts-origin',
-    'port',
-    'host',
-    'open',
-    'print-owner-link',
-    'read-only',
-    'no-capture',
-    'allowed-host',
-    'chat',
-    'no-chat',
-    'agent-acp',
-    'allow-remote-agent',
-    'tailscale',
-    'lan',
-    'no-identity',
-    'no-remote-chat',
-    'approve-on-host',
-    'tls-cert',
-    'tls-key',
-    'team',
-    'team-port',
-  ],
-  devices: ['json', 'all'],
+  serve: ['port', 'open', 'print-owner-link', 'read-only', 'no-capture', 'no-chat', 'skip-git-check', 'team', 'team-port'],
   comments: [
     'open',
     'resolved',
@@ -189,7 +138,6 @@ export const COMMAND_FLAGS = {
     'author',
     'board',
     'yes',
-    'imported',
     ...REMOTE_FLAGS,
   ],
   events: ['follow', 'since', 'limit', 'json', 'board'],
@@ -425,10 +373,7 @@ export function suggestFlag(key, known) {
 
 const takes = (command, key) => GLOBAL_FLAGS.includes(key) || COMMAND_FLAGS[command].includes(key)
 
-// The error for a flag this command no longer takes: the removed-in-2.0
-// line when it is an old spelling (REMOVED_FLAGS), else "unknown option".
 function refusedFlag(key, scope) {
-  if (Object.hasOwn(REMOVED_FLAGS[scope.name] || {}, key)) return removed(`${scope.name} --${key}`, REMOVED_FLAGS[scope.name][key])
   return unknownFlag(key, scope.name, scope.flags)
 }
 

@@ -78,17 +78,6 @@ export const OPEN_LINK_HEADLESS_TTL_MS = 5 * 60 * 1000
 // only from this origin; live pages only in same-origin frames.
 const BASE_APP_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
-// The natural voice's worker (client/src/chat/tts, built as assets/tts-*):
-// it compiles ONNX Runtime's WebAssembly and downloads the Kokoro model and
-// voices from Hugging Face. A dedicated worker takes its CSP from its own
-// script's response, so the board page keeps connect-src 'self' and only
-// this worker may reach Hugging Face. Text never leaves the browser.
-export const TTS_WORKER_CSP =
-  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://huggingface.co https://*.hf.co; base-uri 'none'; form-action 'none'"
-export const isTtsAsset = (file) => /(^|[\\/])tts-[^\\/]*\.m?js$/.test(file)
-export function assetHeaders(res, file) {
-  if (isTtsAsset(file)) res.setHeader('Content-Security-Policy', TTS_WORKER_CSP)
-}
 // The live HTML documents: no script source at all, images and fonts only as
 // data: URIs, inline styles only, and only Shapewall may frame them. The CSP
 // sandbox gives a document with an element map an opaque origin, even when
@@ -176,8 +165,6 @@ export function boardView(config, board) {
 // - shared: reachable beyond this machine (default: when allowedHosts is
 //   null). Turns Settings > Agent off and refuses an ACP agent unless
 //   allowRemoteAgent (serve --allow-remote-agent).
-// - appUpdate: optional fixed installation helper (or SHAPEWALL_UPDATE_HELPER).
-//   Updates are owner-only manual actions; no helper means manual installation.
 export function createApp({
   config,
   readOnly = false,
@@ -195,7 +182,6 @@ export function createApp({
   settingsToken = null,
   allowRemoteAgent = false,
   remote = null,
-  appUpdate = {},
   localAccounts = null,
   buzzBridge = null,
 } = {}) {
@@ -388,9 +374,7 @@ export function createApp({
         })
       : null
   if (buzz) app.use('/api/buzz', buzz.router)
-  const updates = appUpdateRouter({ env, settingsToken, shared, readOnly, appUpdate })
-  // Its helper is tracked apart from `children`: shutdown waits for an apply (shutdownApp).
-  app.locals.appUpdate = updates.lifecycle
+  const updates = appUpdateRouter({ env, settingsToken, shared, readOnly })
   app.use('/api/app-update', updates)
   app.use(
     '/api/share',
@@ -890,10 +874,7 @@ export function createApp({
 
   // The client: hashed assets cached forever, index.html never.
   if (fs.existsSync(path.join(clientDir, 'index.html'))) {
-    app.use(
-      '/assets',
-      express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false, setHeaders: assetHeaders }),
-    )
+    app.use('/assets', express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }))
     // Mark only a paired-owner server's shell: static exports, hosted and
     // demo clients must never probe the local pairing endpoint.
     const shellMeta = `${remote ? '<meta name="shapewall-remote">\n' : ''}${account ? '<meta name="shapewall-local-accounts">\n' : ''}${errorMeta(errors)}`
@@ -961,7 +942,6 @@ export function stopChildren(app) {
   const agents = app.locals.agentRouter?.close()
   app.locals.openPages?.close()
   app.locals.boardEvents?.close()
-  app.locals.appUpdate?.stop()
   for (const child of app.locals.children || []) {
     try {
       child.kill('SIGTERM')
@@ -975,11 +955,9 @@ export function stopChildren(app) {
 const exited = (child) => child.exitCode !== null || child.signalCode !== null
 
 // The server's graceful stop: children get SIGTERM and up to `graceMs` to
-// exit (a capture marks itself stopped, a checks run saves what it finished),
-// agent processes stop, and an update apply in flight is waited for, however
-// long it takes (it is replacing the installation; it is never killed).
-// `log` hears what is being waited for.
-export async function shutdownApp(app, { graceMs = 5000, log = () => {} } = {}) {
+// exit (a capture marks itself stopped, a checks run saves what it finished)
+// and agent processes stop.
+export async function shutdownApp(app, { graceMs = 5000 } = {}) {
   const children = [...(app.locals.children || [])]
   const agents = stopChildren(app)
   const grace = (promise) =>
@@ -987,7 +965,5 @@ export async function shutdownApp(app, { graceMs = 5000, log = () => {} } = {}) 
   const childrenExited = Promise.all(
     children.filter((child) => !exited(child)).map((child) => new Promise((resolve) => child.once('exit', resolve))),
   )
-  const update = app.locals.appUpdate
-  if (update?.applying()) log('Waiting for the update in progress to finish before stopping.')
-  await Promise.all([grace(childrenExited), grace(agents), update?.settled()])
+  await Promise.all([grace(childrenExited), grace(agents)])
 }

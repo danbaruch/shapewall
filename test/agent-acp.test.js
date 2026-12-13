@@ -15,7 +15,7 @@ import { acpCommand, acpLabel, agentEnv, extraVarNames } from '../src/agent/acp/
 import { createSandbox, inside } from '../src/agent/acp/sandbox.js'
 import { DETAIL_MAX, TERMINAL_REFUSALS, promptBlocks, sessionChoices, showable, terminalsOff } from '../src/agent/backends/acp.js'
 import { checkAcpAgent } from '../src/doctor.js'
-import { acpFlag, remoteAgentProblem } from '../src/cli.js'
+import { acpFlag } from '../src/cli.js'
 import { createComment } from '../src/store.js'
 import { SAMPLE, tempDir } from './helpers.js'
 
@@ -834,21 +834,6 @@ test('review 6: shutdown also stops agents that are still starting', async () =>
   assert.ok(await until(() => !alive(pid)), 'the starting agent was stopped')
   const reply = (await pending).done
   assert.equal(reply.status, 'error')
-})
-
-test('review 7: --chat with an ACP agent on a shared board needs --allow-remote-agent', () => {
-  const config = projectConfig('acp-review-remote')
-  const base = { config, acp: STUB, chat: true, readOnly: false, env: BASE_ENV }
-  assert.match(remoteAgentProblem({ ...base, flags: { chat: true }, host: '0.0.0.0' }), /--allow-remote-agent/)
-  assert.match(remoteAgentProblem({ ...base, flags: { chat: true, 'allowed-host': ['board.example.com'] }, host: '127.0.0.1' }), /Refusing/)
-  assert.match(
-    remoteAgentProblem({ ...base, acp: null, env: { ...BASE_ENV, SHAPEWALL_AGENT_ACP: STUB }, flags: { chat: true }, host: '0.0.0.0' }),
-    /Refusing/,
-  )
-  assert.equal(remoteAgentProblem({ ...base, flags: { chat: true, 'allow-remote-agent': true }, host: '0.0.0.0' }), null)
-  assert.equal(remoteAgentProblem({ ...base, flags: {}, host: '127.0.0.1' }), null)
-  assert.equal(remoteAgentProblem({ ...base, chat: false, flags: {}, host: '0.0.0.0' }), null)
-  assert.equal(remoteAgentProblem({ ...base, acp: null, flags: { chat: true }, host: '0.0.0.0' }), null)
 })
 
 for (const kind of ['terminal', 'write'])

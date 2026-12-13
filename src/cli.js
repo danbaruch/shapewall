@@ -1,21 +1,18 @@
 // The `shapewall` command line.
 // Each command lives in src/cli/; this file parses the command line and dispatches.
 
-import { devicesCommand } from './devices-cli.js'
 import { loadConfig } from './config.js'
 import { HELP, SECTIONS, SHORT_HELP, VERSION, commandHelp } from './cli/help.js'
 import { parseArgs } from './cli/args.js'
 import { pinSoloLoopback, soloHttpRemote } from './remote/loopback-pin.js'
 import { ENGINE_COMMANDS, engineMode } from './cli/engine-mode.js'
-import { removed, setDeprecationSink } from './deprecation.js'
 import { init, initCi, sitemap } from './cli/init.js'
 import { serveCommand } from './cli/serve-command.js'
-import { warnDevicesDeprecated, warnServeDeprecations } from './cli/serve-deprecations.js'
 import { notify } from './cli/notify.js'
 import { comments } from './cli/comments.js'
 import { variant } from './cli/variant.js'
 import { watch } from './cli/watch.js'
-import { doctor, github } from './cli/misc.js'
+import { acpFlag, doctor, github } from './cli/misc.js'
 import { capture, links } from './cli/capture.js'
 import { buzzBridge, events, exportCommand, journeys, mcp, settings } from './cli/commands.js'
 
@@ -23,15 +20,10 @@ import { buzzBridge, events, exportCommand, journeys, mcp, settings } from './cl
 export { COMMAND_FLAGS, suggestFlag } from './cli/args.js'
 export { initNextHint } from './cli/init.js'
 export { openerFor } from './cli/open.js'
-export { acpFlag, allowedHostsFor, chatEnabledFor, detectedAgentsLine, remoteAgentProblem } from './cli/serve.js'
-export { commandHelp, parseArgs }
+export { acpFlag, commandHelp, parseArgs }
 
 // Re-exported for the tests and older imports; it lives in net.js.
 export { isLoopback } from './net.js'
-
-// Command spellings removed in 2.0 (deprecated through 1.x): what to use
-// instead. Using one is a one-line error that names the replacement.
-export const REMOVED_COMMANDS = { audit: 'use checks lighthouse' }
 
 // Each command: ({ positional, flags, out, err, fetch }) => its exit code
 // (null: it keeps running, e.g. a server).
@@ -61,20 +53,11 @@ const COMMANDS = {
   },
   links: ({ flags, out }) => links(flags, out),
   serve: async ({ flags, out }) => {
-    warnServeDeprecations(flags)
-    // The solo engine by default (src/hosted/solo/serve.js), after moving any 1.x board data into it;
-    // --engine legacy or SHAPEWALL_ENGINE=legacy: the 1.x board server, deprecated (src/cli/serve-command.js).
     await serveCommand(flags, out, {
-      version: VERSION,
       startEngine: async (...args) => (await import('./hosted/ops-cli.js')).serveEngine(...args),
       preflight: async (...args) => (await import('./hosted/ops-cli.js')).preflightEngine(...args),
     })
     return null
-  },
-  devices: ({ positional, flags, out }) => {
-    warnDevicesDeprecated()
-    devicesCommand(loadConfig(flags.config), positional, flags, out)
-    return 0
   },
   settings: ({ flags, out, err }) => settings(flags, out, err),
   comments: async ({ positional, flags, out, err }) => {
@@ -133,11 +116,6 @@ const COMMANDS = {
     await push(flags, out)
     return 0
   },
-  // Experimental in 1.5.0: local .shapewall/ into the solo engine (src/migrate).
-  migrate: async ({ flags, out }) => {
-    const { migrateCommand } = await import('./migrate/index.js')
-    return migrateCommand(loadConfig(flags.config), flags, out, { version: VERSION })
-  },
   hosted: async ({ positional, flags, out, err }) => {
     const { hostedCommand } = await import('./hosted/ops-cli.js')
     return hostedCommand(positional, flags, out, err)
@@ -150,16 +128,6 @@ export async function main(
 ) {
   // "shapewall capture --help" is that command's help, whatever else is on the line.
   const wantsHelp = argv.includes('--help') || argv.includes('-h')
-  setDeprecationSink(err)
-  // A command spelling removed in 2.0 says what replaced it, even with --help.
-  // (A line that does not parse is left to the strict parse below, which says why.)
-  let invoked = null
-  try {
-    invoked = parseArgs(argv).command
-  } catch {
-    invoked = argv.find((arg) => !arg.startsWith('-')) || null
-  }
-  if (invoked && Object.hasOwn(REMOVED_COMMANDS, invoked)) throw removed(invoked, REMOVED_COMMANDS[invoked])
   const { command, positional, flags } = wantsHelp ? parseArgs(argv) : parseArgs(argv, { strict: true })
   if (flags.version && !wantsHelp) {
     out(VERSION)
@@ -168,7 +136,6 @@ export async function main(
   // `shapewall --help` (and a bare `shapewall`) is the short list; `--help all` every command in full.
   if (command === 'help') {
     const topic = positional[0]
-    if (topic && Object.hasOwn(REMOVED_COMMANDS, topic)) throw removed(topic, REMOVED_COMMANDS[topic])
     out(topic === 'all' ? HELP : topic ? commandHelp(topic) : SHORT_HELP)
     return 0
   }

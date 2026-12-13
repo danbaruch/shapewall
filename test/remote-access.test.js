@@ -8,8 +8,6 @@ import { createApp, stopChildren } from '../src/server/app.js'
 import { ownerIdentity } from '../src/server/pairing-routes.js'
 import { lanAccess, tailscaleAccess } from '../src/server/tailscale.js'
 import { believedGate, tailnetUserId } from './tailnet-helpers.js'
-import { devicesCommand } from '../src/devices-cli.js'
-import { parseArgs } from '../src/cli.js'
 import { createApproval, readApproval } from '../src/agent/starter/approvals.js'
 import { request, sampleConfig, tempDir } from './helpers.js'
 
@@ -82,10 +80,7 @@ test('device capabilities stay hashed/private/project-isolated, slide 30 days, s
   assert.equal(devices.authenticate(idle.token), null)
   const next = devices.request({ name: 'Revoked', ip: '3' })
   devices.decide(next.code, true)
-  assert.equal(
-    devicesCommand(config, ['revoke', next.id], {}, () => {}, env),
-    undefined,
-  )
+  devices.revoke(next.id)
   assert.equal(devices.authenticate(next.token), null)
   fs.chmodSync(devices.file, 0o666)
   assert.throws(() => devices.list(), /private/)
@@ -347,14 +342,12 @@ test('Tailscale adapter refuses Funnel/collisions, prints without mutations, and
   assert.equal((await tailscaleAccess({ ...options, run: noIdentity.run, noIdentity: true })).ownerLogin, null)
   assert.ok(!noIdentity.calls.some((args) => args[0] === 'whois'))
 })
-test('LAN hosts are explicit, remote flags parse without stealing arguments', () => {
+test('LAN hosts are explicit', () => {
   const interfaces = { eth0: [{ family: 'IPv4', internal: false, address: '192.168.1.2' }] }
   const lan = lanAccess('eth0', { interfaces, hostname: 'fixture' })
   assert.equal(lan.host, '192.168.1.2')
   assert.ok(lan.hosts.has('fixture.local'))
   assert.throws(() => lanAccess('evil.test', { interfaces }), /local interface/)
-  assert.deepEqual(parseArgs(['serve', '--tailscale', '--no-identity'], { strict: true }).flags, { tailscale: true, 'no-identity': true })
-  assert.equal(parseArgs(['serve', '--lan=eth0'], { strict: true }).flags.lan, 'eth0')
 })
 
 // ---- The owner by tailnet identity: only with the proof (src/tailnet-proof.js) ----

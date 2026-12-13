@@ -4,7 +4,6 @@ import { defineConfig } from 'vite'
 import { clientLicense } from './scripts/client-license.js'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { TTS_PREFIX, ttsWorker } from './scripts/vite-tts.js'
 import { appDefines, buildMetadata } from './scripts/build-info.js'
 
 // Icons, manifest and favicon from client/public that belong to the app shell.
@@ -27,15 +26,9 @@ function serviceWorker() {
     enforce: 'post',
     generateBundle(options, bundle) {
       const assets = Object.keys(bundle)
-        // The natural voice (assets/tts-*, tens of MB) loads only when someone turns it on, and the error-report SDK only
-        // when the server set SHAPEWALL_ERROR_DSN (client/src/lib/error-tracking.js): never cached ahead.
-        .filter(
-          (name) =>
-            name.startsWith('assets/') &&
-            !name.startsWith(TTS_PREFIX) &&
-            !name.startsWith('assets/error-reports-sdk-') &&
-            !name.endsWith('.map'),
-        )
+        // The error-report SDK loads only when the server set SHAPEWALL_ERROR_DSN (client/src/lib/error-tracking.js):
+        // never cached ahead.
+        .filter((name) => name.startsWith('assets/') && !name.startsWith('assets/error-reports-sdk-') && !name.endsWith('.map'))
         .sort()
       const shell = ['./', ...PUBLIC_SHELL, ...assets]
       const build = createHash('sha256').update(shell.join('\n')).digest('hex').slice(0, 12)
@@ -58,7 +51,6 @@ export default defineConfig({
   // The public demo's backend is built only by vite.demo.config.js.
   define: { __SHAPEWALL_DEMO__: 'false', ...appDefines },
   plugins: [react(), tailwindcss(), buildMetadata(), clientLicense(), serviceWorker()],
-  worker: ttsWorker(),
   build: {
     outDir: '../dist/client',
     emptyOutDir: true,

@@ -8,7 +8,7 @@ import { cn } from '../lib/utils'
 import Markdown, { speakableText } from './Markdown'
 import Loader from './Loader'
 import { ActivitySummary, JumpToLatest, LiveActivity, LiveMarkdown } from './Activity'
-import { canSpeak, useNatural } from './speech'
+import { canSpeak } from './speech'
 import { attachmentUrl } from './stream'
 import { Card, Reasoning, RunSummary } from './cards'
 import { UsedRefs } from './RefChip'
@@ -290,7 +290,6 @@ export const AssistantMessage = memo(function AssistantMessage({
   startedAt = null,
   onContinue = null,
   speaker,
-  readAloud,
   touch,
   onAnswer,
   onRead,
@@ -324,8 +323,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   const pending = live || current.starter?.state === 'running'
   // An earlier version is for reading: Undo and Continue belong to the one in the thread.
   const earlier = shownIndex < versions.length
-  const natural = useNatural()
-  const canRead = canSpeak || (readAloud?.settings.natural && natural.status === 'ready')
+  const canRead = canSpeak
   // Tool calls are the activity's steps; plans, notes and permission requests stay cards.
   // The model and level an older answer noted ("Configured model: ...") are
   // its meta line now, not cards.
@@ -572,7 +570,6 @@ export function MessageList({
   pages,
   agent,
   speaker,
-  readAloud,
   touch,
   onAnswer,
   onRead,
@@ -721,7 +718,6 @@ export function MessageList({
                 onAnswer={call.onAnswer}
                 speaker={speaker}
                 onRead={call.onRead}
-                readAloud={readAloud}
                 touch={touch}
                 onRetry={index === shown.length - 1 && ['error', 'stopped'].includes(message.status) ? call.onRetry : null}
                 tryOther={index === shown.length - 1 && otherAgent && isSetupError(message.error) ? otherAgent : null}
@@ -754,7 +750,6 @@ export function MessageList({
               startedAt={liveRun.startedAt}
               speaker={speaker}
               onRead={call.onRead}
-              readAloud={readAloud}
               touch={touch}
               onAnswer={answerLive}
               face={face}

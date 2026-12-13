@@ -4,54 +4,46 @@ Point at any screen on the wall and tell your coding agent what to build. Each c
 
 Shapewall brings no model of its own -- bring **Claude Code**, **Codex**, **Antigravity**, **Gemini CLI**, **goose**, or any OpenAI-compatible endpoint (OpenAI, DeepSeek, xAI, OpenRouter, Ollama, LM Studio, or vLLM).
 
-## Which mode should I pick?
+## Three ways to work with your agent
 
-| Mode                                       | Use it when you want...                                                     | Setup command / entry point                                       |
-| ------------------------------------------ | --------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| **Fix with a local agent**                 | Review a pin, approve the edit and see the recapture.                       | Open a pin on your own local board.                               |
-| **Board chat (`Fix with agent`)**          | Interactive fixes, approval cards, branches, and Draft PRs right in the UI. | Open **Agent** in `shapewall serve --open` and click **Connect**. |
-| **Terminal / IDE over MCP**                | Your existing Claude Code or Codex session to pull comments and recapture.  | `npx shapewall init` then `npx shapewall agent setup`.            |
-| **Background watcher (`shapewall watch`)** | Hands-off fixes triggered automatically whenever new open comments arrive.  | `npx shapewall watch --exec '...'`                                |
-| **Hosted remote agent**                    | An always-on or team board triggering an agent running on your workstation. | `npx shapewall agent connect --remote https://wall.example.com`   |
-| **Plain JSON (`comments --json`)**         | One-off sessions or custom scripts with any CLI or agent.                   | `npx shapewall comments --open --json`                            |
+| Mode                                       | Use it when you want...                                                       | Setup command / entry point                                               |
+| ------------------------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| **Pin a comment (`Fix with <agent>`)**     | Tag an agent or click **Fix with** on a pin to fix it right away on a branch. | Pin a comment in `shapewall serve --open` (or a hosted board).            |
+| **Background watcher (`shapewall watch`)** | Leave pins open and let a background job claim, fix, and recapture them.      | `npx shapewall watch --exec '...'`                                        |
+| **Board chat (`Agent` panel)**             | Chat interactively with any connected coding agent or model right in the UI.  | Open **Agent** in `shapewall serve --open`, or `shapewall agent connect`. |
+| **Terminal / IDE over MCP**                | Work from your agent on your machine (Claude Code, Codex, etc.) via MCP.      | `npx shapewall init` then `npx shapewall agent setup`.                    |
+| **Plain JSON (`comments --json`)**         | One-off sessions or custom scripts with any CLI or agent.                     | `npx shapewall comments --open --json`                                    |
 
 If you prefer a packaged install for Claude Code or Codex instead of `shapewall agent setup`, see the experimental [Claude Code and Codex plugin](plugins.md) (use one or the other, not both).
 
-## Fix a local pin
-
-Keep your app and `shapewall serve` running. Open your own text pin on the default environment. Select **Fix with a local agent**, choose an installed CLI and click **Review fix**. Check the request, agent and project folder. **Run** approves that one edit. Cancel leaves your files untouched.
-
-The Run button is for the owner signed in on the machine running the board. It is unavailable over team links, in headless mode or with `--read-only`, `--no-chat` or `--no-capture`. To run it yourself, choose **Use terminal instead**. For pin 12 on board site, for example, run `npx shapewall agent fix 12 --board site --agent codex`.
-
-Choose Codex (`codex`), Claude Code (`claude`), Antigravity (`agy`, select `--agent antigravity`) or goose (`goose`). **CLI found** means the executable is available. Sign in separately. For Claude Code, check `claude auth status` in the terminal that starts Shapewall. For goose, run `goose configure` and choose a provider in the standalone CLI. If an agent hits a usage limit, check the files before retrying. Your agent's permissions and usage charges apply. Review the task and directory before confirming. The agent can edit the current checkout. Use a separate checkout for isolation. Codex also gets a read-only Shapewall MCP connection for that run.
-
-Shapewall recaptures the selected page at every configured width and replies on the pin. Review the diff and screenshots before resolving. If you see **Needs a person**, check your files and login first. If you verified the edit, select **Recapture only** or replace `--agent codex` with `--retry`. This skips the editor and marks the task done after capture. If a crash leaves **Working**, verify the process has stopped before clearing its status.
-
-For another MCP client, configure a stdio server running `shapewall mcp` in your project. For ACP, open your adapter in a client with project terminal access. Pick the corresponding option and **Copy request**. You supervise that session, including its edits, recapture and reply.
-
 ## Connect in the board chat <a id="connect-in-one-click"></a>
 
-On the default solo engine, direct agent chat through `shapewall agent connect` supports Claude Code with `claude-agent-acp`. Sign in to Claude Code first. Open **Agent** and follow the connection instructions. A connected link does not verify sign-in or edit access. Read-only boards and static exports do not show chat.
+`shapewall serve` automatically connects your configured coding agent -- or the first ready coding agent with ACP found on `PATH` (**Claude Code**, **Codex**, **Antigravity**, **goose**, or **Gemini CLI**) -- for your account on this machine. In a Git repository, owner-approved fixes are enabled by default: every edit runs on a separate branch in an isolated worktree copy and asks you to **Allow** or **Deny** before writing. To make the local agent read-only, set `"agent": { "branchMode": false }` in `shapewall.config.json` or run `shapewall agent set --as local --approvals none`.
 
-**Agent** opens your private chat with the agent: the last one you used in this tab, otherwise your most recent private chat (with the agent you picked, on hosted boards), otherwise a new one that is saved when you send the first message. Every message in a private chat goes to the agent. The shared **Board chat** stays one click away in the chat list, marked as shared with everyone on the board: there the agent answers only when you `@mention` it, unless someone turns on **Answer every message**. A comment's thread opens from **Send to agent**, **Fix with <agent>** or **View the fix**. The same rules apply on local boards, hosted boards and the demo.
+On a hosted server, connect any supported coding agent from the machine that has the code:
 
-A message, comment or reply that mentions an agent handle nobody answers there (another agent, or the name of a login token) shows a short line under it with the handle or button that works.
+```sh
+npx shapewall agent connect --remote https://wall.example.com --agent codex --approvals owner
+```
 
-To add more agents, pick a default agent, rename an agent or set an avatar/icon, or connect a custom OpenAI-compatible API endpoint (`SHAPEWALL_AGENT_BASE_URL`, `SHAPEWALL_AGENT_MODEL`, and an API key env var such as `SHAPEWALL_AGENT_API_KEY`, never stored in `shapewall.config.json`), open your board's **Agents** settings (in Console on local boards, or under the project's Agents page on hosted boards).
+- **Shared team read-only chat vs. owner-only:** **Claude Code** (`--agent claude`) is verified for both shared team read-only chat (`--audience server`) and owner-only sessions (`--audience owner`). **Codex**, **Antigravity**, **goose**, and **Gemini CLI** connect natively as **owner-only** (`--audience owner`, enforced automatically on your machine) so you can chat with them and run fixes without exposing their read-only tools to teammates on shared boards.
+- **Private chat vs. shared Board chat:** **Agent** opens your private chat with the agent (every message goes to the agent). The shared **Board chat** stays one click away in the chat list, marked as shared with everyone on the board: there the agent answers only when you `@mention` it, unless someone turns on **Answer every message**. A comment's thread opens from **Send to agent**, **Fix with <agent>**, or **View the fix**. Read-only boards and static exports do not show chat.
+- A message, comment, or reply that mentions an agent handle nobody answers there (another agent, or the name of a login token) shows a short line under it with the handle or button that works.
+- To connect a custom OpenAI-compatible API endpoint (`SHAPEWALL_AGENT_BASE_URL`, `SHAPEWALL_AGENT_MODEL`, and an API key env var such as `SHAPEWALL_AGENT_API_KEY`, never stored in `shapewall.config.json`), set it in `shapewall.config.json` or run `shapewall agent connect --endpoint`.
 
 ### Supported ACP adapters <a id="claude-code"></a> <a id="restrict-the-agents-own-tools"></a>
 
-The list below describes adapter commands for configurable ACP sessions, including the legacy engine. The default connection flow only accepts the supported adapter above.
+Install the agent CLI (and its ACP adapter where required) and sign in on the machine running Shapewall:
 
-| Agent           | Command / adapter                    | Notes                                                              |
-| --------------- | ------------------------------------ | ------------------------------------------------------------------ |
-| **Claude Code** | `claude-agent-acp`                   | Uses your Claude login. Install adapter if prompted.               |
-| **Codex**       | `codex-acp`                          | Uses your ChatGPT/Codex login.                                     |
-| **Antigravity** | `agy acp --sandbox`                  | First-class sandboxed ACP support; sign in with `agy acp --login`. |
-| **Gemini CLI**  | `gemini --acp`                       | Uses your Gemini CLI login.                                        |
-| **goose**       | `goose acp --with-builtin developer` | Uses your local goose provider config.                             |
+| Agent           | Command / adapter                    | Install / notes                                                                                                               |
+| --------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Claude Code** | `claude-agent-acp`                   | `npm install -g @agentclientprotocol/claude-agent-acp`. Supports shared team chat (`--audience server`) and owner-only fixes. |
+| **Codex**       | `codex-acp`                          | `npm install -g @agentclientprotocol/codex-acp`. Uses your ChatGPT/Codex login (owner-only).                                  |
+| **Antigravity** | `agy acp --sandbox`                  | Sign in with `agy acp --login` (owner-only).                                                                                  |
+| **Gemini CLI**  | `gemini --acp`                       | `npm install -g @google/gemini-cli` (owner-only).                                                                             |
+| **goose**       | `goose acp --with-builtin developer` | Uses your local `goose configure` provider (owner-only).                                                                      |
 
-You can also pass a custom ACP command at launch with `--agent-acp "CMD"` or `SHAPEWALL_AGENT_ACP` (and forward extra env var names via `SHAPEWALL_AGENT_ACP_ENV`). Read-only threads are locked so an agent cannot bypass approvals or edit files when it is only answering questions.
+Read-only threads are locked so an agent cannot bypass approvals or edit files when it is only answering questions.
 
 ## Fix comments, branches, and Draft PRs <a id="fix-a-comment-with-your-agent"></a> <a id="work-on-a-branch"></a> <a id="fix-several-comments-at-once"></a>
 
@@ -142,17 +134,16 @@ npx shapewall watch --pass-token --exec 'node worker.mjs'
 
 ## Agent recipes <a id="agent-recipes"></a>
 
-- **Claude Code:** Click **Connect** in the **Agent** panel, register MCP with `npx shapewall agent setup --claude`, or run `shapewall watch --exec` as shown above.
-- **Codex:** Choose **Fix with a local agent** for one pin or register MCP with `npx shapewall agent setup --codex` for an existing session. For automatic pickup, use the trusted wrapper above.
-- **Antigravity and goose:** Choose **Fix with a local agent**. For Gemini CLI or another ACP client with terminal access, select **Other ACP agent** and paste the request.
-- **Local models (Ollama, LM Studio, vLLM):** Launch with your loopback OpenAI-compatible URL (no API key required for localhost):
+- **Claude Code:** Connects automatically in `shapewall serve` when `claude-agent-acp` is on `PATH`, or connect to a hosted board with `npx shapewall agent connect --remote https://wall.example.com --agent claude --approvals owner`. Register MCP with `npx shapewall agent setup --claude`.
+- **Codex:** Install `codex-acp` (`npm install -g @agentclientprotocol/codex-acp`) to chat and run fixes in `shapewall serve` or `npx shapewall agent connect --remote https://wall.example.com --agent codex --approvals owner`. Register MCP with `npx shapewall agent setup --codex`.
+- **Antigravity:** Sign in with `agy acp --login`, then use `shapewall serve` or `npx shapewall agent connect --remote https://wall.example.com --agent antigravity --approvals owner`.
+- **goose:** Configure a provider with `goose configure`, then use `shapewall serve` or `npx shapewall agent connect --remote https://wall.example.com --agent goose --approvals owner`.
+- **Gemini CLI:** Install `@google/gemini-cli` and sign in, then use `shapewall serve` or `npx shapewall agent connect --remote https://wall.example.com --agent gemini --approvals owner`.
+- **Local models (Ollama, LM Studio, vLLM):** Launch with your loopback OpenAI-compatible URL (no API key required for localhost; read-and-answer only):
   ```sh
   SHAPEWALL_AGENT_BASE_URL=http://127.0.0.1:11434/v1 SHAPEWALL_AGENT_MODEL=qwen2.5-coder:14b npx shapewall serve --open
   ```
-- **Hosted remote agent:** Connect an interactive workstation agent or a scoped remote watcher (`swp_...` token):
-  ```sh
-  npx shapewall agent connect --remote https://wall.example.com --name "Claude (workstation)"
-  ```
+- **Hosted background watcher:** Run a scoped remote watcher (`swp_...` token) to claim and fix open pins automatically:
   ```sh
   # Set SHAPEWALL_TOKEN in your environment before starting.
   npx shapewall watch --remote https://wall.example.com --pass-token --exec 'node worker.mjs'

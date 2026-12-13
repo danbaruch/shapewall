@@ -40,7 +40,6 @@ export default function HostedFix({
   busy = false,
   touch = false,
   slot = 'action',
-  hideReason = false,
   onFix,
   onOpenChat = null,
   onClear = null,
@@ -106,7 +105,7 @@ export default function HostedFix({
   if (!onFix) return null
   const { agent, options, reason } = fixChoice(list, comment)
   if (!agent) {
-    if (hideReason || !reason || slot !== 'status') return null
+    if (!reason || slot !== 'status') return null
     return (
       <p className="pb-2 text-xs text-muted" role="note" data-sw-hosted-fix-reason={comment.id}>
         {reason}

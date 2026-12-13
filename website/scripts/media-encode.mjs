@@ -31,7 +31,7 @@ const FILMS = [
   { id: 'tour', master: 'tour.mp4', posterAt: 20.2, captions: 'tour.vtt', heights: [1080, 720] },
   // Docs walkthroughs (narrated, with English subtitles): posters pick an active product or config frame.
   { id: 'docs-quickstart', master: 'docs-quickstart.mp4', posterAt: 3.8, captions: 'docs-quickstart.vtt', heights: [1080, 720] },
-  { id: 'docs-agent-loop', master: 'docs-agent-loop.mp4', posterAt: 40, captions: 'docs-agent-loop.vtt', heights: [1080, 720] },
+  { id: 'docs-agent-loop', master: 'docs-agent-loop.mp4', posterAt: 2.0, captions: 'docs-agent-loop.vtt', heights: [1080, 720] },
   { id: 'docs-auth-states', master: 'docs-auth-states.mp4', posterAt: 41, captions: 'docs-auth-states.vtt', heights: [1080, 720] },
   { id: 'docs-team-mode', master: 'docs-team-mode.mp4', posterAt: 38, captions: 'docs-team-mode.vtt', heights: [1080, 720] },
 ]
@@ -223,7 +223,8 @@ function film(def, dir) {
         throw new Error(`${def.master} changed while it was being encoded; run the script again when it is finished`)
       }
       // The High profile level depends on both the size and frame rate (48 fps at 1080p exceeds level 4.0).
-      const mime = type ?? `video/mp4; codecs="avc1.6400${probe(out).level.toString(16)}${info.audio ? ', mp4a.40.2' : ''}"`
+      const mime =
+        type ?? `video/mp4; codecs="avc1.6400${probe(out).level.toString(16).padStart(2, '0')}${info.audio ? ', mp4a.40.2' : ''}"`
       sources.push({ ...publish(def.id, String(height), out), type: mime, height })
     }
   }

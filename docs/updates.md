@@ -11,7 +11,7 @@ Shapewall never installs an update by itself. It tells you when a newer version 
 
 When a newer version is published, the person who runs Shapewall sees a small dot on their avatar and an **Update available** row at the top of the profile menu, on the board and in the local Console. On a local `shapewall serve` board that is whoever opened the owner link. On a team server (`shapewall hosted`) and the solo engine (`serve --engine hosted`), it is a workspace's owners and admins, on that workspace's boards and in the Console; members, viewers, share-link guests and API tokens get nothing. Nobody else sees it, and nothing shows when you are up to date or the check has not answered. A static export or the public demo makes no update requests at all.
 
-The row opens **About Shapewall and updates** on what changed: the version jump, a **What's new** link to the [release notes](https://github.com/danbaruch/shapewall/releases), and either **Update now** (when an update helper is set up, below) or the commands to run for your install type, each with a Copy button. On a hosted server the dialog opens on the hosted steps (back up first); a hosted server never installs an update itself.
+The row opens **About Shapewall and updates** on what changed: the version jump, a **What's new** link to the [release notes](https://github.com/danbaruch/shapewall/releases), and the commands to run for your install type, each with a Copy button. On a hosted server the dialog opens on the hosted steps (back up first); a hosted server never installs an update itself.
 
 ### What the check sends
 
@@ -36,7 +36,7 @@ Then restart `shapewall serve`. If you run Shapewall ad-hoc with `npx`, clear th
 
 ```sh
 git fetch origin --tags
-git checkout v1.5.0          # the release tag you want
+git checkout v1.6.0          # the release tag you want
 npm ci
 npm run build
 ```
@@ -53,7 +53,3 @@ npm install shapewall@latest
 ```
 
 Then restart `shapewall hosted` (or rebuild its container and restart it). A git clone of a hosted server updates as above, after the backup.
-
-## Optional update helper
-
-Operators of managed `shapewall serve` installations can wire an explicit update script via `SHAPEWALL_UPDATE_HELPER` (and optional `SHAPEWALL_UPDATE_RESTART` / `SHAPEWALL_UPDATE_TOKEN`) so **About Shapewall and updates** can check for and apply an update on demand through your controlled deployment script (not used by `shapewall hosted`, which is updated by installing the new version or rebuilding its container and restarting). Without `SHAPEWALL_UPDATE_HELPER` set, the dialog shows the commands above instead of an install button.

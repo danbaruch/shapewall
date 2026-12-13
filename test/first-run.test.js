@@ -13,7 +13,6 @@ import { localPermissionLine, modeInEffect } from '../client/src/chat/composerMo
 import { landedElsewhere, landedNote, landedWarning, shownDestination } from '../src/capture/destination.js'
 import { allFailedHint, netErrorCode, plainLoadError } from '../src/capture/load-errors.js'
 import { nextFreePort, portInUse, probePort } from '../src/ports.js'
-import { listenFailure } from '../src/cli/serve.js'
 import { checkInstall, checkNode, checkPort, checkSite, configWarningChecks, installerLine, UNSUPPORTED_OS_NOTE } from '../src/doctor.js'
 import { configKeyWarnings, didYouMean, formatKeyWarning, keyWarningLines } from '../src/config-keys.js'
 import { normalizeConfig } from '../src/config.js'
@@ -132,16 +131,6 @@ test('a taken port: said plainly, with a port that is free, for serve and for do
     const { message, fix } = portInUse({ port: 4600, host: '127.0.0.1', free: 4601, command: (next) => 'shapewall serve --port ' + next })
     assert.equal(message, 'Port 4600 on 127.0.0.1 is in use.')
     assert.equal(fix, 'Use "shapewall serve --port 4601" (port 4601 is free), or stop what is using port 4600.')
-
-    const error = Object.assign(new Error('listen EADDRINUSE: address already in use'), { code: 'EADDRINUSE' })
-    const friendly = await listenFailure(error, { port, host: '127.0.0.1', config: null, flags: { config: 'site.json' } })
-    assert.match(
-      friendly.message,
-      new RegExp('^Port ' + port + ' on 127\\.0\\.0\\.1 is in use\\. Use ".*serve --port \\d+ --config site\\.json"'),
-    )
-    assert.doesNotMatch(friendly.message, /EADDRINUSE/)
-    const other = new Error('boom')
-    assert.equal(await listenFailure(other, { port, host: '127.0.0.1', config: null }), other)
 
     const check = await checkPort(port)
     assert.equal(check.status, 'warn')

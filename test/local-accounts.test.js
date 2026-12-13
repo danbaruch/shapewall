@@ -3,8 +3,6 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import http from 'node:http'
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
 import { createHmac, randomBytes } from 'node:crypto'
 import { PNG } from 'pngjs'
 import { createApp, stopChildren } from '../src/server/app.js'
@@ -12,7 +10,7 @@ import { openAccountDatabase } from '../src/accounts/db.js'
 import { sha256 } from '../src/shared/account-tokens.js'
 import { accountOrigin, localOwnerSetupAllowed, openLocalAccountDatabase } from '../src/accounts/local.js'
 import { createAuthenticator, createBrowser } from './hosted-helpers.js'
-import { sampleConfig, tempDir, SAMPLE } from './helpers.js'
+import { sampleConfig, tempDir } from './helpers.js'
 import { believedGate, tailnetUserId } from './tailnet-helpers.js'
 
 const instances = []
@@ -222,56 +220,6 @@ test('old IP bookmarks use the fixed passkey hostname before owner enrollment', 
   assert.equal((await browser.get('/account')).status, 200)
 })
 
-test('the actual CLI accounts flag enables persistent enrollment and its API gate', async () => {
-  const dir = tempDir('local-account-cli')
-  const configFile = path.join(dir, 'shapewall.config.json')
-  fs.writeFileSync(configFile, JSON.stringify(SAMPLE))
-  const reservation = http.createServer()
-  await new Promise((resolve) => reservation.listen(0, '127.0.0.1', resolve))
-  const port = reservation.address().port
-  await new Promise((resolve) => reservation.close(resolve))
-  const origin = `http://localhost:${port}`
-  const child = spawn(
-    process.execPath,
-    ['bin/shapewall.js', 'serve', '--config', configFile, '--accounts', '--port', String(port), '--allowed-host', 'localhost'],
-    {
-      cwd: process.cwd(),
-      env: { PATH: process.env.PATH, HOME: dir, SHAPEWALL_ACCOUNT_SETUP_TOKEN: 'fixture-cli-setup' },
-      stdio: ['ignore', 'pipe', 'ignore'],
-    },
-  )
-  const exited = once(child, 'close')
-  try {
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('CLI account server did not become ready')), 10000)
-      child.stdout.on('data', (chunk) => {
-        if (chunk.toString().includes('Shapewall is serving')) {
-          clearTimeout(timer)
-          resolve()
-        }
-      })
-      child.once('error', () => {
-        clearTimeout(timer)
-        reject(new Error('CLI could not start'))
-      })
-      child.once('close', () => {
-        clearTimeout(timer)
-        reject(new Error('CLI exited before serving'))
-      })
-    })
-    const browser = createBrowser(port, origin)
-    assert.equal((await browser.get('/auth/me')).json.setupRequired, true)
-    assert.equal((await browser.get('/api/boards')).status, 200)
-    await enroll({ origin }, browser, { 'X-Shapewall-Account-Setup-Token': 'fixture-cli-setup' })
-    assert.equal((await createBrowser(port, origin).get('/api/boards')).status, 401)
-    assert.equal((await browser.get('/api/boards')).status, 200)
-    assert.equal(fs.statSync(path.join(dir, '.shapewall', '.accounts', 'accounts.sqlite')).mode & 0o777, 0o600)
-  } finally {
-    child.kill('SIGTERM')
-    await exited
-  }
-})
-
 test('first enrollment needs owner capability at both steps and creates no hosted workspace', async () => {
   const instance = await fixture()
   const stranger = instance.browser()
@@ -384,7 +332,7 @@ test('account session gates APIs, captures, capabilities and logout without touc
   assert.equal(info.user.name, 'Dan Fixture')
   assert.equal(info.localAccounts, true)
   assert.equal(info.agent, null)
-  assert.equal((await owner.browser.post('/api/app-update/apply', {})).status, 403, 'an account is not an updater capability')
+  assert.equal((await owner.browser.post('/api/app-update/apply', {})).status, 404, 'no in-app updater route exists')
   assert.equal(fs.readFileSync(file, 'utf8'), previous)
   const token = owner.browser.jar.get('sw_local_session')
   assert.ok(instance.db.prepare('SELECT 1 FROM sessions WHERE token_hash = ?').get(sha256(token)))
@@ -441,20 +389,15 @@ test('rev55 L3: the real peer check passes this process own loopback requests', 
   assert.equal(sameUserPeer(null, { platform: 'darwin', uid: 1 }), null)
 })
 
-test('setup proxy capability is separate from account and update privileges', async () => {
+test('setup proxy capability is separate from account privileges', async () => {
   const instance = await fixture({
     app: {
       shared: true,
-      env: { SHAPEWALL_ACCOUNT_SETUP_TOKEN: 'proxy-setup', SHAPEWALL_UPDATE_TOKEN: 'proxy-update-capability-0123456789abcdef' },
+      env: { SHAPEWALL_ACCOUNT_SETUP_TOKEN: 'proxy-setup' },
     },
   })
   const browser = instance.browser()
   assert.equal((await browser.get('/auth/me', { headers: { 'X-Shapewall-Settings-Token': 'fixture-owner' } })).json.setupAllowed, false)
-  assert.equal(
-    (await browser.get('/auth/me', { headers: { 'X-Shapewall-Update-Token': 'proxy-update-capability-0123456789abcdef' } })).json
-      .setupAllowed,
-    false,
-  )
   const owner = await enroll(instance, browser, { 'X-Shapewall-Account-Setup-Token': 'proxy-setup' })
   const info = (await owner.browser.get('/api/info')).json
   assert.equal(info.shareEnabled, false)

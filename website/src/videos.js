@@ -29,7 +29,8 @@ export const FILMS = {
   'docs-agent-loop': {
     name: 'Steering coding agents from Shapewall',
     cta: 'Watch a Codex fix',
-    description: 'Follow one pinned request through a local Codex edit, check the project folder before approval and compare the result.',
+    description:
+      'Follow one pinned request through Codex on an isolated branch, approve the diff in the Agent panel and compare the result.',
     uploadDate: '2026-12-12',
   },
   'docs-auth-states': {

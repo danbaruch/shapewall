@@ -107,7 +107,7 @@ before(async () => {
     'shapewall.config.json': JSON.stringify(config, null, 2),
     '.gitignore': '.shapewall/\n',
   })
-  const child = spawn(process.execPath, [CLI, 'serve', '--engine', 'hosted', '--port', '0', '--print-owner-link'], {
+  const child = spawn(process.execPath, [CLI, 'serve', '--port', '0', '--print-owner-link'], {
     cwd: projectDir,
     env: { ...ENV, PATH: `${stubBin()}${path.delimiter}${ENV.PATH}` },
     stdio: ['ignore', 'pipe', 'pipe'],

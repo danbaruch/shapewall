@@ -6,13 +6,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { durationFlag, formatDuration } from '../src/cli/duration.js'
-import { deprecated, setDeprecationSink } from '../src/deprecation.js'
 import { credentialsFile } from '../src/remote/credentials.js'
 import { baseUrlHint } from '../src/cli/init.js'
 import { usercontentOriginFromEnv } from '../src/hosted/ops-cli.js'
 import { renderEnv } from '../src/hosted/setup.js'
-import { devicesCommand } from '../src/devices-cli.js'
-import { Devices } from '../src/server/devices.js'
 import { workflowYaml } from '../src/ci/workflow.js'
 import { LIGHTHOUSE_INSTALL, LIGHTHOUSE_VERSION } from '../src/checks/lighthouse.js'
 import { SENTRY_INSTALL } from '../src/error-tracking.js'
@@ -23,12 +20,6 @@ import { sampleConfig, tempDir } from './helpers.js'
 
 const read = (name) => fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8')
 const PACKAGE = JSON.parse(read('package.json'))
-
-function warnings() {
-  const lines = []
-  setDeprecationSink((line) => lines.push(line))
-  return lines
-}
 
 test('durations take s, m or h, and a bare number keeps the flag unit', () => {
   const opts = { flag: 'timeout', unit: 'm', min: 1000, max: 7 * 24 * 3600 * 1000 }
@@ -43,28 +34,12 @@ test('durations take s, m or h, and a bare number keeps the flag unit', () => {
   assert.equal(formatDuration(90 * 1000), '90s')
 })
 
-test('a deprecated spelling warns once, naming the next major (3.0) and the new spelling', () => {
-  const lines = warnings()
-  deprecated('variant rm', 'use variant remove')
-  deprecated('variant rm', 'use variant remove')
-  assert.equal(lines.length, 1)
-  assert.match(lines[0], /variant rm is deprecated and will be removed in Shapewall 2\.0; use variant remove\./)
-  setDeprecationSink(() => {})
-})
-
-test('the usercontent origin reads the canonical name; the old one (removed in 1.2) is an error that names it', () => {
-  const lines = warnings()
+test('the usercontent origin reads the canonical env name', () => {
   assert.equal(usercontentOriginFromEnv({ SHAPEWALL_HOSTED_USERCONTENT_ORIGIN: 'https://a.example.com' }), 'https://a.example.com')
-  assert.equal(lines.length, 0)
-  assert.throws(
-    () => usercontentOriginFromEnv({ SHAPEWALL_USERCONTENT_ORIGIN: 'https://b.example.com' }),
-    /^Error: SHAPEWALL_USERCONTENT_ORIGIN was removed in Shapewall 1\.2; rename it to SHAPEWALL_HOSTED_USERCONTENT_ORIGIN\.$/,
-  )
   assert.equal(usercontentOriginFromEnv({}), null)
   const env = renderEnv({ domain: 'app.example.com', usercontentDomain: 'files.example.com', source: 'npm' })
   assert.match(env, /^SHAPEWALL_HOSTED_USERCONTENT_ORIGIN=https:\/\/files\.example\.com$/m)
   assert.doesNotMatch(env, /^SHAPEWALL_USERCONTENT_ORIGIN=/m)
-  setDeprecationSink(() => {})
 })
 
 test('init suggests http:// for a local address and https:// for a host name', () => {
@@ -90,19 +65,6 @@ test('credentials follow XDG, then %APPDATA% on Windows, keeping a 0.x file in ~
   assert.equal(credentialsFile({ APPDATA: appdata }, { platform: 'win32', home }), legacy)
 })
 
-test('devices list --json prints ISO times', () => {
-  const config = sampleConfig('devices-iso')
-  const dir = path.join(tempDir('devices-iso-private'), 'shapewall')
-  fs.mkdirSync(dir, { mode: 0o700 })
-  const env = { SHAPEWALL_DEVICES_FILE: path.join(dir, 'devices.json'), PATH: '' }
-  new Devices(config.dir, { env }).request({ name: 'Phone', ip: '192.0.2.1', browser: 'test' })
-  const lines = []
-  devicesCommand(config, ['list'], { json: true }, (line) => lines.push(line), env)
-  const data = JSON.parse(lines.join('\n'))
-  assert.equal(data.pending.length, 1)
-  assert.match(data.pending[0].expiresAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
-})
-
 test('agent worktrees live under the configured outputDir', () => {
   const config = sampleConfig('worktree-output')
   config.outputDir = path.join(config.dir, 'review-store')
@@ -111,23 +73,19 @@ test('agent worktrees live under the configured outputDir', () => {
   assert.ok(fs.statSync(root).isDirectory())
 })
 
-test('an export warns when opened from disk and leaves the voice files out unless asked', async () => {
+test('an export warns when opened from disk', async () => {
   const client = tempDir('v1-export-client')
   fs.mkdirSync(path.join(client, 'assets'))
   fs.writeFileSync(path.join(client, 'index.html'), '<!doctype html><html><head><title>Shapewall</title></head><body></body></html>')
   fs.writeFileSync(path.join(client, 'assets', 'app.js'), '')
-  fs.writeFileSync(path.join(client, 'assets', 'tts-voice.bin'), 'x')
   const config = sampleConfig('v1-export')
   const out = path.join(tempDir('v1-export-out'), 'site')
   const result = await exportStatic(config, { out, clientDir: client })
   const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8')
   assert.match(html, /static-boot\.js/)
   assert.match(fs.readFileSync(path.join(out, 'static-boot.js'), 'utf8'), /file:/)
-  assert.ok(!fs.existsSync(path.join(out, 'assets', 'tts-voice.bin')))
+  assert.ok(fs.existsSync(path.join(out, 'assets', 'app.js')))
   assert.equal(result.comments, 0)
-  const withVoice = path.join(tempDir('v1-export-voice'), 'site')
-  await exportStatic(config, { out: withVoice, clientDir: client, browserComments: true })
-  assert.ok(fs.existsSync(path.join(withVoice, 'assets', 'tts-voice.bin')))
 })
 
 test('every shapewall.com/docs link in the code names a page on the website', () => {

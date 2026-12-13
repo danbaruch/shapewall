@@ -145,9 +145,7 @@ test('PR-1: default agent with onlyMentions falls back to any agent on plain com
   })
 })
 
-test('DATA-1 / PR-10: changeEventType covers waiting-ok, token revoke, agent settings/icon, claim-tokens, and github routes', () => {
-  assert.equal(changeEventType('/w/ws_1/p/pr_1/api/boards/main/waiting-ok/send', 'POST'), 'comment.vouched')
-  assert.equal(changeEventType('/api/v1/boards/main/waiting-ok/send', 'POST'), 'comment.vouched')
+test('DATA-1 / PR-10: changeEventType covers token revoke, agent settings/icon, claim-tokens, and github routes', () => {
   assert.equal(changeEventType('/api/workspaces/ws_1/projects/pr_1/tokens/tk_1', 'DELETE'), 'comment.updated')
   assert.equal(changeEventType('/api/workspaces/ws_1/projects/pr_1/tokens/tk_1', 'PATCH'), null)
   assert.equal(changeEventType('/api/workspaces/ws_1/projects/pr_1/agents/ag_1/settings', 'PUT'), 'comment.updated')

@@ -14,8 +14,8 @@ import { fileURLToPath } from 'node:url'
 import { createBackend } from '../src/agent/backends/index.js'
 import { REMOTE_PREAMBLE, remotePreamble } from '../src/agent/context.js'
 import { parseArgs } from '../src/cli.js'
-import { CONNECT_PROVEN, askedOf, connectSettings, profileProblems } from '../src/remote/agent-connect.js'
-import { READ_ONLY_MODES, readOnlyEnv, readOnlySession } from '../src/agent/backends/acp.js'
+import { CONNECT_KNOWN, CONNECT_PROVEN, askedOf, connectSettings, policyChanges, profileProblems } from '../src/remote/agent-connect.js'
+import { READ_ONLY_MODES, REMOTE_EDIT_MODES, readOnlyEnv, readOnlySession, remoteEditEnv } from '../src/agent/backends/acp.js'
 import { commandHelp } from '../src/cli.js'
 import { COMMENT_PROMPT, JobError, cleanJob, jobConversation } from '../src/remote/agent-job.js'
 import { fatalLinkError } from '../src/remote/agent-link.js'
@@ -73,19 +73,37 @@ test('which agent runs is this machine’s choice: a known agent found on PATH, 
   assert.equal(settings.acp.argv[0], path.join(bin, 'claude-agent-acp'))
   // Without --agent: the first known agent found.
   assert.equal(connectSettings(config, {}, env).label, 'Claude Code')
-  // Not installed, an unknown saved id, nothing at all: said plainly.
-  // Only an agent proven read-only by its own controls is offered: Claude Code.
+  // Shared team read-only chat (--audience server) is verified for Claude Code only,
+  // while all 5 known coding agents connect natively as owner-only.
   assert.deepEqual(CONNECT_PROVEN, ['claude'])
-  assert.throws(
-    () => connectSettings(config, { agent: 'codex' }, env),
-    /Codex cannot be connected in this release.*runs shell commands and reads files outside the project/,
-  )
-  assert.throws(() => connectSettings(config, { agent: 'goose' }, env), /goose cannot be connected in this release/)
-  assert.throws(() => connectSettings(config, { agent: 'gemini' }, env), /Gemini CLI cannot be connected in this release/)
-  // Another agent found on PATH is passed over, never picked by default.
-  const both = stubBin('codex-acp')
-  assert.throws(() => connectSettings(config, {}, { ...env, PATH: both }), /No agent that can be connected was found/)
-  // An operator command that is not a proven agent is refused too.
+  assert.deepEqual(CONNECT_KNOWN, ['claude', 'codex', 'goose', 'antigravity', 'gemini'])
+  for (const [id, binName, label] of [
+    ['codex', 'codex-acp', 'Codex'],
+    ['goose', 'goose', 'goose'],
+    ['antigravity', 'agy', 'Antigravity'],
+    ['gemini', 'gemini', 'Gemini CLI'],
+  ]) {
+    const adapterBin = stubBin(binName)
+    const adapterEnv = { ...env, PATH: adapterBin }
+    const chosen = connectSettings(config, { agent: id }, adapterEnv)
+    assert.equal(chosen.backend, 'acp')
+    assert.equal(chosen.label, label)
+    // Auto-detects the installed adapter without --agent too.
+    assert.equal(connectSettings(config, {}, adapterEnv).label, label)
+    // Shared team audience (--audience server) is refused for unproven agents, while owner works.
+    assert.throws(
+      () => policyChanges({ audience: 'server' }, { audience: 'owner', approvals: 'none', commands: [], allowPaths: [] }, id),
+      /cannot use --audience server/,
+    )
+    assert.deepEqual(policyChanges({ audience: 'owner' }, { audience: 'owner', approvals: 'none', commands: [], allowPaths: [] }, id), {
+      audience: 'owner',
+    })
+  }
+  assert.deepEqual(REMOTE_EDIT_MODES.goose, ['approve', 'chat'])
+  assert.deepEqual(remoteEditEnv('goose'), { GOOSE_MODE: 'approve' })
+  // Not installed, an unknown saved id, nothing at all: said plainly.
+  assert.throws(() => connectSettings(config, { agent: 'codex' }, env), /Codex is not installed on this machine/)
+  // An arbitrary unknown ACP command is refused.
   assert.throws(
     () =>
       connectSettings(
@@ -93,13 +111,10 @@ test('which agent runs is this machine’s choice: a known agent found on PATH, 
         {},
         { ...env, PATH: tempDir('agent-connect-empty0'), SHAPEWALL_AGENT_ACP: `${process.execPath} ${ACP_STUB}` },
       ),
-    /cannot be connected in this release/,
+    /cannot be connected with agent connect/,
   )
   assert.throws(() => connectSettings(config, { agent: 'my-profile' }, env), /no longer saved/)
-  assert.throws(
-    () => connectSettings(config, {}, { ...env, PATH: tempDir('agent-connect-empty') }),
-    /No agent that can be connected was found/,
-  )
+  assert.throws(() => connectSettings(config, {}, { ...env, PATH: tempDir('agent-connect-empty') }), /No coding agent with ACP was found/)
   // The command line takes the flags it documents, and no command for the agent.
   const parsed = parseArgs(
     [
@@ -294,7 +309,7 @@ test('the agent’s own controls: a Claude Code session leaves the settings file
   assert.match(help, /--takeover/)
   assert.match(help, /no protection from a server that lies/)
   assert.doesNotMatch(help, /whatever the server says/)
-  assert.match(help, /Codex, goose and Gemini CLI are not\s+offered in this release/)
+  assert.match(help, /default and required for codex, antigravity,\s+goose and gemini/)
 })
 
 test('a job is checked on the machine, and every piece of board text is quoted as data', () => {
@@ -666,7 +681,7 @@ test('the command refuses what is not an agent’s: a plain token, a bad flag, a
     [['--audience', 'everyone'], /--audience/],
     [['--concurrency', '9'], /--concurrency must be 1 to 4/],
     [['--as', 'Bad Name'], /--as/],
-    [['--agent', 'codex'], /Codex cannot be connected in this release/],
+    [['--agent', 'codex', '--audience', 'server'], /cannot use --audience server|is not installed|its ACP adapter is not/],
   ]) {
     const bad = connect(env, flags)
     assert.equal((await bad.exited).code, 1)

@@ -189,24 +189,12 @@ function firstFit({ inner, name, left, right, config }) {
 
 // The step to render. width: the toolbar's width. name: the name trigger's
 // natural width. left/right: the other controls in each zone (see zoneWidth).
-// panel: the open side panel's width (null: none open).
 // Returns { step, journey }: the first step at which the two zones fit side
 // by side with the least gap between them, and the open journey's name width
 // there (0: none, or collapsed), which takes the spare room up to its `grow`.
 // Narrower never means a smaller step.
-// With a panel open it first tries the panel toggles as wide as the panel
-// (their track `panel` less the padding on each side, the words kept), and
-// returns that with `stretched: true` when some step fits it.
-export function fitToolbar({ width, name, left = [], right = [], panel = null, config = TOOLBAR }) {
+export function fitToolbar({ width, name, left = [], right = [], config = TOOLBAR }) {
   const inner = Math.max(0, width - 2 * config.pad)
   const last = FIT_STEPS.length - 1
-  const toggles = panel ? right.find((item) => item.id === 'panels') : null
-  const track = toggles ? panel - 2 * config.pad : 0
-  if (toggles && toggles.full <= track) {
-    // The track and the padding on its left; the bar's own padding is on its right.
-    const wide = right.map((item) => (item === toggles ? { id: 'panels', full: track + config.pad } : item))
-    const fit = firstFit({ inner, name, left, right: wide, config })
-    if (fit) return { ...fit, stretched: true }
-  }
   return firstFit({ inner, name, left, right, config }) || { step: last, journey: journeyRoom(left, last, 0) }
 }

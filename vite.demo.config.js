@@ -4,7 +4,6 @@ import { defineConfig } from 'vite'
 import { clientLicense } from './scripts/client-license.js'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { ttsWorker } from './scripts/vite-tts.js'
 import { appDefines, buildInfo, buildMetadata } from './scripts/build-info.js'
 import debugIds from './scripts/vite-debug-ids.mjs'
 import sourcemapsStep from './scripts/vite-sourcemaps-step.mjs'
@@ -39,7 +38,6 @@ export default defineConfig({
     debugIds(),
     sourcemapsStep({ release: buildInfo.revision.slice(0, 7) }),
   ],
-  worker: ttsWorker(),
   build: {
     outDir: '../dist/demo-app',
     emptyOutDir: true,
