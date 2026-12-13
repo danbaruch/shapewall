@@ -11,7 +11,7 @@ test('remotePreamble permits attached shapewall MCP board tools while preserving
   assert.match(text, /shapewall.*MCP tools/i)
   assert.match(text, /save_journey/)
   assert.match(text, /run_checks/)
-  assert.doesNotMatch(text, /[–—]/, 'no en or em dashes')
+  assert.doesNotMatch(text, /[\u2013\u2014]/, 'no en or em dashes')
 })
 
 test('readOnlySession sets persistSession false only when ephemeral is true', () => {
