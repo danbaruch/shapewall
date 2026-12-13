@@ -81,7 +81,7 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 What `shapewall --help all` prints:
 
 ```text
-shapewall 1.6.1 -- every screen of your app on one wall; steer your coding agents from it
+shapewall 1.6.2 -- every screen of your app on one wall; steer your coding agents from it
 
 Usage: shapewall <command> [options]
 
@@ -375,6 +375,10 @@ Commands
       --port N              port to check (default 4600)
       --no-launch           find the browser and the ACP agent without starting them
       --agent-acp "CMD"     the ACP agent to check: starts it, does the handshake, stops it (also $SHAPEWALL_AGENT_ACP)
+      --json                machine-readable report
+  update                    check npm for a newer Shapewall release and update npm installs (prints exact steps for git/npx/containers)
+      --check               check for a newer version without installing anything
+      --dry-run             show the command that would run without running it
       --json                machine-readable report
   variant add PAGE          capture another version of a page beside it
       --url URL | --path /p the version to capture (path is on the board's baseUrl)

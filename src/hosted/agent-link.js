@@ -50,6 +50,7 @@ import { HttpError, fail } from './http.js'
 import { LIMITS } from './ratelimit.js'
 import { audit, findApiToken, tenant, workspacesWithOpenTurns } from './tenancy.js'
 import { TURN_LIMITS } from './turn-hub.js'
+import { runningVersion } from '../update/routes.js'
 
 export const LINK_LIMITS = {
   // One process holds an agent's link (a second is refused, or takes over).
@@ -645,6 +646,7 @@ export function mountAgentLink(
         // This agent's and project's ceiling under the machine's (agent-policy.js narrowingForAgent).
         // Each turn's job carries it again, per board: a change applies from the next turn.
         narrowing: narrowingForAgent(req.t, row),
+        serverVersion: runningVersion().version,
         limits: {
           batchBytes: FRAME_LIMITS.batchBytes,
           batchEvents: FRAME_LIMITS.batchEvents,

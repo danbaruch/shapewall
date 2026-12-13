@@ -61,7 +61,7 @@ function CommandRow({ command }) {
 
 // How to update by hand, for the way this copy was installed (the server
 // says which; the person can pick another). Matches docs/updates.md.
-function ManualSteps({ install, latest }) {
+function ManualSteps({ install, installKind = null, latest }) {
   const [picked, setPicked] = useState(INSTALL_TYPES.some((type) => type.id === install) ? install : 'npm')
   return (
     <div className="space-y-2" data-sw-update-steps={picked}>
@@ -74,7 +74,7 @@ function ManualSteps({ install, latest }) {
         className="w-full"
         itemClassName="flex-1 px-2 max-lg:h-11"
       />
-      {updateSteps(picked, latest).map((step, index) =>
+      {updateSteps(picked, latest, { npmKind: picked === 'npm' ? installKind : null }).map((step, index) =>
         step.command ? (
           <CommandRow key={index} command={step.command} />
         ) : (
@@ -201,7 +201,9 @@ export default function AppUpdateDialog({ open, onClose, onCloseAutoFocus, trans
                     {status.reason || 'Updates are managed by the person who installed Shapewall.'}
                   </p>
                 )}
-                {signal && release ? <ManualSteps install={release.install} latest={signal.latest} /> : null}
+                {signal && release ? (
+                  <ManualSteps install={release.install} installKind={release.installKind} latest={signal.latest} />
+                ) : null}
                 {release ? (
                   <p className="text-xs text-muted" data-sw-update-privacy>
                     {release.state === 'off'

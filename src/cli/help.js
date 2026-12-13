@@ -301,6 +301,10 @@ export const SECTIONS = {
       --no-launch           find the browser and the ACP agent without starting them
       --agent-acp "CMD"     the ACP agent to check: starts it, does the handshake, stops it (also $SHAPEWALL_AGENT_ACP)
       --json                machine-readable report`,
+  update: `  update                    check npm for a newer Shapewall release and update npm installs (prints exact steps for git/npx/containers)
+      --check               check for a newer version without installing anything
+      --dry-run             show the command that would run without running it
+      --json                machine-readable report`,
   variant: `  variant add PAGE          capture another version of a page beside it
       --url URL | --path /p the version to capture (path is on the board's baseUrl)
       --title TEXT          [--note TEXT] [--source TEXT] [--id ID] [--viewport desktop,phone]
