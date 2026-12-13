@@ -12,18 +12,28 @@ import {
   CheckCheck,
   Image as ImageIcon,
   Info,
+  Link2,
   ListChecks,
   Loader2,
   MessageSquare,
+  MoreHorizontal,
+  RotateCcw,
   Route,
   Search,
+  Send,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react'
 import {
   Badge,
   Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
   IconButton,
   Input,
@@ -86,10 +96,23 @@ function RowState({ comment }) {
   return <ReopenedChip comment={comment} />
 }
 
-// `pick`: Select mode for batch fixes ({ checked, onChange, disabled }), or null.
-function Row({ comment, title, selected, unread, mentionsMe = false, touch, onFocus, onHover, pick = null, order = '' }) {
+// `pick`: Select mode for batch/bulk actions ({ checked, onChange, disabled }), or null.
+function Row({
+  comment,
+  title,
+  selected,
+  unread,
+  mentionsMe = false,
+  touch,
+  onFocus,
+  onHover,
+  pick = null,
+  rowActions = null,
+  order = '',
+}) {
   // Its own answer from the view store: hovering a pin re-renders one row.
   const hovered = useBoardView((state) => state.hoveredId === comment.id)
+  const [menuOpen, setMenuOpen] = useState(false)
   const author = commentAuthor(comment)
   const replies = comment.replies?.length || 0
   const reactions = reactionSummary(comment)
@@ -98,6 +121,8 @@ function Row({ comment, title, selected, unread, mentionsMe = false, touch, onFo
   const drawn = thread.some((item) => item.drawing?.shapes?.length)
   const ViewportIcon = viewportIcon(comment.viewport)
   const { style: exitStyle, ...presence } = usePresenceProps({ 'data-sw-batch-row': pick ? comment.id : undefined })
+  const canDelete = Boolean(rowActions?.canDelete?.(comment))
+  const hasMenu = Boolean(rowActions && (rowActions.canResolve || rowActions.onSendToChat || rowActions.onCopyLink || canDelete))
   return (
     // In and out with a fade (a row leaving folds its height, so the rest
     // close up), and a move to its new place when the order changes. Only
@@ -109,8 +134,16 @@ function Row({ comment, title, selected, unread, mentionsMe = false, touch, onFo
       {...listItem}
       exit={{ ...listItem.exit, height: 0, overflow: 'hidden' }}
       style={exitStyle}
+      onContextMenu={
+        hasMenu
+          ? (event) => {
+              event.preventDefault()
+              setMenuOpen(true)
+            }
+          : undefined
+      }
       className={cn(
-        'relative',
+        'group/row relative',
         selected
           ? 'bg-accent/10 shadow-[inset_3px_0_0_var(--accent)]'
           : hovered
@@ -230,6 +263,67 @@ function Row({ comment, title, selected, unread, mentionsMe = false, touch, onFo
           {comment.imported && comment.agentStatus ? <span className="mt-1 block text-xs text-faint">Imported history</span> : null}
         </span>
       </button>
+      {hasMenu && !pick ? (
+        <div
+          className={cn(
+            'absolute right-2 bottom-2 z-10 transition-opacity',
+            touch || menuOpen ? 'opacity-100' : 'opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100',
+          )}
+        >
+          <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Actions for comment #${comment.id}`}
+                data-sw-comment-menu={comment.id}
+                onClick={(event) => event.stopPropagation()}
+                className={cn(
+                  'inline-flex items-center justify-center rounded-md border border-line bg-surface/95 text-muted shadow-xs transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent',
+                  touch ? 'h-9 w-9' : 'h-6 w-6',
+                )}
+              >
+                <MoreHorizontal size={14} aria-hidden="true" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48" data-sw-comment-menu-content={comment.id}>
+              {rowActions.canResolve ? (
+                <DropdownMenuItem
+                  onSelect={() => rowActions.onSetStatus(comment, comment.status === 'resolved' ? 'reopen' : 'resolve')}
+                  data-sw-comment-menu-status={comment.status === 'resolved' ? 'reopen' : 'resolve'}
+                >
+                  {comment.status === 'resolved' ? (
+                    <>
+                      <RotateCcw size={14} aria-hidden="true" /> Reopen
+                    </>
+                  ) : (
+                    <>
+                      <Check size={14} aria-hidden="true" /> Resolve
+                    </>
+                  )}
+                </DropdownMenuItem>
+              ) : null}
+              {rowActions.onSendToChat ? (
+                <DropdownMenuItem onSelect={() => rowActions.onSendToChat([comment])} data-sw-comment-menu-chat="true">
+                  <Send size={14} aria-hidden="true" /> Send to chat
+                </DropdownMenuItem>
+              ) : null}
+              {rowActions.onCopyLink ? (
+                <DropdownMenuItem onSelect={() => rowActions.onCopyLink(comment)} data-sw-comment-menu-copy="true">
+                  <Link2 size={14} aria-hidden="true" /> Copy link
+                </DropdownMenuItem>
+              ) : null}
+              {canDelete ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem tone="danger" onSelect={() => rowActions.onDelete(comment)} data-sw-comment-menu-delete="true">
+                    <Trash2 size={14} aria-hidden="true" /> Delete
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      ) : null}
     </m.li>
   )
 }
@@ -263,6 +357,9 @@ export default function CommentsPanel({
   // Batch fixes (BatchFixes.jsx useBatchFixes, plus agentName, onConfirm,
   // onOpenThread), or null: nothing of it renders when they are off.
   batch = null,
+  // Quick per-row actions (context menu + `...`) and bulk actions:
+  // { canResolve, onSetStatus, onSendToChat, onCopyLink, canDelete, onDelete }.
+  rowActions = null,
 }) {
   // A thread picked from a pin or a link scrolls into view in the list.
   const listRef = useRef(null)
@@ -302,6 +399,58 @@ export default function CommentsPanel({
   const selecting = batchOn && batch.selecting
   const candidates = selecting ? comments.filter(batchable) : []
   const chosen = selecting ? batch.selected.filter((id) => candidates.some((comment) => comment.id === id)) : []
+  const [bulkMode, setBulkMode] = useState(false)
+  const [bulkIds, setBulkIds] = useState([])
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [bulkConfirmDelete, setBulkConfirmDelete] = useState(false)
+  const canBulk = Boolean(
+    canAct && !selecting && rowActions && (rowActions.canResolve || rowActions.onSendToChat || rowActions.onDelete) && comments.length > 0,
+  )
+  const bulkSelecting = canBulk && bulkMode
+  const bulkSelected = bulkSelecting ? comments.filter((comment) => bulkIds.includes(comment.id)) : []
+  const bulkOpen = bulkSelected.filter((comment) => comment.status === 'open')
+  const bulkResolved = bulkSelected.filter((comment) => comment.status === 'resolved')
+  const bulkDeletable = bulkSelected.filter((comment) => rowActions?.canDelete?.(comment))
+  useEffect(() => {
+    if (selecting || !canAct) {
+      setBulkMode(false)
+      setBulkIds([])
+      setBulkConfirmDelete(false)
+    }
+  }, [selecting, canAct])
+  const toggleBulkId = (id) => {
+    setBulkConfirmDelete(false)
+    setBulkIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
+  }
+  const exitBulk = () => {
+    setBulkMode(false)
+    setBulkIds([])
+    setBulkConfirmDelete(false)
+  }
+  const runBulkStatus = async (items, action) => {
+    if (!items.length || !rowActions?.onSetStatus || bulkBusy) return
+    setBulkBusy(true)
+    try {
+      for (const comment of items) await rowActions.onSetStatus(comment, action)
+      exitBulk()
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+  const runBulkDelete = async () => {
+    if (!bulkDeletable.length || !rowActions?.onDelete || bulkBusy) return
+    if (!bulkConfirmDelete) {
+      setBulkConfirmDelete(true)
+      return
+    }
+    setBulkBusy(true)
+    try {
+      for (const comment of bulkDeletable) await rowActions.onDelete(comment)
+      exitBulk()
+    } finally {
+      setBulkBusy(false)
+    }
+  }
   const size = touch ? 'touch' : 'xs'
   const listKey = [filter, narrow?.query || '', narrow?.state || '', narrow?.mention || '', journeyFilter?.on ? 'journey' : ''].join('|')
   useEffect(() => {
@@ -609,27 +758,133 @@ export default function CommentsPanel({
           />
         </div>
       ) : null}
-      {unreadShown && onMarkAllRead ? (
-        <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 text-xs text-muted" data-sw-unread-bar="true">
-          <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            {unreadShown} with new activity
-            {unreadMentionsShown > 0 && !filteringMe && narrow ? (
-              <button
-                type="button"
-                onClick={() => narrow.onMention(myHandle)}
-                className="relative ml-1.5 inline-flex items-center rounded-full bg-accent/10 px-1.5 py-0.5 text-[11px] max-lg:text-xs font-semibold text-accent transition-colors hover:bg-accent/15 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent [@media(pointer:coarse)]:text-xs [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-x-1 [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:content-['']"
-                data-sw-unread-mentions-jump="true"
-              >
-                {unreadMentionsShown} @me
-              </button>
-            ) : null}
+      {bulkSelecting ? (
+        <div
+          className="flex flex-wrap items-center gap-1.5 border-b border-line bg-accent/5 px-3 py-2 text-xs text-muted"
+          data-sw-bulk-bar="true"
+        >
+          <span
+            className="min-w-0 flex-1 whitespace-nowrap font-medium text-fg tabular-nums"
+            role="status"
+            data-sw-bulk-count={bulkSelected.length}
+          >
+            {bulkSelected.length} selected
           </span>
-          <Tooltip content="Clear the unread indicator on every comment shown here.">
-            <Button variant="ghost" size={touch ? 'touch' : 'xs'} className="text-fg" onClick={onMarkAllRead} data-sw-mark-all-read="true">
-              <CheckCheck size={13} aria-hidden="true" /> Mark all read
-            </Button>
-          </Tooltip>
+          <Button
+            variant="ghost"
+            size={size}
+            className="text-fg"
+            onClick={() => {
+              setBulkConfirmDelete(false)
+              setBulkIds(bulkSelected.length === comments.length ? [] : comments.map((comment) => comment.id))
+            }}
+            data-sw-bulk-select-all="true"
+          >
+            {bulkSelected.length === comments.length ? 'Clear' : 'Select all'}
+          </Button>
+          <Button variant="secondary" size={size} className="text-fg" onClick={exitBulk} data-sw-bulk-done="true">
+            Done
+          </Button>
+          <div className="flex w-full flex-wrap items-center gap-1.5 pt-0.5">
+            {rowActions?.canResolve && bulkOpen.length > 0 ? (
+              <Button
+                variant="secondary"
+                size={size}
+                disabled={bulkBusy}
+                onClick={() => runBulkStatus(bulkOpen, 'resolve')}
+                data-sw-bulk-resolve={bulkOpen.length}
+              >
+                <Check size={13} aria-hidden="true" /> Resolve {bulkOpen.length}
+              </Button>
+            ) : null}
+            {rowActions?.canResolve && bulkResolved.length > 0 ? (
+              <Button
+                variant="secondary"
+                size={size}
+                disabled={bulkBusy}
+                onClick={() => runBulkStatus(bulkResolved, 'reopen')}
+                data-sw-bulk-reopen={bulkResolved.length}
+              >
+                <RotateCcw size={13} aria-hidden="true" /> Reopen {bulkResolved.length}
+              </Button>
+            ) : null}
+            {rowActions?.onSendToChat ? (
+              <Button
+                variant="default"
+                size={size}
+                disabled={!bulkSelected.length || bulkBusy}
+                onClick={() => {
+                  rowActions.onSendToChat(bulkSelected)
+                  exitBulk()
+                }}
+                data-sw-bulk-chat={bulkSelected.length}
+              >
+                <Send size={13} aria-hidden="true" /> Send {bulkSelected.length || ''} to chat
+              </Button>
+            ) : null}
+            {bulkDeletable.length > 0 ? (
+              <Button
+                variant="ghost"
+                size={size}
+                className="ml-auto text-bad hover:bg-bad/10 hover:text-bad"
+                disabled={bulkBusy}
+                onClick={runBulkDelete}
+                data-sw-bulk-delete={bulkDeletable.length}
+              >
+                <Trash2 size={13} aria-hidden="true" />{' '}
+                {bulkConfirmDelete ? `Confirm delete ${bulkDeletable.length}` : `Delete ${bulkDeletable.length}`}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : (unreadShown && onMarkAllRead) || canBulk ? (
+        <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 text-xs text-muted" data-sw-unread-bar="true">
+          {unreadShown ? (
+            <>
+              <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                {unreadShown} with new activity
+                {unreadMentionsShown > 0 && !filteringMe && narrow ? (
+                  <button
+                    type="button"
+                    onClick={() => narrow.onMention(myHandle)}
+                    className="relative ml-1.5 inline-flex items-center rounded-full bg-accent/10 px-1.5 py-0.5 text-[11px] max-lg:text-xs font-semibold text-accent transition-colors hover:bg-accent/15 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent [@media(pointer:coarse)]:text-xs [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-x-1 [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:content-['']"
+                    data-sw-unread-mentions-jump="true"
+                  >
+                    {unreadMentionsShown} @me
+                  </button>
+                ) : null}
+              </span>
+            </>
+          ) : (
+            <span className="min-w-0 flex-1" />
+          )}
+          {unreadShown && onMarkAllRead ? (
+            <Tooltip content="Clear the unread indicator on every comment shown here.">
+              <Button
+                variant="ghost"
+                size={touch ? 'touch' : 'xs'}
+                className="text-fg"
+                onClick={onMarkAllRead}
+                data-sw-mark-all-read="true"
+              >
+                <CheckCheck size={13} aria-hidden="true" /> Mark all read
+              </Button>
+            </Tooltip>
+          ) : null}
+          {canBulk ? (
+            <Tooltip content="Select multiple comments to resolve, reopen, delete, or send to chat.">
+              <Button
+                variant="ghost"
+                size={touch ? 'touch' : 'xs'}
+                className="text-fg"
+                onClick={() => setBulkMode(true)}
+                data-sw-bulk-select-toggle="true"
+              >
+                <ListChecks size={13} aria-hidden="true" /> Select
+              </Button>
+            </Tooltip>
+          ) : null}
         </div>
       ) : null}
       <LayoutMotion>
@@ -657,8 +912,9 @@ export default function CommentsPanel({
                 unread={unread.has(comment.id)}
                 mentionsMe={Boolean(myHandle) && commentMentionsPerson(comment, myHandle, people)}
                 touch={touch}
-                onFocus={openRow}
+                onFocus={bulkSelecting ? (item) => toggleBulkId(item.id) : openRow}
                 onHover={onHover}
+                rowActions={bulkSelecting || selecting ? null : rowActions}
                 pick={
                   selecting && comment.status === 'open'
                     ? {
@@ -666,7 +922,13 @@ export default function CommentsPanel({
                         disabled: !batchable(comment),
                         onChange: () => batch.toggle(comment.id),
                       }
-                    : null
+                    : bulkSelecting
+                      ? {
+                          checked: bulkIds.includes(comment.id),
+                          disabled: false,
+                          onChange: () => toggleBulkId(comment.id),
+                        }
+                      : null
                 }
               />
             ))}

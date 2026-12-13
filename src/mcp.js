@@ -18,7 +18,7 @@ import { getBoard, joinUrl } from './config.js'
 import { boardRef, commentJson, feedback, feedbackContext, feedbackItem, replyOf, untrustedJson } from './feedback.js'
 import { addComment, SELECTORS_MAX, selectorsReport } from './comments-cli.js'
 import { createIssue, githubSettings, linkPull } from './github.js'
-import { listJourneys } from './journeys.js'
+import { createJourney, deleteJourney, listJourneys, updateJourney } from './journeys.js'
 import { readCommentImage } from './comment-media.js'
 import { cropAround } from './png.js'
 import {
@@ -802,6 +802,51 @@ export function createMcpServer({
         })
       }),
     )
+
+    registerTool(
+      'save_journey',
+      {
+        title: 'Create or update a journey',
+        description:
+          'Creates a new board journey (omit id) or updates an existing board journey (pass id). Use list_pages and whiteboard_manifest ' +
+          'to inspect pages and links first, then map ordered steps (page ids, or fork objects { branches: [{ id, label, steps, end? }] }). ' +
+          'Config-defined journeys cannot be modified here.',
+        inputSchema: {
+          board: boardArg,
+          id: z.string().max(64).optional().describe('Existing board journey id to update; omit to create a new journey'),
+          name: z.string().min(1).max(80).describe('Human-readable journey name (e.g. "Sign up", "Checkout")'),
+          description: z.string().max(300).optional().describe('Short summary of what this user flow covers'),
+          steps: z
+            .array(z.union([z.string().max(64), z.record(z.string(), z.unknown())]))
+            .min(2)
+            .max(50)
+            .describe('Ordered list of configured page ids (at least 2), or fork objects { branches: [{ id, label, steps, end? }] }'),
+        },
+      },
+      tool(async ({ board, id, name, description, steps }) => {
+        const target = boardFor(board)
+        const payload = { name, steps, ...(description !== undefined ? { description } : {}) }
+        const journey = id ? await updateJourney(config, target, id, payload) : await createJourney(config, target, payload)
+        return json({ board: boardRef(target), created: !id, journey })
+      }),
+    )
+
+    registerTool(
+      'delete_journey',
+      {
+        title: 'Delete a board journey',
+        description: 'Deletes a board-created journey by id. Config-defined journeys stay read-only.',
+        inputSchema: {
+          board: boardArg,
+          id: z.string().min(1).max(64).describe('Board journey id from list_journeys'),
+        },
+      },
+      tool(async ({ board, id }) => {
+        const target = boardFor(board)
+        await deleteJourney(config, target, id)
+        return json({ board: boardRef(target), deleted: id, ok: true })
+      }),
+    )
   }
 
   // GitHub tools, when the config names a repo (the token is checked per call).
@@ -848,25 +893,48 @@ export function createMcpServer({
       {
         title: 'Recapture pages',
         description:
-          'Captures these pages again (every viewport, screenshot and live HTML) from the board baseUrl, so the board shows the new version. Returns when done.',
-        inputSchema: { board: boardArg, pageIds: z.array(z.string().max(64)).min(1).max(100) },
+          'Captures these pages again (every viewport, screenshot and live HTML) from the board baseUrl, so the board shows the new version. ' +
+          'Fast visual capture is the default; pass includeChecks: true (and optionally seo: true) only when you explicitly want page checks too.',
+        inputSchema: {
+          board: boardArg,
+          pageIds: z.array(z.string().max(64)).min(1).max(100),
+          includeChecks: z
+            .boolean()
+            .optional()
+            .describe('Also run Performance, Accessibility & Reliability checks after capture (default false)'),
+          seo: z.boolean().optional().describe('When includeChecks is true, also run public SEO checks (default false)'),
+        },
       },
-      tool(async ({ board, pageIds }) => {
+      tool(async ({ board, pageIds, includeChecks = false, seo = false }) => {
         const target = boardFor(board)
         const ids = [...new Set(pageIds)]
         const unknown = ids.filter((id) => !target.pages.some((page) => page.id === id))
         if (unknown.length) throw new Error(`No page ${unknown.map((id) => `"${id}"`).join(', ')} on board "${target.id}".`)
         const lines = []
+        const note = (line) => {
+          lines.push(line)
+          log(line)
+        }
         const run = capture || (await import('./capture/capture.js')).runCapture
         const result = await run({
           config,
           boardId: target.id,
           only: ids,
-          log: (line) => {
-            lines.push(line)
-            log(line)
-          },
+          log: note,
         })
+        let checksResult = null
+        if (includeChecks) {
+          const { runChecks } = await import('./checks/runner.js')
+          const ran = await runChecks({
+            config,
+            boardId: target.id,
+            only: ids,
+            seo: Boolean(seo),
+            limit: Math.max(20, ids.length * 4),
+            log: note,
+          })
+          checksResult = { ok: ran.ok, total: ran.total, failed: ran.failed, seo: Boolean(seo) }
+        }
         const manifest = readManifest(config, target.id)
         // Where to look at each new capture against the one before it.
         const compare = ids.flatMap((id) =>
@@ -875,10 +943,11 @@ export function createMcpServer({
             .map(([viewport]) => ({ page: id, viewport, link: links.compare(target.id, id, viewport) })),
         )
         return json({
-          ok: result.ok,
+          ok: result.ok && (checksResult ? checksResult.ok : true),
           shots: result.total,
           failed: result.failed,
           compare,
+          ...(checksResult ? { checks: checksResult } : {}),
           pages: Object.fromEntries(
             ids.map((id) => [
               id,
@@ -890,6 +959,50 @@ export function createMcpServer({
               ),
             ]),
           ),
+          log: lines.slice(-20),
+        })
+      }),
+    )
+
+    registerTool(
+      'run_checks',
+      {
+        title: 'Run page checks',
+        description:
+          'Runs diagnostic checks (Performance, Accessibility, Reliability, and optionally SEO) against configured pages on this board and saves ' +
+          'the reports so they appear in the Checks panel. Pass pageIds to check specific pages, or omit pageIds to check the board (up to limit views).',
+        inputSchema: {
+          board: boardArg,
+          pageIds: z
+            .array(z.string().max(64))
+            .min(1)
+            .max(100)
+            .optional()
+            .describe('Page ids to check; omit to check all pages on the board'),
+          seo: z.boolean().optional().describe('Include public SEO and social-image checks (default true)'),
+          limit: z.number().int().min(1).max(200).optional().describe('Maximum page/viewport views to check (default 100)'),
+        },
+      },
+      tool(async ({ board, pageIds = null, seo = true, limit = 100 }) => {
+        const target = boardFor(board)
+        const ids = pageIds ? [...new Set(pageIds)] : null
+        if (ids) {
+          const unknown = ids.filter((id) => !target.pages.some((page) => page.id === id))
+          if (unknown.length) throw new Error(`No page ${unknown.map((id) => `"${id}"`).join(', ')} on board "${target.id}".`)
+        }
+        const lines = []
+        const note = (line) => {
+          lines.push(line)
+          log(line)
+        }
+        const { runChecks } = await import('./checks/runner.js')
+        const ran = await runChecks({ config, boardId: target.id, only: ids, seo: Boolean(seo), limit, log: note })
+        return json({
+          board: boardRef(target),
+          ok: ran.ok,
+          total: ran.total,
+          failed: ran.failed,
+          seo: Boolean(seo),
           log: lines.slice(-20),
         })
       }),

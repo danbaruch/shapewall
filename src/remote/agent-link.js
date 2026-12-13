@@ -27,6 +27,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createHash, randomBytes } from 'node:crypto'
 import { compareVersions } from '../update/signal.js'
 import { redact } from '../agent/backends/openai.js'
@@ -740,6 +741,23 @@ export async function runAgentLink({
       log(
         `turn ${id}: ${fixing ? `fix for comment #${job.turn.comment}` : job.turn.kind === 'comment' ? `comment #${job.turn.comment}` : 'chat'} on ${job.turn.board}`,
       )
+      const boardMcpServers =
+        askerIsOwner && origin && token && backend.tools !== 'none'
+          ? [
+              {
+                name: 'shapewall',
+                command: process.execPath,
+                args: [
+                  fileURLToPath(new URL('../../bin/shapewall.js', import.meta.url)),
+                  'mcp',
+                  '--remote',
+                  origin,
+                  ...(answerConfig?.file ? ['--config', answerConfig.file] : []),
+                ],
+                env: [{ name: 'SHAPEWALL_TOKEN', value: token }],
+              },
+            ]
+          : []
       let fixTurn = {}
       if (fixing) {
         // This machine's own rule again: no fix unless it said so itself.
@@ -841,12 +859,13 @@ export async function runAgentLink({
               ? 'Commands run through Shapewall' + (exec.session.mode === 'sandboxed' ? ', in the OS sandbox' : '')
               : 'Commands are off for this fix: the command session did not start on this machine',
           })
+        const fixMcpServers = [...(exec?.servers || []), ...boardMcpServers]
         fixTurn = {
           // What the tool host actually offers (a session that did not start offers no commands).
           capabilities: toPrompt(offeredCapabilities(caps, exec)),
           sessionKey: sessionKeyOf(caps),
           extensions: extensionsOf(caps, job, fix.env),
-          workdir: exec ? { ...prepared.workdir, mcpServers: exec.servers } : prepared.workdir,
+          workdir: fixMcpServers.length ? { ...prepared.workdir, mcpServers: fixMcpServers } : prepared.workdir,
           gate: {
             // Asked on the board, unless this machine and the server's rule both say "allow".
             // On a machine that said "owner", the rule must also be the connecting person's own doing.
@@ -944,7 +963,7 @@ export async function runAgentLink({
             }
             try {
               await relay.setHost(exec.host)
-              fixTurn.mcpServers = relay.servers
+              fixTurn.mcpServers = [...relay.servers, ...boardMcpServers]
             } catch (error) {
               log(`turn ${id}: no tools of Shapewall's: ${error.message}`)
               await closeRelay(entry.thread)
@@ -952,6 +971,7 @@ export async function runAgentLink({
             }
           }
         }
+        if (!fixTurn.mcpServers?.length && boardMcpServers.length) fixTurn.mcpServers = boardMcpServers
         // The prompt says what the tool host offers, not what was asked for.
         fixTurn.capabilities = toPrompt(offeredCapabilities(caps, exec))
       }

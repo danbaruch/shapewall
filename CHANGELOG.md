@@ -5,7 +5,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-## 1.6.3 - 2026-12-13
+## 1.7.0 - 2026-12-13
+
+### Added
+
+- **AI-authored journeys (UI Chat + MCP + hosted boards):** Workspace members and agents can now create, update, and delete board journeys on hosted boards too (persisted across pushes alongside config journeys). Added **`save_journey`** and **`delete_journey`** MCP tools across local MCP, remote MCP (`shapewall mcp --remote`), and connected UI chat agents so you can ask an agent to inspect pages and links and map out user journeys automatically.
+- **Hosted & MCP page checks (`run_checks` + UI runner):** Added the **`run_checks`** MCP tool (`pageIds?`, `seo?`, `limit?`) and opt-in **`includeChecks` / `seo`** flags on **`recapture_pages`** (fast visual capture remains the default). Extended hosted recapture jobs and the **Checks** panel's **Run checks** button so connected runners can run checks (and **Run checks after** + **Include SEO** in the top-nav Capture menu) directly from hosted boards.
+- **Comments panel context menu & bulk actions:** Added a per-row action menu (`...` and right-click: **Resolve/Reopen**, **Send to chat**, **Copy link**, **Delete**) and a **Select** bulk-action bar (**Resolve**, **Reopen**, **Send to chat**, **Delete**) right in the Comments drawer.
+- **Sidebar version footer & bottom-left Update CTA:** Added a quiet bottom-left footer (`Shapewall v1.7.0 · Created by Dan Baruch`) and a visible bottom-left **Update available** button whenever a newer release is out (clicking opens **About & Updates**).
 
 ### Fixed
 

@@ -23,6 +23,8 @@ import { ComposerPopover, ThreadPopover } from './ThreadPopover'
 import { isUnread, useSeen } from '../lib/unread'
 import { projectAgentsUrlFor } from './railLinks'
 import { canDeleteComment, canEditComment } from '../../../src/shared/permissions.js'
+import { RECAPTURE } from '../../../src/shared/recapture-job.js'
+import { commentText } from '../../../src/comment-fields.js'
 import { boardPeople, canonicalHandle, commentMentionsPerson, handleFor, isAgentHandle } from '../../../src/mentions.js'
 import { latestOwnChat, newChatId, threadForComment } from '../chat/threads'
 import { mentionAgents } from './hostedAgents'
@@ -143,8 +145,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const [shareOpen, setShareOpen] = useState(false)
   const [whiteboardExportOpen, setWhiteboardExportOpen] = useState(false)
   const canAct = !info?.readOnly && (!STATIC || BROWSER_COMMENTS)
-  // Local-only features: on a local board, or on the solo engine once it serves them (solo.js).
-  const canEditJourneys = canAct && !STATIC && hostedOrSolo(info, 'journeys')
+  // Board-authored journeys work on local, solo, and hosted member boards (never read-only, static, guests or public visitors).
+  const canEditJourneys = canAct && !STATIC && (info?.hosted ? Boolean(info?.canEditJourneys || hostedOrSolo(info, 'journeys')) : true)
   const canCapture = canAct && info?.allowCapture
   // Hosted servers say what this person may do (a share link guest comments
   // and replies but never resolves, edits or deletes); missing means allowed.
@@ -1032,6 +1034,7 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     startCapture,
     setNotice,
     refetchView,
+    refetchChecks: checksQuery.refetch,
     canRecheck: Boolean(checksRun),
   })
   const recaptureFocus = focusedFrame?.targetId || selectedPage || null
@@ -1498,8 +1501,38 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     onOpenThread: openBatchThread,
     onConfirm: (ids) => setBatchConfirm(ids),
   }
+  const [chatPrefill, setChatPrefill] = useState(null)
+  const consumeChatPrefill = useCallback(() => setChatPrefill(null), [])
+  const sendCommentsToChat = useCallback(
+    (items) => {
+      if (!items?.length) return
+      const lines = items.map((item) => {
+        const snippet = commentText(item).replace(/\s+/g, ' ').trim().slice(0, 140)
+        return `- #${item.id} (${targetTitle(item.pageId)}): ${snippet}`
+      })
+      const text =
+        items.length === 1
+          ? `Please look at comment #${items[0].id} (${targetTitle(items[0].pageId)}): ${commentText(items[0]).replace(/\s+/g, ' ').trim().slice(0, 240)}`
+          : `Please look at these ${items.length} comments:\n${lines.join('\n')}`
+      setChatPrefill({ text, at: Date.now() })
+      if (chatAvailable) reopenChat()
+      else if (hostedAgent) updateParams({ ha: '1', checks: null })
+    },
+    [chatAvailable, hostedAgent, reopenChat, targetTitle, updateParams],
+  )
+  const rowActions = canAct
+    ? {
+        canResolve: !data?.migratedTo?.readOnly && allowed('resolve'),
+        onSetStatus: setStatus,
+        onSendToChat: chatAvailable ? sendCommentsToChat : null,
+        onCopyLink: copyLink,
+        canDelete: (comment) => threadCan(comment).delete,
+        onDelete: removeComment,
+      }
+    : null
   const panelProps = {
     batch: batchProps,
+    rowActions,
     comments: visibleComments,
     loadError: commentsQuery.error,
     commentsLoaded: Boolean(commentsQuery.data),
@@ -1678,6 +1711,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   const chatProps = {
     boardId,
     batch: batchProps,
+    prefillPrompt: chatPrefill,
+    onPrefillConsumed: consumeChatPrefill,
     fixRequest,
     onFixDone: () => {
       setFixRequest(null)
@@ -1975,6 +2010,50 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   }
   // A dialog over the board: thread and composer popovers step aside.
   const modalOpen = Boolean(historyPage) || settingsOpen || generalSettingsOpen || captureConfirm || (!wide && checksOpen)
+  const hostedChecksRun = useMemo(() => {
+    if (checksRun || recapture.mode !== 'hosted') return null
+    const allIds = (data?.board?.pages || []).map((page) => page.id)
+    const job = recapture.job && (recapture.job.mode === 'checks' || recapture.job.mode === 'capture-and-checks') ? recapture.job : null
+    const mappedRun = job
+      ? {
+          state: recapture.active
+            ? 'running'
+            : job.state === 'done'
+              ? job.failed
+                ? 'partial'
+                : 'complete'
+              : job.state === 'cancelled'
+                ? 'stopped'
+                : 'failed',
+          done: job.done + job.failed,
+          total: job.total,
+          seo: Boolean(job.seo),
+          stopping: recapture.cancelling,
+          finishedAt: job.endedAt || null,
+          message:
+            job.error ||
+            (job.state === 'cancelled'
+              ? 'Checks cancelled.'
+              : job.failed
+                ? `Checked ${job.done} of ${job.total} pages (${job.failed} failed).`
+                : `Checked ${job.done} of ${job.total} pages.`),
+        }
+      : null
+    return {
+      loading: !recapture.loaded,
+      canRun: recapture.agents.length > 0,
+      reason: 'Connect a machine with `shapewall watch --remote` (push scope) to run checks from here, or run checks from your terminal.',
+      limit: RECAPTURE.pagesMax,
+      privatePages: [],
+      seoDefault: true,
+      run: mappedRun,
+      starting: recapture.starting,
+      stopping: recapture.cancelling,
+      error: null,
+      start: ({ pages: only = null, seo = true } = {}) => recapture.start(only?.length ? only : allIds, { mode: 'checks', seo }),
+      stop: recapture.cancel,
+    }
+  }, [checksRun, recapture, data?.board?.pages])
   const checksProps = {
     data: checksQuery.data,
     error: checksQuery.error,
@@ -2014,8 +2093,9 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
       setCommentMode(true)
       setToast({ at: Date.now(), text: 'Choose a pin on the page, then check and save your comment.' })
     },
-    // Tab, SEO previews, run controls and the command (owned by useChecks).
+    // Tab, SEO previews, run controls and the command (owned by useChecks, with hosted runner fallback).
     ...checksPanelProps,
+    run: checksPanelProps.run || hostedChecksRun,
   }
 
   const skipToComments = (event) => {

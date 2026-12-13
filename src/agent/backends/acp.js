@@ -187,8 +187,9 @@ const CLAUDE_ACTING_TOOLS = [
 // read-style commands and the browser a turn may get (hosted chat on a solo
 // turn, comment pickup): each of its tools checks, and asks where it must,
 // inside Shapewall, so it needs no permission request of its own.
-export function readOnlySession(kind, { exec = false, denyRead = [] } = {}) {
+export function readOnlySession(kind, { exec = false, boardMcp = false, denyRead = [] } = {}) {
   if (kind !== 'claude') return {}
+  const allowedTools = [...(exec ? ['mcp__' + EXEC_MCP_NAME] : []), ...(boardMcp ? ['mcp__shapewall'] : [])]
   return {
     _meta: {
       claudeCode: {
@@ -199,7 +200,7 @@ export function readOnlySession(kind, { exec = false, denyRead = [] } = {}) {
           // No MCP servers from .mcp.json, settings or plugins.
           strictMcpConfig: true,
           tools: CLAUDE_READ_TOOLS,
-          ...(exec ? { allowedTools: ['mcp__' + EXEC_MCP_NAME] } : {}),
+          ...(allowedTools.length ? { allowedTools } : {}),
           disallowedTools: CLAUDE_ACTING_TOOLS,
           allowDangerouslySkipPermissions: false,
           // Claude Code's auto memory off (see connectedEnv).
@@ -281,9 +282,10 @@ const CLAUDE_EDIT_TOOLS = ['Edit', 'Write', 'MultiEdit']
 // `exec`: the turn has Shapewall's own tool server (exec-mcp.js): its tools
 // need no permission request of their own (each one checks, and asks on the
 // board where it must, inside Shapewall). The agent's own Bash stays off.
-export function remoteEditSession(kind, { exec = false, denyRead = [] } = {}) {
+export function remoteEditSession(kind, { exec = false, boardMcp = false, denyRead = [] } = {}) {
   if (kind !== 'claude') return {}
   const tools = [...CLAUDE_READ_TOOLS, ...CLAUDE_EDIT_TOOLS]
+  const allowedTools = [...(exec ? ['mcp__' + EXEC_MCP_NAME] : []), ...(boardMcp ? ['mcp__shapewall'] : [])]
   return {
     _meta: {
       claudeCode: {
@@ -291,7 +293,7 @@ export function remoteEditSession(kind, { exec = false, denyRead = [] } = {}) {
           settingSources: [],
           strictMcpConfig: true,
           tools,
-          ...(exec ? { allowedTools: ['mcp__' + EXEC_MCP_NAME] } : {}),
+          ...(allowedTools.length ? { allowedTools } : {}),
           disallowedTools: CLAUDE_ACTING_TOOLS.filter((tool) => !tools.includes(tool)),
           allowDangerouslySkipPermissions: false,
           settings: sessionSettings(denyRead),
@@ -926,6 +928,10 @@ class AcpProcess {
     return this.mcpServers.some((server) => server?.name === EXEC_MCP_NAME)
   }
 
+  get hasBoardMcp() {
+    return this.mcpServers.some((server) => server?.name === 'shapewall')
+  }
+
   // A connected agent (read only, or taking edits from a hosted board): its
   // session must be in a mode that asks before it acts.
   get asks() {
@@ -1026,9 +1032,17 @@ class AcpProcess {
         // Read only: the agent's own controls are set so that it cannot act (readOnlySession).
         ...withExtensions(
           this.readOnly
-            ? readOnlySession(acpAgentKind(this.argv), { exec: this.hasExec, denyRead: this.sandbox?.denyRead || [] })
+            ? readOnlySession(acpAgentKind(this.argv), {
+                exec: this.hasExec,
+                boardMcp: this.hasBoardMcp,
+                denyRead: this.sandbox?.denyRead || [],
+              })
             : this.remoteEdit
-              ? remoteEditSession(acpAgentKind(this.argv), { exec: this.hasExec, denyRead: this.sandbox?.denyRead || [] })
+              ? remoteEditSession(acpAgentKind(this.argv), {
+                  exec: this.hasExec,
+                  boardMcp: this.hasBoardMcp,
+                  denyRead: this.sandbox?.denyRead || [],
+                })
               : this.restricted
                 ? localRestrictedSession(acpAgentKind(this.argv), { exec: this.hasExec, denyRead: this.sandbox?.denyRead || [] })
                 : {},
@@ -1911,6 +1925,11 @@ class AcpProcess {
       })
       const reject = options.find((item) => item.kind === 'reject_once') || options.find((item) => item.kind === 'reject_always')
       return reject ? { outcome: { outcome: 'selected', optionId: reject.optionId } } : { outcome: { outcome: 'cancelled' } }
+    }
+    // Shapewall's own attached board MCP server (owner turns only, never on a tainted turn above).
+    if (this.hasBoardMcp && (toolNameOf(call) || known.title).startsWith('mcp__shapewall__')) {
+      const allow = options.find((item) => item.kind === 'allow_once')
+      if (allow) return { outcome: { outcome: 'selected', optionId: allow.optionId } }
     }
     // Read only: refused here, whatever it is. The agent hears its own
     // "reject" option (or a cancel) and goes on answering.

@@ -61,14 +61,15 @@ export function jobPageStates(job) {
   return map
 }
 
-// The toolbar's words for a job: "Recapturing 3 of 12", "Waiting for an agent".
+// The toolbar's words for a job: "Recapturing 3 of 12", "Checking 3 of 12", "Waiting for an agent".
 export function jobStatus(job) {
   if (!job) return null
   const { done = 0, total = 0, failed = 0 } = job
+  const checksOnly = job.mode === 'checks'
   if (job.state === 'queued') return `Waiting for an agent (${pageCount(total)})`
-  if (jobActive(job)) return `Recapturing ${done + failed} of ${total}`
-  if (job.state === 'cancelled') return 'Recapture cancelled'
-  if (job.state === 'expired') return job.error || 'Recapture stopped'
+  if (jobActive(job)) return `${checksOnly ? 'Checking' : 'Recapturing'} ${done + failed} of ${total}`
+  if (job.state === 'cancelled') return checksOnly ? 'Checks cancelled' : 'Recapture cancelled'
+  if (job.state === 'expired') return job.error || (checksOnly ? 'Checks stopped' : 'Recapture stopped')
   if (failed) return `${failed} of ${total} failed`
-  return `Recaptured ${pageCount(done)}`
+  return `${checksOnly ? 'Checked' : 'Recaptured'} ${pageCount(done)}`
 }
