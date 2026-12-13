@@ -19,7 +19,7 @@ import http from 'node:http'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { ENGINE_DIR, engineDir, migratedBoards } from './engine-folder.js'
+import { ENGINE_DIR, engineDir } from './engine-folder.js'
 import { isLockLive, readLock } from './lock.js'
 import { SOLO_HOST_RE } from './net.js'
 
@@ -189,13 +189,11 @@ export function guardEngineFetch(fetchImpl, target, { verify = verifyEngine } = 
   }
 }
 
-// What the solo engine folder says when no engine runs: { data, migrated }.
-// `data`: the engine has kept comments for this project before (its database
-// is there). `migrated`: board ids `shapewall migrate` moved to the engine.
+// What the solo engine folder says when no engine runs: { data }.
+// `data`: the engine has kept data for this project before (its database is there).
 export function engineAtRest(config) {
-  if (!config?.outputDir) return { data: false, migrated: new Set() }
+  if (!config?.outputDir) return { data: false }
   return {
     data: fs.existsSync(path.join(engineDir(config.outputDir), 'shapewall.db')),
-    migrated: migratedBoards(config.outputDir),
   }
 }

@@ -153,13 +153,9 @@ test('config: channels, defaults, people and env-only channels; secrets only by 
   const [hooks, slack, mail] = config.notifications.channels
   assert.equal(config.notifications.boardUrl, null)
   assert.equal(config.boardUrl, 'https://shapewall.example.com/')
-  // notifications.boardUrl was removed in 2.0: the config names the top-level key.
   assert.throws(
     () => normalizeConfig({ ...structuredClone(SAMPLE), notifications: { boardUrl: 'https://x.example.com/' } }),
-    (error) =>
-      error.problems.includes(
-        'notifications.boardUrl was removed in Shapewall 1.2; move it to the top-level "boardUrl" (or set SHAPEWALL_BOARD_URL).',
-      ),
+    (error) => error.problems.includes('notifications.boardUrl: use the top-level "boardUrl" (or set SHAPEWALL_BOARD_URL)'),
   )
   assert.equal(config.notifications.retries, 2)
   assert.deepEqual(config.notifications.people.sam, { email: 'sam@example.com', slack: 'U012AB3CD', discord: '123456789012' })

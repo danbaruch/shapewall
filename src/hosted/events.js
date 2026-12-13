@@ -37,7 +37,6 @@ export function changeEventType(pathname, method = 'POST') {
   if (/\/projects\/[^/]+\/tokens\/[^/]+$/.test(pathname)) return method === 'DELETE' ? 'comment.updated' : null
   if (/\/pushes\/[^/]+\/commit$/.test(pathname)) return 'push.committed'
   if (/\/comments\/[1-9][0-9]*\/send-to-agent$/.test(pathname)) return 'comment.vouched'
-  if (/\/boards\/[^/]+\/waiting-ok\/send$/.test(pathname)) return 'comment.vouched'
   if (/\/comments\/[1-9][0-9]*\/resolve$/.test(pathname)) return 'comment.resolved'
   if (/\/comments\/[1-9][0-9]*\/reopen$/.test(pathname)) return 'comment.reopened'
   if (/\/comments\/[1-9][0-9]*\/replies$/.test(pathname)) return 'comment.replied'

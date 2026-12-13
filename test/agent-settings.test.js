@@ -21,8 +21,6 @@ import {
   validateUserEntry,
 } from '../src/agent/user-settings.js'
 import { PROXY_HEADERS, confirmHash, localRequest, pendingConfirmations, settingsTokenOk } from '../src/agent/settings-routes.js'
-import { remoteAgentProblem } from '../src/cli.js'
-import { ownerLinkMode, shortOwnerLink, terminalLink } from '../src/cli/serve.js'
 import { fileURLToPath } from 'node:url'
 import { SAMPLE, request, tempDir } from './helpers.js'
 import { startOpenAIStub } from './fixtures/openai-stub.js'
@@ -230,11 +228,6 @@ test('precedence: an ACP command from the flag or env beats the saved one; the s
   const acpRepo = project('settings-acp-repo', { backend: 'acp' })
   saveUserAgentEntry(acpRepo.dir, { backend: 'openai-compatible', baseUrl: 'https://api.openai.com/v1', model: 'm' }, env)
   assert.equal(agentSettings(acpRepo, env).backend, 'openai-compatible')
-  // A shared --chat board refuses at start when the saved agent is ACP.
-  assert.match(
-    remoteAgentProblem({ flags: { chat: true }, host: '0.0.0.0', chat: true, readOnly: false, config, acp: null, env }),
-    /Refusing to start/,
-  )
 })
 
 test('key hosts: a host only the config names needs confirming; Settings > Agent can confirm it', () => {
@@ -612,129 +605,4 @@ test('review 5: a file replaced with the same size and mtime is read again; para
   fs.utimesSync(`${file}.lock`, old, old)
   saveUserAgentEntry(path.join(dir, 'a-0'), { model: 'after-crash' }, { SHAPEWALL_AGENT_SETTINGS_FILE: file })
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).projects[projectKey(path.join(dir, 'a-0'))].model, 'after-crash')
-})
-
-// Starts `shapewall serve` and reads its first lines until `until` matches.
-function startServe(args, env) {
-  const cli = fileURLToPath(new URL('../bin/shapewall.js', import.meta.url))
-  const child = spawn(process.execPath, [cli, 'serve', '--engine', 'legacy', '--port', '0', ...args], {
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  let output = ''
-  const ready = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`serve did not start: ${output}`)), 15000)
-    child.stdout.on('data', (chunk) => {
-      output += chunk
-      if (/Shapewall is serving/.test(output)) {
-        // The settings line follows the first one in the same write or the next.
-        setTimeout(() => {
-          clearTimeout(timer)
-          resolve(output)
-        }, 300)
-      }
-    })
-    child.on('exit', () => reject(new Error(`serve exited: ${output}`)))
-  })
-  return { child, ready }
-}
-
-test('review 1: shapewall serve prints a link with a fresh settings token; the token works, a shared board has none', async () => {
-  const home = settingsHome()
-  const dir = tempDir('settings-serve')
-  fs.writeFileSync(
-    path.join(dir, 'shapewall.config.json'),
-    JSON.stringify({ ...SAMPLE, agent: { baseUrl: 'https://api.openai.com/v1', model: 'm' } }),
-  )
-  // Not a terminal here: the link is printed only on request.
-  const env = { PATH: process.env.PATH, XDG_CONFIG_HOME: home.dir, HOME: home.dir, SHAPEWALL_PRINT_OWNER_LINK: '1' }
-  const config = ['--config', path.join(dir, 'shapewall.config.json')]
-  const local = startServe(config, env)
-  let firstToken = null
-  try {
-    const output = await local.ready
-    const link =
-      /Private owner link \(settings, sharing; keep it to yourself\): (http:\/\/127\.0\.0\.1:(\d+)\/#settings-token=([A-Za-z0-9_-]{32}))/.exec(
-        output,
-      )
-    assert.ok(link, output)
-    const port = Number(link[2])
-    firstToken = link[3]
-    assert.equal((await request(port, 'GET', '/api/agent/settings')).status, 404)
-    const ok = await request(port, 'GET', '/api/agent/settings', { headers: { 'X-Shapewall-Settings-Token': link[3] } })
-    assert.equal(ok.status, 200)
-    assert.equal(ok.json.editable, true)
-  } finally {
-    local.child.kill('SIGTERM')
-  }
-  // A second start makes another token.
-  const again = startServe(config, env)
-  const shared = startServe([...config, '--allowed-host', 'board.example.com', '--chat'], env)
-  try {
-    const [second, sharedOutput] = await Promise.all([again.ready, shared.ready])
-    const secondToken = /#settings-token=([A-Za-z0-9_-]+)/.exec(second)?.[1]
-    assert.ok(secondToken)
-    assert.notEqual(secondToken, firstToken)
-    assert.doesNotMatch(sharedOutput, /settings-token/)
-  } finally {
-    again.child.kill('SIGTERM')
-    shared.child.kill('SIGTERM')
-  }
-})
-
-test('shapewall serve keeps the settings token out of output that is not a terminal (logs)', async () => {
-  const home = settingsHome()
-  const dir = tempDir('settings-serve-notty')
-  fs.writeFileSync(path.join(dir, 'shapewall.config.json'), JSON.stringify(SAMPLE))
-  const served = startServe(['--config', path.join(dir, 'shapewall.config.json')], {
-    PATH: process.env.PATH,
-    XDG_CONFIG_HOME: home.dir,
-    HOME: home.dir,
-  })
-  try {
-    const output = await served.ready
-    assert.doesNotMatch(output, /settings-token/)
-    assert.match(output, /Private owner link: not printed, because this output is not a terminal/)
-  } finally {
-    served.child.kill('SIGTERM')
-  }
-})
-
-test('shapewall serve --print-owner-link prints the owner link in full without the environment variable', async () => {
-  const home = settingsHome()
-  const dir = tempDir('settings-serve-flag')
-  fs.writeFileSync(path.join(dir, 'shapewall.config.json'), JSON.stringify(SAMPLE))
-  const served = startServe(['--config', path.join(dir, 'shapewall.config.json'), '--print-owner-link'], {
-    PATH: process.env.PATH,
-    XDG_CONFIG_HOME: home.dir,
-    HOME: home.dir,
-  })
-  try {
-    const output = await served.ready
-    assert.match(
-      output,
-      /Private owner link \(settings, sharing; keep it to yourself\): http:\/\/127\.0\.0\.1:\d+\/#settings-token=[A-Za-z0-9_-]{32}/,
-    )
-  } finally {
-    served.child.kill('SIGTERM')
-  }
-})
-
-test('on a terminal the owner link token is cut short on screen, the full link behind it as a terminal hyperlink', () => {
-  assert.equal(ownerLinkMode({ tty: true, env: {} }), 'short')
-  assert.equal(ownerLinkMode({ tty: false, env: {} }), 'none')
-  assert.equal(ownerLinkMode({ tty: false, env: { SHAPEWALL_PRINT_OWNER_LINK: '1' } }), 'full')
-  assert.equal(ownerLinkMode({ tty: true, flags: { 'print-owner-link': true }, env: {} }), 'full')
-  assert.equal(ownerLinkMode({ tty: true, env: { TERM: 'dumb' } }), 'full')
-  const token = 'AbCd' + 'x'.repeat(28)
-  const link = `http://127.0.0.1:4600/#settings-token=${token}`
-  const shown = shortOwnerLink(link)
-  assert.equal(shown, 'http://127.0.0.1:4600/#settings-token=AbCd...')
-  const printed = terminalLink(link, shown)
-  // What a terminal draws: the escapes and the target drop out.
-  // eslint-disable-next-line no-control-regex
-  const visible = printed.replace(/\u001b\]8;;[^\u001b]*\u001b\\/g, '')
-  assert.equal(visible, shown)
-  assert.doesNotMatch(visible, new RegExp(token))
-  assert.ok(printed.includes(link))
 })

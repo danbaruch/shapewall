@@ -140,7 +140,7 @@ before(async () => {
   config = loadConfig(path.join(projectDir, 'shapewall.config.json'))
   writeLocalCaptures(config, 'sample')
   // The engine's own agent (R2): the ACP stub as Claude Code, found on PATH as a person's would be.
-  engine = run(['serve', '--engine', 'hosted', '--port', '0', '--print-owner-link'], {
+  engine = run(['serve', '--port', '0', '--print-owner-link'], {
     env: { PATH: `${stubBin('solo-e2e-local-bin')}${path.delimiter}${ENV.PATH}` },
   })
   await until(() => /Sign in: open file:/.test(engine.state.out), `the engine to start\n${engine.state.out}\n${engine.state.err}`)

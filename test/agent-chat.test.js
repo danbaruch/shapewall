@@ -10,7 +10,6 @@ import { ConfigError, normalizeConfig } from '../src/config.js'
 import { agentSettings, publicAgentInfo } from '../src/agent/config.js'
 import { quoteData } from '../src/agent/context.js'
 import { checkAgent } from '../src/doctor.js'
-import { chatEnabledFor } from '../src/cli.js'
 import { tokenBucket } from '../src/agent/routes.js'
 import { appendUserMessage, chatDir } from '../src/agent/threads.js'
 import { createComment } from '../src/store.js'
@@ -660,17 +659,6 @@ test('review 4: token bucket refills over time', () => {
   time += 10000
   assert.equal(bucket.take(), true)
   assert.equal(bucket.take(), false)
-})
-
-test('review 4: serve turns chat off by default when shared beyond this machine', () => {
-  assert.equal(chatEnabledFor({}, '127.0.0.1'), true)
-  assert.equal(chatEnabledFor({}, 'localhost'), true)
-  assert.equal(chatEnabledFor({}, '0.0.0.0'), false)
-  assert.equal(chatEnabledFor({}, '192.168.1.5'), false)
-  assert.equal(chatEnabledFor({ 'allowed-host': ['review.example.com'] }, '127.0.0.1'), false)
-  assert.equal(chatEnabledFor({}, '127.0.0.1', 'review.example.com'), false)
-  assert.equal(chatEnabledFor({ chat: true }, '0.0.0.0'), true)
-  assert.equal(chatEnabledFor({ 'no-chat': true }, '127.0.0.1'), false)
 })
 
 test('review 5: a board that goes away before the answer starts stops the model and frees the thread', async () => {

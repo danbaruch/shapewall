@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { allowedHostsFor, main, parseArgs } from '../src/cli.js'
+import { main, parseArgs } from '../src/cli.js'
 import { createComment } from '../src/store.js'
 import { loadConfig } from '../src/config.js'
 import { SAMPLE, tempDir } from './helpers.js'
@@ -22,17 +22,14 @@ test('parseArgs handles flags, values, = and repeatable options', () => {
   assert.throws(() => parseArgs(['serve', '--port']), /needs a value/)
 })
 
-test('explicit false never enables diagnostic transfer, accounts or SEO', () => {
+test('explicit false never enables diagnostic transfer or SEO', () => {
   for (const command of ['export', 'push', 'share']) {
     assert.equal(parseArgs([command, '--include-checks=false'], { strict: true }).flags['include-checks'], false)
     assert.equal(parseArgs([command, '--include-checks=true'], { strict: true }).flags['include-checks'], true)
     assert.throws(() => parseArgs([command, '--include-checks=maybe'], { strict: true }), /only true or false/)
   }
-  assert.equal(parseArgs(['serve', '--accounts=false'], { strict: true }).flags.accounts, false)
   assert.equal(parseArgs(['checks', '--seo=false'], { strict: true }).flags.seo, false)
   assert.equal(parseArgs(['auth', 'record', '--overwrite=false'], { strict: true }).flags.overwrite, false)
-  assert.equal(parseArgs(['serve', '--tailscale=print'], { strict: true }).flags.tailscale, 'print')
-  assert.equal(parseArgs(['serve', '--lan=eth0'], { strict: true }).flags.lan, 'eth0')
 })
 
 test('help and version', async () => {
@@ -168,14 +165,3 @@ function writeConfig(file, journeys) {
   fs.writeFileSync(file, JSON.stringify({ ...SAMPLE, journeys }))
   return file
 }
-
-test('allowed Host names: local by default, env and flags add names, "*" turns the check off', () => {
-  assert.ok(allowedHostsFor('127.0.0.1').has('localhost'))
-  assert.equal(allowedHostsFor('0.0.0.0'), null)
-  // The Docker image: bound to every address, the check stays on for local names.
-  const docker = allowedHostsFor('0.0.0.0', [], 'localhost, 127.0.0.1')
-  assert.ok(docker.has('localhost') && !docker.has('attacker.example'))
-  assert.ok(allowedHostsFor('0.0.0.0', ['Board.Example.com'], '').has('board.example.com'))
-  assert.equal(allowedHostsFor('0.0.0.0', [], 'localhost,*'), null)
-  assert.equal(allowedHostsFor('127.0.0.1', ['*']), null)
-})

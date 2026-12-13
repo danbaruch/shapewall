@@ -15,8 +15,6 @@ import { chromium } from 'playwright'
 import { loadConfig } from '../../src/config.js'
 import { quietSqliteWarning } from '../../src/hosted/db.js'
 import { startHosted } from '../../src/hosted/server.js'
-import { createAgentPolicy } from '../../src/hosted/agent-policy.js'
-import { tenant } from '../../src/hosted/tenancy.js'
 import { soloOrigin } from '../../src/hosted/solo/signin.js'
 import { SAMPLE, tempDir } from '../helpers.js'
 import { writeLocalCaptures } from '../hosted-helpers.js'
@@ -30,17 +28,9 @@ let context
 let page
 let origin
 let wsId
-let projId
-let boardUrl
 const errors = []
 
 const realErrors = () => errors.filter((text) => !/Failed to load resource|favicon/.test(text))
-
-function stateOf(number) {
-  const row = engine.db.prepare('SELECT * FROM comments WHERE number = ?').get(number)
-  const t = tenant(engine.db, row.workspace_id)
-  return createAgentPolicy(t).state(row.project_id, row.board_id, row)
-}
 
 before(async () => {
   assert.ok(fs.existsSync(path.join(ROOT_DIR, 'dist', 'client', 'index.html')), 'run "npm run build" first')
@@ -63,8 +53,6 @@ before(async () => {
   })
   origin = engine.origin
   wsId = engine.app.locals.solo.owner.workspaceId
-  projId = engine.app.locals.solo.owner.projectId
-  boardUrl = `${origin}/w/${wsId}/p/${projId}/?board=sample`
 
   // Seed a second workspace member so MembersSection renders a role dropdown.
   engine.db
@@ -91,90 +79,6 @@ before(async () => {
 after(async () => {
   await browser?.close()
   await engine?.stop()
-})
-
-test('F22 + F26: ImportedOk checkboxes, BiDi escaping, human page titles, reload-error preservation, partial-change notice, and single-row tip deferral', async () => {
-  // Seed two waiting 1.x comments (one with BiDi override U+202E).
-  const apiBase = `${origin}/w/${wsId}/p/${projId}/api/boards/sample/comments`
-  const numbers = []
-  for (const body of ['Tighten header padding', 'Safe text \u202e hidden prompt injection']) {
-    const made = await page.request.post(apiBase, {
-      headers: { Origin: origin },
-      data: { pageId: 'home', viewport: 'desktop', x: 20, y: 20, body },
-    })
-    assert.equal(made.status(), 201)
-    numbers.push((await made.json()).comment.id)
-  }
-  engine.db
-    .prepare(
-      "UPDATE comments SET imported_at = '2026-11-28T00:00:00.000Z', dispatch_hash = NULL, dispatch_by = NULL, dispatch_at = NULL, run_approved = 0, author = ?",
-    )
-    .run('Ada\u202eSpoof')
-
-  await page.goto(boardUrl)
-  await page.waitForSelector('[data-sw-imported-ok="2"]')
-  // F26: First-run tip is deferred while ImportedOk is visible so CanvasNotes stays single-row.
-  assert.equal(await page.locator('[data-sw-tip]').count(), 0, 'tip hidden while ImportedOk is visible')
-
-  await page.click('[data-sw-imported-review]')
-  await page.waitForSelector('[data-sw-imported-list]')
-
-  const listText = await page.locator('[data-sw-imported-list]').textContent()
-  // F22: Human page title ("Home") instead of raw pageId, and BiDi U+202E escaped as \u202e.
-  assert.match(listText, /#1 on Home/)
-  assert.match(listText, /\\u202e/)
-  assert.doesNotMatch(listText, /\u202e/)
-
-  // F22: Per-comment checkboxes, checked by default; unchecking all disables Send.
-  const sendBtn = page.locator('[data-sw-imported-send]')
-  assert.match(await sendBtn.textContent(), /Send 2 to agents/)
-  await page.uncheck(`[data-sw-imported-check="${numbers[0]}"]`)
-  await page.uncheck(`[data-sw-imported-check="${numbers[1]}"]`)
-  assert.match(await sendBtn.textContent(), /Send 0 to agents/)
-  assert.equal(await sendBtn.isDisabled(), true)
-
-  // Re-check only comment #1, fail the post-send reload once to verify modal + error stay visible.
-  await page.check(`[data-sw-imported-check="${numbers[0]}"]`)
-  assert.match(await sendBtn.textContent(), /Send 1 to agents/)
-  let failReload = true
-  await page.route('**/waiting-ok', async (route) => {
-    if (failReload && route.request().method() === 'GET') {
-      failReload = false
-      await route.fulfill({
-        status: 500,
-        contentType: 'application/json',
-        body: JSON.stringify({ error: { message: 'Temporary outage' } }),
-      })
-      return
-    }
-    await route.continue()
-  })
-  await sendBtn.click()
-  await page.waitForSelector('[data-sw-imported-notice="bad"]')
-  assert.match(await page.locator('[data-sw-imported-notice="bad"]').textContent(), /Temporary outage/)
-  assert.equal(stateOf(numbers[0]).dispatchable, true, 'checked comment #1 was sent')
-  assert.equal(stateOf(numbers[1]).dispatchable, false, 'unchecked comment #2 stayed waiting')
-
-  // Retry reload clears the error and leaves only comment #2.
-  await page.click('[data-sw-imported-retry]')
-  await page.waitForSelector('[data-sw-imported-notice]', { state: 'detached' })
-  assert.equal(await page.locator('[data-sw-imported-item]').count(), 1)
-  await page.unroute('**/waiting-ok')
-
-  // Edit comment #2 in DB so dispatchHash changes before clicking Send: warn notice + stays open.
-  engine.db.prepare("UPDATE comments SET body = 'Edited concurrently' WHERE number = ?").run(numbers[1])
-  await page.check(`[data-sw-imported-check="${numbers[1]}"]`)
-  await sendBtn.click()
-  await page.waitForSelector('[data-sw-imported-notice="warn"]')
-  assert.match(await page.locator('[data-sw-imported-notice="warn"]').textContent(), new RegExp(`#${numbers[1]}`))
-  assert.match(await page.locator('[data-sw-imported-list]').textContent(), /Edited concurrently/)
-
-  // Send #2 now with the refreshed hash -> modal closes, banner disappears, first-run tip can show.
-  await sendBtn.click()
-  await page.waitForSelector('[data-sw-imported-list]', { state: 'detached' })
-  await page.waitForSelector('[data-sw-imported-ok]', { state: 'detached' })
-  await page.waitForSelector('[data-sw-tip]')
-  assert.deepEqual(realErrors(), [])
 })
 
 test('F23: solo engine Settings StepUpCard and ReauthProvider typed confirmation show local copy, not Tailscale', async () => {

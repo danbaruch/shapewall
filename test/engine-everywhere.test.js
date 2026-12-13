@@ -13,38 +13,51 @@ import { main } from '../src/cli.js'
 import { loadConfig } from '../src/config.js'
 import { boardHome } from '../src/cli/board-home.js'
 import { engineMode } from '../src/cli/engine-mode.js'
-import { autoMigrate } from '../src/cli/serve-command.js'
 import { quietSqliteWarning } from '../src/hosted/db.js'
 import { createJourney } from '../src/journeys.js'
-import { createComment } from '../src/store.js'
 import { startEngineHeadless } from '../src/hosted/ops-cli.js'
 import { engineTarget } from '../src/engine-target.js'
 import { SAMPLE, isolatedEnv, tempDir } from './helpers.js'
-import { b64, solidPng } from './comment-media-fixtures.js'
+import { solidPng } from './comment-media-fixtures.js'
 
 quietSqliteWarning()
 const CLI = fileURLToPath(new URL('../bin/shapewall.js', import.meta.url))
 const ENV = isolatedEnv('engine-everywhere-env', { SHAPEWALL_USER_NAME: 'Robin Tester' })
 
-async function migratedProject(name, { image = false } = {}) {
+async function soloProject(name, { image = false, dispatchable = false } = {}) {
   const dir = tempDir(name)
   const file = path.join(dir, 'shapewall.config.json')
   fs.writeFileSync(file, JSON.stringify({ ...structuredClone(SAMPLE), title: 'Everywhere Notes' }, null, 2))
   const config = loadConfig(file)
   const board = config.boards[0]
-  await createComment(config, board, {
-    pageId: 'home',
-    viewport: 'desktop',
-    x: 10,
-    y: 10,
-    body: 'Bigger logo',
-    author: 'Robin',
-    ...(image ? { images: [{ name: 'shot.png', mediaType: 'image/png', data: b64(solidPng(8, 8)) }] } : {}),
-  })
   await createJourney(config, board, { name: 'Upgrade from 1x', steps: ['pricing', 'app'] })
-  const lines = []
-  assert.equal((await autoMigrate(config, (line) => lines.push(line), { env: ENV })).migrated, true, lines.join('\n'))
-  const home = (await boardHome(config, { env: ENV })).config
+  const handle = await startEngineHeadless(config, { env: ENV })
+  try {
+    const { owner } = handle.app.locals.solo
+    const at = new Date().toISOString()
+    const imgFile = 'b'.repeat(24) + '.png'
+    const png = solidPng(8, 8)
+    const images = image
+      ? JSON.stringify([{ file: imgFile, name: 'shot.png', mediaType: 'image/png', bytes: png.length, width: 8, height: 8 }])
+      : '[]'
+    handle.db
+      .prepare(
+        `INSERT INTO comments (workspace_id, project_id, board_id, number, page_id, viewport, x, y, body, author, author_user_id, status, images, run_approved, created_at, updated_at)
+         VALUES (?, ?, ?, 1, 'home', 'desktop', 10, 10, 'Bigger logo', 'Robin', ?, 'open', ?, ?, ?, ?)`,
+      )
+      .run(owner.workspaceId, owner.projectId, board.id, owner.userId, images, dispatchable ? 1 : 0, at, at)
+    if (image) {
+      handle.db
+        .prepare(
+          `INSERT INTO comment_files (workspace_id, project_id, board_id, file, comment_number, reply_id, name, media_type, bytes, width, height, data, created_at)
+           VALUES (?, ?, ?, ?, 1, NULL, 'shot.png', 'image/png', ?, 8, 8, ?, ?)`,
+        )
+        .run(owner.workspaceId, owner.projectId, board.id, imgFile, png.length, png, at)
+    }
+  } finally {
+    await handle.stop()
+  }
+  const home = (await boardHome(config)).config
   return { config, board, file, home }
 }
 
@@ -59,21 +72,13 @@ async function cli(argv) {
   }
 }
 
-test('engine stopped: comments, watch and mcp start it for themselves and stop it after; legacy keeps the 1.x files', async () => {
-  const { config, file } = await migratedProject('everywhere-rest')
+test('engine stopped: comments, watch and mcp start it for themselves and stop it after', async () => {
+  const { config, file } = await soloProject('everywhere-rest')
   // Without a start (an agent's own process has none): a refusal that says what to do.
   for (const command of ['comments', 'watch', 'mcp'])
-    await assert.rejects(
-      engineMode(command, { config: file }, { env: ENV }),
-      /migrated to the solo engine|not running\. Start it with shapewall serve/,
-    )
-  // Legacy: the 1.x files, which refuse a board the migration moved.
-  await assert.rejects(
-    engineMode('comments', { config: file }, { env: { ...ENV, SHAPEWALL_ENGINE: 'legacy' } }),
-    /migrated to the solo engine/,
-  )
+    await assert.rejects(engineMode(command, { config: file }, { env: ENV }), /not running\. Start it with shapewall serve/)
 
-  // The CLI: the engine starts headless, answers with the moved comment in the 1.x shape, and stops.
+  // The CLI: the engine starts headless, answers with the comment, and stops.
   const listed = await cli(['comments', 'list', '--config', file, '--json'])
   assert.equal(listed.code, 0, listed.err)
   assert.deepEqual(
@@ -114,7 +119,7 @@ test('engine stopped: comments, watch and mcp start it for themselves and stop i
 })
 
 test("export: the engine's comments through its token API (started for the command), its captures with --no-comments", async () => {
-  const { config, file } = await migratedProject('everywhere-export', { image: true })
+  const { config, file } = await soloProject('everywhere-export', { image: true })
   // Without a start: still the refusal.
   await assert.rejects(engineMode('export', { config: file }, { env: ENV }), /holds this project's comments.*--no-comments/)
 
@@ -141,7 +146,7 @@ test("export: the engine's comments through its token API (started for the comma
 })
 
 test("journeys and variants read the engine's board folder; github goes to the engine", async () => {
-  const { board, file, home } = await migratedProject('everywhere-folders')
+  const { board, file, home } = await soloProject('everywhere-folders')
   // Only in the engine's folder: proves the command reads there, not .shapewall/<board>/.
   await createJourney(home, board, { name: 'Made on the engine', steps: ['home', 'pricing'] })
   const listed = await cli(['journeys', '--config', file, '--json'])
@@ -163,14 +168,14 @@ test("journeys and variants read the engine's board folder; github goes to the e
 })
 
 test('share --remote stays refused on an engine board', async () => {
-  const { file } = await migratedProject('everywhere-share')
+  const { file } = await soloProject('everywhere-share')
   const run = await cli(['share', '--config', file, '--remote', 'https://board.example.test', '--dry-run'])
   assert.notEqual(run.code, 0)
-  assert.match(run.err, /lives in the solo engine now/)
+  assert.match(run.err, /lives in the solo engine/)
 })
 
 test('an agent starts shapewall mcp with no serve running: the tools answer from the engine, and it stops with the session', async () => {
-  const { config, file } = await migratedProject('everywhere-mcp')
+  const { config, file } = await soloProject('everywhere-mcp')
   const client = new Client({ name: 'engine-everywhere', version: '1.0.0' })
   await client.connect(
     new StdioClientTransport({
@@ -198,18 +203,12 @@ test('an agent starts shapewall mcp with no serve running: the tools answer from
   }
 })
 
-test('watch --no-claim on the engine hands out only dispatchable comments and claims nothing (IC4 B2b, B-20)', async () => {
-  const { file } = await migratedProject('everywhere-noclaim')
-  // B-20: the migrated 1.x comment (stamped as not the owner's, so a label) is not dispatchable: --no-claim hands out
-  // nothing (before, it handed out every open comment, --exec included). It is not one of the owner's 1.x comments
-  // either, so approve --imported has none; the owner sends such a comment from the board.
+test('watch --no-claim on the engine hands out only dispatchable comments and claims nothing', async () => {
+  const { file } = await soloProject('everywhere-noclaim')
   const looked = await cli(['watch', '--once', '--no-claim', '--config', file])
   assert.equal(looked.code, 0, looked.err)
   assert.doesNotMatch(looked.err, /not with --remote/)
   assert.equal(looked.out.trim(), '')
-  const approved = await cli(['comments', 'approve', '--imported', '--yes', '--config', file])
-  assert.equal(approved.code, 0, approved.err)
-  assert.match(approved.out, /No 1\.x comments wait for your OK/)
   const listed = await cli(['comments', 'list', '--config', file, '--json'])
   assert.equal(listed.code, 0, listed.err)
   assert.deepEqual(
@@ -227,7 +226,7 @@ test('F5: export excludes share-link guest comments and images by default; --inc
   const { openDatabase } = await import('../src/hosted/db.js')
   const { engineDir } = await import('../src/engine-folder.js')
   const { readSoloBinding } = await import('../src/hosted/solo/binding.js')
-  const { config, file } = await migratedProject('everywhere-export-guests', { image: true })
+  const { config, file } = await soloProject('everywhere-export-guests', { image: true })
   const db = await openDatabase(path.join(engineDir(config.outputDir), 'shapewall.db'))
   const bound = readSoloBinding(db)
   const at = new Date().toISOString()
@@ -271,7 +270,7 @@ test('F5: export excludes share-link guest comments and images by default; --inc
 test('F7: shapewall open works on a 2.0 solo engine (running and stopped headless)', async (t) => {
   const { serveEngine } = await import('../src/hosted/solo/serve.js')
   const { startHosted } = await import('../src/hosted/server.js')
-  const { config, file } = await migratedProject('everywhere-open')
+  const { config, file } = await soloProject('everywhere-open')
 
   // Stopped engine: resolves comment #1 via headless start, reports running: false on default port, and cleans up.
   const stopped = await cli(['open', '--comment', '1', '--json', '--config', file])
@@ -305,7 +304,7 @@ test('F7: shapewall open works on a 2.0 solo engine (running and stopped headles
 test('F9: headless shapewall mcp cleans up serve.lock on SIGINT', async () => {
   const { spawn } = await import('node:child_process')
   const { engineDir } = await import('../src/engine-folder.js')
-  const { config, file } = await migratedProject('everywhere-mcp-sigint')
+  const { config, file } = await soloProject('everywhere-mcp-sigint')
   const lockPath = path.join(engineDir(config.outputDir), 'serve.lock')
   const child = spawn(process.execPath, [CLI, 'mcp', '--config', file], {
     cwd: config.dir,
@@ -342,7 +341,7 @@ test('F10: concurrent headless CLI commands serialize cleanly and serve --open r
   const { promisify } = await import('node:util')
   const { serveEngine } = await import('../src/hosted/solo/serve.js')
   const execFileAsync = promisify(execFile)
-  const { config, file } = await migratedProject('everywhere-concurrent')
+  const { config, file } = await soloProject('everywhere-concurrent')
   const runChild = () =>
     execFileAsync(process.execPath, [CLI, 'comments', 'list', '--config', file, '--json'], {
       cwd: config.dir,
@@ -373,7 +372,7 @@ test('F10: concurrent headless CLI commands serialize cleanly and serve --open r
 test('F11, F13d & F15: SHAPEWALL_REMOTE does not break export, SHAPEWALL_NO_ENGINE blocks 1.x fallback on fresh engine, export --no-comments works under NO_ENGINE, and --since filters engine comments', async (t) => {
   const { serveEngine } = await import('../src/hosted/solo/serve.js')
   const { startHosted } = await import('../src/hosted/server.js')
-  const { config, file } = await migratedProject('everywhere-env-since')
+  const { config, file } = await soloProject('everywhere-env-since')
 
   // F15: --since filters solo engine comments.
   const none = await cli(['comments', 'list', '--since', '2099-01-01', '--json', '--config', file])
@@ -442,7 +441,7 @@ test('F11, F13d & F15: SHAPEWALL_REMOTE does not break export, SHAPEWALL_NO_ENGI
 test('E2E-1: solo owner CLI and MCP can set comment status working/done/clear without missing_scope', async (t) => {
   const { serveEngine } = await import('../src/hosted/solo/serve.js')
   const { startHosted } = await import('../src/hosted/server.js')
-  const { config, file } = await migratedProject('everywhere-owner-status')
+  const { config, file } = await soloProject('everywhere-owner-status')
   const handle = await serveEngine({ engine: 'hosted', config: file, port: 0, 'no-chat': true }, () => {}, {
     env: ENV,
     start: (options) => startHosted({ ...options, exitOnStop: false, handleSignals: false }),

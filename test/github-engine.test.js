@@ -12,9 +12,7 @@ import test from 'node:test'
 import { main } from '../src/cli.js'
 import { loadConfig } from '../src/config.js'
 import { boardHome } from '../src/cli/board-home.js'
-import { autoMigrate } from '../src/cli/serve-command.js'
 import { quietSqliteWarning } from '../src/hosted/db.js'
-import { createComment } from '../src/store.js'
 import { engineTarget } from '../src/engine-target.js'
 import { SAMPLE, isolatedEnv, tempDir } from './helpers.js'
 
@@ -68,20 +66,33 @@ function standIn() {
   )
 }
 
-async function migratedProject(name) {
+async function soloProject(name) {
   const dir = tempDir(name)
   const file = path.join(dir, 'shapewall.config.json')
   fs.writeFileSync(file, JSON.stringify({ ...structuredClone(SAMPLE), title: 'GitHub Notes', github: { repo: 'acme/site' } }, null, 2))
   const config = loadConfig(file)
   const board = config.boards[0]
-  for (const [pageId, body] of [
-    ['home', 'Bigger logo'],
-    ['pricing', 'Clearer prices'],
-  ])
-    await createComment(config, board, { pageId, viewport: 'desktop', x: 10, y: 10, body, author: 'Robin' })
-  const lines = []
-  assert.equal((await autoMigrate(config, (line) => lines.push(line), { env: ENV })).migrated, true, lines.join('\n'))
-  return { config, file, home: (await boardHome(config, { env: ENV })).config }
+  const { startEngineHeadless } = await import('../src/hosted/ops-cli.js')
+  const handle = await startEngineHeadless(config, { env: ENV })
+  try {
+    const { owner } = handle.app.locals.solo
+    const at = new Date().toISOString()
+    let number = 1
+    for (const [pageId, body] of [
+      ['home', 'Bigger logo'],
+      ['pricing', 'Clearer prices'],
+    ]) {
+      handle.db
+        .prepare(
+          `INSERT INTO comments (workspace_id, project_id, board_id, number, page_id, viewport, x, y, body, author, author_user_id, status, images, run_approved, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 'desktop', 10, 10, ?, 'Robin', ?, 'open', '[]', 0, ?, ?)`,
+        )
+        .run(owner.workspaceId, owner.projectId, board.id, number++, pageId, body, owner.userId, at, at)
+    }
+  } finally {
+    await handle.stop()
+  }
+  return { config, file, home: (await boardHome(config)).config }
 }
 
 async function cli(argv) {
@@ -114,7 +125,7 @@ async function withGithub(url, work) {
 }
 
 test('github issue, link and sync on the solo engine: links kept on its comments, a merge resolves once, the engine stops after', async (t) => {
-  const { config, file, home } = await migratedProject('github-engine')
+  const { config, file, home } = await soloProject('github-engine')
   const gh = await standIn()
   t.after(() => gh.server.close())
   await withGithub(gh.url, async () => {
@@ -186,7 +197,7 @@ test('github issue, link and sync on the solo engine: links kept on its comments
 })
 
 test('github on the engine: an unknown comment is refused before GitHub is asked', async (t) => {
-  const { file } = await migratedProject('github-engine-errors')
+  const { file } = await soloProject('github-engine-errors')
   const gh = await standIn()
   t.after(() => gh.server.close())
   await withGithub(gh.url, async () => {
@@ -207,7 +218,7 @@ test('mcp on the solo engine: create_github_issue and link_pull_request record t
   const { pinSoloLoopback } = await import('../src/remote/loopback-pin.js')
   const { serveEngine } = await import('../src/hosted/solo/serve.js')
   const { startHosted } = await import('../src/hosted/server.js')
-  const { config } = await migratedProject('github-engine-mcp')
+  const { config } = await soloProject('github-engine-mcp')
   const gh = await standIn()
   t.after(() => gh.server.close())
   const handle = await serveEngine({ engine: 'hosted', config: config.file, port: 0, 'no-chat': true }, () => {}, {
@@ -268,7 +279,7 @@ test('mcp on the solo engine: create_github_issue and link_pull_request record t
 test('F14: github sync caps lastSyncAt on transient claim_owner skip so a merged PR resolves once the claim clears', async () => {
   const { CommentError } = await import('../src/store.js')
   const { syncGithub } = await import('../src/github.js')
-  const { config, home } = await migratedProject('github-sync-transient')
+  const { config, home } = await soloProject('github-sync-transient')
   const prUpdatedAt = '2026-11-28T10:00:00.000Z'
   const syncNow = new Date('2026-11-28T10:15:00.000Z')
   const syncFile = path.join(home.outputDir, 'github-sync.json')

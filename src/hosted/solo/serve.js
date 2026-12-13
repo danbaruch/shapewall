@@ -29,7 +29,7 @@ import path from 'node:path'
 import { loadConfig } from '../../config.js'
 import { DEFAULT_PORT } from '../../serve-state.js'
 import { acquireLock, isLockLive, processStartTime, readLock, releaseLock } from '../../lock.js'
-import { assertMigrationAllows, prepareEngineFolder } from '../../engine-folder.js'
+import { prepareEngineFolder } from '../../engine-folder.js'
 import { localUserName } from '../../server/local-user.js'
 import { openBrowser } from '../../cli/open.js'
 import { keyWarningLines } from '../../config-keys.js'
@@ -38,38 +38,8 @@ import { verifyEngine } from '../../engine-target.js'
 import { terminalSafe } from '../../remote/terminal.js'
 import { OPEN_KEY_FILE, soloHostName, soloHostSuffix } from './signin.js'
 import { teamPortProblem } from './team.js'
-import { waitingOkLine } from '../imported-ok.js'
-
-export const ENGINES = ['hosted']
-
-// Flags of the local `serve` that would put the board beyond this machine,
-// or that belong to the local server only (G12, G20).
-const REFUSED = {
-  host: 'the solo engine listens on 127.0.0.1 only',
-  lan: 'shapewall serve --team shares it on your tailnet instead, with tailnet sign-in',
-  tailscale: 'shapewall serve --team puts the solo engine on your tailnet, with tailnet sign-in for the people you invite',
-  'tls-cert': 'the solo engine listens on this machine only',
-  'tls-key': 'the solo engine listens on this machine only',
-  'allowed-host': 'the solo engine answers its own host name only',
-  'no-identity': 'there are no paired devices on the solo engine',
-  'no-remote-chat': 'there are no paired devices on the solo engine',
-  'approve-on-host': 'there are no paired devices on the solo engine',
-  accounts: 'the solo engine has one owner; shapewall migrate moves local passkey accounts',
-  'accounts-origin': 'the solo engine has one owner',
-  'buzz-bridge': 'not on the solo engine yet',
-  'agent-acp': 'agents connect to the solo engine with SHAPEWALL_REMOTE=<its address> shapewall agent connect',
-  'allow-remote-agent': 'agents connect to the solo engine with shapewall agent connect',
-  'trust-proxy': 'no proxy in front of the solo engine',
-}
-
-export const REFUSED_FLAGS = Object.keys(REFUSED)
 
 export function engineFlagProblem(flags) {
-  if (!ENGINES.includes(flags.engine))
-    return `--engine: "hosted" (the solo engine, the default) or "legacy" (the 1.x board server, deprecated).`
-  for (const [flag, why] of Object.entries(REFUSED))
-    if (flags[flag] !== undefined)
-      return `--${flag} is not for the solo engine: ${why}. The 1.x board server still takes it (shapewall serve --engine legacy, deprecated).`
   try {
     teamWanted(flags)
   } catch (error) {
@@ -186,7 +156,7 @@ function showLink(flags, env) {
 // and that the port can be listened on now, so a start that cannot listen stops before it migrates anything. Not
 // while the engine already runs for this folder (a second `serve --open` only signs a browser in there).
 export async function preflightEngine(flags) {
-  const problem = engineFlagProblem({ ...flags, engine: 'hosted' })
+  const problem = engineFlagProblem(flags)
   if (problem) throw new Error(problem)
   const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port)
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('--port must be a port number')
@@ -213,7 +183,6 @@ export async function serveEngine(flags, out, options = {}) {
   for (const line of keyWarningLines(config.warnings)) out(line)
   const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port)
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('--port must be a port number')
-  assertMigrationAllows(config)
   const dir = prepareEngineFolder(config, { skipGitCheck: Boolean(flags['skip-git-check']) })
 
   // Already running for this project: --open signs a browser in there, and nothing starts twice.
@@ -260,14 +229,6 @@ export async function serveEngine(flags, out, options = {}) {
     fs.rmSync(stateFile(dir), { force: true })
   }
   process.once('exit', release)
-  // Re-check migration state under serve.lock so a migration that started after the pre-lock check cannot race us.
-  try {
-    assertMigrationAllows(config)
-  } catch (error) {
-    release()
-    process.off('exit', release)
-    throw error
-  }
 
   // <project>-<random>.shapewall.localhost: the random part (host.key in the data folder) keeps the name, and so the
   // owner's cookie, away from every other server on this machine (src/hosted/solo/signin.js).
@@ -348,10 +309,10 @@ export async function serveEngine(flags, out, options = {}) {
   }
   holder.stop = handle.stop
   try {
-    const { boardUrl, tokenFiles = {}, waitingOk } = handle.app.locals.solo
+    const { boardUrl, tokenFiles = {} } = handle.app.locals.solo
     // serve.json (0600): where the engine answers and which 0600 file holds the command line's token, so
-    // `comments`, `watch`, `mcp` and `export` in this folder read the engine and not the 1.x JSON files (G15,
-    // src/engine-target.js). The token itself is never in it.
+    // `comments`, `watch`, `mcp` and `export` in this folder talk to the engine (src/engine-target.js).
+    // The token itself is never in it.
     fs.writeFileSync(
       stateFile(dir),
       `${JSON.stringify({
@@ -369,8 +330,6 @@ export async function serveEngine(flags, out, options = {}) {
     )
     out(`Shapewall is serving ${config.boards.length} board${config.boards.length === 1 ? '' : 's'} at ${boardUrl} (the solo engine)`)
     out(`Data: ${dir} (never commit it)`)
-    const waiting = waitingOkLine(waitingOk?.() || 0)
-    if (waiting) out(waiting)
     // The address goes in the environment, not on the agent's command line: any local user can read a process's
     // arguments (ps), and the name's random part is one of the layers that keep the cookie in (rev54 N3).
     out(`Agents: SHAPEWALL_REMOTE=${handle.origin} shapewall agent connect`)

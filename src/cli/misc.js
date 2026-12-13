@@ -2,9 +2,17 @@
 
 import path from 'node:path'
 import { getBoard, loadConfig } from '../config.js'
-import { acpFlag } from './serve.js'
 import { assertNotEngineBoard, boardHome } from './board-home.js'
 import { ENGINE_TOKEN } from '../engine-target.js'
+
+// --agent-acp "CMD": the agent command, or null. A bare --agent-acp (no
+// command) is a mistake worth saying, not an empty command.
+export function acpFlag(flags) {
+  const value = flags['agent-acp']
+  if (value === undefined) return null
+  if (typeof value !== 'string' || !value.trim()) throw new Error('--agent-acp needs the agent command, e.g. --agent-acp "codex-acp"')
+  return value
+}
 
 export async function github(positional, flags, out) {
   const action = positional[0]

@@ -11,7 +11,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { main } from '../src/cli.js'
 import { loadConfig } from '../src/config.js'
-import { MIGRATED, engineDir } from '../src/engine-folder.js'
+import { engineDir } from '../src/engine-folder.js'
 import { EngineTargetError, NO_ENGINE_VAR, engineTarget, readPrivateFile, verifyEngine } from '../src/engine-target.js'
 import { engineMode } from '../src/cli/engine-mode.js'
 import { quietSqliteWarning } from '../src/hosted/db.js'
@@ -211,22 +211,15 @@ test('the machine tokens rotate at each start, stop working at stop, and are ref
   }
 })
 
-test('no engine running: the JSON files, a refusal once the engine holds the project or a board was migrated', async () => {
+test('no engine running: refuses once the engine holds the project', async () => {
   const config = project('engine-target-rest')
   const errs = []
   assert.equal(await engineMode('comments', { config: config.file }, { env: {}, err: (line) => errs.push(line) }), null)
   assert.deepEqual(errs, [])
-  const handle = await serveEngine({ engine: 'hosted', config: config.file, port: 0 }, () => {}, { env: ENV, start: noExit })
+  const handle = await serveEngine({ config: config.file, port: 0 }, () => {}, { env: ENV, start: noExit })
   await handle.stop()
   await assert.rejects(engineMode('comments', { config: config.file }, { env: {} }), /holds this project's board, and it is not running/)
-  assert.equal(
-    await engineMode('comments', { config: config.file }, { env: { SHAPEWALL_ENGINE: 'legacy' } }),
-    null,
-    'legacy: the 1.x files',
-  )
-  fs.writeFileSync(path.join(config.outputDir, MIGRATED), JSON.stringify({ version: 1, runs: [{ boards: { sample: {} } }] }))
-  await assert.rejects(engineMode('comments', { config: config.file }, { env: {} }), /Board sample was migrated to the solo engine/)
-  await assert.rejects(engineMode('mcp', { config: config.file }, { env: {} }), /migrated to the solo engine/)
+  await assert.rejects(engineMode('mcp', { config: config.file }, { env: {} }), /holds this project's board, and it is not running/)
   // Commands that do not read the board are left alone.
   assert.equal(await engineMode('capture', { config: config.file }, { env: {} }), null)
 })

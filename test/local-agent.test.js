@@ -484,7 +484,7 @@ async function cliEngine(name) {
   const config = project(name)
   const env = acpEnv(name)
   const bin = fileURLToPath(new URL('../bin/shapewall.js', import.meta.url))
-  const child = spawn(process.execPath, [bin, 'serve', '--engine', 'hosted', '--port', '0'], {
+  const child = spawn(process.execPath, [bin, 'serve', '--port', '0'], {
     cwd: config.dir,
     env,
     stdio: ['ignore', 'pipe', 'pipe'],

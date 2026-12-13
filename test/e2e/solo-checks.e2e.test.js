@@ -79,7 +79,7 @@ before(async () => {
     { waitForFunction: `(fetch('http://127.0.0.1:PORT/beacon').catch(() => {}), true)`.replace('PORT', String(other.address().port)) },
   ]
   fs.writeFileSync(path.join(projectDir, 'shapewall.config.json'), JSON.stringify(raw, null, 2))
-  const child = spawn(process.execPath, [CLI, 'serve', '--engine', 'hosted', '--port', '0', '--print-owner-link'], {
+  const child = spawn(process.execPath, [CLI, 'serve', '--port', '0', '--print-owner-link'], {
     cwd: projectDir,
     env: ENV,
     stdio: ['ignore', 'pipe', 'pipe'],
