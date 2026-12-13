@@ -78,6 +78,7 @@ import { mountTailnetAdmin } from './tailnet-routes.js'
 import { cspWithErrors, reportServerError } from '../error-tracking.js'
 import { mountSolo } from './solo/index.js'
 import { mountHostedUpdateStatus } from './app-update.js'
+import { createMetrics } from './observability.js'
 import { createReleaseCheck } from '../update/release-check.js'
 import { runningVersion } from '../update/routes.js'
 import { soloLocalGate } from './solo/signin.js'
@@ -181,6 +182,8 @@ export function createHostedApp({
   soloFlags: teamSoloFlags = null,
   // Hosted notifications options (tests override fetch/env/apiBases/allowLoopback/backoffMs).
   notifications: notifyOptions = {},
+  // Opt-in Prometheus /metrics exposition ({ token } | true | null); off by default and never on solo/guest listeners.
+  metrics = null,
 }) {
   if (guestOnly) tailnet = null
   if (secondary && (solo || guestOnly)) throw new Error('secondary: a team listener is neither the solo app nor a share listener')
@@ -295,6 +298,11 @@ export function createHostedApp({
 
   const app = express()
   app.disable('x-powered-by')
+  const metricsCollector =
+    metrics && !solo && !guestOnly && !secondary
+      ? createMetrics({ db, dataDir, links, turnHub, now, token: typeof metrics === 'object' ? metrics.token : null })
+      : null
+  if (metricsCollector) app.use(metricsCollector.middleware)
   app.use(publishMutations({ events, streams }))
   const boardContext = createBoardContext({ db, dataDir })
   // Live HTML (/uc/), on its own origin when one is configured. Created here
@@ -397,8 +405,9 @@ export function createHostedApp({
     agentsFor,
   })
 
-  // ---- Health ----
+  // ---- Health & opt-in metrics ----
   app.get('/api/health', (req, res) => res.json({ ok: true }))
+  if (metricsCollector) app.get('/metrics', metricsCollector.handler)
   // Abuse reports and the legal links (src/hosted/operator.js).
   mountOps(app, { db, fail, clientIp, rateLimiter, now, legal, publicOrigin, shareOrigin })
 

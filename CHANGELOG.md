@@ -10,6 +10,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Added
 
 - **Chat composer permission picker (`Read only`, `Ask first`, `Auto`):** Added a compact shield control right in the Agent Chat composer footer (warm amber when `Auto` is active, synced with local ACP agent modes and bounded honestly by the connected machine's ceiling on hosted boards, with disabled reasons and a quick **Agent settings** link). Hosted chat turns pass `permissionMode` to the connected agent so you can drop down to **Read only** or **Ask first** per turn without leaving the board.
+- **Self-hosted observability (`--log-format json` & opt-in Prometheus `/metrics`):** Added `--log-format json` (`SHAPEWALL_LOG_FORMAT=json`) for newline-delimited JSON logs (`ts`, `level`, `msg`) on `shapewall hosted`, plus a zero-dependency opt-in Prometheus `/metrics` endpoint (`--metrics` / `SHAPEWALL_METRICS=1`, gated by `Authorization: Bearer $SHAPEWALL_METRICS_TOKEN` or direct loopback without proxy headers) exposing uptime, HTTP request/5xx counts and latency, connected agents, active/stored/failed turns and duration, workspace/project totals, and SQLite/storage bytes. Documented in `docs/monitoring.md`.
 
 ### Improved
 

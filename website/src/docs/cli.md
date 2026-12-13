@@ -466,6 +466,8 @@ Hosted Shapewall (https://shapewall.com/docs/hosted)
                             ($SHAPEWALL_HOSTED_TAILNET_PASSKEYS=1, or hosted admin passkeys on|off). An account that adds one confirms with it
       --quotas FILE         per-workspace quotas (default <data>/quotas.json when it exists)
       --retention-hours N   prune old versions every N hours (default 6, 0 = off); --retention-keep N (2)
+      --log-format FORMAT   log output format: text (default) or json (or $SHAPEWALL_LOG_FORMAT=json)
+      --metrics             expose opt-in Prometheus /metrics (loopback only, or Bearer $SHAPEWALL_METRICS_TOKEN; $SHAPEWALL_METRICS=1)
   hosted setup-link         print the first account's one-time link (it is not in the log)
   hosted claim --data DIR --login LOGIN   (experimental)
                             with --tailnet-sign-in: make the first account on the server's own machine, no

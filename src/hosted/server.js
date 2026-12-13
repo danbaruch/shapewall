@@ -13,6 +13,7 @@ import http from 'node:http'
 import { EventEmitter } from 'node:events'
 import { randomBytes } from 'node:crypto'
 import { MIN_NODE, nodeSupportsSqlite, openDatabase, quietSqliteWarning } from './db.js'
+import { createLogger, parseLogFormat } from './observability.js'
 import { dropSetupCodes, removeSetupLink, userCount, writeSetupLink } from './setup-link.js'
 
 export function readSecret(dataDir, env = process.env) {
@@ -36,6 +37,7 @@ export function readSecret(dataDir, env = process.env) {
 export const CREDENTIALS = [
   ['SHAPEWALL_HOSTED_SECRET', 'shapewall-secret'],
   ['RESEND_API_KEY', 'resend-api-key'],
+  ['SHAPEWALL_METRICS_TOKEN', 'shapewall-metrics-token'],
 ]
 export function loadCredentials(env = process.env) {
   const loaded = []
@@ -106,8 +108,11 @@ export async function startHosted({
   quotasFile = null,
   retentionHours = undefined,
   retentionKeep = undefined,
+  logFormat = 'text',
+  metrics = false,
+  metricsToken = null,
   env = process.env,
-  out = console.log,
+  out: rawOut = console.log,
   exitOnStop = true,
   // Register process SIGINT/SIGTERM handlers. Headless CLI starts pass false so the owning command
   // (`mcp`, `watch`) handles signals itself and shuts down the engine in its own finally block.
@@ -126,11 +131,18 @@ export async function startHosted({
   if (!nodeSupportsSqlite())
     throw new Error(`shapewall hosted needs Node ${MIN_NODE.join('.')} or newer (for node:sqlite); this is ${process.versions.node}`)
   if (!['invite', 'open'].includes(signup)) throw new Error('--signup must be invite or open')
+  const out = createLogger(rawOut, parseLogFormat(logFormat))
   quietSqliteWarning()
   const dir = path.resolve(dataDir)
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   const loaded = loadCredentials(env)
   if (loaded.length) out(`Secrets from credential files: ${loaded.join(', ')}`)
+  const resolvedMetricsToken =
+    typeof metricsToken === 'string' && metricsToken.trim()
+      ? metricsToken.trim()
+      : typeof env.SHAPEWALL_METRICS_TOKEN === 'string' && env.SHAPEWALL_METRICS_TOKEN.trim()
+        ? env.SHAPEWALL_METRICS_TOKEN.trim()
+        : null
   const { legalSettings } = await import('./operator.js')
   const legal = legalSettings(env)
   const { createQuotas } = await import('./quotas.js')
@@ -346,6 +358,7 @@ export async function startHosted({
       tailnet: gate,
       tailnetPasskeys,
       solo,
+      metrics: metrics && !solo ? { token: resolvedMetricsToken } : null,
     })
     if (gate) {
       // A WebSocket upgrade does not pass through the handler above: it is
@@ -465,6 +478,13 @@ export async function startHosted({
       )
       if (!legal.terms || !legal.privacy)
         out('Legal links: not set (SHAPEWALL_HOSTED_TERMS_URL, SHAPEWALL_HOSTED_PRIVACY_URL); set them before inviting people.')
+      if (metrics) {
+        out(
+          resolvedMetricsToken
+            ? 'Metrics: /metrics enabled (Bearer token required)'
+            : 'Metrics: /metrics enabled (loopback only; set SHAPEWALL_METRICS_TOKEN to allow remote scrapes)',
+        )
+      }
     }
     const setup = solo ? null : app.locals.setupLink()
     if (solo) {
