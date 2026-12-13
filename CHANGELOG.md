@@ -5,6 +5,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.6.2 - 2026-12-13
+
+### Added
+
+- **`shapewall update` CLI command:** Checks npm for a newer release and upgrades global or project npm installations directly (respecting custom npm prefixes, `pnpm`, and `yarn`), or prints exact upgrade steps for git checkouts, `npx`, and containers. Supports `--check`, `--dry-run`, and `--json`.
+- **Quiet CLI update hint:** Long-running terminal commands (`serve`, `watch`, `hosted`, `agent connect`) print a one-line stderr hint from a 24-hour local cache when a newer release is published (suppressed in CI, `--json`, `mcp`, and when `SHAPEWALL_UPDATE_CHECK=off`).
+- **Agent-to-server version drift warning:** When a connected agent (`shapewall agent connect`) runs an older Shapewall CLI than its hosted server, both the agent's terminal log and its Manage screen in the Console highlight the update (`Update CLI`).
+
+### Improved
+
+- **Install-aware update instructions:** The **About & Updates** dialog distinguishes global npm installs, `npx`, and project `devDependencies` so the suggested command matches how Shapewall is actually installed.
+
 ## 1.6.1 - 2026-12-13
 
 ### Fixed

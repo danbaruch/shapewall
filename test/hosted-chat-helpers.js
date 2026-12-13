@@ -109,6 +109,7 @@ export function startLink(
     args = [],
     policy = { audience: 'server' },
     kind = 'claude',
+    version = '0.5.0',
     maxTurns = 2,
     env = {},
     limits = {},
@@ -186,7 +187,7 @@ export function startLink(
     fix: editBackend
       ? { config: { dir: cwd, outputDir: path.join(cwd, '.shapewall'), agent: null, boards: [], ...fixConfig }, env: fixEnv, fetchImpl }
       : null,
-    hello: { kind, machine: 'studio', version: '0.5.0', maxTurns },
+    hello: { kind, machine: 'studio', version, maxTurns },
     ...(platform ? { capabilities: { config: null, platform } } : {}),
     owner,
     onOwner,
