@@ -69,7 +69,11 @@ for (const width of [1440, 390, 320]) {
           const href = await card.locator('[data-sw-local-open-board]').getAttribute('href')
           assert.equal(new URL(href, page.url()).searchParams.get('board'), board.id)
         }
-        await page.locator('[data-sw-nav="settings"]').click()
+        const pickNav = async (id) => {
+          if (width < 1024) await page.locator('[data-sw-local-section]').click()
+          await page.locator(`[data-sw-nav="${id}"]`).first().click()
+        }
+        await pickNav('settings')
         await page.locator('[data-sw-settings="general"]').waitFor()
         await page.locator('[data-sw-settings-mode] [data-sw-option="dark"]').click()
         await page.locator('[data-sw-settings-theme] [data-sw-option="contrast"]').click()
@@ -79,12 +83,14 @@ for (const width of [1440, 390, 320]) {
         assert.equal(await page.locator('html').getAttribute('data-theme'), 'contrast')
         // Settings is general only: no Agents card, no Agent tab.
         assert.equal(await page.locator('[data-sw-local-console-agents], [data-sw-settings-tab]').count(), 0)
+        if (width < 1024) await page.locator('[data-sw-local-section]').click()
         assert.deepEqual(
           await page.locator('[data-sw-nav]').evaluateAll((els) => [...new Set(els.map((el) => el.getAttribute('data-sw-nav')))]),
           ['projects', 'agents', 'settings'],
           'Agents before Settings (no Agent ratings without the owner link)',
         )
         await page.locator('[data-sw-nav="agents"]').first().click()
+        await page.waitForFunction(() => new URL(window.location.href).searchParams.get('section') === 'agents')
         assert.equal(await page.title(), 'Agents · Shapewall')
         assert.equal(new URL(page.url()).searchParams.get('section'), 'agents')
         if (kind === 'local-locked') {
@@ -100,7 +106,7 @@ for (const width of [1440, 390, 320]) {
           assert.equal(await page.locator('[data-sw-settings-field]').count(), 0)
         }
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'Agents fits the width')
-        await page.locator('[data-sw-nav="settings"]').first().click()
+        await pickNav('settings')
         await page.locator('[data-sw-settings="general"]').waitFor()
         await page.locator('[data-sw-settings-updates]').click()
         await page.locator('[data-sw-app-updates]').waitFor()
@@ -111,7 +117,7 @@ for (const width of [1440, 390, 320]) {
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
         assert.deepEqual(forbiddenRequests, [])
         assert.deepEqual(errors, [])
-        await page.locator('[data-sw-nav="projects"]').click()
+        await pickNav('projects')
         await page.locator('[data-sw-local-open-board]').first().click()
         await page.locator('[data-sw-profile-menu]').first().waitFor()
         assert.equal(new URL(page.url()).searchParams.get('board'), install.setup.config.boards[0].id)

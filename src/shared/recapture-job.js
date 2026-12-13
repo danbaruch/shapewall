@@ -41,6 +41,8 @@ export const RECAPTURE = Object.freeze({
   pollMs: 5_000,
 })
 
+export const JOB_ID_RE = /^rj_[a-f0-9]{24}$/
+export const LEASE_RE = /^[a-f0-9]{48}$/
 export const JOB_STATES = ['queued', 'claimed', 'capturing', 'done', 'failed', 'expired', 'cancelled']
 export const ACTIVE_STATES = ['queued', 'claimed', 'capturing']
 export const TERMINAL_STATES = ['done', 'failed', 'expired', 'cancelled']

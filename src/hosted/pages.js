@@ -5,7 +5,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import express from 'express'
-import { assetHeaders } from '../server/app.js'
 import { ID_PATTERNS, randomToken } from './crypto.js'
 import { createProjectStore } from './projects.js'
 import { readPublic } from './public.js'
@@ -83,10 +82,7 @@ export function mountPages(app, { db, dataDir, consoleDir, clientDir, turnstile,
   app.get('/w/:ws/p/:pid/index.html', (req, res) => res.redirect(302, './'))
   app.get('/w/:ws/p/:pid/sw.js', removeWorker)
   if (clientBuilt) {
-    app.use(
-      '/w/:ws/p/:pid/assets',
-      express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false, setHeaders: assetHeaders }),
-    )
+    app.use('/w/:ws/p/:pid/assets', express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }))
     app.use('/w/:ws/p/:pid', express.static(clientDir, { index: false, maxAge: '1h' }))
   }
   // Routing is not strict about the trailing slash, but the client's
@@ -117,10 +113,7 @@ export function mountPages(app, { db, dataDir, consoleDir, clientDir, turnstile,
   app.get('/p/:pubid/index.html', (req, res) => res.redirect(302, './'))
   app.get('/p/:pubid/sw.js', removeWorker)
   if (clientBuilt) {
-    app.use(
-      '/p/:pubid/assets',
-      express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false, setHeaders: assetHeaders }),
-    )
+    app.use('/p/:pubid/assets', express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }))
     app.use('/p/:pubid', express.static(clientDir, { index: false, maxAge: '1h' }))
   }
   app.get('/p/:pubid', (req, res) => {
@@ -138,10 +131,7 @@ export function mountPages(app, { db, dataDir, consoleDir, clientDir, turnstile,
   app.get('/s/:sid/index.html', (req, res) => res.redirect(302, './'))
   app.get('/s/:sid/sw.js', removeWorker)
   if (clientBuilt) {
-    app.use(
-      '/s/:sid/assets',
-      express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false, setHeaders: assetHeaders }),
-    )
+    app.use('/s/:sid/assets', express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }))
     app.use('/s/:sid', express.static(clientDir, { index: false, maxAge: '1h' }))
   }
   app.get('/s/:sid', (req, res) => {

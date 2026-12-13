@@ -1,6 +1,5 @@
 // `shapewall serve`: the local board server, and the checks that decide what it may share.
 
-import { UPDATE_RESTART_EXIT } from '../update/routes.js'
 import fs from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { isLoopback } from '../net.js'
@@ -108,9 +107,6 @@ export async function listenFailure(error, { port, host, config, flags = {} }) {
   return friendly
 }
 
-// What a managed installer's service manager restarts (SHAPEWALL_UPDATE_RESTART): src/update/routes.js.
-export { UPDATE_RESTART_EXIT }
-
 export async function serve(flags, out) {
   const config = loadConfig(flags.config)
   // Not while shapewall migrate runs or after one stopped midway, nor for boards it moved to the solo engine.
@@ -194,10 +190,6 @@ export async function serve(flags, out) {
     localAccounts,
     buzzBridge: flags['buzz-bridge'] || null,
     allowRemoteAgent: Boolean(flags['allow-remote-agent']),
-    // A managed installer opts in to restart only this serve process after
-    // its fixed helper switches an immutable release pointer. The existing
-    // service manager restarts exit 75; ordinary CLI installs never exit.
-    appUpdate: process.env.SHAPEWALL_UPDATE_RESTART === '1' ? { onRestart: () => shutdown(UPDATE_RESTART_EXIT) } : {},
     log: (line) => out(line),
   })
   const tls = flags['tls-cert'] ? { cert: fs.readFileSync(flags['tls-cert']), key: fs.readFileSync(flags['tls-key']) } : null

@@ -2120,7 +2120,6 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     capture,
     canCapture,
     busy,
-    setCaptureConfirm,
     recapture,
     recaptureScopes: recaptureScopeList,
     recaptureTitle: targetTitle,

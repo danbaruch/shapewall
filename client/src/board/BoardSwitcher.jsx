@@ -33,26 +33,29 @@ async function getJson(url) {
   return response.json()
 }
 
-// What the menu lists, fetched on its first opening (and again after a
-// failure). `load` is safe to call any number of times.
-function useLazy(fetcher) {
-  const [state, setState] = useState({ data: null, loading: false, error: null })
-  const started = useRef(false)
+// What the menu lists, refreshed each time the menu opens, with a sequence
+// guard so stale responses after a workspace or board change are ignored.
+function useSwitcherLoader(key, fetcher) {
+  const [state, setState] = useState({ key, data: null, loading: false, error: null })
+  const request = useRef(0)
   const latest = useRef(fetcher)
   latest.current = fetcher
   const load = useCallback(() => {
-    if (started.current) return
-    started.current = true
-    setState((current) => ({ ...current, loading: true, error: null }))
+    const seq = ++request.current
+    setState((current) => ({ key, data: current.key === key ? current.data : null, loading: true, error: null }))
     latest.current().then(
-      (data) => setState({ data, loading: false, error: null }),
-      () => {
-        started.current = false
-        setState({ data: null, loading: false, error: 'Could not load the list.' })
-      },
+      (data) => seq === request.current && setState({ key, data, loading: false, error: null }),
+      () =>
+        seq === request.current &&
+        setState((current) => ({
+          key,
+          data: current.key === key ? current.data : null,
+          loading: false,
+          error: 'Could not load the list.',
+        })),
     )
-  }, [])
-  return [state, load]
+  }, [key])
+  return [state.key === key ? state : { key, data: null, loading: false, error: null }, load]
 }
 
 function hostedMenu(info, loaded) {
@@ -162,7 +165,8 @@ export function BoardSwitcher({
   className,
 }) {
   const kind = switcherKind(info, localSettingsAvailable)
-  const [loaded, load] = useLazy(async () => {
+  const loaderKey = `${kind || 'none'}:${info?.workspace?.id || ''}`
+  const [loaded, load] = useSwitcherLoader(loaderKey, async () => {
     if (kind === 'hosted') {
       const [me, detail] = await Promise.all([
         getJson('/auth/me').catch(() => null),

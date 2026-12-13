@@ -22,9 +22,6 @@
 //   kept in the data folder (team.json), so a later `serve` starts the way it
 //   was left. While the engine runs, `serve --team [off]` switches it there.
 //   Each start prints who can reach the board.
-// - Self-update (G10): SHAPEWALL_UPDATE_RESTART=1 makes a successful apply
-//   that needs a restart stop the engine with exit 75 (what the service
-//   manager restarts), as `serve` does; a stop waits for an apply in flight.
 // - Refused while `shapewall migrate` runs or after one stopped midway.
 import fs from 'node:fs'
 import { randomBytes } from 'node:crypto'
@@ -35,7 +32,6 @@ import { acquireLock, isLockLive, processStartTime, readLock, releaseLock } from
 import { assertMigrationAllows, prepareEngineFolder } from '../../engine-folder.js'
 import { localUserName } from '../../server/local-user.js'
 import { openBrowser } from '../../cli/open.js'
-import { UPDATE_RESTART_EXIT } from '../../cli/serve.js'
 import { keyWarningLines } from '../../config-keys.js'
 import { pathToFileURL } from 'node:url'
 import { verifyEngine } from '../../engine-target.js'
@@ -305,8 +301,6 @@ export async function serveEngine(flags, out, options = {}) {
     localAgent: agentPlan && !agentPlan.off ? { ...agentPlan.identity, machine: null } : null,
     // Team mode (R6): asked for now (true, false) or the way it was left (null); the tailnet HTTPS port.
     team: { ...(team === null ? {} : { want: team }), ...(teamPort ? { httpsPort: teamPort } : {}), ...(options.team || {}) },
-    // A managed installer opts in to a restart after its helper switched the release (exit 75), as `serve`.
-    appUpdate: env.SHAPEWALL_UPDATE_RESTART === '1' ? { onRestart: () => holder.stop?.(UPDATE_RESTART_EXIT) } : {},
   }
   let handle
   try {

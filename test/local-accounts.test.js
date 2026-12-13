@@ -384,7 +384,7 @@ test('account session gates APIs, captures, capabilities and logout without touc
   assert.equal(info.user.name, 'Dan Fixture')
   assert.equal(info.localAccounts, true)
   assert.equal(info.agent, null)
-  assert.equal((await owner.browser.post('/api/app-update/apply', {})).status, 403, 'an account is not an updater capability')
+  assert.equal((await owner.browser.post('/api/app-update/apply', {})).status, 404, 'no in-app updater route exists')
   assert.equal(fs.readFileSync(file, 'utf8'), previous)
   const token = owner.browser.jar.get('sw_local_session')
   assert.ok(instance.db.prepare('SELECT 1 FROM sessions WHERE token_hash = ?').get(sha256(token)))
@@ -441,20 +441,15 @@ test('rev55 L3: the real peer check passes this process own loopback requests', 
   assert.equal(sameUserPeer(null, { platform: 'darwin', uid: 1 }), null)
 })
 
-test('setup proxy capability is separate from account and update privileges', async () => {
+test('setup proxy capability is separate from account privileges', async () => {
   const instance = await fixture({
     app: {
       shared: true,
-      env: { SHAPEWALL_ACCOUNT_SETUP_TOKEN: 'proxy-setup', SHAPEWALL_UPDATE_TOKEN: 'proxy-update-capability-0123456789abcdef' },
+      env: { SHAPEWALL_ACCOUNT_SETUP_TOKEN: 'proxy-setup' },
     },
   })
   const browser = instance.browser()
   assert.equal((await browser.get('/auth/me', { headers: { 'X-Shapewall-Settings-Token': 'fixture-owner' } })).json.setupAllowed, false)
-  assert.equal(
-    (await browser.get('/auth/me', { headers: { 'X-Shapewall-Update-Token': 'proxy-update-capability-0123456789abcdef' } })).json
-      .setupAllowed,
-    false,
-  )
   const owner = await enroll(instance, browser, { 'X-Shapewall-Account-Setup-Token': 'proxy-setup' })
   const info = (await owner.browser.get('/api/info')).json
   assert.equal(info.shareEnabled, false)

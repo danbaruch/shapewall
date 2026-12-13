@@ -223,7 +223,8 @@ function film(def, dir) {
         throw new Error(`${def.master} changed while it was being encoded; run the script again when it is finished`)
       }
       // The High profile level depends on both the size and frame rate (48 fps at 1080p exceeds level 4.0).
-      const mime = type ?? `video/mp4; codecs="avc1.6400${probe(out).level.toString(16)}${info.audio ? ', mp4a.40.2' : ''}"`
+      const mime =
+        type ?? `video/mp4; codecs="avc1.6400${probe(out).level.toString(16).padStart(2, '0')}${info.audio ? ', mp4a.40.2' : ''}"`
       sources.push({ ...publish(def.id, String(height), out), type: mime, height })
     }
   }

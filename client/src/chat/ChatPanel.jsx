@@ -17,9 +17,7 @@ import { cn } from '../lib/utils'
 import { useResource } from '../lib/hooks'
 import { useAgentsChanged } from '../lib/agentEvents'
 import { cropCapture, ATTACH_MAX, fromFile, imageFiles } from './images'
-import { NaturalDownloadStrip } from './ReadAloud'
 import { savedVoice, saveVoice, useDictation, useSpeaker } from './speech'
-import { checkDownloaded, startNatural } from './tts/natural.js'
 import { loadReadAloud, saveReadAloud } from './tts/settings.js'
 import { answerPermission, branchAction, stopThread, threadPath, undoTurn } from './stream'
 import { useFollowScroll } from './follow'
@@ -216,21 +214,6 @@ export default function ChatPanel({
   const [voiceUri, setVoiceUri] = useState(savedVoice)
   const [readAloud, setReadAloud] = useState(loadReadAloud)
   const speaker = useSpeaker()
-  // Natural voices on and already downloaded: load them from the browser's
-  // cache now, so the first Read aloud uses them.
-  useEffect(() => {
-    if (!readAloud.natural) return
-    let live = true
-    checkDownloaded()
-      .then((downloaded) => live && downloaded && startNatural({ voice: readAloud.voice }))
-      // No cache to read (private window, storage blocked): the voices load on first use.
-      .catch(() => {})
-    return () => {
-      live = false
-    }
-    // Only turning it on loads it; a new voice is fetched on its first use.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readAloud.natural])
   // The thread on screen now, for async work that started in another one.
   const threadRef = useRef(threadId)
   threadRef.current = threadId
@@ -970,7 +953,6 @@ export default function ChatPanel({
         />
       ) : (
         <>
-          <NaturalDownloadStrip touch={touch} />
           {/* Above the thread, which may already hold messages from an agent connected before. */}
           {batch?.offered && batch.batch ? (
             <div className="shrink-0 px-3 pt-3" data-sw-chat-batch="true">

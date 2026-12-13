@@ -1,14 +1,9 @@
-// Voice in (Web Speech recognition) and read aloud (speechSynthesis, or the
-// natural voice in tts/, which runs in this browser). Both are optional: where
-// a browser lacks them, the composer explains the editable-text fallback.
-// Note: Chrome's recognition sends the audio to Google's speech service.
+// Voice in (Web Speech recognition) and read aloud (speechSynthesis). Both are
+// optional: where a browser lacks them, the composer explains the editable-text
+// fallback. Note: Chrome's recognition sends the audio to Google's speech service.
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { speakableText } from './Markdown'
-import { cancelSpeech, naturalStore, synthesize } from './tts/natural.js'
-import { createPlayer, speakQueue } from './tts/queue.js'
-import { speakable, splitSentences } from './tts/text.js'
-import { SAMPLE_RATE } from './tts/voices.js'
 
 const Recognition = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : undefined
 export const canRecognize = Boolean(Recognition)
@@ -177,16 +172,14 @@ export function saveVoice(uri) {
   }
 }
 
-// One message reads at a time, with the natural voice when it is on and
-// loaded (tts/), else the system voice. Returns { speakingId, paused,
-// engine, speak(id, markdown, { voiceUri, readAloud }), pause, resume, stop }.
+// One message reads at a time with the browser's speechSynthesis.
+// Returns { speakingId, paused, engine, error, speak(id, markdown, { voiceUri, readAloud }), pause, resume, stop }.
 export function useSpeaker() {
   const [speakingId, setSpeakingId] = useState(null)
   const [paused, setPaused] = useState(false)
   const [engine, setEngine] = useState(null)
   const [error, setError] = useState(null)
   const run = useRef(null)
-  const player = useRef(null)
 
   const finish = useCallback((session) => {
     if (run.current !== session) return
@@ -197,10 +190,7 @@ export function useSpeaker() {
   }, [])
 
   const stop = useCallback(() => {
-    run.current?.controller.abort()
     run.current = null
-    cancelSpeech()
-    player.current?.stop()
     if (canSpeak) window.speechSynthesis.cancel()
     setSpeakingId(null)
     setPaused(false)
@@ -240,61 +230,27 @@ export function useSpeaker() {
     (id, markdown, { voiceUri = '', readAloud = {} } = {}) => {
       stop()
       setError(null)
-      const controller = new AbortController()
-      const session = { id, controller }
+      const session = { id }
       run.current = session
       setSpeakingId(id)
-      const natural = readAloud.natural && naturalStore.get().status === 'ready'
-      if (!natural) return speakSystem(session, speakableText(markdown), voiceUri, readAloud.speed)
-      // Inside the click: browsers only start audio from a user gesture.
-      try {
-        player.current ??= createPlayer(SAMPLE_RATE)
-        player.current.unlock()
-      } catch {
-        return speakSystem(session, speakableText(markdown), voiceUri, readAloud.speed)
-      }
-      setEngine('natural')
-      const sentences = splitSentences(speakable(speakableText(markdown, { lines: true })))
-      speakQueue({
-        sentences,
-        synthesize: (sentence) => synthesize(sentence, { voice: readAloud.voice, speed: readAloud.speed }),
-        play: (samples) => player.current.play(samples),
-        signal: controller.signal,
-      })
-        .then(() => finish(session))
-        .catch((error) => {
-          if (controller.signal.aborted) return
-          // The rest of the message in the system voice; the worker drops
-          // the sentences still queued for the natural one.
-          cancelSpeech()
-          speakSystem(session, sentences.slice(error.index ?? 0).join(' '), voiceUri, readAloud.speed)
-        })
+      speakSystem(session, speakableText(markdown), voiceUri, readAloud.speed)
     },
-    [finish, speakSystem, stop],
+    [speakSystem, stop],
   )
 
   const pause = useCallback(() => {
     if (!run.current) return
-    if (engine === 'natural') player.current?.pause()
-    else if (canSpeak) window.speechSynthesis.pause()
+    if (canSpeak) window.speechSynthesis.pause()
     setPaused(true)
-  }, [engine])
+  }, [])
 
   const resume = useCallback(() => {
     if (!run.current) return
-    if (engine === 'natural') player.current?.resume()
-    else if (canSpeak) window.speechSynthesis.resume()
+    if (canSpeak) window.speechSynthesis.resume()
     setPaused(false)
-  }, [engine])
+  }, [])
 
-  useEffect(
-    () => () => {
-      stop()
-      player.current?.close()
-      player.current = null
-    },
-    [stop],
-  )
+  useEffect(() => () => stop(), [stop])
   useEffect(() => {
     const hide = () => {
       if (document.hidden) stop()
@@ -310,8 +266,4 @@ export function useSpeaker() {
     () => ({ speakingId, paused, engine, error, speak, pause, resume, stop }),
     [speakingId, paused, engine, error, speak, pause, resume, stop],
   )
-}
-
-export function useNatural() {
-  return useSyncExternalStore(naturalStore.subscribe, naturalStore.get, naturalStore.get)
 }
