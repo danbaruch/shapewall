@@ -31,7 +31,7 @@ const FILMS = [
   { id: 'tour', master: 'tour.mp4', posterAt: 20.2, captions: 'tour.vtt', heights: [1080, 720] },
   // Docs walkthroughs (narrated, with English subtitles): posters pick an active product or config frame.
   { id: 'docs-quickstart', master: 'docs-quickstart.mp4', posterAt: 3.8, captions: 'docs-quickstart.vtt', heights: [1080, 720] },
-  { id: 'docs-agent-loop', master: 'docs-agent-loop.mp4', posterAt: 40, captions: 'docs-agent-loop.vtt', heights: [1080, 720] },
+  { id: 'docs-agent-loop', master: 'docs-agent-loop.mp4', posterAt: 2.0, captions: 'docs-agent-loop.vtt', heights: [1080, 720] },
   { id: 'docs-auth-states', master: 'docs-auth-states.mp4', posterAt: 41, captions: 'docs-auth-states.vtt', heights: [1080, 720] },
   { id: 'docs-team-mode', master: 'docs-team-mode.mp4', posterAt: 38, captions: 'docs-team-mode.vtt', heights: [1080, 720] },
 ]
