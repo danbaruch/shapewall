@@ -59,12 +59,12 @@ test('a dragged card is held inside the canvas: not under the panel, off screen 
   assert.deepEqual(clampMoved({ x: 5000, y: -400 }, box, 340, 220), { x: 1060 - 10 - 340, y: 100 })
   assert.deepEqual(clampMoved({ x: -50, y: 5000 }, box, 340, 220), { x: 70, y: 890 - PLACE_PADDING.bottom - 220 })
   // The strip of the zoom controls and the board's tools; with the tools' note showing, its row too.
-  assert.equal(PLACE_PADDING.bottom, 60)
-  assert.deepEqual(NOTE_PADDING, { top: 10, right: 10, bottom: 100, left: 10 })
-  assert.deepEqual(clampMoved({ x: -50, y: 5000 }, box, 340, 220, NOTE_PADDING), { x: 70, y: 890 - 100 - 220 })
+  assert.equal(PLACE_PADDING.bottom, 80)
+  assert.deepEqual(NOTE_PADDING, { top: 10, right: 10, bottom: 120, left: 10 })
+  assert.deepEqual(clampMoved({ x: -50, y: 5000 }, box, 340, 220, NOTE_PADDING), { x: 70, y: 890 - 120 - 220 })
   // A card that fits below its element without the note goes above it with the note up.
-  const target = { left: 300, top: 400, right: 600, bottom: 560 }
-  const pin = { left: 586, top: 386, right: 614, bottom: 414 }
+  const target = { left: 300, top: 380, right: 600, bottom: 540 }
+  const pin = { left: 586, top: 366, right: 614, bottom: 394 }
   const wide = { left: 60, top: 90, right: 700, bottom: 890 }
   assert.deepEqual(placePopover({ pin, target, box: wide, width: 340, height: 240 }), { side: 'bottom', on: 'target' })
   assert.deepEqual(placePopover({ pin, target, box: wide, width: 340, height: 240, padding: NOTE_PADDING }), { side: 'top', on: 'target' })

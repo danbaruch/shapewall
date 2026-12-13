@@ -23,12 +23,14 @@ export const DOCK = {
   zoomFull: 197,
   zoomCompact: 122,
   minimap: 168,
-  // The tools pill: a 1 px border and 2 px padding a side, 2 px between buttons.
-  frame: 6,
-  between: 2,
-  button: 32,
-  // Phones: an 8 px margin (m-2), 44 px targets, the Fit button bottom left.
+  // The desktop tools pill: a 1 px border and 4 px padding a side, 4 px between 40 px buttons.
+  frame: 10,
+  between: 4,
+  button: 40,
+  // Phones: an 8 px margin (m-2), 2 px padding/gap, 44 px targets, the Fit button bottom left.
   touchMargin: 8,
+  touchFrame: 6,
+  touchBetween: 2,
   touchButton: 44,
   fit: 44,
 }
@@ -43,7 +45,10 @@ export const NOTE_ROOM = 600 + 2 * (DOCK.minimap + DOCK.margin + DOCK.gap)
 // Select and Hand and the rest (1 px with 2 px each side, and its own gap).
 export function toolsWidth(count, touch = false, divider = false) {
   if (count <= 0) return 0
-  return DOCK.frame + count * (touch ? DOCK.touchButton : DOCK.button) + (count - 1) * DOCK.between + (divider ? 5 + DOCK.between : 0)
+  const frame = touch ? DOCK.touchFrame : DOCK.frame
+  const between = touch ? DOCK.touchBetween : DOCK.between
+  const button = touch ? DOCK.touchButton : DOCK.button
+  return frame + count * button + (count - 1) * between + (divider ? 5 + between : 0)
 }
 
 // width: the canvas's width. tools: the pill's width. left: the widths the

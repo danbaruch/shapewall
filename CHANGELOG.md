@@ -16,6 +16,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Centered Console layout on ultrawide screens:** Re-centered the unified `100rem` Console column (`mx-auto max-w-[100rem]`) so ultrawide monitors stay balanced instead of pinning pages hard-left.
 - **API tokens table spacing:** Rebalanced token row columns and padding so token names, prefixes, agent badges, and scope chips have room without crowding against empty metadata columns.
 - **Board Agents drawer links:** Clicking an agent's name or description in the board Agents drawer no longer navigates away to Agent Settings; use the dedicated Settings button beside **Chat** instead.
+- **Larger desktop board tool dock:** Scaled the floating bottom tool dock on desktop up to `50px` tall (`40px` hit targets, `19px` icons, `rounded-xl`) so primary canvas tools stand out clearly.
+- **Expanded page action bar on desktop:** Clicking a page to focus it on laptop and desktop screens now opens its action bar (**Comment**, **Checks**, **Capture**, **Open**) directly instead of collapsing behind a `...` button when zoomed in.
 
 ## 1.6.2 - 2026-12-13
 
