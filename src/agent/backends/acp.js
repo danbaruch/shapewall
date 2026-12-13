@@ -114,6 +114,15 @@ export const READ_ONLY_MODES = {
   antigravity: ['default', 'plan'],
   gemini: ['default', 'plan'],
 }
+// The session modes a known agent may run in when making fixes from a board:
+// modes that ask before acting so every edit goes through the approval gate.
+export const REMOTE_EDIT_MODES = {
+  claude: ['default', 'plan'],
+  codex: ['default', 'ask', 'read-only'],
+  goose: ['approve', 'chat'],
+  antigravity: ['default', 'plan'],
+  gemini: ['default', 'plan'],
+}
 // The adapter versions the read-only and edit sessions were proven with,
 // against the real adapter (docs/agent-hardening.md). Another version is
 // used as it is, with a plain warning: an adapter changes what it starts a
@@ -238,6 +247,11 @@ export function readOnlyEnv(kind) {
   if (kind === 'codex') return { INITIAL_AGENT_MODE: 'read-only' }
   // goose: chat only, no tool calls, whatever GOOSE_MODE the person set.
   if (kind === 'goose') return { GOOSE_MODE: 'chat' }
+  return {}
+}
+export function remoteEditEnv(kind) {
+  // goose: ask before every tool call, whatever GOOSE_MODE the person set.
+  if (kind === 'goose') return { GOOSE_MODE: 'approve' }
   return {}
 }
 
@@ -884,6 +898,7 @@ class AcpProcess {
       ...agentEnv(env),
       ...extraEnv,
       ...(readOnly ? readOnlyEnv(acpAgentKind(argv)) : {}),
+      ...(remoteEdit ? remoteEditEnv(acpAgentKind(argv)) : {}),
       ...(readOnly || remoteEdit || this.restricted ? connectedEnv(acpAgentKind(argv)) : {}),
       // The agent and every command it runs are an agent's (src/agent-run.js).
       ...agentRunEnv(),
@@ -1352,12 +1367,17 @@ class AcpProcess {
       : optionValues((this.modes?.availableModes || []).map((item) => ({ value: item?.id, name: item?.name })))
     return { id: config ? config.id : MODE_OPTION_ID, current, values }
   }
-  // Read only: is this mode one a connected agent may run in? A known
+  // Allowed session modes for a connected agent: read-only chat vs remote edits.
+  allowedModes() {
+    const table = this.readOnly ? READ_ONLY_MODES : REMOTE_EDIT_MODES
+    return table[acpAgentKind(this.argv)]
+  }
+  // Read only / remote edit: is this mode one a connected agent may run in? A known
   // agent: exactly the modes known to ask (or to be read-only by the
   // agent's own sandbox). Any other: a mode whose name does not say it acts
   // without asking.
   modeAllowed(item) {
-    const wanted = READ_ONLY_MODES[acpAgentKind(this.argv)]
+    const wanted = this.allowedModes()
     return wanted ? wanted.includes(item.value) : !UNSAFE_VALUE_RE.test(`${item.value} ${item.name}`)
   }
   // A mode's display name, as the agent lists it.
@@ -1396,7 +1416,7 @@ class AcpProcess {
     const unsafe = this.unsafeMode()
     if (!unsafe) return
     const safe = unsafe.values.filter((item) => this.modeAllowed(item))
-    const wanted = READ_ONLY_MODES[acpAgentKind(this.argv)] || []
+    const wanted = this.allowedModes() || []
     // The agent's own asking mode first; never "plan" by choice: a planning
     // mode answers with a plan to approve, not an answer.
     const pick =

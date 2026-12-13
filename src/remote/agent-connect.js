@@ -18,7 +18,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { KNOWN_AGENTS, detectAgents } from '../agent/acp/detect.js'
 import { acpAgentKind } from '../agent/acp/command.js'
-import { ACP_DEFAULTS, acpHandshake, adapterName, adapterWarning } from '../agent/backends/acp.js'
+import { ACP_DEFAULTS, TESTED_ADAPTERS, acpHandshake, adapterName, adapterWarning } from '../agent/backends/acp.js'
 import { createBackend } from '../agent/backends/index.js'
 import { inside } from '../agent/acp/sandbox.js'
 import { agentSettings } from '../agent/config.js'
@@ -28,7 +28,7 @@ import { DEFAULT_OUTPUT_DIR, authFiles, findConfigFile, loadConfig, storageState
 import { closeSandbox } from '../agent/sandbox-exec.js'
 import { AGENT_SLUG_RE, forgetAgentCredential, pinAgentOwner, readAgentCredential, saveAgentCredential } from './credentials.js'
 import { fixRoot, sweepFixes } from './agent-fix.js'
-import { branchModeSettings } from '../agent/branch-mode.js'
+import { BRANCH_MODE_VAR, branchModeSettings } from '../agent/branch-mode.js'
 import { fatalLinkError, runAgentLink } from './agent-link.js'
 import { createEndpointBackend, endpointHost, endpointSettings } from './endpoint-backend.js'
 import {
@@ -65,20 +65,27 @@ function projectFor(flags, cwd) {
 }
 
 // Which local agent runs: --agent names a known one (claude, codex, goose,
-// gemini) or a saved agent's id; without it, this project's saved agent,
-// else the first known agent found on PATH. Always this machine's command.
-// The agents `agent connect` offers: the ones whose own controls were
-// proven, with the real adapter, to keep a read-only session from editing,
-// running commands and reading outside the project (docs/agent-hardening.md
-// says how). An agent that could not be proven that way is not offered:
-// refusing what it asks for is not enough when it does not ask.
+// antigravity, gemini) or a saved agent's id; without it, this project's saved
+// agent, else the first known agent found on PATH. Always this machine's command.
+//
+// `CONNECT_PROVEN`: agents whose own controls were proven, with the real
+// adapter, to keep a shared read-only session from editing, running commands
+// and reading outside the project (`--audience server`).
+// Other known coding agents (`CONNECT_KNOWN`) connect natively for their
+// owner (`--audience owner`, enforced on this machine), so Board Chat,
+// Fix with <agent> and @mentions work with whichever agent you use without
+// exposing unsandboxed read-only tools to teammates on shared boards.
 export const CONNECT_PROVEN = ['claude']
-const NOT_PROVEN = {
+export const CONNECT_KNOWN = KNOWN_AGENTS.map((agent) => agent.id)
+const NOT_SHARED = {
   codex:
-    'Codex cannot be connected in this release. Started read-only it changes no files, but its sandbox still runs shell commands and reads files outside the project without asking, and what it reads can leave this machine in an answer.',
-  goose: 'goose cannot be connected in this release: its chat-only mode could not be verified to keep every tool off.',
-  antigravity: 'Antigravity cannot be connected in this release: its read-only behaviour has not been verified for hosted boards.',
-  gemini: 'Gemini CLI cannot be connected in this release: its read-only behaviour has not been verified.',
+    'Codex cannot use --audience server (shared team read-only chat): started read-only its sandbox can still run shell commands and read files outside the project without asking.',
+  goose:
+    'goose cannot use --audience server (shared team read-only chat): its chat-only mode has not been verified to keep every tool off for teammates.',
+  antigravity:
+    'Antigravity cannot use --audience server (shared team read-only chat): its read-only behaviour has not been verified for untrusted teammates.',
+  gemini:
+    'Gemini CLI cannot use --audience server (shared team read-only chat): its read-only behaviour has not been verified for untrusted teammates.',
 }
 
 export function connectSettings(config, flags, env = process.env) {
@@ -86,8 +93,6 @@ export function connectSettings(config, flags, env = process.env) {
   const known = KNOWN_AGENTS.find((agent) => agent.id === wanted)
   const found = detectAgents(env)
   const fromKnown = (agent) => {
-    if (!CONNECT_PROVEN.includes(agent.id))
-      throw new Error(`${NOT_PROVEN[agent.id]} Connect Claude Code (--agent claude), or use "shapewall watch --remote" for this agent.`)
     const here = found.find((item) => item.id === agent.id)
     if (!here)
       throw new Error(
@@ -105,22 +110,24 @@ export function connectSettings(config, flags, env = process.env) {
   else {
     settings = agentSettings(config, env)
     if (!(settings.configured && settings.backend === 'acp')) {
-      // Only an agent that is offered: another one found first is passed over.
-      const first = found.find((item) => item.state === 'ready' && CONNECT_PROVEN.includes(item.id))
+      const first = found.find((item) => item.state === 'ready' && CONNECT_KNOWN.includes(item.id))
       if (!first)
         throw new Error(
-          'No agent that can be connected was found on this machine. Install Claude Code with its ACP adapter (npm install -g @agentclientprotocol/claude-agent-acp, https://shapewall.com/docs/agents). Codex, goose, Antigravity and Gemini CLI are not offered by agent connect in this release.',
+          'No coding agent with ACP was found on this machine. Install one of Claude Code (claude-agent-acp), Codex (codex-acp), Antigravity (agy), goose, or Gemini CLI (gemini) (https://shapewall.com/docs/agents).',
         )
       settings = fromKnown(KNOWN_AGENTS.find((agent) => agent.id === first.id))
     }
   }
-  if (settings.backend !== 'acp') throw new Error('Choose Claude Code for this connection with --agent claude.')
-  if (!settings.configured) throw new Error(settings.problem || 'That agent is not set up on this machine.')
-  // A saved agent or this project's own: the same rule, by what its command starts.
-  const kind = acpAgentKind(settings.acp.argv)
-  if (!CONNECT_PROVEN.includes(kind))
+  if (settings.backend !== 'acp')
     throw new Error(
-      `${NOT_PROVEN[kind] || `${settings.label} cannot be connected in this release: Shapewall cannot make an agent it does not know read-only by the agent's own controls.`} Connect Claude Code (--agent claude).`,
+      'Choose a coding agent for this connection with --agent claude|codex|antigravity|goose|gemini (or --endpoint for an API model).',
+    )
+  if (!settings.configured) throw new Error(settings.problem || 'That agent is not set up on this machine.')
+  // A saved agent or this project's own: must be one of the known ACP adapters.
+  const kind = acpAgentKind(settings.acp.argv)
+  if (!CONNECT_KNOWN.includes(kind))
+    throw new Error(
+      `${settings.label} cannot be connected with agent connect: choose one of the supported coding agents (Claude Code, Codex, Antigravity, goose, or Gemini CLI).`,
     )
   return settings
 }
@@ -259,6 +266,10 @@ export function policyChanges(flags, saved, kind = null, { cwd = process.cwd(), 
       throw new Error(
         '--audience: "owner" (ask the server to keep it to the person who connects it, and refuse other jobs here) or "server" (as set on the server)',
       )
+    if (flags.audience === 'server' && kind && kind !== 'custom' && !CONNECT_PROVEN.includes(kind))
+      throw new Error(
+        `${NOT_SHARED[kind] || 'This agent cannot use --audience server.'} Use --audience owner (the default) so only you can chat with it and run fixes, or connect Claude Code (--agent claude) for shared team chat.`,
+      )
     changes.audience = flags.audience
   }
   if (flags.approvals !== undefined) {
@@ -365,16 +376,29 @@ export function askedOf(policy, kind = null) {
 export const ENGINE_PARENT_VAR = 'SHAPEWALL_ENGINE_PARENT'
 const isEngineChild = (slug, env) => slug === 'local' && /^[1-9]\d*$/.test(String(env[ENGINE_PARENT_VAR] || ''))
 
-// The solo engine's own coding agent with branch mode on (G13): approvals "owner" for as long as nothing is saved
-// for that key, read in memory each time and never written, so turning branch mode off in the config takes it away
-// (rev57 R57-5). `shapewall agent set --as local --approvals none` (a saved key) always wins. -> defaults or null.
-//
-// And always (2.0 final review C-2): audience "owner", so the engine's own agent, which runs on the owner's machine,
-// takes work from its owner only, whatever a workspace admin sets on the server, until the owner saves another
-// (shapewall agent set --as local --audience server).
+function branchModeDisabled(config, env) {
+  const rawEnv = String(env?.[BRANCH_MODE_VAR] ?? '')
+    .trim()
+    .toLowerCase()
+  if (['0', 'false', 'off', 'no'].includes(rawEnv)) return true
+  if (['1', 'true', 'on', 'yes'].includes(rawEnv)) return false
+  return config?.agent?.branchMode === false
+}
+
+// The solo engine's own coding agent defaults:
+// - Always audience "owner", so the engine's own agent on this machine takes
+//   work from its owner only until the owner explicitly saves another.
+// - Approvals "owner" whenever the project has a git repository (or branch
+//   mode is turned on) and branch mode is not explicitly disabled, read in
+//   memory each time and never written, so Fix with <agent> works out of the
+//   box on a separate branch with owner approval per edit. Setting
+//   `agent.branchMode: false` or `shapewall agent set --as local --approvals none`
+//   turns fixes off cleanly.
 export function localAgentDefaults(config, env = process.env) {
   const owner = { audience: 'owner' }
-  if (!branchModeSettings(config, env).enabled) return owner
+  if (branchModeDisabled(config, env)) return owner
+  const gitHere = typeof config?.dir === 'string' && Boolean(config.dir) && fs.existsSync(path.join(config.dir, '.git'))
+  if (!branchModeSettings(config, env).enabled && !gitHere) return owner
   try {
     fixRoot(config.dir, env)
   } catch {
@@ -435,7 +459,10 @@ export async function agentConnect(
   const label = terminalSafe(settings.label || (endpoint ? 'Model endpoint' : 'Agent'))
   // Checked before anything is asked of anyone: a wrong flag changes nothing.
   // A value in the file that is not understood reads as the narrowest setting, and is said.
-  const defaults = isEngineChild(slug, env) ? (endpoint ? { audience: 'owner' } : localAgentDefaults(config, env)) : null
+  // Agents not verified for shared team read-only chat always default to owner-only.
+  const ownerOnly = !endpoint && !CONNECT_PROVEN.includes(kind)
+  const baseDefaults = isEngineChild(slug, env) ? (endpoint ? { audience: 'owner' } : localAgentDefaults(config, env)) : null
+  const defaults = ownerOnly ? { ...baseDefaults, audience: 'owner' } : baseDefaults
   const policyNow = readMachinePolicy(origin, slug, env, {
     warn: (text) => log(`Not understood, so read as the narrowest setting: ${text}`),
     defaults,
@@ -534,10 +561,15 @@ export async function agentConnect(
           allowTool: [],
         }
       : read
-  const policy = answerOnly(
-    COMMANDS_PROVEN.includes(kind) ? saved : { ...saved, commands: [], auto: saved.auto.filter((item) => item !== 'commands') },
-  )
+  const enforcePolicy = (read) => {
+    const narrowed = COMMANDS_PROVEN.includes(kind)
+      ? read
+      : { ...read, commands: [], auto: read.auto.filter((item) => item !== 'commands') }
+    return answerOnly(ownerOnly ? { ...narrowed, audience: 'owner' } : narrowed)
+  }
+  const policy = enforcePolicy(saved)
   if (saved.commands.length && !policy.commands.length) log(`Not in effect: the commands in ${policyFile(env)}. ${NO_COMMANDS}`)
+  if (ownerOnly && saved.audience === 'server') log(`Audience kept to owner: ${NOT_SHARED[kind] || `${label} is owner-only.`}`)
   const edits = policy.approvals !== 'none'
   if (edits) {
     // Said now rather than at the first fix: where fixes are made must be outside the project.
@@ -626,7 +658,8 @@ export async function agentConnect(
     const adapter = terminalSafe(adapterName(opened.agentInfo) || 'an adapter that does not say its version')
     const untested = adapterWarning(kind, opened.agentInfo, label)
     if (untested) log(`Warning: ${terminalSafe(untested)}`)
-    else log(`${label} answers through ${adapter}, a version this release was tested with.`)
+    else if (TESTED_ADAPTERS[kind]) log(`${label} answers through ${adapter}, a version this release was tested with.`)
+    else log(`${label} answers through ${adapter}.`)
 
     const backend = createBackend(
       // Read and answer only (src/agent/backends/acp.js readOnly), with the
@@ -729,9 +762,7 @@ export async function agentConnect(
             log(`Not understood, so read as the narrowest setting: ${text}`)
           },
         })
-        return answerOnly(
-          COMMANDS_PROVEN.includes(kind) ? read : { ...read, commands: [], auto: read.auto.filter((item) => item !== 'commands') },
-        )
+        return enforcePolicy(read)
       },
       remote,
       takeover: Boolean(flags.takeover),

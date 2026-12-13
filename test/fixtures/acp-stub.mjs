@@ -67,9 +67,11 @@ import { spawn } from 'node:child_process'
 const MODE = process.env.STUB_ACP_MODE || ''
 const OPTIONS = process.argv.includes('--options')
 const RO_MODES = process.argv.includes('--ro-modes')
+const CODEX_MODES = process.argv.includes('--codex-modes')
+const GOOSE_MODES = process.argv.includes('--goose-modes')
 const V106 = process.argv.includes('--v106')
 const SYSTEM_PROMPT = process.argv.includes('--system-prompt')
-const MODES = process.argv.includes('--modes') || RO_MODES || V106
+const MODES = process.argv.includes('--modes') || RO_MODES || CODEX_MODES || GOOSE_MODES || V106
 const SLOW_NEW = process.argv.includes('--slow-new')
 const argOf = (name) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3)
 const AGENT_INFO = argOf('agent-info')
@@ -107,7 +109,23 @@ const roModes = () => ({
     { id: 'bypassPermissions', name: 'Bypass permissions' },
   ],
 })
-const modes = () => (RO_MODES ? roModes() : plainModes())
+const codexModes = () => ({
+  currentModeId: mode === 'ask' ? process.env.INITIAL_AGENT_MODE || 'auto' : mode,
+  availableModes: [
+    { id: 'read-only', name: 'Read Only' },
+    { id: 'auto', name: 'Auto' },
+    { id: 'full-access', name: 'Full Access' },
+  ],
+})
+const gooseModes = () => ({
+  currentModeId: mode === 'ask' ? process.env.GOOSE_MODE || 'auto' : mode,
+  availableModes: [
+    { id: 'chat', name: 'Chat' },
+    { id: 'approve', name: 'Approve' },
+    { id: 'auto', name: 'Auto' },
+  ],
+})
+const modes = () => (RO_MODES ? roModes() : CODEX_MODES ? codexModes() : GOOSE_MODES ? gooseModes() : plainModes())
 const plainModes = () => ({
   currentModeId: mode,
   availableModes: [

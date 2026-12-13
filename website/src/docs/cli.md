@@ -16,7 +16,7 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 | Command                                                           | What it does                                                                                                                                                      |
 | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `shapewall agent setup [--remove]`                                | Register (or remove) the `shapewall` MCP server with Claude Code and Codex.                                                                                       |
-| `shapewall agent connect --remote URL`                            | Connect a local Claude Code agent (or an experimental `--endpoint` model) to a hosted server.                                                                     |
+| `shapewall agent connect --remote URL`                            | Connect a local coding agent (Claude Code, Codex, Antigravity, goose, Gemini CLI) or `--endpoint` model to a hosted server.                                       |
 | `shapewall agent sandbox [run \| watch \| doctor \| build-image]` | Run an isolated container agent for queued comments (e.g. `agent sandbox watch --once`; [sandboxed starter agent](/docs/agent-security#sandboxed-starter-agent)). |
 | `shapewall mcp [--remote URL]`                                    | Start the stdio MCP server for coding agents.                                                                                                                     |
 | `shapewall watch --exec "CMD"`                                    | Claim new open comments and run your agent command automatically.                                                                                                 |
@@ -237,8 +237,6 @@ Commands
       --no-claim            hand out every open comment once without claiming it (no agent status, beside other watchers)
                             a command that exits 0 must reply or set a status itself, else the
                             comment becomes needs-human (https://shapewall.com/docs/agents)
-  agent fix ID --agent NAME review a local pin, edit with codex, claude, antigravity or goose and recapture it
-      --retry               retry capture and reporting without running the editor
   agent setup               register the shapewall MCP server with Claude Code and Codex (each one on PATH),
                             so an agent opened in this project has the board's tools. Shows what changes and
                             asks first; backs up each file it changes; touches only the shapewall entry
@@ -273,9 +271,9 @@ Commands
                             on the board, and it reads this folder and answers. Read and answer only unless this
                             machine says more (--approvals). The first run is approved in the browser by an admin.
                             --remote URL
-      --agent NAME          which agent: claude, or a saved agent's id that runs Claude Code (default: this
-                            project's agent, else Claude Code when found). Codex, goose and Gemini CLI are not
-                            offered in this release. Never a command from the server
+      --agent NAME          which agent: claude, codex, antigravity, goose, gemini, or a saved agent's id
+                            (default: this project's agent, else the first ready agent found on PATH). Never a
+                            command from the server
       --endpoint            a model endpoint instead (experimental): Ollama, DeepSeek, OpenAI-compatible, from
                             this project's agent.baseUrl and agent.model, Settings > Agent or SHAPEWALL_AGENT_BASE_URL
                             and SHAPEWALL_AGENT_MODEL; the key stays in its variable. Answers only: no edits, no
@@ -288,7 +286,8 @@ Commands
       --as NAME             a second connection from this machine (its own token; default "default")
       --audience owner|server  "owner": the server keeps it to the person who connects it even if its audience
                             there is widened, and this machine refuses a job the server says is someone else's
-                            (no protection from a server that lies); "server" (default): its audience on the server
+                            (no protection from a server that lies; default and required for codex, antigravity,
+                            goose and gemini); "server" (default for claude): its audience on the server
       --approvals none|owner|admins  edits from the board. "none" (default): never. "owner": the person who
                             connected it may allow each edit on the board. "admins": whoever the server lets
                             answer (admins by default). A fix is made on a new branch in a folder of its own,
