@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import { Popover, PopoverAnchor, PopoverContent, Textarea } from '../components/ui'
 import { cn } from '../lib/utils'
+import { useAutoGrow } from '../lib/useAutoGrow'
 import { MENTION_KINDS, filterCommands, filterMentions, mentionText, typedCommand, typedMention } from './composerModel.js'
 
 export const MENTION_ICONS = { page: FileText, comment: MessageSquare, journey: Route, element: SquareDashedMousePointer, person: User }
@@ -38,11 +39,12 @@ const COMMAND_ICONS = {
 }
 
 export const ComposerInput = forwardRef(function ComposerInput(
-  { value, onChange, onKeyDown, candidates, mentions, onMention, commands, onCommand, className, ...props },
+  { value, onChange, onKeyDown, candidates, mentions, onMention, commands, onCommand, grow = null, className, ...props },
   forwardedRef,
 ) {
   const ref = useRef(null)
   useImperativeHandle(forwardedRef, () => ref.current)
+  useAutoGrow(ref, value, grow)
   const caretAt = useRef(null)
   useLayoutEffect(() => {
     const element = ref.current

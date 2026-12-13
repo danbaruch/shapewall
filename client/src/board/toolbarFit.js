@@ -61,7 +61,7 @@ export const TOOLBAR = {
 // window). The least still fits the three toggles with their words, a
 // three-digit comment count and the Agent pill inside the bar's padding
 // (test/toolbar-fit.test.js, and the board e2e with the real font).
-export const SIDE_PANEL = { width: 384, min: 368, max: 560, share: 0.4 }
+export const SIDE_PANEL = { width: 384, min: 368, max: 640, share: 0.4 }
 
 // What each step turns off. `collapsed(step).panels` is true from the panels step on.
 export function collapsed(step) {

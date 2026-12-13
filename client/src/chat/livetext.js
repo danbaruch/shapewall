@@ -41,11 +41,16 @@ export function streamingMarkdown(source) {
     .replace(/\r\n/g, '\n')
     .split('\n')
   let fence = null
-  for (const line of lines) {
+  let lastClosedLine = -1
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]
     const match = FENCE.exec(line)
     if (!match) continue
     if (!fence) fence = match[1]
-    else if (line.trim().startsWith(fence)) fence = null
+    else if (line.trim().startsWith(fence)) {
+      fence = null
+      lastClosedLine = i
+    }
   }
   // Inside an open code fence: it renders as code already (Markdown.jsx).
   // Only a half-typed closing fence is held back.
@@ -54,8 +59,10 @@ export function streamingMarkdown(source) {
     return lines.join('\n')
   }
   // A trailing line that is only the start of a block: a bullet, a number, a
-  // heading's hashes, a quote mark, or the first backticks of a fence.
-  if (/^\s*([-*+]|\d{1,9}[.)]|#{1,6}|>|`{1,3}|~{1,3})\s*$/.test(lines.at(-1)) && lines.at(-1).trim()) lines.pop()
+  // heading's hashes, a quote mark, or the first backticks of a fence (never
+  // a closing fence that just completed a code block).
+  if (lines.length - 1 !== lastClosedLine && /^\s*([-*+]|\d{1,9}[.)]|#{1,6}|>|`{1,3}|~{1,3})\s*$/.test(lines.at(-1)) && lines.at(-1).trim())
+    lines.pop()
   // A bare number on a new line may be the start of "1." (alone, it is just a number).
   else if (lines.length > 1 && /^\s*\d{1,9}$/.test(lines.at(-1))) lines.pop()
   // A table: rows wait for the rule under the header, and a row for its closing bar.
@@ -70,8 +77,9 @@ export function streamingMarkdown(source) {
     else if (end - 1 > start + 1 && !/\|\s*$/.test(lines[end - 1])) lines.splice(end - 1)
   }
   let text = lines.join('\n')
-  // Inline markers: only within the last paragraph.
-  const cut = text.lastIndexOf('\n\n') + 1
+  // Inline markers: only within the last paragraph, never inside a closed code fence.
+  const afterFence = lastClosedLine >= 0 ? lines.slice(0, lastClosedLine + 1).join('\n').length : 0
+  const cut = Math.max(text.lastIndexOf('\n\n') + 1, afterFence)
   let tail = text.slice(cut)
   // A link still being typed shows its label only.
   tail = tail.replace(/\[([^\]\n]*)\]\([^)\s]*$/, '$1').replace(/\[([^\]\n[]*)$/, '$1')

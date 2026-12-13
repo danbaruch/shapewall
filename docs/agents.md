@@ -74,13 +74,17 @@ Every agent follows the same five-step loop: **read** open comments -> **claim**
 
 `shapewall mcp` exposes these stdio tools:
 
-| Tool                                                    | What it does                                                                      |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `list_comments`, `get_comment`                          | List open/resolved comments or inspect one thread with element + file paths.      |
-| `set_comment_status`, `reply_to_comment`, `add_comment` | Mark `working` / `done` / `needs-human`, reply to a thread, or pin a new comment. |
-| `recapture_pages`                                       | Recapture touched pages after edits (also pushes when using `--remote`).          |
-| `board_link`                                            | Build a direct link to the board, a page, a comment, or a before/after diff.      |
-| `list_pages`, `list_journeys`                           | Inspect configured screens and flows.                                             |
+| Tool                                                    | What it does                                                                                            |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `list_comments`, `get_comment`                          | List open/resolved comments or inspect one thread with element + file paths.                            |
+| `set_comment_status`, `reply_to_comment`, `add_comment` | Mark `working` / `done` / `needs-human`, reply to a thread, or pin a new comment.                       |
+| `recapture_pages`                                       | Recapture touched pages after edits (pushes with `--remote`; optional `includeChecks` and `seo` flags). |
+| `run_checks`                                            | Run reliability and optional SEO checks across selected pages or the whole board.                       |
+| `board_link`                                            | Build a direct link to the board, a page, a comment, or a before/after diff.                            |
+| `list_pages`, `list_journeys`                           | Inspect configured screens and flows.                                                                   |
+| `save_journey`, `delete_journey`                        | Create, update, or delete board-authored user journeys (local boards, remote MCP, and owner UI chat).   |
+
+On hosted boards, owner **Agent Chat** turns automatically attach the `shapewall` board MCP server so you can ask an agent to map journeys, run checks, or recapture screens right from the UI. Use the **shield permission picker** (`Read only`, `Ask first`, `Auto`) in the chat composer footer to control how much autonomy each turn gets within what the connected machine permits.
 
 ### Comment JSON, images, and drawings <a id="which-interface-to-build-on"></a> <a id="images-and-drawings-on-comments"></a>
 

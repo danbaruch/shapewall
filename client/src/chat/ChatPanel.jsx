@@ -49,12 +49,15 @@ import {
   MENTIONS_MAX,
   TEXT_FILES_MAX,
   availableCommands,
+  chatPermissionState,
   commandPrompt,
   followUps as followUpsFor,
   isTextFile,
+  loadPermissionPref,
   mentionCandidates,
   modeInEffect,
   readTextFile,
+  savePermissionPref,
   slashInput,
 } from './composerModel.js'
 import { commentText } from '../../../src/comment-fields.js'
@@ -404,9 +407,11 @@ export default function ChatPanel({
   // The agent's options for this chat (agentOptions.js), set below; a
   // message takes the chat's choices with it.
   const optionsRef = useRef(null)
+  const permissionRef = useRef(null)
   // One turn: send, stream, finish (useChatTurn.js).
   const submit = useChatTurn({
     optionChoices: () => optionsRef.current?.forMessage() || null,
+    permissionMode: () => (hosted ? permissionRef.current || null : null),
     hostedFix: () => (hosted && fixRequest?.hosted && fixRequest.commentId === commentId ? fixRequest.hosted : null),
     confirmPasskey: hosted ? confirmHostedPasskey : null,
     boardId,
@@ -771,6 +776,28 @@ export default function ChatPanel({
     onLive: (options) => thread.setData((current) => (current?.id === threadId ? { ...current, options } : current)),
     onNotice: setNotice,
   })
+  const [pickedPermByAgent, setPickedPermByAgent] = useState({})
+  const permAgentKey = hosted ? agent?.id || agent?.label || null : null
+  const pickedPerm = permAgentKey ? (pickedPermByAgent[permAgentKey] ?? loadPermissionPref(permAgentKey)) : null
+  const permissionState = chatPermissionState({ hosted, agent, options: agentOptions.options, pickedMode: pickedPerm })
+  permissionRef.current = hosted && permissionState.visible ? permissionState.current : null
+  const onChoosePermission = (choice) => {
+    if (!choice?.available) return
+    if (!hosted && choice.localOption) {
+      agentOptions.choose(choice.localOption.id, choice.localOption.value)
+      return
+    }
+    if (hosted && permAgentKey) {
+      savePermissionPref(permAgentKey, choice.id)
+      setPickedPermByAgent((current) => ({ ...current, [permAgentKey]: choice.id }))
+    }
+  }
+  const hostedManageHref = useMemo(() => {
+    if (!hosted || !agent?.id) return null
+    const match = /^\/w\/([^/]+)\/p\/([^/]+)/.exec(globalThis.location?.pathname || '')
+    if (!match) return null
+    return `/w/${match[1]}/projects/${match[2]}/agents/${encodeURIComponent(agent.id)}`
+  }, [hosted, agent?.id])
   optionsRef.current = agentOptions
   // A local agent's line says which mode its session is in, once one has started.
   const mode = agent?.local ? modeInEffect(agentOptions.options) : null
@@ -1122,6 +1149,9 @@ export default function ChatPanel({
               options={agentOptions.options}
               optionsLoading={agentOptions.loading}
               onChooseOption={agentOptions.choose}
+              permission={permissionState}
+              onChoosePermission={onChoosePermission}
+              manageHref={hostedManageHref}
               onSubmit={send}
               // A shared thread that answers mentions only: Send to agent, and the line that says so.
               respond={selectedThread?.respond || null}

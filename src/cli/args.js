@@ -71,6 +71,7 @@ const BOOLEAN_FLAGS = new Set([
   'write',
   'no-agent-docs',
   'smtp-secure',
+  'metrics',
 ])
 
 const REPEATABLE = new Set(['only', 'exclude', 'allow-host', 'trusted'])
@@ -341,6 +342,8 @@ export const COMMAND_FLAGS = {
     'from',
     'keep-days',
     'check',
+    'log-format',
+    'metrics',
   ],
 }
 

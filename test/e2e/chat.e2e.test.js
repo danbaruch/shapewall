@@ -811,6 +811,13 @@ for (const width of [1440, 390, 320]) {
         .evaluate((el) => ({ height: el.clientHeight, content: el.scrollHeight, top: el.scrollTop }))
       assert.ok(scroll.content > scroll.height && scroll.top > 0, 'long and multiline drafts remain keyboard-scrollable')
       assert.equal(await page.locator('[data-sw-chat-input]').inputValue(), longDraft)
+      // Multiline drafts grow the composer upward from the same bottom edge, then shrink back when cleared.
+      const grown = await page.locator('[data-sw-chat-composer]').boundingBox()
+      assert.equal(grown.x, states.idle.composer.x)
+      assert.equal(grown.width, states.idle.composer.width)
+      assert.ok(grown.height > states.idle.composer.height, 'multiline draft grows the composer box')
+      assert.ok(Math.abs(grown.y + grown.height - (states.idle.composer.y + states.idle.composer.height)) <= 1)
+      await page.locator('[data-sw-chat-input]').fill('')
       assert.deepEqual(await page.locator('[data-sw-chat-composer]').boundingBox(), states.idle.composer)
       assert.equal(
         await page.locator('form [data-sw-chat-voice-privacy], form [data-sw-chat-voice-hint], form [data-sw-chat-label]').count(),

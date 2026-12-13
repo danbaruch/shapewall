@@ -368,20 +368,14 @@ export const DOC_GROUPS = [
         description:
           'Send comment events to a signed webhook, Slack, Discord, Telegram or email, with mentions routed to the right person and secrets kept in env vars.',
       },
-    ],
-  },
-  {
-    // Kept last and out of the main groups: an optional bridge for people who already run Buzz.
-    title: 'Optional bridges (experimental)',
-    docs: [
       {
         path: '/docs/buzz',
         file: 'buzz',
         repo: 'buzz',
-        nav: 'Buzz bridge',
-        title: 'Buzz bridge: reach agents in a Buzz channel | Shapewall',
+        nav: 'Buzz',
+        title: 'Buzz integration: notifications and agents | Shapewall',
         description:
-          'Experimental: send board comments to coding agents already in a self-hosted Buzz chat channel, through an owner-only local gateway with signed messages.',
+          'Connect Shapewall to Buzz with signed channel and DM notifications, MCP tools for Buzz-hosted agents, or the optional local buzz-bridge gateway.',
         og: 'docs-chat',
       },
     ],

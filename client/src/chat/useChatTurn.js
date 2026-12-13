@@ -61,6 +61,8 @@ export function useChatTurn({
   onFixDone,
   // The chat's agent options for this message ({ configId: value }) or null.
   optionChoices = () => null,
+  // The chat's permission mode ('read-only' | 'ask' | 'auto') for hosted turns, or null.
+  permissionMode = () => null,
   // A hosted board's fix ("Fix with Builder" on a comment): () => { agentId,
   // dispatchHash } for the fix being started, or null. The server takes the
   // comment as this person read it and makes the turn itself: no text, no
@@ -129,11 +131,21 @@ export function useChatTurn({
     // The chat's options (model, thinking, ...) go with every turn: a session
     // that stopped meanwhile starts with them again (src/agent/routes.js).
     const choices = optionChoices()
-    const withOptions = (value) => (choices && Object.keys(choices).length ? { ...value, options: choices } : value)
+    const perm = permissionMode()
+    const withChoices = (value) => ({
+      ...value,
+      ...(choices && Object.keys(choices).length ? { options: choices } : {}),
+    })
+    const withOptions = (value) => ({
+      ...withChoices(value),
+      ...(perm ? { permissionMode: perm } : {}),
+    })
     const body = push
       ? { push: true, ...(typeof push === 'string' ? { commit: push } : {}) }
       : remoteFix
-        ? withOptions({ fix: true, ...(remoteFix.agentId ? { agentId: remoteFix.agentId } : {}), dispatchHash: remoteFix.dispatchHash })
+        ? // A comment "Fix with <Agent>" picks its own target agent; keep that agent's
+          // approval policy instead of overriding it with whatever mode another agent had in chat.
+          withChoices({ fix: true, ...(remoteFix.agentId ? { agentId: remoteFix.agentId } : {}), dispatchHash: remoteFix.dispatchHash })
         : regenerate
           ? withOptions({ regenerate: regenerate.message.id })
           : withOptions({

@@ -2,14 +2,15 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 
 ## Core workflow commands
 
-| Command                                    | What it does                                                                                                          |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `shapewall doctor [--install-browser]`     | Check Node.js, Chromium, port 4600, and config. Downloads Chromium with `--install-browser`.                          |
-| `shapewall init [--base-url URL] [--ci]`   | Scan your app, write `shapewall.config.json`, update `.gitignore` and `AGENTS.md`. `--ci` adds a PR capture workflow. |
-| `shapewall auth record [--url URL]`        | Open a real browser so you can sign in and save a private `.shapewall-auth/*.auth.json` session for captures.         |
-| `shapewall capture [--only ID] [--env ID]` | Capture every configured screen at desktop and phone width.                                                           |
-| `shapewall serve [--open] [--team]`        | Start the local board on port 4600 (`--open` opens it; `--team` shares it over Tailscale).                            |
-| `shapewall open [--page ID] [--comment N]` | Open or print (`--print`) a direct link to the board, a screen, a comment, or before/after.                           |
+| Command                                    | What it does                                                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `shapewall doctor [--install-browser]`     | Check Node.js, Chromium, port 4600, and config. Downloads Chromium with `--install-browser`.                             |
+| `shapewall init [--base-url URL] [--ci]`   | Scan your app, write `shapewall.config.json`, update `.gitignore` and `AGENTS.md`. `--ci` adds a PR capture workflow.    |
+| `shapewall auth record [--url URL]`        | Open a real browser so you can sign in and save a private `.shapewall-auth/*.auth.json` session for captures.            |
+| `shapewall capture [--only ID] [--env ID]` | Capture every configured screen at desktop and phone width.                                                              |
+| `shapewall serve [--open] [--team]`        | Start the local board on port 4600 (`--open` opens it; `--team` shares it over Tailscale).                               |
+| `shapewall open [--page ID] [--comment N]` | Open or print (`--print`) a direct link to the board, a screen, a comment, or before/after.                              |
+| `shapewall update [--check] [--dry-run]`   | Check npm for a newer release and upgrade global or project npm installs directly (or print exact steps for git/Docker). |
 
 ## Agent & automation commands
 
@@ -19,7 +20,7 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 | `shapewall agent connect --remote URL`                            | Connect a local coding agent (Claude Code, Codex, Antigravity, goose, Gemini CLI) or `--endpoint` model to a hosted server.                                       |
 | `shapewall agent sandbox [run \| watch \| doctor \| build-image]` | Run an isolated container agent for queued comments (e.g. `agent sandbox watch --once`; [sandboxed starter agent](/docs/agent-security#sandboxed-starter-agent)). |
 | `shapewall mcp [--remote URL]`                                    | Start the stdio MCP server for coding agents.                                                                                                                     |
-| `shapewall watch --exec "CMD"`                                    | Claim new open comments and run your agent command automatically.                                                                                                 |
+| `shapewall watch --exec "CMD" [--all]`                            | Claim tagged or sent comments (`--all` includes untagged open comments) and run your agent command automatically.                                                 |
 | `shapewall comments [--open] [--json]`                            | List, add, reply, update status, or resolve comments from the terminal.                                                                                           |
 | `shapewall events`                                                | Stream board events as newline-delimited JSON.                                                                                                                    |
 
@@ -465,6 +466,8 @@ Hosted Shapewall (https://shapewall.com/docs/hosted)
                             ($SHAPEWALL_HOSTED_TAILNET_PASSKEYS=1, or hosted admin passkeys on|off). An account that adds one confirms with it
       --quotas FILE         per-workspace quotas (default <data>/quotas.json when it exists)
       --retention-hours N   prune old versions every N hours (default 6, 0 = off); --retention-keep N (2)
+      --log-format FORMAT   log output format: text (default) or json (or $SHAPEWALL_LOG_FORMAT=json)
+      --metrics             expose opt-in Prometheus /metrics (loopback only, or Bearer $SHAPEWALL_METRICS_TOKEN; $SHAPEWALL_METRICS=1)
   hosted setup-link         print the first account's one-time link (it is not in the log)
   hosted claim --data DIR --login LOGIN   (experimental)
                             with --tailnet-sign-in: make the first account on the server's own machine, no

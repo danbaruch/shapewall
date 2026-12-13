@@ -321,3 +321,30 @@ export function openPushIds(db) {
 export function pushStatus(db, id) {
   return prepare(db, 'SELECT status FROM pushes WHERE id = :id').get({ id })?.status ?? null
 }
+
+// Aggregate server-wide counts and storage bytes for opt-in Prometheus /metrics.
+// Never returns tenant ids, workspace/project names, or user data.
+export function serverMetrics(db) {
+  const workspaces = Number(prepare(db, 'SELECT COUNT(*) AS n FROM workspaces').get()?.n) || 0
+  const projects = Number(prepare(db, 'SELECT COUNT(*) AS n FROM projects').get()?.n) || 0
+  const boardBytes = Number(prepare(db, 'SELECT COALESCE(SUM(bytes), 0) AS n FROM boards').get()?.n) || 0
+  const fileBytes = Number(prepare(db, 'SELECT COALESCE(SUM(bytes), 0) AS n FROM comment_files').get()?.n) || 0
+  const chatBytes = Number(prepare(db, 'SELECT COALESCE(SUM(bytes), 0) AS n FROM chat_messages').get()?.n) || 0
+  const turns = prepare(db, 'SELECT kind, state, COUNT(*) AS n FROM chat_turns GROUP BY kind, state ORDER BY kind, state').all()
+  const durationRow = prepare(
+    db,
+    `SELECT COUNT(*) AS n,
+       COALESCE(SUM(CASE WHEN ended_at >= created_at THEN (julianday(ended_at) - julianday(created_at)) * 86400.0 ELSE 0.0 END), 0.0) AS seconds
+     FROM chat_turns WHERE ended_at IS NOT NULL`,
+  ).get()
+  return {
+    workspaces,
+    projects,
+    storageBytes: boardBytes + fileBytes + chatBytes,
+    turns,
+    turnDuration: {
+      count: Number(durationRow?.n) || 0,
+      seconds: Math.max(0, Number(durationRow?.seconds) || 0),
+    },
+  }
+}

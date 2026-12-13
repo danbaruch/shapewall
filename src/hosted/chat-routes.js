@@ -171,8 +171,10 @@ export function mountChatRoutes(
       ? `${agent.state === 'busy' ? 'Answering' : 'Online'}${agent.machine ? ` · ${agent.machine}` : ''}`
       : agent.chat.reason,
   })
+  const cleanPermissionMode = (value) => (['read-only', 'ask', 'auto'].includes(value) ? value : null)
   // What the chat panel reads about the agent of a thread.
   const agentInfo = (agent) => ({
+    id: agent?.id || null,
     configured: Boolean(agent),
     hosted: true,
     backend: 'hosted',
@@ -656,6 +658,7 @@ export function mountChatRoutes(
       return { message, turn }
     })
     const choices = cleanChoices(body.options || body.choices)
+    const permissionMode = cleanPermissionMode(body.permissionMode)
     const live = hub.open({
       id: made.turn.id,
       workspaceId: req.t.workspaceId,
@@ -666,6 +669,7 @@ export function mountChatRoutes(
       kind: 'fix',
       startedBy: req.user.id,
       ...(Object.keys(choices).length ? { choices } : {}),
+      ...(permissionMode ? { permissionMode } : {}),
       seed: [
         { name: 'user', data: { message: made.message } },
         { name: 'status', data: { text: `Waiting for ${agent.name}` } },
@@ -899,6 +903,7 @@ export function mountChatRoutes(
         return { id, name, mediaType, file, bytes: buffer.length, ...(source ? { source } : {}) }
       })
       const choices = cleanChoices(body.options || body.choices)
+      const permissionMode = cleanPermissionMode(body.permissionMode)
 
       // Which agent, and whether this message is for it at all.
       const agents = agentsFor(req.t)
@@ -1034,6 +1039,7 @@ export function mountChatRoutes(
         agentId: agent.id,
         startedBy: req.user.id,
         ...(Object.keys(choices).length ? { choices } : {}),
+        ...(permissionMode ? { permissionMode } : {}),
         seed: [
           { name: 'user', data: { message: made.message } },
           { name: 'status', data: { text: `Waiting for ${agent.name}` } },

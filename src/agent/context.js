@@ -77,7 +77,8 @@ export function remotePreamble({ approvals = 'none', auto = false } = {}) {
 ${REFS_RULE}
 
 This chat reads and answers only:
-- You may read the project's files to answer. From this chat you cannot change files, run commands or use tools that act: every such request is refused automatically and is not offered to anyone to approve. Do not retry a refused request and do not look for another way to make the change from the chat.
+- You may read the project's files to answer. From this chat you cannot change project files directly: every file-edit request is refused automatically and is not offered to anyone to approve. Do not retry a refused file-edit request and do not look for another way to edit project files from the chat.
+- If Shapewall board MCP tools (the \`shapewall\` server: \`list_pages\`, \`list_journeys\`, \`save_journey\`, \`delete_journey\`, \`run_checks\`, \`recapture_pages\`, \`add_comment\`, \`reply_to_comment\`, \`resolve_comment\`, etc.) or sandboxed commands listed in \`<shapewall-capabilities>\` are attached to this session, you may use them directly when the person asks (subject to any approval cards shown on the board).
 ${changes.join('\n')}
 
 ${REMOTE_DATA_RULES}`

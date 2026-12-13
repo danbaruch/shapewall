@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
 import { GitHubIcon, Logo } from './brand.jsx'
-import { Badge, Container, GetStarted, IconButton, cx } from './ui.jsx'
+import { Container, GetStarted, IconButton, cx } from './ui.jsx'
 import { ThemeMenu, ThemeSwitch } from './theme.jsx'
 import { AnimatePresence, DURATION, EASE, drop, m } from './motion.jsx'
 import { track } from '../analytics.js'
@@ -88,7 +88,6 @@ function Header() {
             <Link to="/" className="inline-flex rounded-lg" aria-label="Shapewall home">
               <Logo />
             </Link>
-            <Badge tone="amber">Beta</Badge>
           </div>
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
             {NAV.map((item) => (
@@ -253,7 +252,13 @@ function Footer() {
       <Container>
         <div className="flex flex-col gap-4 border-t border-line py-6 text-[13.5px] text-slate lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p>© 2026 Dan Baruch and Shapewall contributors.</p>
+            <p>
+              © 2026{' '}
+              <a href="https://danbaruch.com" target="_blank" rel="noopener noreferrer" className="text-inherit no-underline">
+                Dan Baruch
+              </a>{' '}
+              and Shapewall contributors.
+            </p>
             <p>Apache 2.0 core. Engine and team server under the Functional Source License.</p>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">

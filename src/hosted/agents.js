@@ -865,6 +865,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
               ? 'Edits on a branch, each approved by you here'
               : `Edits on a branch, each allowed by ${machine.approvals === 'owner' ? 'the person who connected it' : row.approval_answer_role === 'owner' ? 'an owner' : 'an admin'}`,
       commands: machine.commands.length,
+      owner: ownConnector,
       answer: { ok: answer.ok, reason: answer.reason },
       fix,
     }

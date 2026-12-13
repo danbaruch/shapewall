@@ -964,6 +964,7 @@ export function mountAgentLink(
           approvals: agents.approvalRules(req.agent),
           pr: { draft: effectiveAgentSettings(req.t, req.agent, row.board_id).draftPr !== false },
           choices: live.choices || null,
+          permissionMode: live.permissionMode || null,
           // A comment reaches this agent only when the person asking wrote it,
           // or the agent holds it, or its author is in the agent's audience
           // and the token API would show it to this agent's token (sent to an

@@ -410,7 +410,7 @@ test('desktop: on a screenshot the comment goes on the element under the click; 
   }
 })
 
-test('desktop: the side panel stops at 560 px or 40% of the window, a wider stored width is clamped, and the composer stays on the canvas', async () => {
+test('desktop: the side panel stops at 640 px or 40% of the window, a wider stored width is clamped, and the composer stays on the canvas', async () => {
   const context = await browser.newContext(DESKTOP)
   await context.addInitScript(() => {
     if (window !== window.top) return
@@ -426,21 +426,22 @@ test('desktop: the side panel stops at 560 px or 40% of the window, a wider stor
     await page.goto(boardUrl)
     await page.waitForSelector('[data-sw-node="home"]')
     const width = async () => Math.round((await page.locator('[data-sw-rail="comments"]').boundingBox()).width)
-    assert.equal(await width(), 560, 'the stored width is clamped on load')
-    assert.equal(await page.getAttribute('[data-sw-rail-handle]', 'aria-valuemax'), '560')
+    // At 1440px, 40% is 576px (below the 640px cap reached on 1600px+ displays).
+    assert.equal(await width(), 576, 'the stored width is clamped on load')
+    assert.equal(await page.getAttribute('[data-sw-rail-handle]', 'aria-valuemax'), '576')
 
-    // Dragged as far left as it goes: still 560.
+    // Dragged as far left as it goes: still 576.
     const handle = await page.locator('[data-sw-rail-handle]').boundingBox()
     await page.mouse.move(handle.x + handle.width / 2, 500)
     await page.mouse.down()
     await page.mouse.move(60, 500, { steps: 8 })
     await page.mouse.up()
-    assert.equal(await width(), 560)
+    assert.equal(await width(), 576)
     // The arrow keys cannot pass it either; the minimum is kept.
     await page.focus('[data-sw-rail-handle]')
     await page.keyboard.press('Shift+ArrowLeft')
-    assert.equal(await width(), 560)
-    for (let presses = 0; presses < 8; presses += 1) await page.keyboard.press('Shift+ArrowRight')
+    assert.equal(await width(), 576)
+    for (let presses = 0; presses < 12; presses += 1) await page.keyboard.press('Shift+ArrowRight')
     assert.equal(await width(), 368, "never narrower than the top bar's panel toggles need")
     await page.keyboard.press('Home')
     assert.equal(await width(), 384)
@@ -449,6 +450,10 @@ test('desktop: the side panel stops at 560 px or 40% of the window, a wider stor
     await page.setViewportSize({ width: 1100, height: 800 })
     for (let presses = 0; presses < 6; presses += 1) await page.keyboard.press('Shift+ArrowLeft')
     assert.equal(await width(), 440)
+    // A wide desktop (1700px): stops at the 640px cap.
+    await page.setViewportSize({ width: 1700, height: 800 })
+    for (let presses = 0; presses < 12; presses += 1) await page.keyboard.press('Shift+ArrowLeft')
+    assert.equal(await width(), 640)
     await page.setViewportSize(DESKTOP.viewport)
 
     // A comment near the panel's edge: its composer stays on the canvas, also
@@ -482,7 +487,7 @@ test('desktop: the side panel stops at 560 px or 40% of the window, a wider stor
     await page.mouse.down()
     await page.mouse.move(60, 700, { steps: 8 })
     await page.mouse.up()
-    assert.equal(await width(), 560)
+    assert.equal(await width(), 576)
     await inside('with the panel over the pin')
     await shot(page, 'ux-flow-3-panel-max')
     assert.deepEqual(errors, [])
