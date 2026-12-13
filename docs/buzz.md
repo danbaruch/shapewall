@@ -14,6 +14,6 @@ Give Buzz-hosted agents (Claude Code, Codex, Antigravity, or goose) direct acces
 
 For a hosted Shapewall server, run `shapewall login --remote <URL>` once, then run `shapewall agent setup --remote <URL>` to register `shapewall mcp --remote <URL>` (or set `SHAPEWALL_REMOTE` + `SHAPEWALL_TOKEN` when invoking `shapewall mcp --remote <URL>` directly).
 
-## Optional local bridge
+## Optional local bridge (experimental)
 
-If you prefer dispatching manual prompts from a local board to a Buzz channel gateway, `shapewall buzz-bridge --bridge-config ./buzz-bridge.json` runs an owner-only signed local bridge (credentials via `SHAPEWALL_BUZZ_SIGNER_CLAUDE` and `SHAPEWALL_BUZZ_SIGNER_CODEX`).
+If you prefer dispatching manual prompts from a local board to a Buzz channel gateway, `shapewall buzz-bridge --bridge-config ./buzz-bridge.json` runs an experimental owner-only signed local bridge (credentials via `SHAPEWALL_BUZZ_SIGNER_CLAUDE` and `SHAPEWALL_BUZZ_SIGNER_CODEX`).
