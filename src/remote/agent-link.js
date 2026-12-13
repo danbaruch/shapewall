@@ -28,6 +28,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { createHash, randomBytes } from 'node:crypto'
+import { compareVersions } from '../update/signal.js'
 import { redact } from '../agent/backends/openai.js'
 import { cardHash } from '../agent/card-hash.js'
 import { tokensToText } from '../agent/plain-text.js'
@@ -1408,6 +1409,9 @@ export async function runAgentLink({
       const said = await api.hello(helloBody({ takeover: taking }), controller.signal)
       agent = said?.agent && typeof said.agent.id === 'string' ? said.agent : null
       if (!agent) throw new Error('The server did not say which agent this is.')
+      if (said?.serverVersion && hello.version && compareVersions(hello.version, said.serverVersion) === -1) {
+        log(`Update available: this agent CLI is ${hello.version}, server is ${said.serverVersion}. Run: shapewall update`)
+      }
       // "The owner" is pinned on this machine: a server that later names someone else gets no owner at all.
       const saidOwner = cleanHandle(said.agent.owner?.handle)
       if (!ownerHandle && !ownerLost && saidOwner) {

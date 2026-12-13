@@ -15,6 +15,7 @@ import { watch } from './cli/watch.js'
 import { acpFlag, doctor, github } from './cli/misc.js'
 import { capture, links } from './cli/capture.js'
 import { buzzBridge, events, exportCommand, journeys, mcp, settings } from './cli/commands.js'
+import { maybeNotifyCliUpdate } from './update/cli-check.js'
 
 // Re-exported for the tests and older imports.
 export { COMMAND_FLAGS, suggestFlag } from './cli/args.js'
@@ -93,6 +94,10 @@ const COMMANDS = {
     return openCommand(flags, out)
   },
   doctor: ({ flags, out }) => doctor(flags, out),
+  update: async ({ flags, out, err, fetch }) => {
+    const { updateCommand } = await import('./cli/update.js')
+    return updateCommand(flags, out, err, { fetchImpl: fetch })
+  },
   export: ({ flags, out }) => exportCommand(flags, out),
   login: async ({ flags, out }) => {
     const { login } = await import('./remote/login.js')
@@ -157,6 +162,7 @@ export async function main(
   // http to the solo engine's own name: every connection of this process to it goes to 127.0.0.1 (src/remote/loopback-pin.js).
   const remote = typeof flags.remote === 'string' ? flags.remote : process.env.SHAPEWALL_REMOTE
   const run = async () => {
+    void maybeNotifyCliUpdate({ current: VERSION, command, positional, flags, err, fetchImpl: fetch })
     if (remote && soloHttpRemote(remote)) await pinSoloLoopback()
     return COMMANDS[command]({ positional, flags, out, err, fetch })
   }

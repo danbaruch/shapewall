@@ -6,6 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
 import { settingsRefusal, settingsTokenOk } from '../agent/settings-routes.js'
+import { detectInstallKind } from './install-kind.js'
 import { createReleaseCheck } from './release-check.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -34,8 +35,7 @@ export function runningVersion(env = process.env) {
 // 'npm' (a project's node_modules, or npx), 'git' (a clone), else 'npm'.
 // The solo engine says 'hosted' itself.
 export function installType(root = ROOT) {
-  if (root.split(path.sep).includes('node_modules')) return 'npm'
-  return fs.existsSync(path.join(root, '.git')) ? 'git' : 'npm'
+  return detectInstallKind(root).kind
 }
 
 export function appUpdateRouter({
@@ -50,7 +50,9 @@ export function appUpdateRouter({
   const router = express.Router()
   const current = runningVersion(env)
   const releases = releaseCheck || createReleaseCheck({ env, current: current.version })
-  const installedAs = ['npm', 'git', 'hosted'].includes(install) ? install : installType()
+  const detected = detectInstallKind()
+  const installedAs = ['npm', 'git', 'hosted'].includes(install) ? install : detected.kind
+  const installKind = installedAs === 'npm' ? detected.npmKind : null
   const isOwner =
     typeof owner === 'function'
       ? (req) => owner(req) === true
@@ -70,7 +72,7 @@ export function appUpdateRouter({
       reason: readOnly ? 'This board is read-only.' : MANUAL,
       // The background check's answer: the installation owner's only (a
       // read-only board shows it to nobody). null for everyone else.
-      release: allowed ? { ...releases.view(), install: installedAs } : null,
+      release: allowed ? { ...releases.view(), install: installedAs, installKind } : null,
     })
   })
   return router

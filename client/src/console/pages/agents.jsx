@@ -515,6 +515,11 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                   <Star size={10} aria-hidden="true" /> Default
                 </Badge>
               ) : null}
+              {agent.link?.outdated ? (
+                <Badge tone="warn" className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-agent-outdated>
+                  Update CLI ({agent.link.version} → {agent.link.serverVersion})
+                </Badge>
+              ) : null}
               {!splitGroups ? (
                 <Badge tone="neutral" className="px-1.5 py-0.5 text-[10.5px] max-lg:text-xs">
                   {agentRoleTag(agent)}
@@ -619,7 +624,15 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
       link?.instructions?.length
         ? ['Instructions', <InstructionsLine key="instructions" list={link.instructions} />, 'instructions']
         : null,
-      link?.version ? ['Shapewall version', link.version, 'version'] : null,
+      link?.version
+        ? [
+            'Shapewall version',
+            link.outdated && link.serverVersion
+              ? `${link.version} (server is ${link.serverVersion}; run shapewall update on this machine)`
+              : link.version,
+            'version',
+          ]
+        : null,
       agent.counts.working || agent.counts.queued
         ? [
             'Work',
@@ -656,6 +669,11 @@ export function ProjectAgentsPage({ projectId, agentId = null, embedded = false,
                 {agent.isDefault ? (
                   <Badge tone="accent" className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-agent-default>
                     <Star size={10} aria-hidden="true" /> Default
+                  </Badge>
+                ) : null}
+                {agent.link?.outdated ? (
+                  <Badge tone="warn" className="px-2 py-0.5 text-[11px] max-lg:text-xs" data-sw-agent-outdated>
+                    Update CLI ({agent.link.version} → {agent.link.serverVersion})
                   </Badge>
                 ) : null}
               </p>

@@ -4,8 +4,17 @@ Shapewall never installs an update by itself. It tells you when a newer version 
 
 ## Check your running version
 
-- **CLI:** `npx shapewall --version`
+- **CLI:** `npx shapewall --version` or `shapewall update --check`
 - **Board / Console:** Open **About Shapewall and updates** from your profile menu (or the Console footer) to see the running version.
+
+## Update from the CLI (`shapewall update`)
+
+Run `shapewall update` in your terminal to check npm for a newer release and upgrade automatically when installed via npm (global or project `devDependencies`, matching your npm prefix or `pnpm`/`yarn` lockfile). For git checkouts, `npx`, and containers, it prints the exact commands to run without modifying your checkout.
+
+- `shapewall update --check` checks npm and prints whether a newer version is available without installing anything.
+- `shapewall update --dry-run` shows the exact command that would run.
+- Long-running terminal commands (`serve`, `watch`, `hosted`, `agent connect`) also print a one-line stderr hint using a 24-hour local cache when a newer release is out (off in CI, `--json`, `mcp`, or with `SHAPEWALL_UPDATE_CHECK=off`).
+- When a connected agent (`shapewall agent connect`) is running an older CLI than its hosted server, both the agent's terminal log and its Manage screen in the Console highlight the version drift.
 
 ## Update available
 
@@ -36,7 +45,7 @@ Then restart `shapewall serve`. If you run Shapewall ad-hoc with `npx`, clear th
 
 ```sh
 git fetch origin --tags
-git checkout v1.6.1          # the release tag you want
+git checkout v1.6.2          # the release tag you want
 npm ci
 npm run build
 ```

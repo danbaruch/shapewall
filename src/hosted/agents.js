@@ -58,6 +58,8 @@ import {
 import { newId } from './crypto.js'
 import { RUN_DURATION } from './usage-shape.js'
 import { CLAIM_HEARTBEAT } from './claim-sweep.js'
+import { runningVersion } from '../update/routes.js'
+import { compareVersions } from '../update/signal.js'
 import { HttpError } from './http.js'
 
 // What differs between two capability summaries: "team", or "chat.solo.shell"
@@ -802,11 +804,16 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
     if (!linked(row)) return { connected: false }
     const caps = capsOf(row)
     const link = linkOf(row)
+    const version = typeof caps.version === 'string' ? caps.version : null
+    const serverVersion = runningVersion().version
+    const outdated = Boolean(version && compareVersions(version, serverVersion) === -1)
     return {
       connected: true,
       connectedAt: link?.connectedAt || null,
       chats: caps.chat === true,
-      version: typeof caps.version === 'string' ? caps.version : null,
+      version,
+      serverVersion,
+      outdated,
       // Read and answer only: the machine refuses edits and commands itself.
       capabilities: {
         chat: caps.chat === true,

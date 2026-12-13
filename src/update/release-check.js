@@ -40,7 +40,7 @@ export function releaseCheckEnabled(env = process.env, processEnv = process.env)
   return !underTest || Boolean(env.SHAPEWALL_UPDATE_REGISTRY_URL)
 }
 
-function registryUrl(env) {
+export function registryUrl(env = process.env) {
   const value = env.SHAPEWALL_UPDATE_REGISTRY_URL
   if (!value) return REGISTRY_URL
   try {
@@ -52,7 +52,16 @@ function registryUrl(env) {
 }
 
 // The registry's answer, read with a size cap: the version string, or throws.
-async function fetchLatest({ url, userAgent, fetchImpl, timeoutMs }) {
+export async function fetchLatestVersion({
+  env = process.env,
+  url = registryUrl(env),
+  current = null,
+  userAgent = `shapewall/${isVersion(current) ? current : 'unknown'}`,
+  fetchImpl = globalThis.fetch,
+  timeoutMs = TIMEOUT_MS,
+} = {}) {
+  if (!url) throw new Error('invalid update registry URL')
+  if (typeof fetchImpl !== 'function') throw new Error('fetch is not available')
   const response = await fetchImpl(url, {
     method: 'GET',
     headers: { Accept: 'application/json', 'User-Agent': userAgent },
@@ -97,7 +106,7 @@ export function createReleaseCheck({
     if (!due()) return running || Promise.resolve()
     attemptedAt = now()
     check = nextReleaseCheck(check, { type: 'start' })
-    running = fetchLatest({ url, userAgent, fetchImpl, timeoutMs })
+    running = fetchLatestVersion({ url, userAgent, fetchImpl, timeoutMs })
       .then(
         (latest) => {
           check = nextReleaseCheck(check, { type: 'success', latest, current, at: new Date(now()).toISOString() })

@@ -265,6 +265,7 @@ export const COMMAND_FLAGS = {
     'events',
   ],
   doctor: ['install-browser', 'port', 'agent-acp', 'json', 'no-launch'],
+  update: ['check', 'dry-run', 'json'],
   variant: ['url', 'path', 'title', 'note', 'source', 'id', 'viewport', 'board', 'json'],
   export: [
     'out',

@@ -91,7 +91,7 @@ export function updateSignal(status) {
 
 // How to update by hand, per install type (docs/updates.md says the same).
 // Each step: { command } to copy, or { text } to read.
-export function updateSteps(install, latest) {
+export function updateSteps(install, latest, { npmKind = null } = {}) {
   const tag = isVersion(latest) ? `v${String(latest).replace(/^v/, '')}` : 'vX.Y.Z'
   if (install === 'git')
     return [
@@ -108,7 +108,18 @@ export function updateSteps(install, latest) {
       { command: 'npm install shapewall@latest' },
       { text: 'Then restart Shapewall.' },
     ]
-  return [{ command: 'npm install --save-dev shapewall@latest' }, { text: 'Then restart Shapewall.' }]
+  if (npmKind === 'global')
+    return [
+      { command: 'shapewall update' },
+      { text: 'Or update with npm directly:' },
+      { command: 'npm install -g shapewall@latest' },
+      { text: 'Then restart Shapewall.' },
+    ]
+  if (npmKind === 'npx') return [{ command: 'npx shapewall@latest serve' }, { text: 'Passing @latest bypasses the cached npx copy.' }]
+  return [
+    { command: 'npm install --save-dev shapewall@latest' },
+    { text: 'Or run shapewall update in this project, then restart Shapewall.' },
+  ]
 }
 
 export const INSTALL_TYPES = [
