@@ -132,15 +132,20 @@ export function useChatTurn({
     // that stopped meanwhile starts with them again (src/agent/routes.js).
     const choices = optionChoices()
     const perm = permissionMode()
-    const withOptions = (value) => ({
+    const withChoices = (value) => ({
       ...value,
       ...(choices && Object.keys(choices).length ? { options: choices } : {}),
+    })
+    const withOptions = (value) => ({
+      ...withChoices(value),
       ...(perm ? { permissionMode: perm } : {}),
     })
     const body = push
       ? { push: true, ...(typeof push === 'string' ? { commit: push } : {}) }
       : remoteFix
-        ? withOptions({ fix: true, ...(remoteFix.agentId ? { agentId: remoteFix.agentId } : {}), dispatchHash: remoteFix.dispatchHash })
+        ? // A comment "Fix with <Agent>" picks its own target agent; keep that agent's
+          // approval policy instead of overriding it with whatever mode another agent had in chat.
+          withChoices({ fix: true, ...(remoteFix.agentId ? { agentId: remoteFix.agentId } : {}), dispatchHash: remoteFix.dispatchHash })
         : regenerate
           ? withOptions({ regenerate: regenerate.message.id })
           : withOptions({
