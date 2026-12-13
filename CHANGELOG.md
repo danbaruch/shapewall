@@ -5,6 +5,27 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.7.0 - 2026-12-13
+
+### Added
+
+- **AI-authored journeys (UI Chat + MCP + hosted boards):** Workspace members and agents can now create, update, and delete board journeys on hosted boards too (persisted across pushes alongside config journeys). Added **`save_journey`** and **`delete_journey`** MCP tools across local MCP, remote MCP (`shapewall mcp --remote`), and connected UI chat agents so you can ask an agent to inspect pages and links and map out user journeys automatically.
+- **Hosted & MCP page checks (`run_checks` + UI runner):** Added the **`run_checks`** MCP tool (`pageIds?`, `seo?`, `limit?`) and opt-in **`includeChecks` / `seo`** flags on **`recapture_pages`** (fast visual capture remains the default). Extended hosted recapture jobs and the **Checks** panel's **Run checks** button so connected runners can run checks (and **Run checks after** + **Include SEO** in the top-nav Capture menu) directly from hosted boards.
+- **Comments panel context menu & bulk actions:** Added a per-row action menu (`...` and right-click: **Resolve/Reopen**, **Send to chat**, **Copy link**, **Delete**) and a **Select** bulk-action bar (**Resolve**, **Reopen**, **Send to chat**, **Delete**) right in the Comments drawer.
+- **Sidebar version footer & bottom-left Update CTA:** Added a quiet bottom-left footer (`Shapewall v1.7.0 · Created by Dan Baruch`) and a visible bottom-left **Update available** button whenever a newer release is out (clicking opens **About & Updates**).
+
+### Fixed
+
+- **Workspace-wide notification test button (`HTTP 500`):** Fixed a tenant-scoped `workspaces` query (`WHERE workspace_id = :ws`) in `testWorkspaceChannel` so testing workspace-wide notification channels succeeds instead of returning `500`.
+
+### Improved
+
+- **Centered Console layout on ultrawide screens:** Re-centered the unified `100rem` Console column (`mx-auto max-w-[100rem]`) so ultrawide monitors stay balanced instead of pinning pages hard-left.
+- **API tokens table spacing:** Rebalanced token row columns and padding so token names, prefixes, agent badges, and scope chips have room without crowding against empty metadata columns.
+- **Board Agents drawer links:** Clicking an agent's name or description in the board Agents drawer no longer navigates away to Agent Settings; use the dedicated Settings button beside **Chat** instead.
+- **Larger desktop board tool dock:** Scaled the floating bottom tool dock on desktop up to `50px` tall (`40px` hit targets, `19px` icons, `rounded-xl`) so primary canvas tools stand out clearly.
+- **Expanded page action bar on desktop:** Clicking a page to focus it on laptop and desktop screens now opens its action bar (**Comment**, **Checks**, **Capture**, **Open**) directly instead of collapsing behind a `...` button when zoomed in.
+
 ## 1.6.2 - 2026-12-13
 
 ### Added

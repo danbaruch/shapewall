@@ -43,7 +43,7 @@ export function ToolDock({ touch, children }) {
     <div
       className={cn(
         'pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2',
-        touch ? 'px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]' : 'px-3 pb-3',
+        touch ? 'px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]' : 'px-3 pb-4',
       )}
       data-sw-tool-dock="true"
     >
@@ -80,8 +80,8 @@ export function BoardTools({ tools, active, onTool, touch, shift = 0 }) {
       <div
         ref={bar}
         className={cn(
-          'pointer-events-auto relative z-30 flex items-center gap-0.5 rounded-lg border border-line bg-surface/95 p-0.5 shadow-pop backdrop-blur',
-          touch && 'rounded-xl',
+          'pointer-events-auto relative z-30 flex items-center rounded-xl border border-line bg-surface/95 shadow-pop backdrop-blur',
+          touch ? 'gap-0.5 p-0.5' : 'gap-1 p-1',
         )}
         style={shift ? { transform: `translateX(${shift}px)` } : undefined}
         role="toolbar"
@@ -103,10 +103,10 @@ export function BoardTools({ tools, active, onTool, touch, shift = 0 }) {
             <Button
               key={id}
               variant="ghost"
-              size={touch ? 'icon' : 'icon-sm'}
+              size="icon"
               className={cn(
-                'relative isolate shadow-none focus-visible:outline-offset-1',
-                touch && 'rounded-lg',
+                'relative isolate rounded-lg shadow-none focus-visible:outline-offset-1',
+                !touch && 'h-10 w-10',
                 !on && 'text-fg/80 hover:text-fg',
                 on && (quiet ? 'text-fg hover:bg-transparent' : 'text-accent-fg hover:bg-transparent hover:text-accent-fg'),
               )}
@@ -132,7 +132,7 @@ export function BoardTools({ tools, active, onTool, touch, shift = 0 }) {
                   data-sw-tool-fill="true"
                 />
               ) : null}
-              <tool.icon size={touch ? 19 : 16} aria-hidden="true" />
+              <tool.icon size={19} aria-hidden="true" />
             </Button>
           )
           // Touch screens have no hover (and a tap would leave the tip up).

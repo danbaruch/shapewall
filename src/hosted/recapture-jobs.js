@@ -118,24 +118,30 @@ export function createRecaptureJobs({ now = () => new Date(), limits = RECAPTURE
     },
 
     // A person asks. -> { job, merged }. Throws HttpError.
-    request(ws, project, board, pages, by) {
+    request(ws, project, board, pages, by, { mode = 'capture', seo = false } = {}) {
       const entry = settle(slot(ws, project))
       if (entry.active) {
-        if (entry.active.board === board && entry.active.state === 'queued') {
+        if (
+          entry.active.board === board &&
+          entry.active.state === 'queued' &&
+          (entry.active.mode || 'capture') === mode &&
+          Boolean(entry.active.seo) === Boolean(seo)
+        ) {
           const result = apply(entry, 'merge', { pages })
           if (!result.ok) refuse(result, result.code === 'too_many_pages' ? 400 : 409)
           return { job: publicJob(entry.active), merged: true }
         }
         const running = publicJob(entry.active)
         const where = entry.active.board === board ? '' : ` on board "${entry.active.board}"`
+        const label = running.mode === 'checks' ? 'A checks run' : 'A recapture'
         throw new HttpError(
           409,
           'recapture_running',
-          `A recapture is already running${where} (${running.done} of ${running.total} pages). Wait for it or cancel it.`,
+          `${label} is already running${where} (${running.done} of ${running.total} pages). Wait for it or cancel it.`,
           { job: running },
         )
       }
-      entry.active = newJob({ id: `rj_${randomBytes(12).toString('hex')}`, board, pages, by, at: at() })
+      entry.active = newJob({ id: `rj_${randomBytes(12).toString('hex')}`, board, pages, by, at: at(), mode, seo })
       return { job: publicJob(entry.active), merged: false }
     },
 

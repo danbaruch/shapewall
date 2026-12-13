@@ -44,6 +44,7 @@ export const RECAPTURE = Object.freeze({
 export const JOB_ID_RE = /^rj_[a-f0-9]{24}$/
 export const LEASE_RE = /^[a-f0-9]{48}$/
 export const JOB_STATES = ['queued', 'claimed', 'capturing', 'done', 'failed', 'expired', 'cancelled']
+export const JOB_MODES = ['capture', 'checks', 'capture-and-checks']
 export const ACTIVE_STATES = ['queued', 'claimed', 'capturing']
 export const TERMINAL_STATES = ['done', 'failed', 'expired', 'cancelled']
 export const PAGE_STATES = ['waiting', 'capturing', 'done', 'failed']
@@ -184,11 +185,14 @@ export const finishEvent = (job, pages = {}) => {
 }
 
 // A new job (queued). `pages`: page ids, checked by the caller.
-export function newJob({ id, board, pages, by = null, at = Date.now() }) {
+export function newJob({ id, board, pages, by = null, at = Date.now(), mode = 'capture', seo = false }) {
   const iso = new Date(at).toISOString()
+  const cleanMode = JOB_MODES.includes(mode) ? mode : 'capture'
   return {
     id,
     board,
+    mode: cleanMode,
+    seo: Boolean(seo),
     state: 'queued',
     pages: Object.fromEntries(pages.map((page) => [page, { state: 'waiting', error: null }])),
     requestedBy: by ? { userId: by.userId || null, name: String(by.name || '').slice(0, 80) || null } : null,
@@ -210,6 +214,8 @@ export function publicJob(job) {
   return {
     id: job.id,
     board: job.board,
+    mode: job.mode || 'capture',
+    seo: Boolean(job.seo),
     state: job.state,
     pages: Object.fromEntries(pages.map(([id, page]) => [id, { state: page.state, error: page.error || null }])),
     total: pages.length,

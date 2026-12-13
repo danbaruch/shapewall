@@ -138,11 +138,10 @@ export function ActiveBoard({ href, label = null }) {
   return null
 }
 
-// One page column for every console page, tables and settings alike, so
-// moving between pages never changes the width or where the header's
-// controls sit. It starts beside the sidebar; a wide screen leaves the
-// room on the right.
-export const pageColumn = () => 'mr-auto max-w-[100rem]'
+// One centred page column for every console page, tables and settings alike,
+// so moving between pages never shifts the width or header controls and wide
+// screens stay balanced instead of pinned to the left edge.
+export const pageColumn = () => 'mx-auto max-w-[100rem]'
 
 export function AppShell({ children }) {
   const { me, refresh } = useSession()

@@ -128,7 +128,16 @@ export const BOARD_READ_TOOLS = [
   'list_selectors',
   'whiteboard_manifest',
 ]
-const BOARD_WRITE_TOOLS = ['reply_to_comment', 'set_comment_status', 'resolve_comment', 'recapture_pages', 'add_comment']
+const BOARD_WRITE_TOOLS = [
+  'reply_to_comment',
+  'set_comment_status',
+  'resolve_comment',
+  'recapture_pages',
+  'run_checks',
+  'save_journey',
+  'delete_journey',
+  'add_comment',
+]
 export const boardWriteToolName = (name) => {
   if (typeof name !== 'string') return false
   if (name.startsWith('mcp__shapewall__')) return !BOARD_READ_TOOLS.includes(name.slice('mcp__shapewall__'.length))

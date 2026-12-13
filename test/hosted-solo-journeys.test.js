@@ -49,16 +49,18 @@ async function startSolo(name, { solo = {}, config = projectConfig(`${name}-proj
   return { hosted, browser, owner, base: `/w/${owner.workspaceId}/p/${owner.projectId}/api`, config }
 }
 
-test('a team server keeps journeys read only and never lists the journeys feature', async () => {
+test('a team server never lists soloFeatures while allowing workspace members to manage board journeys', async () => {
   const hosted = await startHostedServer('solo-journeys-team')
   servers.push(hosted)
   const owner = await signUp(hosted, { handle: 'owner' })
   const project = await createProject(owner, owner.workspaceId, 'Team')
   const base = `/w/${owner.workspaceId}/p/${project.id}/api`
-  const made = await owner.browser.post(`${base}/boards/sample/journeys`, { name: 'Upgrade', steps: ['home', 'pricing'] })
-  assert.equal(made.status, 403)
-  assert.equal(made.json.error.code, 'hosted_journeys')
-  assert.equal('soloFeatures' in (await owner.browser.get(`${base}/info`)).json, false)
+  const info = (await owner.browser.get(`${base}/info`)).json
+  assert.equal('soloFeatures' in info, false)
+  assert.equal(info.canEditJourneys, true)
+  // Without a pushed board, creating a journey returns 404 unknown_board (not 403).
+  const missing = await owner.browser.post(`${base}/boards/sample/journeys`, { name: 'Upgrade', steps: ['home', 'pricing'] })
+  assert.equal(missing.status, 404)
 })
 
 test('the owner makes, changes and removes a journey; it lands in the engine’s board folder and in the board view', async () => {

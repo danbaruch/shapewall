@@ -199,10 +199,12 @@ test('desktop: the tools float at the bottom centre of the canvas, the top bar h
     const centre = (box) => (box.left + box.right) / 2
     assert.ok(Math.abs(centre(row.tools) - centre(row.canvas)) <= 1, `centred on the canvas: ${centre(row.tools)} of ${centre(row.canvas)}`)
     assert.ok(Math.abs(centre(row.tools) - 720) > 100, 'not on the window: the side panel takes room')
-    assert.ok(row.canvas.bottom - row.tools.bottom <= 16, 'at the bottom')
-    // The same height as the zoom controls' pill, on the same line.
-    assert.equal(Math.round(row.tools.top), Math.round(row.zoom.top))
-    assert.equal(Math.round(row.tools.bottom), Math.round(row.zoom.bottom))
+    assert.ok(row.canvas.bottom - row.tools.bottom <= 20, 'at the bottom')
+    // Primary desktop tool dock sits taller (~50 px) than the compact zoom pill.
+    const toolsHeight = row.tools.bottom - row.tools.top
+    const zoomHeight = row.zoom.bottom - row.zoom.top
+    assert.ok(toolsHeight >= 48, `tool dock height >= 48px (got ${Math.round(toolsHeight)})`)
+    assert.ok(toolsHeight > zoomHeight, 'tool dock is taller than the compact zoom pill')
     await shot(page, 'tools-1-select')
 
     // It moves with the canvas: closing the side panel recentres it.

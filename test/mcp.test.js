@@ -68,6 +68,7 @@ test('tools are listed; read-only drops every write', async () => {
     'add_comment',
     'board_link',
     'compare_captures',
+    'delete_journey',
     'get_comment',
     'get_page_capture',
     'list_comments',
@@ -77,6 +78,8 @@ test('tools are listed; read-only drops every write', async () => {
     'recapture_pages',
     'reply_to_comment',
     'resolve_comment',
+    'run_checks',
+    'save_journey',
     'set_comment_status',
     'whiteboard_manifest',
   ])

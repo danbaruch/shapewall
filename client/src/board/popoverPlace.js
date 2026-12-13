@@ -21,7 +21,7 @@
 export const PLACE_GAP = 10
 // Room kept free inside the canvas: 10px all round, and the bottom strip of
 // the zoom controls and the board's tools (12px margin + 38px bar + 10px).
-export const PLACE_PADDING = { top: 10, right: 10, bottom: 60, left: 10 }
+export const PLACE_PADDING = { top: 10, right: 10, bottom: 80, left: 10 }
 // While the note for the tool in use shows above the tools ("Commenting on
 // ...", the comment hint): its row too (8px + 32px).
 export const NOTE_PADDING = { ...PLACE_PADDING, bottom: PLACE_PADDING.bottom + 40 }

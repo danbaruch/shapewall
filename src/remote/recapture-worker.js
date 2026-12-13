@@ -19,7 +19,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { ID_RE } from '../config.js'
 import { JOB_ID_RE, LEASE_RE, RECAPTURE } from '../shared/recapture-job.js'
 import { readManifest } from '../store.js'
-import { pushPages } from './cli.js'
+import { pushBoard, pushPages } from './cli.js'
 
 const STOP_CODES = new Set(['job_ended', 'unknown_job', 'not_your_job', 'lease_expired'])
 
@@ -28,9 +28,11 @@ const short = (error) => String(error?.message || error || 'failed').slice(0, 20
 export function createRecaptureWorker({
   remote,
   config,
-  // Tests: the capture run and the page push.
+  // Tests: the capture run, checks run and the push.
   capture = null,
+  checks = null,
   push = null,
+  pushWithChecks = null,
   log = () => {},
   heartbeatMs = RECAPTURE.heartbeatMs,
 }) {
@@ -102,7 +104,9 @@ export function createRecaptureWorker({
       for (const id of here) if (!pages[id] || pages[id].state !== 'done') pages[id] = { state: 'failed', error: STOPPED }
       return finish(pages, STOPPED)
     }
-    log(`recapture ${job.id}: capturing ${here.join(', ')} of board "${board.id}"`)
+    const mode = job.mode || 'capture'
+    const seo = Boolean(job.seo)
+    log(`recapture ${job.id}: ${mode === 'checks' ? 'checking' : 'capturing'} ${here.join(', ')} of board "${board.id}"`)
     await report({ ...failed, ...Object.fromEntries(here.map((id) => [id, { state: 'capturing' }])) })
     if (stopped) return
     // A heartbeat renews the lease; skipped while a report is still on its way.
@@ -112,6 +116,35 @@ export function createRecaptureWorker({
     timer.unref?.()
     try {
       if (signal?.aborted) return await abandon({ ...failed })
+      const combinedSignal = signal ? AbortSignal.any([signal, cancellation.signal]) : cancellation.signal
+      if (mode === 'checks') {
+        const checksRunner = checks || (await import('../checks/runner.js')).runChecks
+        try {
+          await checksRunner({
+            config,
+            boardId: board.id,
+            only: here,
+            seo,
+            limit: Math.max(20, here.length * 4),
+            log,
+            signal: combinedSignal,
+          })
+        } catch (error) {
+          if (signal?.aborted || cancellation.signal.aborted) return await abandon({ ...failed })
+          throw error
+        }
+        if (stopped) return
+        if (signal?.aborted) return await abandon({ ...failed })
+        const pages = { ...failed }
+        try {
+          await (pushWithChecks || pushBoard)({ config, board, remote, includeChecks: true, out: log })
+          for (const id of here) pages[id] = { state: 'done' }
+        } catch (error) {
+          for (const id of here) pages[id] = { state: 'failed', error: `Push failed: ${short(error)}` }
+          return await finish(pages, `Push failed: ${short(error)}`)
+        }
+        return await finish(pages)
+      }
       const runner = capture || (await import('../capture/capture.js')).runCapture
       try {
         await runner({
@@ -119,7 +152,7 @@ export function createRecaptureWorker({
           boardId: board.id,
           only: here,
           log,
-          signal: signal ? AbortSignal.any([signal, cancellation.signal]) : cancellation.signal,
+          signal: combinedSignal,
         })
       } catch (error) {
         if (signal?.aborted || error?.code === 'capture_aborted') return await abandon({ ...failed })
@@ -153,6 +186,33 @@ export function createRecaptureWorker({
       // Cancelled on the board, or stopped here, while it captured: nothing is pushed.
       if (stopped) return
       if (signal?.aborted) return await abandon(pages)
+      if (mode === 'capture-and-checks') {
+        const checksRunner = checks || (await import('../checks/runner.js')).runChecks
+        try {
+          await checksRunner({
+            config,
+            boardId: board.id,
+            only: Object.keys(fresh),
+            seo,
+            limit: Math.max(20, Object.keys(fresh).length * 4),
+            log,
+            signal: combinedSignal,
+          })
+        } catch (error) {
+          if (signal?.aborted || cancellation.signal.aborted) return await abandon(pages)
+          log(`recapture ${job.id}: checks warning (${short(error)})`)
+        }
+        if (stopped) return
+        if (signal?.aborted) return await abandon(pages)
+        try {
+          await (pushWithChecks || pushBoard)({ config, board, remote, includeChecks: true, out: log })
+          for (const id of Object.keys(fresh)) pages[id] ??= { state: 'done' }
+        } catch (error) {
+          for (const id of Object.keys(fresh)) pages[id] = { state: 'failed', error: `Push failed: ${short(error)}` }
+          return await finish(pages, `Push failed: ${short(error)}`)
+        }
+        return await finish(pages)
+      }
       // Deliver any per-page capture failures before pushPages commits and seals the job,
       // otherwise commitPush marks unreported pages with generic "Not captured".
       if (Object.keys(pages).length) {

@@ -482,6 +482,7 @@ export function mountBoardRoutes(
         readOnly: !roleAtLeast(req.role, 'member'),
         allowCapture: false,
         hosted: true,
+        canEditJourneys: router === boardApi && !solo && roleAtLeast(req.role, 'member'),
         user: { name: req.user.display_name, handle: req.user.handle, avatarUrl: avatarUrl(db, req.user.id) },
         role: req.role,
         permissions: boardPermissions(req.role),
@@ -565,7 +566,7 @@ export function mountBoardRoutes(
       )
     }
     usercontent.elementRoutes(router, withBoard, fail)
-    mountJourneyRoutes(router, { withBoard })
+    mountJourneyRoutes(router, { withBoard, writable: router === boardApi && !solo, auditOf, now })
     mountCaptureRoutes(router)
 
     // An image on a comment or reply of this board: only a file that comment

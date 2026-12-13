@@ -71,6 +71,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     toolNames: [
       'list_pages',
       'list_journeys',
+      'save_journey',
+      'delete_journey',
       'list_comments',
       'get_comment',
       'board_link',
@@ -79,6 +81,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       'set_comment_status',
       'resolve_comment',
       'recapture_pages',
+      'run_checks',
     ],
   })
   await server.connect(new StdioServerTransport())

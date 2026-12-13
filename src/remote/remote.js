@@ -218,6 +218,19 @@ export function createRemote({
     resolve: (boardId, id, { note, fixRef, agentStatus, guests = false } = {}) =>
       call('POST', one(boardId, id, '/resolve', guests), { json: { note, fixRef, agentStatus } }),
     reopen: (boardId, id, { guests = false } = {}) => call('POST', one(boardId, id, '/reopen', guests), { json: {} }),
+    journeys: (boardId, { signal } = {}) => call('GET', `${board(boardId)}/journeys`, { signal }),
+    createJourney: (boardId, { name, steps, description }, { signal } = {}) =>
+      call('POST', `${board(boardId)}/journeys`, { json: { name, steps, ...(description !== undefined ? { description } : {}) }, signal }),
+    updateJourney: (boardId, id, { name, steps, description }, { signal } = {}) =>
+      call('PATCH', `${board(boardId)}/journeys/${enc(id)}`, {
+        json: {
+          ...(name !== undefined ? { name } : {}),
+          ...(steps !== undefined ? { steps } : {}),
+          ...(description !== undefined ? { description } : {}),
+        },
+        signal,
+      }),
+    deleteJourney: (boardId, id, { signal } = {}) => call('DELETE', `${board(boardId)}/journeys/${enc(id)}`, { signal }),
     // GitHub links on the solo engine (`shapewall github`, which asks GitHub itself): the issue made from a comment
     // ({ number, url, title, createdAt? }), and a pull request linked to it ({ number, url, title, state, mergedAt },
     // `via` manual, body or issue; a merge resolves the comment -> { comment, changed, merged }).
