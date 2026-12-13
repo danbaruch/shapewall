@@ -310,7 +310,7 @@ export const isWaitingImported = (row) =>
   )
 export function createAgentPolicy(t, { handleFor = () => null, now = () => new Date() } = {}) {
   const trusted = (policy, user) => trustedMember({ ...t, handleFor }, policy, user)
-  function state(project, board, row) {
+  function state(project, board, row, { explicit = false } = {}) {
     const policy = agentPolicy(t, project, board)
     const eligible =
       !['agent', 'guest'].includes(row.import_author_kind) &&
@@ -318,7 +318,7 @@ export function createAgentPolicy(t, { handleFor = () => null, now = () => new D
       !row.author_token_id &&
       Boolean(row.author_user_id || row.imported || row.imported_by)
     const vouched = eligible && Boolean(row.dispatch_hash && row.dispatch_hash === dispatchHash(row) && trusted(policy, row.dispatch_by))
-    const mentions = !policy.onlyMentions || extractMentions(row.body).includes('agent')
+    const mentions = explicit || Boolean(row.agent_id) || !policy.onlyMentions || extractMentions(row.body).includes('agent')
     return {
       dispatchable: Boolean(vouched && mentions && row.run_approved && row.status === 'open'),
       needsRunApproval: Boolean(vouched && !row.run_approved),

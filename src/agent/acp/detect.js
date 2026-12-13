@@ -8,6 +8,7 @@
 // shown only on the token-protected settings route (src/agent/settings-routes.js)
 // and in the terminal that runs `shapewall serve`.
 
+import { spawnSync } from 'node:child_process'
 import { lookupProgram } from '../../which.js'
 import { loginHint } from './command.js'
 
@@ -80,4 +81,39 @@ export function detectAgents(env = process.env, { platform = process.platform } 
     })
   }
   return found
+}
+
+// Fast local login check for CLIs that expose a non-network status command.
+// Fails open (returns { ok: true }) on unknown output, timeouts or missing
+// CLIs so mocked test binaries and other agents are never blocked.
+export function checkCliAuth(kind, env = process.env, { platform = process.platform, timeoutMs = 2000 } = {}) {
+  if (env?.SHAPEWALL_SKIP_AUTH_CHECK === '1') return { ok: true, hint: null }
+  if (kind === 'claude') {
+    const cli = lookupProgram('claude', env, { platform })
+    if (!cli?.runnable) return { ok: true, hint: null }
+    try {
+      const res = spawnSync(cli.path, ['auth', 'status'], { env, encoding: 'utf8', timeout: timeoutMs })
+      if (res.stdout) {
+        const parsed = JSON.parse(res.stdout)
+        if (parsed && parsed.loggedIn === false)
+          return { ok: false, hint: 'Claude Code is not logged in on this machine. Run `claude` in a terminal and use /login.' }
+      }
+    } catch {
+      /* fail open */
+    }
+    return { ok: true, hint: null }
+  }
+  if (kind === 'codex') {
+    const cli = lookupProgram('codex', env, { platform })
+    if (!cli?.runnable) return { ok: true, hint: null }
+    try {
+      const res = spawnSync(cli.path, ['login', 'status'], { env, encoding: 'utf8', timeout: timeoutMs })
+      const out = `${res.stdout || ''}\n${res.stderr || ''}`
+      if (/not logged in/i.test(out)) return { ok: false, hint: 'Codex is not logged in on this machine. Run `codex login` in a terminal.' }
+    } catch {
+      /* fail open */
+    }
+    return { ok: true, hint: null }
+  }
+  return { ok: true, hint: null }
 }

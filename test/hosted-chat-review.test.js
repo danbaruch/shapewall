@@ -471,22 +471,30 @@ test("a member's own chats are capped apart from the shared threads, and the his
   hosted.rateLimiter.reset()
   const box = await machine(builder)
   const listUrl = `/w/${ws}/p/${project.id}/api/agent/boards/sample/threads`
-  // Cyd opens chats until the cap: 50 of their own on this board.
+  // Cyd opens chats until the cap: 500 of their own on this board. Seed 495 rows to keep the test fast, then open the rest via HTTP.
   const before = hosted.db
     .prepare("SELECT COUNT(*) AS n FROM chat_threads WHERE owner_user_id = ? AND thread_id LIKE 'chat-%'")
     .get(cyd.user.id).n
+  const seed = hosted.db.prepare(
+    `INSERT INTO chat_threads (workspace_id, project_id, board_id, thread_id, agent_id, owner_user_id, created_by, archived, created_at, updated_at)
+     VALUES (?, ?, 'sample', ?, ?, ?, ?, 0, ?, ?)`,
+  )
+  const ts = new Date().toISOString()
+  for (let i = before; i < 495; i += 1) {
+    seed.run(ws, project.id, `chat-seed${String(i).padStart(12, '0')}`, builder.agentId, cyd.user.id, cyd.user.id, ts, ts)
+  }
   let last = null
-  for (let i = before; i < 51; i += 1) {
+  for (let i = 495; i < 501; i += 1) {
     hosted.rateLimiter.reset()
     last = await cyd.browser.post(chatUrl(newChat(), '/profile'), { profileId: builder.agentId })
     if (last.status !== 200) break
   }
   assert.equal(last.status, 409, last.text)
   assert.equal(last.json.error.code, 'too_many_threads')
-  assert.match(last.json.error.message, /50 chats of your own/)
+  assert.match(last.json.error.message, /500 chats of your own/)
   assert.equal(
     hosted.db.prepare("SELECT COUNT(*) AS n FROM chat_threads WHERE owner_user_id = ? AND thread_id LIKE 'chat-%'").get(cyd.user.id).n,
-    50,
+    500,
   )
   // Nobody else is locked out, and the shared threads still take Cyd's messages.
   hosted.rateLimiter.reset()

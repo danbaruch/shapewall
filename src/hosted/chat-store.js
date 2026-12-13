@@ -38,7 +38,7 @@ export const CHAT_LIMITS = {
   // Per thread: the oldest messages go.
   messages: 200,
   // A member's own chats on one board (the shared threads are apart).
-  privateChats: 50,
+  privateChats: 500,
   // Threads read for a snippet in one search.
   searchRead: 40,
   text: 8000,
@@ -109,17 +109,37 @@ export function createChatStore(t, { now = () => new Date() } = {}) {
       )
     // A member's own chats on a board are capped apart from the shared
     // threads (the board's and one per comment), so one person cannot use
-    // up what everyone shares.
+    // up what everyone shares. When at the cap, prune the oldest archived
+    // private chat before refusing.
     if (CHAT_RE.test(threadId)) {
-      const mine = t.get(
-        "SELECT COUNT(*) AS n FROM chat_threads WHERE workspace_id = :ws AND project_id = :project AND board_id = :board AND owner_user_id = :user AND thread_id LIKE 'chat-%'",
-        { project: projectId, board: boardId, user: userId || '' },
-      ).n
+      const countMine = () =>
+        t.get(
+          "SELECT COUNT(*) AS n FROM chat_threads WHERE workspace_id = :ws AND project_id = :project AND board_id = :board AND owner_user_id = :user AND thread_id LIKE 'chat-%'",
+          { project: projectId, board: boardId, user: userId || '' },
+        ).n
+      let mine = countMine()
+      if (mine >= CHAT_LIMITS.privateChats) {
+        const oldestArchived = t.get(
+          `SELECT thread_id FROM chat_threads
+           WHERE workspace_id = :ws AND project_id = :project AND board_id = :board
+             AND owner_user_id = :user AND thread_id LIKE 'chat-%' AND archived = 1
+           ORDER BY updated_at ASC, created_at ASC LIMIT 1`,
+          { project: projectId, board: boardId, user: userId || '' },
+        )
+        if (oldestArchived?.thread_id) {
+          t.run('DELETE FROM chat_threads WHERE workspace_id = :ws AND project_id = :project AND board_id = :board AND thread_id = :old', {
+            project: projectId,
+            board: boardId,
+            old: oldestArchived.thread_id,
+          })
+          mine = countMine()
+        }
+      }
       if (mine >= CHAT_LIMITS.privateChats)
         throw new HttpError(
           409,
           'too_many_threads',
-          `You have ${CHAT_LIMITS.privateChats} chats of your own on this board. Delete some from the chat history first.`,
+          `You have ${CHAT_LIMITS.privateChats} chats of your own on this board. Delete or archive some from the chat history first.`,
         )
     }
     const at = iso()
