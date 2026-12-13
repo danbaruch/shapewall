@@ -16,7 +16,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { KNOWN_AGENTS, detectAgents } from '../agent/acp/detect.js'
+import { KNOWN_AGENTS, checkCliAuth, detectAgents } from '../agent/acp/detect.js'
 import { acpAgentKind } from '../agent/acp/command.js'
 import { ACP_DEFAULTS, TESTED_ADAPTERS, acpHandshake, adapterName, adapterWarning } from '../agent/backends/acp.js'
 import { createBackend } from '../agent/backends/index.js'
@@ -110,7 +110,8 @@ export function connectSettings(config, flags, env = process.env) {
   else {
     settings = agentSettings(config, env)
     if (!(settings.configured && settings.backend === 'acp')) {
-      const first = found.find((item) => item.state === 'ready' && CONNECT_KNOWN.includes(item.id))
+      const ready = found.filter((item) => item.state === 'ready' && CONNECT_KNOWN.includes(item.id))
+      const first = ready.find((item) => checkCliAuth(item.id, env).ok) || ready[0]
       if (!first)
         throw new Error(
           'No coding agent with ACP was found on this machine. Install one of Claude Code (claude-agent-acp), Codex (codex-acp), Antigravity (agy), goose, or Gemini CLI (gemini) (https://shapewall.com/docs/agents).',
@@ -608,6 +609,8 @@ export async function agentConnect(
         `${label} is not started read-only on this machine. ${profile.refuse.join(' ')} See https://shapewall.com/docs/agent-security.`,
       )
     for (const line of profile.notes) log(line)
+    const auth = checkCliAuth(kind, env)
+    if (!auth.ok && auth.hint) log(`Warning: ${auth.hint}`)
 
     // ---- Instruction files (src/agent/instructions.js) ----
     // Read here for the list the board is shown; each session reads them again

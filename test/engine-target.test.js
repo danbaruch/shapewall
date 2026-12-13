@@ -131,7 +131,7 @@ test('in the folder of a running engine, comments go to the engine; the JSON fil
   )
   // watch takes work as an agent of its own (watch.token, with claim): it gets the owner's open comment, never the
   // command line's own (agent text never starts an agent).
-  await ownerComment(handle, 'Make the logo bigger')
+  await ownerComment(handle, '@agent Make the logo bigger')
   const watched = await cli(['watch', '--once', '--config', config.file])
   assert.equal(watched.code, 0, watched.err)
   const handed = watched.out
@@ -140,7 +140,7 @@ test('in the folder of a running engine, comments go to the engine; the JSON fil
     .map((line) => JSON.parse(line))
   assert.deepEqual(
     handed.map((item) => item.comment.body),
-    ['Make the logo bigger'],
+    ['@agent Make the logo bigger'],
   )
   assert.equal((await cli(['comments', 'resolve', String(id), '--config', config.file])).code, 0)
   const all = JSON.parse((await cli(['comments', 'list', '--config', config.file, '--json', '--all'])).out)
@@ -462,7 +462,7 @@ test('a trusted solo watcher replies as the claimant in the project passed with 
   const config = project('engine-watch-reply')
   const handle = await serveEngine({ engine: 'hosted', config: config.file, port: 0 }, () => {}, { env: ENV, start: noExit })
   t.after(() => handle.stop())
-  const id = await ownerComment(handle, 'Update headline')
+  const id = await ownerComment(handle, '@agent Update headline')
   const command =
     JSON.stringify(process.execPath) + ' ' + JSON.stringify(path.resolve('bin/shapewall.js')) + ' comments reply ' + id + ' --body Updated'
   const result = await cli(['watch', '--once', '--config', config.file, '--pass-token', '--exec', command])

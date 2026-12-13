@@ -846,6 +846,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
         : chat.ok
           ? { ok: true, reason: null }
           : { ok: false, reason: chat.reason }
+    const ownConnector = Boolean(viewer?.userId && row.created_by && row.created_by === viewer.userId)
     return {
       mode,
       text:
@@ -853,7 +854,9 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
           ? 'Reads and answers'
           : mode === 'auto'
             ? 'Edits on a branch, allowed without asking'
-            : `Edits on a branch, each allowed by ${machine.approvals === 'owner' ? 'the person who connected it' : row.approval_answer_role === 'owner' ? 'an owner' : 'an admin'}`,
+            : machine.approvals === 'owner' && ownConnector
+              ? 'Edits on a branch, each approved by you here'
+              : `Edits on a branch, each allowed by ${machine.approvals === 'owner' ? 'the person who connected it' : row.approval_answer_role === 'owner' ? 'an owner' : 'an admin'}`,
       commands: machine.commands.length,
       answer: { ok: answer.ok, reason: answer.reason },
       fix,
@@ -905,11 +908,17 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
   // whichever agent takes it first. Returns the agent it was waiting for.
   function release(actor, projectId, boardId, row) {
     const from = addressOf(projectId, row)
-    if (row.agent_id)
+    if (row.agent_id) {
+      const createdMs = row.created_at ? Date.parse(row.created_at) : NaN
+      const bumpedAt =
+        row.dispatch_at && Number.isFinite(createdMs) && row.dispatch_at <= row.created_at
+          ? new Date(Math.max(now().getTime(), createdMs + 1)).toISOString()
+          : row.dispatch_at
       t.run(
-        'UPDATE comments SET agent_id = NULL WHERE workspace_id = :ws AND project_id = :project AND board_id = :board AND number = :number',
-        { project: projectId, board: boardId, number: row.number },
+        'UPDATE comments SET agent_id = NULL, dispatch_at = :at WHERE workspace_id = :ws AND project_id = :project AND board_id = :board AND number = :number',
+        { project: projectId, board: boardId, number: row.number, at: bumpedAt },
       )
+    }
     forget()
     if (from)
       actor.audit('agent_queue_released', `${boardId}#${row.number}`, {
@@ -924,14 +933,19 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
   // around: a comment sent to another agent is not its to take, and it only
   // takes work from people in its audience (the person whose vouch stands on
   // the comment, `dispatch_by`).
-  function claimCheck(agent, projectId, row) {
+  function claimCheck(agent, projectId, row, { explicit = false } = {}) {
     if (!agent) return { ok: false, code: 'not_an_agent', message: 'This token is not an agent.' }
     const addressed = addressOf(projectId, row)
     if (addressed && addressed !== agent.id)
       return { ok: false, code: 'addressed_elsewhere', message: 'This comment was sent to another agent.' }
     if (!inAudience(agent, row.dispatch_by))
       return { ok: false, code: 'agent_audience', message: "This comment was sent by someone outside this agent's audience." }
-    if (typeof row?.body === 'string' && effectiveAgentSettings(t, agent, row?.board_id || null).onlyMentions) {
+    if (
+      !explicit &&
+      addressed !== agent.id &&
+      typeof row?.body === 'string' &&
+      effectiveAgentSettings(t, agent, row?.board_id || null).onlyMentions
+    ) {
       const mentioned = extractMentions(row.body)
       const handles = triggerHandles(agent)
       if (!mentioned.includes('agent') && !handles.some((h) => mentioned.includes(h)))

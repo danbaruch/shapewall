@@ -126,8 +126,10 @@ test('local watch: an agent reply with @agent hands nothing out; an agent commen
     return lines.map((line) => line.comment.id).sort()
   }
   assert.deepEqual(await handed({ mention: 'agent' }), [tagged.id])
-  // Without --mention: every person's comment, never the agent's own.
-  assert.deepEqual(await handed({}), [quiet.id, tagged.id].sort())
+  // Default (no --all): only @agent-tagged comments; an agent reply with @agent never counts.
+  assert.deepEqual(await handed({}), [tagged.id])
+  // With --all: every person's comment, never the agent's own.
+  assert.deepEqual(await handed({ all: true }), [quiet.id, tagged.id].sort())
 })
 
 test('the machine policy: respond "thread" by default, anything unknown reads as "mention"', () => {
@@ -359,7 +361,7 @@ test("local: what an agent command posts with SHAPEWALL_AGENT_HEADER, and watch'
   const failing = path.join(tempDir('triggers-fail'), 'fail.mjs')
   fs.writeFileSync(failing, 'process.exit(3)\n')
   const item = await createComment(config, board, { pageId: 'home', viewport: 'desktop', x: 4, y: 4, body: 'Needs work' })
-  await watchComments({ config, once: true, exec: `"${process.execPath}" "${failing}"`, log: () => {} })
+  await watchComments({ config, once: true, all: true, exec: `"${process.execPath}" "${failing}"`, log: () => {} })
   const note = getComment(config, board.id, item.id).replies.find((entry) => /Needs a person/.test(entry.body))
   assert.ok(note)
   assert.equal(note.agent, true)

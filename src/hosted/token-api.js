@@ -282,6 +282,7 @@ export function mountTokenApi({
       }),
       dispatchable: Boolean(comment.dispatchable),
       needsRunApproval: Boolean(comment.needsRunApproval),
+      sentToAgent: Boolean(comment.sentToAgent),
       // The agent it was sent to, for a token that may take work: its own
       // agent's id, or null for any agent (one sent elsewhere is never listed).
       ...(req.token.scopes.includes('claim') ? { agentId: comment.agentId || null } : {}),

@@ -276,7 +276,7 @@ and the other way round, and threads with activity since you last opened them ca
 
 ## Storage
 
-**The solo engine (the default from 1.2).** Its data lives in `.shapewall/.engine/` (0700, with a `.gitignore` of `*`; the
+**The solo engine.** Its data lives in `.shapewall/.engine/` (0700, with a `.gitignore` of `*`; the
 engine refuses to start while git tracks anything there):
 
 | Path in `.shapewall/.engine/`                    | What                                                                                                                 |

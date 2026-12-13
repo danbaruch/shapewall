@@ -230,7 +230,7 @@ export function mountBoardRoutes(
           if (named && wanted !== going) throw new HttpError(409, 'agent_working', 'An agent is already working on this comment.')
           return current
         }
-        policyFor(req.t).vouch(req.project.id, ctx.board.id, current, req.user.id, { role: req.role, approve, expect })
+        policyFor(req.t).vouch(req.project.id, ctx.board.id, current, req.user.id, { role: req.role, approve, expect, explicit: true })
         // After the vouch (which refuses people the agent policy does not
         // trust): the audience of the agent it is sent to, checked for the
         // sender, and for the admin who approves someone else's run.
@@ -608,29 +608,25 @@ export function mountBoardRoutes(
         const media = await mediaOf(req)
         const comment = transaction(db, () => {
           checkStorageQuota(req.t, imageBytes(media), quotaOf(req))
-          const made = ctx.comments.create(ctx.config, ctx.board, req.body, authorOf(req), now(), media)
+          const createdAt = now()
+          const made = ctx.comments.create(ctx.config, ctx.board, req.body, authorOf(req), createdAt, media)
           if (!req.guest) {
-            policyFor(req.t).autoVouch(req.project.id, ctx.board.id, ctx.comments.get(made.id), req.user.id, req.role)
-            // Vouched for as it was written: it goes to the project's default
-            // agent when its author may use that agent, to any agent otherwise.
-            // On the solo engine, as on a 1.x board, a comment goes to the
-            // board's own agent (the default) only when its text asks for an
-            // agent (@agent, or an agent's own handle): otherwise to "any
-            // agent", which only a `watch` takes; a connected agent takes
-            // only what was sent to it by name (agent-link.js), so it never
-            // answers every comment unasked. Fix with and Send to agent name it.
+            policyFor(req.t).autoVouch(req.project.id, ctx.board.id, ctx.comments.get(made.id), req.user.id, req.role, { at: createdAt })
+            // Vouched for as it was written: an explicit @<agent-handle> routes to that agent on any board.
+            // On the solo engine, an untagged comment goes to "any agent" (null) so interactive agents stay quiet;
+            // on a team board, an untagged or @agent comment routes to the default agent when its author may use it.
             const vouched = ctx.comments.get(made.id)
             if (vouched.dispatch_hash) {
               const agents = agentsFor(req.t)
-              const asked = solo ? agents.mentionedAgent(req.project.id, made.body) : null
-              const wanted = !asked ? undefined : asked.asked ? asked.agentId : null
+              const asked = agents.mentionedAgent(req.project.id, made.body)
+              const wanted = solo ? (asked.asked ? asked.agentId : null) : asked.asked && asked.agentId ? asked.agentId : undefined
               const who = { userId: req.user.id, role: req.role }
               try {
                 agents.address(req.project.id, ctx.board.id, vouched, who, wanted)
               } catch (error) {
                 // An agent the author may not use, named in the text: it goes where an unnamed comment goes.
                 if (!wanted || !(error instanceof HttpError)) throw error
-                agents.address(req.project.id, ctx.board.id, vouched, who, null)
+                agents.address(req.project.id, ctx.board.id, vouched, who, solo ? null : undefined)
               }
             }
           }

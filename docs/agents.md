@@ -112,7 +112,7 @@ reply with what changed (`npx shapewall comments reply <id> "..."`), and mark it
 
 ## Automatic background fixes (`shapewall watch`) <a id="shapewall-watch-the-loop-closes-by-itself"></a>
 
-`shapewall watch` listens for new open comments and hands each one to a command you choose. Comment JSON is passed on **stdin** and at `$SHAPEWALL_COMMENT_FILE` (with `$SHAPEWALL_COMMENT_ID`, `$SHAPEWALL_PAGE_ID`, and `$SHAPEWALL_PAGE_URL`) so untrusted comment text never enters a command line:
+`shapewall watch` listens for open comments that mention `@agent` (or that watcher's `@handle`), or comments explicitly sent to it on a hosted board, and hands each one to a command you choose. Pass `--all` if you want a watcher to pick up untagged open comments too. Comment JSON is passed on **stdin** and at `$SHAPEWALL_COMMENT_FILE` (with `$SHAPEWALL_COMMENT_ID`, `$SHAPEWALL_PAGE_ID`, and `$SHAPEWALL_PAGE_URL`) so untrusted comment text never enters a command line:
 
 Start with a dry run in your project folder. This reads open pins once on a local board without claiming them or changing their status.
 

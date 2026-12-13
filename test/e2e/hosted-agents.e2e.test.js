@@ -542,8 +542,8 @@ test('sent to a named agent, only that watcher gets it; its reply wears its new 
   assert.equal(await message.locator('[data-sw-agent-avatar]').getAttribute('data-sw-agent-avatar'), 'owl')
   await shot(page, 'board-reply-1440-light')
 
-  // The default agent: Ada's new comment goes to Builder, not to Scout.
-  const latest = await comment(ada, 'A new comment from a trusted member', 60)
+  // The default agent: Ada's new @agent comment goes to Builder, not to Scout.
+  const latest = await comment(ada, '@agent A new comment from a trusted member', 60)
   assert.equal(latest.agentId, builder.agentId)
   await until(() => ran().some((line) => line.endsWith(`#${latest.id}`)), 'the default agent to run it')
   assert.deepEqual(

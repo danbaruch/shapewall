@@ -151,6 +151,7 @@ export const COMMAND_FLAGS = {
     'once',
     'timeout',
     'mention',
+    'all',
     'no-claim',
     'no-board-recapture',
     'board',

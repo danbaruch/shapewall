@@ -124,9 +124,10 @@ export function CanvasNotes({
   if (!wide && covered) return null
   // The tip names only what this person can do here, in the words for their
   // input: a narrow mouse-driven window still clicks and scrolls.
-  const tipText = !touchInput
-    ? `Scroll or drag to move, Ctrl+scroll or pinch to zoom. Click a page for its actions${canComment && !comparePair ? ': Comment is first. Or press C, or use the Comment tool below' : ''}.`
-    : `Pinch to zoom. Tap a page for its actions${canComment && !comparePair ? ': Comment is first. Or use the comment tool below' : ''}.`
+  const tipText =
+    wide && !touchInput
+      ? `Scroll or drag to move, Ctrl+scroll or pinch to zoom. Click a page for its actions${canComment && !comparePair ? ': Comment is first. Or press C, or use the Comment tool below' : ''}.`
+      : `Pinch to zoom. Tap a page for its actions${canComment && !comparePair ? ': Comment is first. Or use the Comment tool below' : ''}.`
   return (
     <div
       className={cn('pointer-events-none flex flex-col items-center gap-1.5', inline ? 'w-full' : 'absolute inset-x-0 top-3 z-30 px-2')}

@@ -18,6 +18,7 @@
 
 import { NO_ENGINE_VAR } from '../engine-target.js'
 import { isAgentAuthored } from '../agent/triggers.js'
+import { commentMentions } from '../mentions.js'
 import { watchCapabilities, writeCapabilitiesFile } from '../agent/watch-capabilities.js'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -50,6 +51,11 @@ export async function watchRemote({
   newOnly = false,
   once = false,
   mention = null,
+  // false (default): only comments that mention @agent (or one of `handles`)
+  // or were explicitly sent to an agent on the board. true (--all): every open
+  // dispatchable comment, tagged or not.
+  all = false,
+  handles = null,
   pollMs = 3000,
   timeoutMs = 60 * 60 * 1000,
   signal = null,
@@ -100,11 +106,39 @@ export async function watchRemote({
   // The board as the server names it ({ id, title, baseUrl }), from the
   // last list; every comment handed out carries it.
   let board = { id: boardId, title: null, baseUrl: null }
+  const watchHandles = mention
+    ? null
+    : all
+      ? null
+      : Array.from(
+          new Set([
+            'agent',
+            ...(Array.isArray(handles) ? handles : [])
+              .map((h) =>
+                String(h || '')
+                  .replace(/^@/, '')
+                  .toLowerCase(),
+              )
+              .filter(Boolean),
+          ]),
+        )
+  const addressedToWatcher = (item) => {
+    if (!watchHandles) return true
+    if (item.sentToAgent === true) return true
+    const found = commentMentions(
+      {
+        body: item.authorGuest ? '' : item.body,
+        replies: (item.replies || []).filter((reply) => !reply.guest && !reply.authorGuest),
+      },
+      { people: true },
+    )
+    return watchHandles.some((handle) => found.includes(handle))
+  }
   const list = async () => {
     const report = await remote.comments(boardId, { status: 'open', mention, guests: includeGuests, signal })
     board = remoteBoardRef(boardId, report)
     // Never an agent's own comment (src/agent/triggers.js), --guests or not.
-    return report.comments.filter((item) => (includeGuests || !item.authorGuest) && !isAgentAuthored(item))
+    return report.comments.filter((item) => (includeGuests || !item.authorGuest) && !isAgentAuthored(item) && addressedToWatcher(item))
   }
   const handOut = (item) => untrustedJson({ board, comment: item })
   let baseline = 0
@@ -393,7 +427,16 @@ export async function watchRemote({
   let terminalError = null
   let scanError = null
   try {
-    if (!once) log(`Watching hosted board "${boardId}" for new comments (every ${Math.round(pollMs / 1000)}s). Ctrl+C stops.`)
+    if (!once)
+      log(
+        `Watching hosted board "${boardId}" for ${
+          mention
+            ? `@${mention} comments`
+            : all
+              ? 'all open comments'
+              : `${watchHandles.map((handle) => `@${handle}`).join(' / ')} and sent comments`
+        } (every ${Math.round(pollMs / 1000)}s). Ctrl+C stops.`,
+      )
     for (;;) {
       try {
         await (claim ? scan() : look())
