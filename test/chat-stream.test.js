@@ -38,8 +38,10 @@ test('streamingMarkdown holds back links, block starts and tables until they are
     streamingMarkdown('| Plan | Price |\n| --- | --- |\n| Free | 0 |\n| Plus | 1'),
     '| Plan | Price |\n| --- | --- |\n| Free | 0 |',
   )
-  // An open fence renders as code; a half-typed closing fence waits.
+  // An open fence renders as code; a half-typed closing fence waits; a closed fence stays intact.
   assert.equal(streamingMarkdown('```css\n.plus { font-weight: 600; }\n``'), '```css\n.plus { font-weight: 600; }')
+  assert.equal(streamingMarkdown('```css\n.plus { font-weight: 600; }\n```'), '```css\n.plus { font-weight: 600; }\n```')
+  assert.equal(streamingMarkdown('```css\n.plus { font-weight: 600; }\n```\n'), '```css\n.plus { font-weight: 600; }\n```\n')
   assert.equal(streamingMarkdown('```js\nconst a = `x'), '```js\nconst a = `x')
 })
 

@@ -72,7 +72,7 @@ import {
 
 // Reply and edit fields grow with their text, wrapped lines too, then scroll
 // (lib/useAutoGrow.js): a reply starts at one line, an edit at two.
-const REPLY_GROW = { min: 2, max: 8 }
+const REPLY_GROW = { min: 1, max: 8 }
 const EDIT_GROW = { min: 2, max: 8 }
 
 const withNote = (text, note) => (note ? `${text}, ${note}` : text)
