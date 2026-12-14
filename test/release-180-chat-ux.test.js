@@ -103,3 +103,18 @@ test('PermissionPicker overrides fixed single-line menu height and ChatPanel lin
   )
   assert.doesNotMatch(panel, /\/projects\/\$\{match\[2\]\}\/agents\//, 'does not link to non-existent /projects/:pid/agents/:aid route')
 })
+
+test('1.8.2 polish: tailnet probe paths stay quiet, waitfor-required finding is explicit, capture runner and checks empty states are clear', () => {
+  const proof = fs.readFileSync(new URL('../src/tailnet-proof.js', import.meta.url), 'utf8')
+  assert.match(proof, /isProbePath = \(url\) => \/\^\\\/\(\?:api\\\/health\|metrics\)/)
+
+  const flows = fs.readFileSync(new URL('../src/checks/flows.js', import.meta.url), 'utf8')
+  assert.match(flows, /waitfor-required/)
+  assert.match(flows, /Add a waitFor selector for this page in shapewall\.config\.json/)
+
+  const recapture = fs.readFileSync(new URL('../client/src/board/RecaptureMenu.jsx', import.meta.url), 'utf8')
+  assert.match(recapture, /No capture runner is connected\./)
+
+  const issues = fs.readFileSync(new URL('../client/src/board/checks/IssuesTab.jsx', import.meta.url), 'utf8')
+  assert.match(issues, /No checks have run yet\./)
+})

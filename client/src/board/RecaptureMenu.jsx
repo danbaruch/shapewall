@@ -49,7 +49,7 @@ function menuNote(recapture, blocked) {
   if (recapture.otherBoard) return `A recapture is running on board "${recapture.otherBoard.board}".`
   if (recapture.unavailable) return 'Could not check for connected agents.'
   if (!recapture.loaded) return 'Checking for connected agents…'
-  if (!recapture.agents.length) return 'No agent is connected. Pick pages to get the CLI command.'
+  if (!recapture.agents.length) return 'No capture runner is connected. Pick pages to get the CLI command.'
   const names = recapture.agents.map((agent) => `"${agent.name}"`).join(', ')
   return `Connected: ${names}. Captures screenshots (and checks if enabled) and pushes here.`
 }
@@ -405,7 +405,7 @@ export function RecaptureCommand({ recapture, boardId, origin, wide }) {
       }
     >
       <div className="space-y-3 p-5 text-sm" data-sw-recapture-command-dialog="true">
-        <p className="text-muted">No agent is connected. Run this in the project folder to capture these pages and push them:</p>
+        <p className="text-muted">No capture runner is connected. Run this in the project folder to capture these pages and push them:</p>
         <div className="flex items-start gap-2 rounded-md border border-line bg-surface-2 p-2">
           <code className="min-w-0 flex-1 font-mono text-xs break-all text-fg" data-sw-recapture-command="true">
             {command}

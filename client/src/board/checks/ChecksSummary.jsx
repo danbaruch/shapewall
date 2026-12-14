@@ -49,7 +49,9 @@ export default function ChecksSummary({ totals, active, onPick }) {
             content={
               t.id === 'seo'
                 ? 'Open the SEO tab with search and social previews.'
-                : `Filter the Issues tab to ${t.label.toLowerCase()} findings.`
+                : t.id === 'performance' && t.unchecked
+                  ? 'Run Lighthouse (shapewall checks lighthouse) or set performance budgets to score performance. Basic load timings are under Performance.'
+                  : `Filter the Issues tab to ${t.label.toLowerCase()} findings.`
             }
           >
             <button

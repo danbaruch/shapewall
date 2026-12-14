@@ -187,8 +187,11 @@ async function execute({
       arrived = new URL(page.url())
     if (arrived.origin !== initial.origin || arrived.pathname !== initial.pathname || arrived.search !== initial.search)
       throw new Error('Unexpected destination')
-    if ((authFor(config, board).storageState || authFor(config, board).loginScript) && !target.waitFor)
-      throw new Error('Signed in ready selector required')
+    if ((authFor(config, board).storageState || authFor(config, board).loginScript) && !target.waitFor) {
+      const error = new Error('Signed in ready selector required')
+      error.code = 'waitfor_required'
+      throw error
+    }
     if (target.waitFor) await page.locator(target.waitFor).waitFor({ state: 'visible', timeout })
     main.profile.browser = { version: browser.version(), userAgentHash: fingerprint(await page.evaluate('navigator.userAgent')) }
     main.profile.device = { mobile: device.mobile, deviceScaleFactor: 1, screenEmulationDisabled: false }
@@ -304,24 +307,37 @@ async function execute({
   }
   try {
     await Promise.race([work(), stopPromise])
-  } catch {
+  } catch (error) {
     const current = reports.at(-1)
     current.state = 'failed'
-    current.findings.push(
-      safeFailure(
-        guard?.violated ? 'flow-origin-blocked' : stopped ? 'audit-stopped' : 'flow-failed',
-        guard?.violated
-          ? 'Navigation outside the audit boundary was blocked'
-          : stopped
-            ? 'Audit stopped before completion'
-            : 'Configured state could not be measured',
-        guard?.violated
-          ? 'A document navigation or popup attempted to leave the audit boundary. No later configured actions were executed.'
-          : stopped
-            ? 'The deadline or cancellation stopped this single sample. Completed steps were not replayed.'
-            : 'Navigation, authentication, an explicit step or its ready condition did not complete. Completed steps were not replayed.',
-      ),
-    )
+    if (error?.code === 'waitfor_required') {
+      current.findings.push({
+        id: 'waitfor-required',
+        category: 'reliability',
+        severity: 'warning',
+        title: 'Page needs a waitFor selector for signed-in checks',
+        observation: 'This board configures sign-in, and this page has no waitFor selector to confirm the signed-in view loaded.',
+        impact:
+          'Accessibility and flow checks skip signed-in pages without an explicit ready selector so they do not audit a login redirect.',
+        nextAction: 'Add a waitFor selector for this page in shapewall.config.json, then run checks again.',
+      })
+    } else {
+      current.findings.push(
+        safeFailure(
+          guard?.violated ? 'flow-origin-blocked' : stopped ? 'audit-stopped' : 'flow-failed',
+          guard?.violated
+            ? 'Navigation outside the audit boundary was blocked'
+            : stopped
+              ? 'Audit stopped before completion'
+              : 'Configured state could not be measured',
+          guard?.violated
+            ? 'A document navigation or popup attempted to leave the audit boundary. No later configured actions were executed.'
+            : stopped
+              ? 'The deadline or cancellation stopped this single sample. Completed steps were not replayed.'
+              : 'Navigation, authentication, an explicit step or its ready condition did not complete. Completed steps were not replayed.',
+        ),
+      )
+    }
   } finally {
     stopped = true
     clearTimeout(timer)
