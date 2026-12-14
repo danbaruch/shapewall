@@ -608,41 +608,43 @@ export function PermissionPicker({ permission, onPick, manageHref = null, disabl
           </button>
         </DropdownMenuTrigger>
       </Tooltip>
-      <DropdownMenuContent align="end" className="w-72 p-1.5" data-sw-chat-permission-menu="true">
+      <DropdownMenuContent align="end" className="w-80 p-1.5" data-sw-chat-permission-menu="true">
         <DropdownMenuLabel className="px-2 py-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
           Chat permissions
         </DropdownMenuLabel>
-        {permission.choices.map((choice) => {
-          const active = choice.id === permission.current
-          const ChoiceIcon = choice.id === 'auto' ? ShieldAlert : choice.id === 'ask' ? ShieldCheck : Shield
-          return (
-            <DropdownMenuItem
-              key={choice.id}
-              disabled={!choice.available}
-              onSelect={() => onPick?.(choice)}
-              data-sw-chat-permission-option={choice.id}
-              className="flex items-start gap-2 rounded-md px-2 py-2"
-            >
-              <ChoiceIcon
-                size={14}
-                aria-hidden="true"
-                className={cn(
-                  'mt-0.5 shrink-0',
-                  choice.id === 'auto' && choice.available ? 'text-amber-600 dark:text-amber-400' : 'text-muted',
-                )}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5 text-xs font-medium text-fg">
-                  {choice.label}
-                  {active ? <Check size={12} className="ml-auto text-accent" aria-hidden="true" /> : null}
+        <div className="space-y-0.5">
+          {permission.choices.map((choice) => {
+            const active = choice.id === permission.current
+            const ChoiceIcon = choice.id === 'auto' ? ShieldAlert : choice.id === 'ask' ? ShieldCheck : Shield
+            return (
+              <DropdownMenuItem
+                key={choice.id}
+                disabled={!choice.available}
+                onSelect={() => onPick?.(choice)}
+                data-sw-chat-permission-option={choice.id}
+                className="flex h-auto min-h-11 items-start gap-2.5 rounded-md px-2.5 py-2 lg:h-auto lg:min-h-8"
+              >
+                <ChoiceIcon
+                  size={14}
+                  aria-hidden="true"
+                  className={cn(
+                    'mt-0.5 shrink-0',
+                    choice.id === 'auto' && choice.available ? 'text-amber-600 dark:text-amber-400' : 'text-muted',
+                  )}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-fg">
+                    {choice.label}
+                    {active ? <Check size={12} className="ml-auto text-accent" aria-hidden="true" /> : null}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] leading-4 text-muted">
+                    {choice.available ? choice.description : choice.reason}
+                  </span>
                 </span>
-                <span className="mt-0.5 block text-[11px] leading-4 text-muted">
-                  {choice.available ? choice.description : choice.reason}
-                </span>
-              </span>
-            </DropdownMenuItem>
-          )
-        })}
+              </DropdownMenuItem>
+            )
+          })}
+        </div>
         {permission.summary?.length ? (
           <>
             <DropdownMenuSeparator />

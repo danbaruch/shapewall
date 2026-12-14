@@ -41,6 +41,7 @@ import { pushBoard, pushPages } from './cli.js'
 import { REMOTE_HEARTBEAT_MS } from './remote-watch.js'
 import { terminalSafe } from './terminal.js'
 import { planWhiteboard } from '../shared/whiteboard.js'
+import { summarizeChecksView } from '../checks/store.js'
 
 // How long `mcp --remote` keeps one comment's claim alive without the agent
 // finishing it (docs/hosted.md, "A claim has a heartbeat").
@@ -412,6 +413,32 @@ export async function createRemoteMcpServer({
       const target = boardFor(board)
       const answer = await remote.pages(target)
       return json({ board: remoteBoardRef(target, answer), journeys: answer.journeys || [] })
+    }),
+  )
+
+  server.registerTool(
+    'get_checks',
+    {
+      title: 'Read saved page checks',
+      description:
+        'Returns the latest saved diagnostic check results (Performance, Accessibility, Reliability, SEO) pushed to this hosted board without running a browser. ' +
+        'Filter optionally by pageId, viewport, environment, or onlyIssues: true.',
+      inputSchema: {
+        board: boardArg,
+        pageId: z.string().max(64).optional().describe('Only checks for this page id'),
+        viewport: z.string().max(32).optional().describe('Only checks for this viewport name (e.g. desktop, phone)'),
+        environment: z.string().max(64).optional().describe('Diagnostic environment id (default: the captured environment)'),
+        onlyIssues: z.boolean().optional().describe('Return only views with findings or failures (default false)'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    tool(async ({ board, pageId = null, viewport = null, environment = null, onlyIssues = false }) => {
+      const target = boardFor(board)
+      const view = await remote.checks(target, { env: environment || null })
+      return json({
+        board: { id: target },
+        ...summarizeChecksView(view, { pageId, viewport, onlyIssues: Boolean(onlyIssues) }),
+      })
     }),
   )
 
@@ -871,6 +898,29 @@ export async function createRemoteMcpServer({
           resolution: comment.resolution,
           agentStatus: comment.agentStatus,
           fixRef: comment.fixRef || null,
+        })
+      }),
+    )
+
+    server.registerTool(
+      'reopen_comment',
+      {
+        title: 'Reopen a resolved comment',
+        description: 'Reopens a resolved comment so it returns to the open list for further work.',
+        inputSchema: {
+          board: boardArg,
+          id: commentId,
+          includeGuests: guestsArg,
+        },
+      },
+      tool(async ({ board, id, includeGuests = false }) => {
+        const target = boardFor(board)
+        const { comment } = await remote.reopen(target, id, { guests: includeGuests })
+        return json({
+          id: comment.id,
+          status: comment.status,
+          reopenCount: comment.reopenCount || 0,
+          agentStatus: comment.agentStatus || null,
         })
       }),
     )

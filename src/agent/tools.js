@@ -3,6 +3,7 @@
 // or commands. Tool results remain quoted untrusted data (context.js).
 
 import { createJourney, deleteJourney, updateJourney } from '../journeys.js'
+import { checksView, summarizeChecksView } from '../checks/store.js'
 import { readCommentImage } from '../comment-media.js'
 import { feedbackContext, feedbackItem } from '../feedback.js'
 import { addReply, captureFiles, commentCounts, getComment, listComments, setAgentStatus, updateComment } from '../store.js'
@@ -97,6 +98,30 @@ export function commentMediaParts(config, board, comment, max = COMMENT_MEDIA_MA
 }
 
 export const BOARD_TOOLS = [
+  {
+    name: 'get_checks',
+    label: 'Read saved page checks',
+    description:
+      'Read the latest saved diagnostic check results (Performance, Accessibility, Reliability, SEO) for this board without running a browser.',
+    parameters: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'string', maxLength: 64 },
+        viewport: { type: 'string', maxLength: 32 },
+        environment: { type: 'string', maxLength: 64 },
+        onlyIssues: { type: 'boolean' },
+      },
+      additionalProperties: false,
+    },
+    run({ config, board }, args) {
+      const view = checksView(config, board.id, args?.environment || null)
+      return summarizeChecksView(view, {
+        pageId: args?.pageId || null,
+        viewport: args?.viewport || null,
+        onlyIssues: Boolean(args?.onlyIssues),
+      })
+    },
+  },
   {
     name: 'list_pages',
     label: 'Read the pages',
@@ -235,6 +260,20 @@ export const OWNER_TOOLS = [
           { actor: 'agent', by: 'agent' },
         ),
       )
+    },
+  },
+  {
+    name: 'reopen_comment',
+    label: 'Reopen the comment',
+    description: 'Reopen a resolved comment so it returns to the open list.',
+    parameters: {
+      type: 'object',
+      properties: { id: { type: 'integer' } },
+      required: ['id'],
+      additionalProperties: false,
+    },
+    async run({ config, board }, args) {
+      return writeResult(await updateComment(config, board.id, args.id, { status: 'open' }, { actor: 'agent', by: 'agent' }))
     },
   },
   {

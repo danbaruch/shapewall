@@ -69,6 +69,7 @@ test('tools are listed; read-only drops every write', async () => {
     'board_link',
     'compare_captures',
     'delete_journey',
+    'get_checks',
     'get_comment',
     'get_page_capture',
     'list_comments',
@@ -76,6 +77,7 @@ test('tools are listed; read-only drops every write', async () => {
     'list_pages',
     'list_selectors',
     'recapture_pages',
+    'reopen_comment',
     'reply_to_comment',
     'resolve_comment',
     'run_checks',
@@ -89,6 +91,7 @@ test('tools are listed; read-only drops every write', async () => {
   assert.deepEqual(readOnly, [
     'board_link',
     'compare_captures',
+    'get_checks',
     'get_comment',
     'get_page_capture',
     'list_comments',
@@ -301,4 +304,19 @@ test('ids never become paths: bad ids are errors, not file reads', async () => {
   const write = await readOnlyClient.callTool({ name: 'resolve_comment', arguments: { id: 1, note: 'x' } })
   assert.equal(write.isError, true)
   assert.equal(getComment(config, 'sample', 1).status, 'open')
+})
+
+test('get_checks reads saved check state and reopen_comment reopens a resolved comment', async () => {
+  const checks = parse(await readOnlyClient.callTool({ name: 'get_checks', arguments: {} }))
+  assert.equal(checks.board.id, 'sample')
+  assert.equal(typeof checks.checked, 'number')
+  assert.ok(Array.isArray(checks.views) && checks.views.length > 0)
+  const onlyIssues = parse(await readOnlyClient.callTool({ name: 'get_checks', arguments: { onlyIssues: true } }))
+  assert.deepEqual(onlyIssues.views, [])
+
+  const reopened = parse(await client.callTool({ name: 'reopen_comment', arguments: { id: 2 } }))
+  assert.equal(reopened.status, 'open')
+  assert.equal(reopened.reopenCount, 1)
+  const roReopen = await readOnlyClient.callTool({ name: 'reopen_comment', arguments: { id: 2 } })
+  assert.equal(roReopen.isError, true)
 })

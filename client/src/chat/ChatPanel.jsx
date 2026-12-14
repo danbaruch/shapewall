@@ -796,7 +796,7 @@ export default function ChatPanel({
     if (!hosted || !agent?.id) return null
     const match = /^\/w\/([^/]+)\/p\/([^/]+)/.exec(globalThis.location?.pathname || '')
     if (!match) return null
-    return `/w/${match[1]}/projects/${match[2]}/agents/${encodeURIComponent(agent.id)}`
+    return `/w/${match[1]}/projects/${match[2]}?tab=agents&agent=${encodeURIComponent(agent.id)}`
   }, [hosted, agent?.id])
   optionsRef.current = agentOptions
   // A local agent's line says which mode its session is in, once one has started.

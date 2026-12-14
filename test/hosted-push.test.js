@@ -380,18 +380,23 @@ test('mcp --remote lists, reads with a screenshot crop, replies and resolves; sc
     'board_link',
     'compare_captures',
     'delete_journey',
+    'get_checks',
     'get_comment',
     'get_page_capture',
     'list_comments',
     'list_journeys',
     'list_pages',
     'list_selectors',
+    'reopen_comment',
     'reply_to_comment',
     'resolve_comment',
     'save_journey',
     'set_comment_status',
     'whiteboard_manifest',
   ])
+  const checks = JSON.parse((await client.callTool({ name: 'get_checks', arguments: {} })).content[0].text)
+  assert.equal(checks.board.id, 'sample')
+  assert.ok(Array.isArray(checks.views) && checks.views.length > 0)
   const pages = JSON.parse((await client.callTool({ name: 'list_pages', arguments: {} })).content[0].text)
   assert.equal(pages.pages.length, 3)
   const listed = JSON.parse((await client.callTool({ name: 'list_comments', arguments: { journey: 'buy' } })).content[0].text)
@@ -412,6 +417,9 @@ test('mcp --remote lists, reads with a screenshot crop, replies and resolves; sc
   await client.close()
 
   const resolver = await connect(await createToken(owner, owner.workspaceId, project.id, ['read', 'resolve']))
+  const reopened = JSON.parse((await resolver.callTool({ name: 'reopen_comment', arguments: { id: first.id } })).content[0].text)
+  assert.equal(reopened.status, 'open')
+  assert.ok(reopened.reopenCount >= 1)
   const confirmed = await resolver.callTool({ name: 'resolve_comment', arguments: { id: first.id, note: 'Confirmed via MCP' } })
   assert.equal(JSON.parse(confirmed.content[0].text).resolution, 'Confirmed via MCP')
   await resolver.close()
@@ -420,6 +428,7 @@ test('mcp --remote lists, reads with a screenshot crop, replies and resolves; sc
   assert.deepEqual((await readOnly.listTools()).tools.map((item) => item.name).sort(), [
     'board_link',
     'compare_captures',
+    'get_checks',
     'get_comment',
     'get_page_capture',
     'list_comments',
@@ -428,6 +437,8 @@ test('mcp --remote lists, reads with a screenshot crop, replies and resolves; sc
     'list_selectors',
     'whiteboard_manifest',
   ])
+  const roChecks = JSON.parse((await readOnly.callTool({ name: 'get_checks', arguments: { pageId: 'home' } })).content[0].text)
+  assert.ok(roChecks.views.every((v) => v.pageId === 'home'))
   await readOnly.close()
 })
 

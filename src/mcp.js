@@ -19,6 +19,7 @@ import { boardRef, commentJson, feedback, feedbackContext, feedbackItem, replyOf
 import { addComment, SELECTORS_MAX, selectorsReport } from './comments-cli.js'
 import { createIssue, githubSettings, linkPull } from './github.js'
 import { createJourney, deleteJourney, listJourneys, updateJourney } from './journeys.js'
+import { checksView, summarizeChecksView } from './checks/store.js'
 import { readCommentImage } from './comment-media.js'
 import { cropAround } from './png.js'
 import {
@@ -236,6 +237,32 @@ export function createMcpServer({
   const registerTool = (name, ...args) => {
     if (!toolNames || toolNames.includes(name)) server.registerTool(name, ...args)
   }
+
+  registerTool(
+    'get_checks',
+    {
+      title: 'Read saved page checks',
+      description:
+        'Returns the latest saved diagnostic check results (Performance, Accessibility, Reliability, SEO) for this board without re-running a browser. ' +
+        'Filter optionally by pageId, viewport, environment, or onlyIssues: true.',
+      inputSchema: {
+        board: boardArg,
+        pageId: z.string().max(64).optional().describe('Only checks for this page id'),
+        viewport: z.string().max(32).optional().describe('Only checks for this viewport name (e.g. desktop, phone)'),
+        environment: z.string().max(64).optional().describe('Diagnostic environment id (default: the captured environment)'),
+        onlyIssues: z.boolean().optional().describe('Return only views with findings or failures (default false)'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    tool(({ board, pageId = null, viewport = null, environment = null, onlyIssues = false }) => {
+      const target = boardFor(board)
+      const view = checksView(config, target.id, environment || null)
+      return json({
+        board: boardRef(target),
+        ...summarizeChecksView(view, { pageId, viewport, onlyIssues: Boolean(onlyIssues) }),
+      })
+    }),
+  )
 
   registerTool(
     'list_pages',
@@ -799,6 +826,28 @@ export function createMcpServer({
           resolution: comment.resolution,
           agentStatus: comment.agentStatus,
           fixRef: comment.fixRef || null,
+        })
+      }),
+    )
+
+    registerTool(
+      'reopen_comment',
+      {
+        title: 'Reopen a resolved comment',
+        description: 'Reopens a resolved comment so it returns to the open list for further work.',
+        inputSchema: {
+          board: boardArg,
+          id: commentId,
+        },
+      },
+      tool(async ({ board, id }) => {
+        const target = boardFor(board)
+        const comment = await updateComment(config, target.id, id, { status: 'open' }, { actor: 'agent', by: 'agent' })
+        return json({
+          id: comment.id,
+          status: comment.status,
+          reopenCount: comment.reopenCount || 0,
+          agentStatus: comment.agentStatus || null,
         })
       }),
     )
