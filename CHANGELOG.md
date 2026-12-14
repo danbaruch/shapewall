@@ -5,6 +5,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.8.2 - 2026-12-14
+
+### Fixed
+
+- **Self-machine Tailnet probe log noise:** Unauthenticated health and metrics probes (`/api/health` and `/metrics`) routed through Tailscale Serve from the server's own host still ignore Tailnet identity headers, without logging a noisy `tailnet identity: ignored identity headers` warning every minute.
+- **Clear `waitFor` guidance on signed-in accessibility/flow checks:** When `shapewall checks accessibility` or `checks flow` skips a page on a board with `auth.storageState` or `auth.loginScript` because `waitFor` is missing, the finding now explains that a `waitFor` selector is needed in `shapewall.config.json` instead of showing a generic `Configured state could not be measured` error.
+
+### Improved
+
+- **Clearer Capture menu & Checks empty states:** Hosted Capture menus now read *"No capture runner is connected"* instead of *"No agent is connected"* (avoiding confusion when interactive chat agents are online), the Checks panel **Issues** tab shows a neutral *"No checks have run yet"* state when `0` views are checked instead of a green checkmark, and the **Performance** summary tile tooltip explains Lighthouse and performance budgets when unchecked.
+
 ## 1.8.1 - 2026-12-13
 
 Shapewall 1.8.1 is the clean baseline release bringing the whole-application board, connected multi-agent workflows, MCP & CLI tooling, and self-hosted team server together in one engine. See [stability and compatibility](docs/stability.md) for what is covered by the public contract.

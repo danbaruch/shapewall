@@ -126,7 +126,7 @@ test('a failed agent check offers retry before falling back to the command', asy
   assert.equal(await page.locator('[data-sw-recapture-content] [data-sw-recapture-scope="all"]').getAttribute('aria-disabled'), 'true')
   await page.unroute('**/recapture')
   await retry.click()
-  await page.getByText(/No agent is connected. Pick pages/).waitFor()
+  await page.getByText(/No capture runner is connected. Pick pages/).waitFor()
   await page.close()
 })
 
@@ -137,7 +137,7 @@ test('no machine ready: the menu counts each choice, and a choice shows the comm
   assert.equal(await scope('all').getAttribute('data-sw-recapture-count'), '3')
   assert.equal(await scope('comments').getAttribute('data-sw-recapture-count'), '1')
   assert.match(await scope('selected').textContent(), /Select pages/)
-  assert.match(await page.locator('[data-sw-recapture-content] [data-sw-recapture-note]').textContent(), /No agent is connected/)
+  assert.match(await page.locator('[data-sw-recapture-content] [data-sw-recapture-note]').textContent(), /No capture runner is connected/)
   await shot(page, 'menu-no-agent-1440')
   await scope('comments').click()
   const dialog = page.locator('[data-sw-recapture-command-dialog]')

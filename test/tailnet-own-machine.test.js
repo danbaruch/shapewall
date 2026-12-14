@@ -395,3 +395,19 @@ test('"Approve command line logins in the browser" also covers a token made on t
   assert.equal((await phone.post(tokens, agentScopes)).status, 201)
   assert.equal((await ada.browser.post(tokens, { name: 'ci2', scopes: ['read'] })).status, 201)
 })
+
+test('own-machine health and metrics probes ignore identity headers quietly without log spam', async () => {
+  const server = await tailnet('own-machine-probe-quiet')
+  const here = (await server.device({ ...ADA, self: true }, { address: SELF_ADDRESSES[0] })).browser()
+  assert.equal((await here.get('/api/health')).status, 200)
+  assert.equal(
+    server.lines.some((line) => /ignored identity headers/.test(line)),
+    false,
+    'unauthenticated /api/health probe from own machine should not spam logs',
+  )
+  // Real session routes from own machine still refuse identity AND log the warning.
+  const asked = await me(here)
+  assert.equal(asked.json.user, null)
+  assert.equal(asked.json.tailnet.state, 'self')
+  assert.ok(server.lines.some((line) => /ignored identity headers \(the request came from this machine itself\)/.test(line)))
+})
