@@ -239,6 +239,7 @@ export default function ChecksPanel({
               onView={onView}
               onDraft={onDraft}
               canComment={canComment}
+              hasChecked={views.some((view) => Boolean(view.report))}
               onSeo={(id) => {
                 onTab('seo')
                 if (id && id !== pageId) onSelect(id, null)

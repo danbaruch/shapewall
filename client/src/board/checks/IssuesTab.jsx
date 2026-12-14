@@ -6,7 +6,7 @@ import Disclosure from './Disclosure'
 
 // Issues first: every current finding across pages, the ones that need a
 // person at the top, then notes.
-export default function IssuesTab({ issues, pages, category, onCategory, onView, onDraft, canComment, onSeo }) {
+export default function IssuesTab({ issues, pages, category, onCategory, onView, onDraft, canComment, onSeo, hasChecked = true }) {
   const shown = issues.filter((i) => category === 'all' || i.category === category)
   const warnings = shown.filter((i) => i.severity === 'warning')
   const notes = shown.filter((i) => i.severity !== 'warning')
@@ -24,11 +24,18 @@ export default function IssuesTab({ issues, pages, category, onCategory, onView,
         </div>
       ) : null}
       {!shown.length ? (
-        <p className="flex items-center gap-2 rounded-lg bg-ok/10 p-3 text-xs">
-          <CircleCheck size={15} className="shrink-0 text-ok" aria-hidden="true" />
-          No findings in the checks that ran{category === 'all' ? '' : ` for ${CATEGORIES.find((c) => c.id === category)?.label}`}. Pages
-          that were not checked are listed under Pages.
-        </p>
+        hasChecked ? (
+          <p className="flex items-center gap-2 rounded-lg bg-ok/10 p-3 text-xs">
+            <CircleCheck size={15} className="shrink-0 text-ok" aria-hidden="true" />
+            No findings in the checks that ran{category === 'all' ? '' : ` for ${CATEGORIES.find((c) => c.id === category)?.label}`}. Pages
+            that were not checked are listed under Pages.
+          </p>
+        ) : (
+          <p className="flex items-center gap-2 rounded-lg border border-line bg-surface-2/60 p-3 text-xs text-muted">
+            <Info size={15} className="shrink-0 text-muted" aria-hidden="true" />
+            No checks have run yet. Run checks to see performance, accessibility, reliability, and SEO findings here.
+          </p>
+        )
       ) : null}
       {warnings.length ? (
         <section className="space-y-2" aria-label="Needs attention">

@@ -712,6 +712,7 @@ export function createTailnetGate({
   }
   let suspendedFor = null
   let loggedAt = -Infinity
+  const isProbePath = (url) => /^\/(?:api\/health|metrics)(?:$|\?)/.test(String(url || ''))
   const refused = (why) => {
     // Forged headers are worth a line, but not one per request.
     if (now() - loggedAt < 60_000) return
@@ -805,7 +806,7 @@ export function createTailnetGate({
             if (!here) refused('this machine’s own tailnet addresses are not known')
             else if (here.addresses.includes(source) || localAddresses().includes(source)) {
               fromHere.add(req)
-              refused('the request came from this machine itself')
+              if (!isProbePath(req.url)) refused('the request came from this machine itself')
             } else {
               const vouched = await vouch(socket, address, parsed.login)
               if (suspendedFor) refused(suspendedFor)
@@ -814,7 +815,7 @@ export function createTailnetGate({
                 admittedNodes.set(req, { address, login: parsed.login, userId: vouched.userId, nodeId: vouched.nodeId })
               } else if (vouched.is === 'self') {
                 fromHere.add(req)
-                refused('the request came from this machine itself')
+                if (!isProbePath(req.url)) refused('the request came from this machine itself')
               } else if (vouched.is === 'unknown') refused('tailscaled does not say which device that address is')
               else if (vouched.is === 'expired') refused('that device’s key has expired')
               else if (vouched.is === 'no-user') refused('tailscaled does not say which user that login is')
