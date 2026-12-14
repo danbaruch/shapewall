@@ -46,9 +46,10 @@ test('write tools require owner capability; capture allowlist and no-capture app
   const comment = await createComment(config, board, valid)
   assert.deepEqual(
     toolSpecs().map((tool) => tool.name),
-    ['list_pages', 'list_comments', 'get_comment'],
+    ['get_checks', 'list_pages', 'list_comments', 'get_comment'],
   )
   assert.ok(toolSpecs({ ownerWrites: true }).some((tool) => tool.name === 'resolve_comment'))
+  assert.ok(toolSpecs({ ownerWrites: true }).some((tool) => tool.name === 'reopen_comment'))
   const denied = await runTool({ config, board }, { name: 'reply_to_comment', args: { id: comment.id, body: 'no' } })
   assert.equal(denied.ok, false)
   assert.equal(getComment(config, board.id, comment.id).replies.length, 0)

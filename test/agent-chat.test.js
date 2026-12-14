@@ -195,8 +195,8 @@ test('a message streams back: user event, reasoning, text, done; the thread keep
   assert.ok(user.endsWith('Hi there'))
   // The board's tools, then Shapewall's tool host (an open turn: what it may do and the browser, no commands).
   const toolNames = call.body.tools.map((tool) => tool.function.name)
-  assert.deepEqual(toolNames.slice(0, 3), ['list_pages', 'list_comments', 'get_comment'])
-  assert.ok(toolNames.slice(3).every((name) => name === 'shapewall_capabilities' || name.startsWith('browser_')))
+  assert.deepEqual(toolNames.slice(0, 4), ['get_checks', 'list_pages', 'list_comments', 'get_comment'])
+  assert.ok(toolNames.slice(4).every((name) => name === 'shapewall_capabilities' || name.startsWith('browser_')))
   assert.ok(!toolNames.some((name) => /command|shell/.test(name)))
   assert.match(call.body.messages[0].content, /On this board \(tier: open\)/)
 
