@@ -799,22 +799,33 @@ body {
   }
 }
 
-/* Chat: smooth line/block fade-in while an answer streams (no retro typewriter caret). */
+/* Chat: smooth word- and block-level fade-in while an answer streams (no retro typewriter caret). */
 @media (prefers-reduced-motion: no-preference) {
   .sw-streaming > *,
   .sw-streaming > :is(ul, ol) > li,
   .sw-streaming table tbody > tr {
-    animation: sw-stream-fade 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: sw-stream-fade 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .sw-streaming .sw-stream-word {
+    animation: sw-stream-word-fade 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 @keyframes sw-stream-fade {
   from {
     opacity: 0;
-    transform: translateY(3px);
+    transform: translateY(2px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+@keyframes sw-stream-word-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 

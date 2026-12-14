@@ -11,6 +11,7 @@ import path from 'node:path'
 import express from 'express'
 import { boardRef, feedbackContext, feedbackItem, fileKind, replyOf } from '../feedback.js'
 import { createJourney, deleteJourney, listJourneys, updateJourney } from '../journeys.js'
+import { checksView } from '../checks/store.js'
 import { boardViewports, joinUrl } from '../config.js'
 import { MENTION_HANDLE_RE } from '../mentions.js'
 import {
@@ -740,6 +741,17 @@ export function mountTokenApi({
         versions: rows.slice(0, VERSIONS_MAX),
         more: Math.max(0, rows.length - VERSIONS_MAX),
       })
+    }),
+  )
+  v1.get(
+    '/boards/:bid/checks',
+    scope('read'),
+    v1Board((req, res, ctx) => {
+      const requested = typeof req.query.env === 'string' && req.query.env ? req.query.env : null
+      if (requested && !(ctx.config.checksEnvironments || ctx.board.environments).some((env) => env.id === requested)) {
+        return fail(res, 404, 'not_found', 'No checks for this environment.')
+      }
+      res.json(checksView(ctx.config, ctx.board.id, requested, { imported: true }))
     }),
   )
   v1.get(
