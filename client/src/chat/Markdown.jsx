@@ -27,50 +27,92 @@ function safeHref(value) {
 const INLINE =
   /(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)|\*\*([^*]+?)\*\*|__([^_]+?)__|~~([^~]+?)~~|\*([^*\s][^*]*?)\*|(?<![\w])_([^_\s][^_]*?)_(?![\w])|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|\[\[(comment|page|journey|check):([A-Za-z0-9][A-Za-z0-9:_./-]{0,119})\]\]|(?<![\w&#/])#(\d{1,9})\b|(?<![\w/.:~-])(\/[A-Za-z0-9](?:[\w\-./]*[\w/])?)/g
 
+// While streaming, wrap each word token in a stable-keyed span so newly arrived
+// words dissolve in smoothly without re-animating earlier text.
+function pushText(out, slice, keyPrefix, streaming, counter) {
+  if (!slice) return
+  if (!streaming) {
+    out.push(slice)
+    return
+  }
+  const leading = /^\s+/.exec(slice)?.[0] || ''
+  if (leading) out.push(leading)
+  const rest = slice.slice(leading.length)
+  if (!rest) return
+  for (const match of rest.matchAll(/\S+\s*/g)) {
+    out.push(
+      <span key={`${keyPrefix}-w${counter.n++}`} className="sw-stream-word">
+        {match[0]}
+      </span>,
+    )
+  }
+}
+
 // `refs`: the board's reference index (refs.js buildRefIndex), or null.
-export function renderInline(text, keyPrefix = 'i', refs = null) {
+export function renderInline(text, keyPrefix = 'i', refs = null, streaming = false) {
   const out = []
   let last = 0
   let index = 0
+  const wordCounter = { n: 0 }
   for (const match of text.matchAll(INLINE)) {
-    if (match.index > last) out.push(text.slice(last, match.index))
+    if (match.index > last) pushText(out, text.slice(last, match.index), keyPrefix, streaming, wordCounter)
     const key = `${keyPrefix}-${index++}`
     const named = (value) => (refs ? resolveName(refs, value) : null)
+    const wrapStream = (node) =>
+      streaming ? (
+        <span key={key} className="sw-stream-word">
+          {node}
+        </span>
+      ) : (
+        node
+      )
     if (match[2] !== undefined) {
       const ref = named(match[2])
       out.push(
-        ref ? (
-          <RefChip key={key} item={ref} className="font-mono">
-            {match[2]}
-          </RefChip>
-        ) : (
-          <code key={key} className="rounded bg-surface-2 px-1 py-px font-mono text-[0.9em]">
-            {match[2]}
-          </code>
+        wrapStream(
+          ref ? (
+            <RefChip key={streaming ? undefined : key} item={ref} className="font-mono">
+              {match[2]}
+            </RefChip>
+          ) : (
+            <code key={streaming ? undefined : key} className="rounded bg-surface-2 px-1 py-px font-mono text-[0.9em]">
+              {match[2]}
+            </code>
+          ),
         ),
       )
     } else if (match[3] !== undefined || match[4] !== undefined) {
       const ref = named(match[3] ?? match[4])
       out.push(
-        ref ? (
-          <RefChip key={key} item={ref}>
-            {match[3] ?? match[4]}
-          </RefChip>
-        ) : (
-          <strong key={key}>{renderInline(match[3] ?? match[4], key, refs)}</strong>
+        wrapStream(
+          ref ? (
+            <RefChip key={streaming ? undefined : key} item={ref}>
+              {match[3] ?? match[4]}
+            </RefChip>
+          ) : (
+            <strong key={streaming ? undefined : key}>{renderInline(match[3] ?? match[4], key, refs, streaming)}</strong>
+          ),
         ),
       )
     } else if (match[5] !== undefined) {
-      out.push(<del key={key}>{renderInline(match[5], key, refs)}</del>)
+      out.push(wrapStream(<del key={streaming ? undefined : key}>{renderInline(match[5], key, refs, streaming)}</del>))
     } else if (match[6] !== undefined || match[7] !== undefined) {
-      out.push(<em key={key}>{renderInline(match[6] ?? match[7], key, refs)}</em>)
+      out.push(wrapStream(<em key={streaming ? undefined : key}>{renderInline(match[6] ?? match[7], key, refs, streaming)}</em>))
     } else if (match[8] !== undefined) {
       const href = safeHref(match[9])
       out.push(
         href ? (
-          <a key={key} href={href} target="_blank" rel="noreferrer noopener" className="text-accent underline underline-offset-2">
-            {renderInline(match[8], key)}
-          </a>
+          wrapStream(
+            <a
+              key={streaming ? undefined : key}
+              href={href}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="text-accent underline underline-offset-2"
+            >
+              {renderInline(match[8], key, null, streaming)}
+            </a>,
+          )
         ) : (
           <Fragment key={key}>{match[0]}</Fragment>
         ),
@@ -78,36 +120,42 @@ export function renderInline(text, keyPrefix = 'i', refs = null) {
     } else if (match[10] !== undefined) {
       const href = safeHref(match[10])
       out.push(
-        href ? (
-          <a key={key} href={href} target="_blank" rel="noreferrer noopener" className="break-all text-accent underline underline-offset-2">
-            {match[10]}
-          </a>
-        ) : (
-          match[10]
-        ),
+        href
+          ? wrapStream(
+              <a
+                key={streaming ? undefined : key}
+                href={href}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="break-all text-accent underline underline-offset-2"
+              >
+                {match[10]}
+              </a>,
+            )
+          : match[10],
       )
     } else if (match[11] !== undefined) {
       // A token from the agent: a chip when the board has it, else plain text.
       const ref = resolveToken(refs, match[11], match[12])
-      out.push(ref ? <RefChip key={key} item={ref} /> : plainToken(match[11], match[12]))
+      out.push(ref ? wrapStream(<RefChip key={streaming ? undefined : key} item={ref} />) : plainToken(match[11], match[12]))
     } else if (match[13] !== undefined) {
       const ref = resolveToken(refs, 'comment', match[13])
-      out.push(ref ? <RefChip key={key} item={ref} /> : match[0])
+      out.push(ref ? wrapStream(<RefChip key={streaming ? undefined : key} item={ref} />) : match[0])
     } else if (match[14] !== undefined) {
       const ref = resolvePath(refs, match[14])
       out.push(
-        ref ? (
-          <RefChip key={key} item={ref} className="font-mono">
-            {match[14]}
-          </RefChip>
-        ) : (
-          match[0]
-        ),
+        ref
+          ? wrapStream(
+              <RefChip key={streaming ? undefined : key} item={ref} className="font-mono">
+                {match[14]}
+              </RefChip>,
+            )
+          : match[0],
       )
     }
     last = match.index + match[0].length
   }
-  if (last < text.length) out.push(text.slice(last))
+  if (last < text.length) pushText(out, text.slice(last), keyPrefix, streaming, wordCounter)
   return out
 }
 
@@ -211,7 +259,7 @@ export function parseBlocks(source, depth = 0) {
 
 const HEADINGS = { 1: 'text-base', 2: 'text-[15px]', 3: 'text-sm', 4: 'text-sm', 5: 'text-[13px]', 6: 'text-[13px]' }
 
-function Block({ block, id }) {
+function Block({ block, id, streaming = false }) {
   const context = useRefs()
   const refs = context?.index || null
   switch (block.type) {
@@ -219,7 +267,7 @@ function Block({ block, id }) {
       return <CodeBlock lang={block.lang} text={block.text} touch={Boolean(context?.touch)} />
     case 'heading': {
       const Tag = `h${Math.min(block.level + 2, 6)}`
-      return <Tag className={`${HEADINGS[block.level]} font-semibold text-fg`}>{renderInline(block.text, id, refs)}</Tag>
+      return <Tag className={`${HEADINGS[block.level]} font-semibold text-fg`}>{renderInline(block.text, id, refs, streaming)}</Tag>
     }
     case 'rule':
       return <hr className="border-line" />
@@ -227,7 +275,7 @@ function Block({ block, id }) {
       return (
         <blockquote className="space-y-2 border-l-2 border-line pl-3 text-muted">
           {block.blocks.map((child, index) => (
-            <Block key={index} block={child} id={`${id}-${index}`} />
+            <Block key={index} block={child} id={`${id}-${index}`} streaming={streaming} />
           ))}
         </blockquote>
       )
@@ -243,10 +291,10 @@ function Block({ block, id }) {
               {children.map((child, childIndex) =>
                 child.type === 'paragraph' ? (
                   <p key={childIndex} className="whitespace-pre-wrap">
-                    {renderInline(child.text, `${id}-${index}-${childIndex}`, refs)}
+                    {renderInline(child.text, `${id}-${index}-${childIndex}`, refs, streaming)}
                   </p>
                 ) : (
-                  <Block key={childIndex} block={child} id={`${id}-${index}-${childIndex}`} />
+                  <Block key={childIndex} block={child} id={`${id}-${index}-${childIndex}`} streaming={streaming} />
                 ),
               )}
             </li>
@@ -262,7 +310,7 @@ function Block({ block, id }) {
               <tr>
                 {block.head.map((cell, index) => (
                   <th key={index} className="min-w-28 border border-line bg-surface-2 px-2 py-1 text-left font-semibold">
-                    {renderInline(cell, `${id}-h${index}`, refs)}
+                    {renderInline(cell, `${id}-h${index}`, refs, streaming)}
                   </th>
                 ))}
               </tr>
@@ -272,7 +320,7 @@ function Block({ block, id }) {
                 <tr key={rowIndex}>
                   {row.map((cell, index) => (
                     <td key={index} className="min-w-28 border border-line px-2 py-1 align-top">
-                      {renderInline(cell, `${id}-${rowIndex}-${index}`, refs)}
+                      {renderInline(cell, `${id}-${rowIndex}-${index}`, refs, streaming)}
                     </td>
                   ))}
                 </tr>
@@ -282,16 +330,16 @@ function Block({ block, id }) {
         </ScrollBox>
       )
     default:
-      return <p className="whitespace-pre-wrap">{renderInline(block.text, id, refs)}</p>
+      return <p className="whitespace-pre-wrap">{renderInline(block.text, id, refs, streaming)}</p>
   }
 }
 
-export default function Markdown({ text, className }) {
+export default function Markdown({ text, className, streaming = false }) {
   const blocks = useMemo(() => parseBlocks(text), [text])
   return (
     <div className={className} data-sw-markdown="true">
       {blocks.map((block, index) => (
-        <Block key={index} block={block} id={`b${index}`} />
+        <Block key={index} block={block} id={`b${index}`} streaming={streaming} />
       ))}
     </div>
   )

@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { remotePreamble } from '../src/agent/context.js'
 import { readOnlySession } from '../src/agent/backends/acp.js'
 import { cleanJob } from '../src/remote/agent-job.js'
@@ -85,4 +86,20 @@ test('chatPermissionState enforces hosted ceilings and maps local ACP modes clea
   const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) }
   savePermissionPref('ag_1', 'read-only', store)
   assert.equal(loadPermissionPref('ag_1', store), 'read-only')
+})
+
+test('PermissionPicker overrides fixed single-line menu height and ChatPanel links to valid console agent settings route', () => {
+  const parts = fs.readFileSync(new URL('../client/src/chat/composerParts.jsx', import.meta.url), 'utf8')
+  const match = parts.match(/data-sw-chat-permission-option=\{choice\.id\}[\s\S]{0,160}className="([^"]+)"/)
+  assert.ok(match, 'permission option item found')
+  assert.match(match[1], /\bh-auto\b/, 'overrides mobile h-11')
+  assert.match(match[1], /\blg:h-auto\b/, 'overrides desktop lg:h-8 so descriptions never overlap')
+
+  const panel = fs.readFileSync(new URL('../client/src/chat/ChatPanel.jsx', import.meta.url), 'utf8')
+  assert.match(
+    panel,
+    /\/w\/\$\{match\[1\]\}\/projects\/\$\{match\[2\]\}\?tab=agents&agent=/,
+    'uses valid console project agents query route',
+  )
+  assert.doesNotMatch(panel, /\/projects\/\$\{match\[2\]\}\/agents\//, 'does not link to non-existent /projects/:pid/agents/:aid route')
 })

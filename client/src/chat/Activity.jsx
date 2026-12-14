@@ -169,7 +169,7 @@ export function ActivitySummary({ cards, durationMs, touch = false }) {
 export function LiveMarkdown({ text, className }) {
   const value = String(text || '')
   if (!value.trim()) return null
-  return <Markdown text={streamingMarkdown(value)} className={cn(className, 'sw-streaming')} />
+  return <Markdown text={streamingMarkdown(value)} streaming className={cn(className, 'sw-streaming')} />
 }
 
 // Shown when the reader scrolled up from the newest message.
