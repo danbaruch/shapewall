@@ -14,7 +14,7 @@ Shapewall 1.8.1 is the clean baseline release bringing the whole-application boa
 - **Whole-application wall:** Capture every screen of your app at desktop, tablet, and phone widths on one zoomable canvas, with live sanitized HTML inspection up close, element tagging, keyboard shortcuts (`?`), expanded desktop page action bars, and static/whiteboard exports.
 - **Journeys & live links:** Automatically map links between screens and step through named or branching journeys screen by screen (including signed-in storage states). Create, update, and delete journeys directly from the board, Agent Chat, or MCP (`save_journey` / `delete_journey`).
 - **Pinned comments & visual proof:** Pin comments directly to elements, draw annotations, attach images, mention teammates or agents, filter/bulk-manage threads (`Select` bulk bar + per-row context menu), and inspect Before & After comparisons and pixel-diff capture history right on every thread.
-- **Recapture & Page Checks from the board:** Trigger captures for all pages, a group, ticked pages, or pages with open comments from the board or MCP (`recapture_pages`), and run built-in Performance, Accessibility, and SEO checks (`run_checks` and the board Checks panel) alongside CI pull request comparisons.
+- **Recapture & Page Checks from the board:** Trigger captures for all pages, a group, ticked pages, or pages with open comments from the board or MCP (`recapture_pages`), and read or run built-in Performance, Accessibility, and SEO checks (`get_checks`, `run_checks`, and the board Checks panel) alongside CI pull request comparisons.
 
 ### Connected Agents (Three Ways to Work)
 

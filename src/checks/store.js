@@ -221,6 +221,49 @@ export function checksView(config, boardId, envId = null, { imported = false, ra
     total: views.length,
   }
 }
+export function summarizeChecksView(view, { pageId = null, viewport = null, onlyIssues = false } = {}) {
+  let rows = Array.isArray(view?.views) ? view.views : []
+  if (pageId) rows = rows.filter((row) => row.pageId === pageId)
+  if (viewport) rows = rows.filter((row) => row.viewport === viewport)
+  const mapped = rows.map((row) => {
+    const runs = (row.runs || []).map((run) => ({
+      runner: run.runner,
+      state: run.state,
+      auditedAt: run.report?.auditedAt || null,
+      seo: Boolean(run.report?.profile?.seo),
+      actionable: run.actionable || 0,
+      advisory: run.advisory || 0,
+      metrics: run.report?.metrics || {},
+      findings: (run.report?.findings || []).map((finding) => ({
+        id: finding.id,
+        category: finding.category,
+        severity: finding.severity,
+        title: finding.title,
+        observation: finding.observation,
+        nextAction: finding.nextAction,
+      })),
+    }))
+    return {
+      pageId: row.pageId,
+      viewport: row.viewport,
+      state: row.state,
+      auditedAt: row.report?.auditedAt || null,
+      actionable: row.actionable || 0,
+      advisory: row.advisory || 0,
+      runs,
+    }
+  })
+  const filtered = onlyIssues ? mapped.filter((row) => row.actionable > 0 || row.advisory > 0 || row.state === 'failed') : mapped
+  return {
+    environment: view?.environment || null,
+    environments: (view?.environments || []).map((env) => env.id),
+    checked: view?.checked || 0,
+    total: view?.total || 0,
+    actionable: mapped.reduce((sum, row) => sum + row.actionable, 0),
+    advisory: mapped.reduce((sum, row) => sum + row.advisory, 0),
+    views: filtered,
+  }
+}
 // Push/import/export adapters must call this only after board access checks
 // and an explicit include-checks choice. No browser or network work occurs.
 export function checksBundle(config, boardId, { includeChecks = false } = {}) {

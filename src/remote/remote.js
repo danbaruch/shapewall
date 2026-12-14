@@ -218,6 +218,7 @@ export function createRemote({
     resolve: (boardId, id, { note, fixRef, agentStatus, guests = false } = {}) =>
       call('POST', one(boardId, id, '/resolve', guests), { json: { note, fixRef, agentStatus } }),
     reopen: (boardId, id, { guests = false } = {}) => call('POST', one(boardId, id, '/reopen', guests), { json: {} }),
+    checks: (boardId, { env = null, signal } = {}) => call('GET', `${board(boardId)}/checks${env ? `?env=${enc(env)}` : ''}`, { signal }),
     journeys: (boardId, { signal } = {}) => call('GET', `${board(boardId)}/journeys`, { signal }),
     createJourney: (boardId, { name, steps, description }, { signal } = {}) =>
       call('POST', `${board(boardId)}/journeys`, { json: { name, steps, ...(description !== undefined ? { description } : {}) }, signal }),
