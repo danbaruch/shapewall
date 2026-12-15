@@ -50,7 +50,7 @@ import { viewportIcon } from './viewports'
 import { frameKey } from './commentSide'
 import { useResolvedAnchorName } from './anchorNames'
 import SendToAgent from './SendToAgent'
-import FixWithAgent, { useAgentWork } from './FixWithAgent'
+import FixWithAgent from './FixWithAgent'
 import HostedFix from './HostedFix'
 import { isInteractiveAgent } from './hostedAgents'
 import { deliveryAgents, mentionDelivery, tokenAuthorHandles } from '../chat/delivery'
@@ -292,7 +292,7 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
   const describedBy = [images.error ? errorId : null, dictation.describedBy].filter(Boolean)
   return (
     <form
-      className={cn('flex flex-col gap-2 border-t border-line', touch ? 'px-2 py-1.5' : 'px-3 py-2')}
+      className={cn('flex shrink-0 flex-col gap-2 border-t border-line', touch ? 'px-2.5 pt-1.5 pb-2' : 'px-3 py-2')}
       onSubmit={submit}
       {...imageDropProps(images, canAttach)}
       data-sw-reply-form={comment.id}
@@ -481,6 +481,10 @@ export function ThreadView({
   nav,
   beforeAfter,
   onClose = null,
+  // Phone headerless sheet: unified single-row header lives inside ThreadView
+  // (back to Comments list when opened from the list, else X to close).
+  sheetBack = null,
+  onSheetClose = null,
   editingRef = null,
   denial = null,
   role = null,
@@ -552,14 +556,14 @@ export function ThreadView({
   const ViewportIcon = viewportIcon(comment.viewport, null)
   const fixable = Boolean(actions.onFixAgent) && comment.status === 'open'
   const chips = (comment.reopenCount > 0 && !resolved) || Boolean(agentStatus)
-  // The phone's thread sheet (no close of its own: the sheet has it). Its
-  // header row already holds previous / next, resolve and more, so Fix with
-  // <agent> joins that row instead of taking a band of its own, and the
-  // states (Reopened, Agent done, an agent at work) sit above the comment
-  // as small chips. The comment is what the sheet shows first.
+  // Phone headerless thread sheet: single unified header row (with sheet drag
+  // handle) + pinned agent action strip right below, matching desktop parity.
   const sheet = touch && !onClose
-  const agentWork = useAgentWork(comment)
-  const fixInRow = sheet && fixable && !agentWork
+  const hasHostedAction =
+    comment.status === 'open' &&
+    Boolean((actions.onHostedFix && agents) || (actions.onClearAgent && agents && ['queued', 'working'].includes(comment.agentStatus)))
+  const hasHostedSend = comment.status === 'open' && Boolean(actions.onSendToAgent)
+  const showAgentBar = fixable || hasHostedAction || hasHostedSend || chips
   const issueUrl = comment.github?.issue ? safeHttpUrl(comment.github.issue.url) : null
   const pageUrl = safeHttpUrl(page?.url)
   const currentVersion = media?.currentVersion?.(comment) || null
@@ -571,43 +575,6 @@ export function ThreadView({
     element?.scrollIntoView?.({ block: 'nearest' })
     element?.querySelector('[data-sw-compare-handle], [role="tab"]')?.focus?.()
   }
-  const hostedAgentBlocks = (
-    <>
-      {actions.onHostedFix ? (
-        <HostedFix
-          comment={comment}
-          list={agents}
-          busy={busy}
-          touch={touch}
-          onFix={actions.onHostedFix}
-          onOpenChat={actions.onAskAgent || null}
-        />
-      ) : null}
-      {actions.onSendToAgent && comment.status === 'open' ? (
-        <SendToAgent
-          comment={comment}
-          list={agents}
-          role={role}
-          busy={busy}
-          touch={touch}
-          onSend={actions.onSendToAgent}
-          onRelease={actions.onReleaseAgent || null}
-        />
-      ) : null}
-      {actions.onHostedFix || actions.onClearAgent ? (
-        <HostedFix
-          slot="status"
-          comment={comment}
-          list={agents}
-          busy={busy}
-          touch={touch}
-          onFix={actions.onHostedFix}
-          onOpenChat={actions.onAskAgent || null}
-          onClear={actions.onClearAgent || null}
-        />
-      ) : null}
-    </>
-  )
   const menu = [
     actions.onCopyLink
       ? { id: 'link', label: 'Copy link', icon: Link2, run: () => actions.onCopyLink(comment), hook: 'data-sw-copy-link' }
@@ -640,43 +607,51 @@ export function ThreadView({
   ].filter(Boolean)
 
   return (
-    <div className="flex max-h-[inherit] min-h-0 flex-col" data-sw-selected-comment={comment.id} data-sw-thread={comment.id}>
+    <div className="flex max-h-[inherit] min-h-0 flex-1 flex-col" data-sw-selected-comment={comment.id} data-sw-thread={comment.id}>
       {/* On desktop the header is also the card's handle (ThreadPopover.jsx): drag it to see what the card
-          covers. Its buttons keep their clicks. */}
+          covers. On a phone sheet it is the single unified header + pull-down drag handle. */}
       <div
         className={cn(
           'flex shrink-0 items-center gap-0.5 border-b border-line',
-          touch ? 'px-2 py-1' : 'cursor-grab touch-none py-1 pr-1 pl-3 select-none',
+          sheet ? 'touch-none px-2.5 pt-0.5 pb-1.5 select-none' : touch ? 'px-2 py-1' : 'cursor-grab touch-none py-1 pr-1 pl-3 select-none',
         )}
         data-sw-card-drag-handle={touch ? undefined : 'true'}
+        data-sw-sheet-drag={sheet ? 'true' : undefined}
       >
-        <p className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted" data-sw-thread-title="true">
-          {onClose ? (
-            <>
-              <span className="shrink-0 font-semibold text-fg tabular">#{comment.id}</span>
-              <span className="min-w-0 truncate text-fg/80">{title}</span>
-              {ViewportIcon ? (
-                <Tooltip content={`${comment.viewport[0].toUpperCase()}${comment.viewport.slice(1)} capture`}>
-                  <span className="inline-flex shrink-0 text-faint" aria-label={`${comment.viewport} capture`} role="img">
-                    <ViewportIcon size={12} aria-hidden="true" />
-                  </span>
-                </Tooltip>
-              ) : (
-                <span className="shrink-0 text-faint">· {comment.viewport}</span>
-              )}
-            </>
-          ) : null}
+        {sheet && sheetBack && onSheetClose ? (
+          <button
+            type="button"
+            data-dialog-close
+            data-sw-dialog-back="true"
+            onClick={onSheetClose}
+            className="-ml-1 inline-flex h-9 shrink-0 items-center gap-0.5 rounded-md pr-1.5 pl-0.5 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+            aria-label={`Back to ${sheetBack}`}
+          >
+            <ChevronLeft size={17} aria-hidden="true" />
+            <span>{sheetBack}</span>
+          </button>
+        ) : null}
+        <p
+          className={cn('flex min-w-0 flex-1 items-center gap-1.5 text-muted', sheet ? 'text-sm' : 'text-xs')}
+          data-sw-thread-title="true"
+          data-sw-thread-sheet-title={sheet ? 'true' : undefined}
+        >
+          <span className="shrink-0 font-semibold text-fg tabular">#{comment.id}</span>
+          <span className={cn('min-w-0 truncate', sheet ? 'font-medium text-fg' : 'text-fg/80')}>{title}</span>
+          {ViewportIcon ? (
+            <Tooltip content={`${comment.viewport[0].toUpperCase()}${comment.viewport.slice(1)} capture`}>
+              <span className="inline-flex shrink-0 text-faint" aria-label={`${comment.viewport} capture`} role="img">
+                <ViewportIcon size={sheet ? 13 : 12} aria-hidden="true" />
+              </span>
+            </Tooltip>
+          ) : (
+            <span className="shrink-0 text-faint">· {comment.viewport}</span>
+          )}
         </p>
         {nav?.total > 1 ? (
-          // The two steps read as one control, with where you are between
-          // them. On a phone this is how you walk the list: the sheet is a
-          // modal, so the list behind it is not there to be tapped, and a
-          // chevron on its own did not say what it stepped through. They lead
-          // the row there, since the sheet's own title row names the comment
-          // and this one would otherwise hang off an empty title.
-          <div className={cn('flex shrink-0 items-center gap-0.5', onClose ? null : 'order-first')} data-sw-thread-steps="true">
+          <div className="flex shrink-0 items-center gap-0.5" data-sw-thread-steps="true">
             <IconButton
-              size={size}
+              size={sheet ? 'icon-sm' : size}
               onClick={nav.onPrev}
               label={withNote('Previous thread', nav.prevNote)}
               tooltip={withNote('Previous thread (Left arrow)', nav.prevNote)}
@@ -685,12 +660,11 @@ export function ThreadView({
             >
               <ChevronLeft size={16} aria-hidden="true" />
             </IconButton>
-            {/* Where you are in the list, on desktop as on a phone (B-20). */}
             <span className="tabular px-0.5 text-xs whitespace-nowrap text-muted" data-sw-thread-step-of="true">
-              {nav.index + 1} of {nav.total}
+              {sheet ? `${nav.index + 1}/${nav.total}` : `${nav.index + 1} of ${nav.total}`}
             </span>
             <IconButton
-              size={size}
+              size={sheet ? 'icon-sm' : size}
               onClick={nav.onNext}
               label={withNote('Next thread', nav.nextNote)}
               tooltip={withNote('Next thread (Right arrow)', nav.nextNote)}
@@ -701,20 +675,9 @@ export function ThreadView({
             </IconButton>
           </div>
         ) : null}
-        {fixInRow ? (
-          <FixWithAgent
-            comment={comment}
-            onFix={actions.onFixAgent}
-            onOpenChat={actions.onAskAgent}
-            busy={busy}
-            touch={touch}
-            compact
-            className="mr-1"
-          />
-        ) : null}
         {can.resolve ? (
           <IconButton
-            size={size}
+            size={sheet ? 'icon-sm' : size}
             variant={resolved ? 'default' : 'ghost'}
             className={cn('rounded-full', resolved && 'bg-ok text-ok-fg hover:bg-ok/90')}
             disabled={busy}
@@ -735,7 +698,12 @@ export function ThreadView({
           <DropdownMenu>
             <Tooltip content="More">
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size={size} aria-label={`More for comment ${comment.id}`} data-sw-thread-menu={comment.id}>
+                <Button
+                  variant="ghost"
+                  size={sheet ? 'icon-sm' : size}
+                  aria-label={`More for comment ${comment.id}`}
+                  data-sw-thread-menu={comment.id}
+                >
                   <MoreHorizontal size={16} aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
@@ -765,8 +733,15 @@ export function ThreadView({
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
-        {onClose ? (
-          <IconButton size={size} onClick={onClose} label="Close the thread" tooltip="Close (Esc)" data-sw-thread-close="true">
+        {onClose || (sheet && onSheetClose && !sheetBack) ? (
+          <IconButton
+            size={sheet ? 'icon-sm' : size}
+            onClick={onClose || onSheetClose}
+            label="Close the thread"
+            tooltip="Close (Esc)"
+            data-dialog-close={sheet ? '' : undefined}
+            data-sw-thread-close="true"
+          >
             <X size={16} aria-hidden="true" />
           </IconButton>
         ) : null}
@@ -777,39 +752,73 @@ export function ThreadView({
           controls and adds nothing to the sheet's height (BoardPanels.jsx). */}
       {notice ? <div className="shrink-0">{notice}</div> : null}
 
-      {!sheet && (fixable || chips) ? (
-        <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-3 py-1.5" data-sw-thread-agent="true">
-          <ReopenedChip comment={comment} />
-          {/* While the agent works, Fix with agent says so itself. */}
-          {fixable && ['queued', 'working'].includes(agentStatus) ? null : (
-            <AgentStatusChip status={agentStatus} at={comment.agentStatusAt} branch={comment.agentBranch || null} />
-          )}
-          <span className="min-w-0 flex-1" />
-          {fixable ? (
-            <FixWithAgent comment={comment} onFix={actions.onFixAgent} onOpenChat={actions.onAskAgent} busy={busy} touch={touch} />
+      {/* Pinned agent action bar: stays visible while scrolling long threads on
+          both phone sheets and desktop popovers (local and hosted parity). */}
+      {showAgentBar ? (
+        <div className="shrink-0 space-y-1.5 border-b border-line px-3 py-1.5 empty:hidden" data-sw-thread-agent="true">
+          {chips || fixable || hasHostedAction ? (
+            <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-1.5 empty:hidden">
+              <ReopenedChip comment={comment} />
+              {/* While the agent works, Fix with agent says so itself. */}
+              {(fixable || actions.onHostedFix) && ['queued', 'working'].includes(agentStatus) ? null : (
+                <AgentStatusChip status={agentStatus} at={comment.agentStatusAt} branch={comment.agentBranch || null} />
+              )}
+              {fixable || hasHostedAction ? (
+                <div className="ml-auto flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden">
+                  {fixable ? (
+                    <FixWithAgent
+                      comment={comment}
+                      onFix={actions.onFixAgent}
+                      onOpenChat={actions.onAskAgent}
+                      busy={busy}
+                      touch={touch}
+                      compact={sheet}
+                    />
+                  ) : null}
+                  {hasHostedAction ? (
+                    <HostedFix
+                      slot="action"
+                      comment={comment}
+                      list={agents}
+                      busy={busy}
+                      touch={touch}
+                      compact={sheet}
+                      onFix={actions.onHostedFix}
+                      onOpenChat={actions.onAskAgent || null}
+                      onClear={actions.onClearAgent || null}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          {hasHostedSend ? (
+            <SendToAgent
+              comment={comment}
+              list={agents}
+              role={role}
+              busy={busy}
+              touch={touch}
+              onSend={actions.onSendToAgent}
+              onRelease={actions.onReleaseAgent || null}
+            />
+          ) : null}
+          {actions.onHostedFix && comment.status === 'open' ? (
+            <HostedFix
+              slot="status"
+              comment={comment}
+              list={agents}
+              busy={busy}
+              touch={touch}
+              onFix={actions.onHostedFix}
+              onOpenChat={actions.onAskAgent || null}
+            />
           ) : null}
         </div>
       ) : null}
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-3">
-        {/* The phone sheet: the states above the comment, in its scrolling
-            box, and an agent at work with its way into the chat. */}
-        {sheet && ((fixable && !fixInRow) || chips) ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5 pt-2" data-sw-thread-agent="true">
-            <ReopenedChip comment={comment} />
-            {fixable && ['queued', 'working'].includes(agentStatus) ? null : (
-              <AgentStatusChip status={agentStatus} at={comment.agentStatusAt} branch={comment.agentBranch || null} />
-            )}
-            {fixable && !fixInRow ? (
-              <FixWithAgent comment={comment} onFix={actions.onFixAgent} onOpenChat={actions.onAskAgent} busy={busy} touch={touch} />
-            ) : null}
-          </div>
-        ) : null}
         {comment.orphanReason ? <p className="pt-2 text-xs text-muted">{comment.orphanReason}</p> : null}
         {comment.imported && comment.agentStatus ? <p className="pt-2 text-xs text-muted">Imported agent status (history)</p> : null}
-        {/* Hosted: "Fix with <agent>" (a fix on a branch, each edit allowed on a card), then "Send to agent".
-            Above the comment on a desktop; under it in the phone's sheet,
-            where the comment is what the sheet shows first. */}
-        {sheet ? null : hostedAgentBlocks}
         <ol className="divide-y divide-line/60" aria-label={`Comment ${comment.id} and replies`}>
           <Message
             author={commentAuthor(comment)}
@@ -865,11 +874,6 @@ export function ThreadView({
             <FixRef value={comment.fixRef} touch={touch} />
             <GithubLinks github={comment.github} touch={touch} />
           </Message>
-          {sheet && (actions.onHostedFix || actions.onSendToAgent || actions.onClearAgent) ? (
-            <li className="empty:hidden" data-sw-thread-agent-actions="true">
-              {hostedAgentBlocks}
-            </li>
-          ) : null}
           {(comment.replies || []).length ? (
             <li data-sw-replies="true">
               <ol className="divide-y divide-line/60" aria-label="Replies">
@@ -904,7 +908,7 @@ export function ThreadView({
             </li>
           ) : null}
           {hasBeforeAfter ? (
-            <li className="py-2" data-sw-before-after-item="true">
+            <li className="py-2 empty:hidden" data-sw-before-after-item="true">
               <BeforeAfter
                 comment={comment}
                 pair={beforeAfterPair}

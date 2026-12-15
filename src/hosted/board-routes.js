@@ -17,7 +17,7 @@ import { mountCheckRoutes } from './board-checks.js'
 import { mountRecaptureRoutes } from './board-recapture.js'
 import { mountCompareRoutes } from './board-compare.js'
 import { mountJourneyRoutes } from './board-journeys.js'
-import { agentPolicy } from './agent-policy.js'
+import { agentPolicy, dispatchHash } from './agent-policy.js'
 import { hostedBoardView, sendPng } from './board-context.js'
 import { mountChatRoutes } from './chat-routes.js'
 import { guestView, rowToComment } from './comments.js'
@@ -732,13 +732,58 @@ export function mountBoardRoutes(
           checkStorageQuota(req.t, imageBytes(media), quotaOf(req))
           const beforeRow = ctx.comments.get(req.params.cid)
           const author = authorOf(req)
+          const repliedAt = now()
           const made = ctx.comments.reply(
             req.params.cid,
             { body: req.body?.body },
             { name: author.name, handle: author.handle, userId: author.userId, guest: author.guest, shareId: author.shareId },
-            now(),
+            repliedAt,
             { ...media, config: ctx.config },
           )
+          // A human @mentioning an online connected agent in a reply wakes that
+          // agent for a read-only answer on the comment, without interrupting
+          // active work or stomping a waiting branch fix.
+          if (
+            !req.guest &&
+            req.user &&
+            beforeRow.status === 'open' &&
+            !['queued', 'working', 'branch-ready'].includes(beforeRow.agent_status) &&
+            !beforeRow.author_share_id &&
+            !beforeRow.author_token_id &&
+            !(beforeRow.imported_at && !beforeRow.dispatch_hash)
+          ) {
+            const agents = agentsFor(req.t)
+            const targetId = agents.replyMentionTarget(req.project.id, made.reply.body, {
+              userId: req.user.id,
+              role: req.role,
+              boardId: ctx.board.id,
+            })
+            if (targetId) {
+              const latest = ctx.comments.get(beforeRow.number)
+              if (!latest.dispatch_hash || latest.dispatch_hash !== dispatchHash(latest))
+                policyFor(req.t).autoVouch(req.project.id, ctx.board.id, latest, req.user.id, req.role, { at: repliedAt })
+              const vouched = ctx.comments.get(beforeRow.number)
+              if (vouched.dispatch_hash && vouched.run_approved) {
+                if (vouched.agent_status === 'done' || vouched.agent_status === 'needs-human') {
+                  req.t.run(
+                    `UPDATE comments SET agent_status = NULL, agent_status_at = NULL
+                     WHERE workspace_id = :ws AND project_id = :project AND board_id = :board AND number = :number
+                       AND agent_status IN ('done', 'needs-human')`,
+                    { project: req.project.id, board: ctx.board.id, number: beforeRow.number },
+                  )
+                }
+                agents.address(
+                  req.project.id,
+                  ctx.board.id,
+                  ctx.comments.get(beforeRow.number),
+                  { userId: req.user.id, role: req.role },
+                  targetId,
+                )
+              }
+            }
+          }
+          if (!req.guest && !req.publicViewer)
+            made.comment = dispatchView(req.t, req.project.id, ctx.board.id, rowToComment(ctx.comments.get(beforeRow.number)))
           if (req.guest)
             auditOf(req, 'guest_replied', `${ctx.board.id}#${made.comment.id}`, { project: req.project.id, guest: req.guest.name })
           return { made, commentAuthorUserId: beforeRow.author_user_id || null, participantUserIds: participantsOf(beforeRow) }

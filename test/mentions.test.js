@@ -165,3 +165,21 @@ test('a person with a handle is one entry, whatever their name makes', async () 
     [1],
   )
 })
+
+test('inline emphasis renders **bold** and *italic* while leaving `code` and snake_case plain', async () => {
+  const { splitInlineCode, splitInlineEmphasis } = await import('../client/src/board/commentText.js')
+  assert.deepEqual(splitInlineEmphasis('Use **Fix with Codex** or *italics* and foo_bar_baz.'), [
+    { text: 'Use ', style: null },
+    { text: 'Fix with Codex', style: 'bold' },
+    { text: ' or ', style: null },
+    { text: 'italics', style: 'italic' },
+    { text: ' and foo_bar_baz.', style: null },
+  ])
+  // Code spans isolate **asterisks** before emphasis runs.
+  assert.deepEqual(splitInlineCode('Keep `**literal**` and **bold**'), [
+    { text: 'Keep ', code: false },
+    { text: '**literal**', code: true },
+    { text: ' and **bold**', code: false },
+  ])
+  assert.deepEqual(splitInlineEmphasis('2 * 3 = 6'), [{ text: '2 * 3 = 6', style: null }])
+})

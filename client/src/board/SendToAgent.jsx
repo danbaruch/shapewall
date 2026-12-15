@@ -122,7 +122,7 @@ export default function SendToAgent({ comment, list = null, role = null, busy = 
   if (comment.needsRunApproval && !comment.dispatchable) {
     const target = (list?.agents || []).find((agent) => agent.id === comment.agentId) || null
     return (
-      <div className="space-y-1.5 py-2" data-sw-send-agent-block={comment.id}>
+      <div className="space-y-1.5" data-sw-send-agent-block={comment.id}>
         <div className="flex flex-wrap items-center gap-1.5">
           <Tooltip
             content={
@@ -164,7 +164,7 @@ export default function SendToAgent({ comment, list = null, role = null, busy = 
     // The status chip above already says done, needs a person or fix ready.
     if (!sent) return null
     return (
-      <div className="space-y-1.5 py-2" data-sw-send-agent-block={comment.id}>
+      <div className="space-y-1.5" data-sw-send-agent-block={comment.id}>
         <p className="flex min-w-0 items-start gap-2 text-xs text-fg" role="status" data-sw-sent-agent={sent.kind}>
           {sent.agent ? (
             <AgentFace label={sent.agent.name} icon={sent.agent.icon} tint={sent.agent.tint} logo={sent.agent.logo} size="sm" />
@@ -214,7 +214,7 @@ export default function SendToAgent({ comment, list = null, role = null, busy = 
   // Nobody to choose between: one button, and the server decides.
   if (!known || !hasAgents) {
     return (
-      <div className="py-2" data-sw-send-agent-block={comment.id}>
+      <div data-sw-send-agent-block={comment.id}>
         <Tooltip content="Queues this comment for an agent to pick up and work on.">
           <Button size={size} disabled={busy} onClick={() => onSend(comment)} data-sw-send-agent={comment.id}>
             <Send size={13} aria-hidden="true" /> Send to agent
@@ -231,7 +231,7 @@ export default function SendToAgent({ comment, list = null, role = null, busy = 
     )
   }
   return (
-    <div className="py-2" data-sw-send-agent-block={comment.id}>
+    <div data-sw-send-agent-block={comment.id}>
       <span className="inline-flex min-w-0 max-w-full" data-sw-send-agent-split={comment.id}>
         <Tooltip content="Queues this comment for the agent to pick up and work on.">
           <Button
