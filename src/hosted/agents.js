@@ -40,7 +40,7 @@ import { cleanAvatar } from '../accounts/avatar.js'
 import { logoForAgent } from '../agent/agent-logos.js'
 import { cleanAgentName, isAgentTint, isBuiltInIcon, isUploadIcon } from '../agent/identity.js'
 import { extractMentions, handleFor as mentionHandle } from '../mentions.js'
-import { agentHandles } from '../agent/triggers.js'
+import { addressableText, agentHandles } from '../agent/triggers.js'
 import { cleanCapabilitySummary, LINE_IDS, SUMMARY_PATHS } from '../agent/capability-render.js'
 import { compactCard, summaryCard, viewerTier } from '../agent/capability-views.js'
 import {
@@ -698,12 +698,25 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
   // the project (its own handle, not the @agent every agent answers to); { asked: true, agentId: undefined } for
   // @agent (the project's default, else any agent).
   function mentionedAgent(projectId, body) {
-    const said = extractMentions(body)
+    const said = extractMentions(addressableText(body))
     if (!said.length) return { asked: false }
     for (const row of rows(projectId))
       if (live(row) && triggerHandles(row).some((handle) => handle !== 'agent' && said.includes(handle)))
         return { asked: true, agentId: row.id }
     return said.includes('agent') ? { asked: true, agentId: undefined } : { asked: false }
+  }
+
+  // An online connected agent that a human reply's @mention can wake for a
+  // read-only answer in the thread (null when nobody is named, offline, not a
+  // connected chat agent, or this person may not use it).
+  function replyMentionTarget(projectId, body, viewer) {
+    const asked = mentionedAgent(projectId, body)
+    if (!asked.asked) return null
+    const targetId = asked.agentId ?? defaultId(projectId)
+    if (!targetId) return null
+    const row = get(projectId, targetId)
+    if (!row || !chatCheck(row, viewer).ok) return null
+    return row.id
   }
 
   // ---- Audience ----
@@ -1701,6 +1714,7 @@ export function createAgentStore(t, { now = () => new Date(), presence = null, h
     nameProblem,
     triggerHandles,
     mentionedAgent,
+    replyMentionTarget,
     setDefault,
     setAudience,
     setApprovalRule,
