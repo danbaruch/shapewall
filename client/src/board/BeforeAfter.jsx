@@ -269,6 +269,16 @@ export default function BeforeAfter({ comment, pair, native, urlFor, touch, onIm
   if (!pair || !native) return null
   if (!pair.before && !pair.after) return null
   if (!pair.after || !pair.before) {
+    // Only show "Not recaptured" once a comment is resolved or has a fix, so
+    // brand-new open threads aren't cluttered with a premature recapture banner.
+    if (
+      pair.reason === 'not-recaptured' &&
+      comment.status !== 'resolved' &&
+      comment.agentStatus !== 'branch-ready' &&
+      !comment.fixRef &&
+      !comment.resolution
+    )
+      return null
     return (
       <p className="rounded-md bg-surface-2 px-2 py-1.5 text-xs text-muted" data-sw-before-after={pair.reason}>
         {pair.reason === 'not-recaptured'

@@ -715,3 +715,48 @@ test('a fix made without asking is held: "Push this fix" shows its whole diff, D
   await shots(adas, 'chat-fix-pushed')
   for (const view of adas) assert.deepEqual(realErrors(view.errors), [])
 })
+
+test('phone & desktop hosted thread: Fix stays pinned while scrolling replies, Reply composer is never clipped, and **bold** renders formatted', async () => {
+  const made = await comment(ada, 'Check the mobile logo strip spacing.')
+  for (let i = 1; i <= 6; i += 1) {
+    const res = await ada.browser.post(`${boardUrl()}/comments/${made.id}/replies`, {
+      body: i === 1 ? 'Use **Fix with Builder** or *italic* here.' : `Follow-up note #${i} to make the thread scroll cleanly.`,
+    })
+    assert.equal(res.status, 201)
+  }
+  const adas = await views(ada)
+  await each(adas, async (page, view) => {
+    await page.goto(boardPage(`&c=${made.id}`))
+    const root = `[data-sw-thread${view.phone ? '-sheet' : '-popover'}="${made.id}"]`
+    await page.waitForSelector(`${root} [data-sw-hosted-fix="${made.id}"]`)
+    await page.waitForSelector(`${root} [data-sw-reply-form="${made.id}"]`)
+    // Wait for the phone sheet's slide-in animation to settle before reading geometry.
+    await settledBoxes(page, [root, `${root} [data-sw-reply-form="${made.id}"]`])
+
+    // Scroll thread replies all the way down, then check geometry.
+    const metrics = await page.evaluate(
+      ({ rootSel, id, isPhone }) => {
+        const container = document.querySelector(rootSel)
+        const scroller = container.querySelector('.overflow-y-auto')
+        if (scroller) scroller.scrollTop = scroller.scrollHeight
+        const fix = container.querySelector(`[data-sw-hosted-fix="${id}"]`)?.getBoundingClientRect()
+        const form = container.querySelector(`[data-sw-reply-form="${id}"]`)?.getBoundingClientRect()
+        const body = isPhone ? container.closest('[data-sw-dialog-body]')?.getBoundingClientRect() : container.getBoundingClientRect()
+        const strong = [...container.querySelectorAll('strong')].map((el) => el.textContent)
+        const em = [...container.querySelectorAll('em')].map((el) => el.textContent)
+        return { fix, form, body, strong, em, vh: window.innerHeight }
+      },
+      { rootSel: root, id: made.id, isPhone: Boolean(view.phone) },
+    )
+    assert.ok(metrics.fix && metrics.form && metrics.body, 'fix button, reply form, and body exist')
+    assert.ok(metrics.fix.top >= metrics.body.top - 1, `Fix button stays pinned at top (${metrics.fix.top} >= ${metrics.body.top})`)
+    assert.ok(metrics.fix.bottom <= metrics.body.bottom + 1, 'Fix button stays inside visible container')
+    assert.ok(
+      metrics.form.bottom <= metrics.body.bottom + 1 && metrics.form.bottom <= metrics.vh + 1,
+      `Reply composer is never clipped (${metrics.form.bottom} <= ${metrics.body.bottom}, vh=${metrics.vh})`,
+    )
+    assert.ok(metrics.strong.includes('Fix with Builder'), `**bold** rendered as <strong>: ${JSON.stringify(metrics.strong)}`)
+    assert.ok(metrics.em.includes('italic'), `*italic* rendered as <em>: ${JSON.stringify(metrics.em)}`)
+  })
+  for (const view of adas) assert.deepEqual(realErrors(view.errors), [])
+})

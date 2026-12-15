@@ -50,7 +50,7 @@ export default function HostedFix({
   const size = touch ? 'touch' : 'sm'
   // With an agent: the way into its chat ("Send to agent" says who has it).
   if (work || comment.agentStatus === 'branch-ready') {
-    if (slot !== 'status') return null
+    if (slot !== 'action') return null
     const clear =
       onClear && work === 'working' && !focus && ['queued', 'working'].includes(comment.agentStatus) ? (
         <Tooltip content="Clears a stuck agent claim if the agent disconnected so this comment can be sent or fixed again.">
@@ -71,12 +71,12 @@ export default function HostedFix({
     // no chat to open: only a connected agent's fix, or this tab's own turn.
     if (!onOpenChat || (work && !focus && !holder?.link?.connected))
       return clear ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 pb-2" data-sw-hosted-fix-block={comment.id}>
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5" data-sw-hosted-fix-block={comment.id}>
           {clear}
         </div>
       ) : null
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5 pb-2" data-sw-hosted-fix-block={comment.id}>
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5" data-sw-hosted-fix-block={comment.id}>
         {work === 'waiting' ? (
           <span
             className="inline-flex min-h-7 min-w-0 items-center gap-1.5 rounded-full bg-warn/15 px-2.5 text-xs font-medium text-fg"
@@ -107,19 +107,19 @@ export default function HostedFix({
   if (!agent) {
     if (!reason || slot !== 'status') return null
     return (
-      <p className="pb-2 text-xs text-muted" role="note" data-sw-hosted-fix-reason={comment.id}>
+      <p className="text-xs text-muted" role="note" data-sw-hosted-fix-reason={comment.id}>
         {reason}
       </p>
     )
   }
   if (slot !== 'action') return null
-  const again = comment.agentStatus === 'done'
-  const variant = again ? 'secondary' : 'default'
+  const variant = 'default'
   const split = options.length > 0
+  const modeNote = agent.edits?.text ? `${agent.edits.text}. The fix shows in the Agent panel.` : null
   return (
-    <div className="space-y-1 pt-2" data-sw-hosted-fix-block={comment.id}>
+    <div className="inline-flex max-w-full min-w-0 items-center" data-sw-hosted-fix-block={comment.id}>
       <span className="inline-flex max-w-full min-w-0" data-sw-hosted-fix-split={split ? comment.id : undefined}>
-        <Tooltip content={`Starts a fix on ${agent.name}'s machine on a separate branch and opens the chat.`}>
+        <Tooltip content={modeNote || `Starts a fix on ${agent.name}'s machine on a separate branch and opens the chat.`}>
           <Button
             size={size}
             variant={variant}
@@ -139,6 +139,7 @@ export default function HostedFix({
             value={null}
             onChoose={(id) => onFix(comment, id)}
             heading="Fix this comment with"
+            footer={modeNote}
             align="end"
             touch={touch}
             data-sw-hosted-fix-menu={comment.id}
@@ -146,7 +147,7 @@ export default function HostedFix({
             <Button
               size={size}
               variant={variant}
-              className={cn('rounded-l-none px-2', again ? '-ml-px' : 'border-l border-accent-fg/30')}
+              className="rounded-l-none border-l border-accent-fg/30 px-2"
               disabled={busy}
               aria-label="Fix with another agent"
               data-sw-hosted-fix-choose={comment.id}
@@ -156,10 +157,10 @@ export default function HostedFix({
           </AgentPicker>
         ) : null}
       </span>
-      {agent.edits?.text ? (
-        <p className="text-xs text-muted" data-sw-hosted-fix-mode={agent.edits.mode}>
-          {agent.edits.text}. The fix shows in the Agent panel.
-        </p>
+      {modeNote ? (
+        <span className="sr-only" data-sw-hosted-fix-mode={agent.edits.mode}>
+          {modeNote}
+        </span>
       ) : null}
     </div>
   )

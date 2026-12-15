@@ -69,6 +69,7 @@ export function AgentPicker({
   settingsHref = null,
   disabledReason = null,
   heading = null,
+  footer = null,
   align = 'start',
   touch = false,
   children,
@@ -153,6 +154,12 @@ export function AgentPicker({
               <Settings2 size={14} aria-hidden="true" /> Agent settings
             </a>
           </DropdownMenuItem>
+        ) : null}
+        {footer ? (
+          <>
+            <DropdownMenuSeparator />
+            <p className="px-2.5 py-1.5 text-[11px] leading-snug text-muted">{footer}</p>
+          </>
         ) : null}
       </DropdownMenuContent>
     </DropdownMenu>

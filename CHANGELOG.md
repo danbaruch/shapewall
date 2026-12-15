@@ -5,6 +5,19 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.8.3 - 2026-12-15
+
+### Fixed
+
+- **Mobile thread reply composer clipping:** The phone thread bottom sheet now uses the same constrained flex body (`fixedBody`) as Agent chat with safe-area bottom clearance, keeping the Reply composer border and send controls fully visible above Android and iOS gesture bars when the on-screen keyboard is closed.
+- **Inline Markdown emphasis in comment threads:** Comment bodies and agent replies now render `**bold**` and `*italic*` cleanly alongside inline `` `code` ``, links, and `@mentions` (leaving `snake_case` identifiers and backticked spans literal).
+
+### Improved
+
+- **Pinned `Fix with <agent>` action bar on hosted threads:** On both phone sheets and desktop popovers, hosted `Fix with <agent>`, `Watch it work`, and `View the fix` controls stay pinned directly beneath the thread header instead of scrolling out of view behind replies, with approval-mode guidance tucked into tooltips and the agent picker footer.
+- **Live `@mentions` in hosted comment replies:** Mentioning an online connected agent in a human reply on an open comment now wakes that agent for a read-only answer right in the thread (without interrupting active work, stomping pending branch fixes, or letting agents wake each other), removing the noisy reply disclaimer when an agent is online.
+- **More reading room in the mobile thread sheet:** Collapsed the phone thread sheet's stacked title and navigation bars into one unified header row and hid the premature *"Not recaptured since this comment"* banner until a comment is resolved or has a fix.
+
 ## 1.8.2 - 2026-12-14
 
 ### Fixed

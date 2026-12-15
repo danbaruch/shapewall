@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useId, useLayoutEffect, useMemo
 import { Bot } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { splitLinks } from './commentLinks.js'
+import { splitInlineCode, splitInlineEmphasis } from './commentText.js'
 import { useAutoGrow } from '../lib/useAutoGrow'
 import { Avatar, Popover, PopoverAnchor, PopoverContent, Textarea } from '../components/ui'
 import { personColorKey } from './commentParts'
@@ -15,33 +16,18 @@ export const BoardPeople = createContext([])
 // so mentions directed at the person viewing stand out across the board.
 export const BoardViewer = createContext(null)
 
-// Split single-line inline `code` spans so backticks render as monospace code
-// chips instead of raw backticks (matching agent chat). Mentions inside code
-// stay code, matching src/agent/triggers.js addressableText.
-export function splitInlineCode(text) {
-  const raw = String(text ?? '')
-  const out = []
-  const re = /`([^`\n]+)`/g
-  let last = 0
-  let match
-  while ((match = re.exec(raw))) {
-    if (match.index > last) out.push({ text: raw.slice(last, match.index), code: false })
-    out.push({ text: match[1], code: true })
-    last = match.index + match[0].length
-  }
-  if (last < raw.length || !out.length) out.push({ text: raw.slice(last), code: false })
-  return out
-}
+export { splitInlineCode, splitInlineEmphasis }
 
 // The system's own name on replies it writes (src/watch.js): never someone to mention.
 const SYSTEM_HANDLES = new Set(['shapewall'])
 
-// Comment text with each @mention as a chip and inline `code` as monospace:
-// people in the accent colour, agents with a robot. A handle nobody on the
-// board goes by ("@ag", a typo) stays plain text, and so do mentions a share
-// link guest wrote: a guest cannot reach anyone, so "@agent" from one is just text.
-// `links`: web addresses become links (a thread's messages; not where the
-// text sits inside a button, as in the list rows and pin previews).
+// Comment text with each @mention as a chip, inline `code` as monospace, and
+// **bold** / *italic* emphasis: people in the accent colour, agents with a
+// robot. A handle nobody on the board goes by ("@ag", a typo) stays plain text,
+// and so do mentions a share link guest wrote: a guest cannot reach anyone, so
+// "@agent" from one is just text. `links`: web addresses become links (a
+// thread's messages; not where the text sits inside a button, as in the list
+// rows and pin previews).
 export function MentionText({ text, className, plain = false, links = false }) {
   const people = useContext(BoardPeople)
   const viewerHandle = useContext(BoardViewer)
@@ -53,13 +39,44 @@ export function MentionText({ text, className, plain = false, links = false }) {
         continue
       }
       for (const piece of links ? splitLinks(chunk.text) : [{ text: chunk.text }]) {
-        if (piece.href) out.push(piece)
-        else if (plain) out.push({ text: piece.text })
-        else out.push(...splitMentions(piece.text))
+        if (piece.href) {
+          out.push(piece)
+          continue
+        }
+        for (const run of splitInlineEmphasis(piece.text)) {
+          const parts = plain ? [{ text: run.text }] : splitMentions(run.text)
+          if (run.style) out.push({ style: run.style, parts })
+          else out.push(...parts)
+        }
       }
     }
     return out
   }, [text, plain, links])
+  const renderPart = (part, key) => {
+    const isAgent = Boolean(part.handle) && isAgentHandle(part.handle)
+    const isMe = Boolean(part.handle && viewerHandle && !isAgent) && canonicalHandle(part.handle, people) === viewerHandle
+    if (part.handle && (isMe || isKnownMention(part.handle, people))) {
+      return (
+        <span
+          key={key}
+          className={cn(
+            'inline-flex items-baseline gap-0.5 rounded px-1 font-medium',
+            isAgent
+              ? 'bg-warn/15 text-fg'
+              : isMe
+                ? 'bg-ok/15 font-semibold text-ok ring-1 ring-ok/35 ring-inset'
+                : 'bg-accent/10 text-accent',
+          )}
+          data-sw-mention={part.handle}
+          data-sw-mention-me={isMe ? 'true' : undefined}
+        >
+          {isAgent ? <Bot size={11} className="self-center" aria-hidden="true" /> : null}
+          {part.text}
+        </span>
+      )
+    }
+    return <span key={key}>{part.text}</span>
+  }
   return (
     <span className={className}>
       {segments.map((part, index) => {
@@ -85,29 +102,21 @@ export function MentionText({ text, className, plain = false, links = false }) {
             </a>
           )
         }
-        const isAgent = Boolean(part.handle) && isAgentHandle(part.handle)
-        const isMe = Boolean(part.handle && viewerHandle && !isAgent) && canonicalHandle(part.handle, people) === viewerHandle
-        if (part.handle && (isMe || isKnownMention(part.handle, people))) {
+        if (part.style === 'bold') {
           return (
-            <span
-              key={index}
-              className={cn(
-                'inline-flex items-baseline gap-0.5 rounded px-1 font-medium',
-                isAgent
-                  ? 'bg-warn/15 text-fg'
-                  : isMe
-                    ? 'bg-ok/15 font-semibold text-ok ring-1 ring-ok/35 ring-inset'
-                    : 'bg-accent/10 text-accent',
-              )}
-              data-sw-mention={part.handle}
-              data-sw-mention-me={isMe ? 'true' : undefined}
-            >
-              {isAgent ? <Bot size={11} className="self-center" aria-hidden="true" /> : null}
-              {part.text}
-            </span>
+            <strong key={index} className="font-semibold text-fg">
+              {part.parts.map((sub, subIndex) => renderPart(sub, `${index}-${subIndex}`))}
+            </strong>
           )
         }
-        return <span key={index}>{part.text}</span>
+        if (part.style === 'italic') {
+          return (
+            <em key={index} className="italic">
+              {part.parts.map((sub, subIndex) => renderPart(sub, `${index}-${subIndex}`))}
+            </em>
+          )
+        }
+        return renderPart(part, index)
       })}
     </span>
   )

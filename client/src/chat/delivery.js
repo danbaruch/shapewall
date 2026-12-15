@@ -67,10 +67,12 @@ export function mentionDelivery({
       if (where === 'comment') continue
       if (where === 'chat') {
         lines.push(`${agent.name} does not answer in this chat.${tail(suggest)}`)
+      } else if (agent.linked) {
+        // Connected agents wake on human @mentions in replies when online
+        // (src/hosted/board-routes.js); only flag when offline.
+        if (!agent.online) lines.push(`${agent.name} is offline and will not see this mention until it reconnects.`)
       } else {
-        // An agent takes what is sent to it (a new comment that names it, Send
-        // to agent, Fix with); a reply is not sent anywhere. A watcher set to
-        // follow its mentions may still see it, so "may not".
+        // Legacy watchers without a live link only poll comments sent to them.
         lines.push(
           `${agent.name}${agent.online ? '' : ' is offline and'} may not see a mention in a reply. Use Send to agent to ask it about this comment.`,
         )
@@ -95,5 +97,6 @@ export function deliveryAgents(list) {
     name: agent.name,
     handles: agent.handles || [],
     online: agent.state !== 'offline',
+    linked: Boolean(agent.link?.chats),
   }))
 }

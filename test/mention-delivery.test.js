@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { boardPeople } from '../src/mentions.js'
 import { mentionAgents } from '../client/src/board/hostedAgents.js'
-import { mentionDelivery, tokenAuthorHandles } from '../client/src/chat/delivery.js'
+import { deliveryAgents, mentionDelivery, tokenAuthorHandles } from '../client/src/chat/delivery.js'
 
 const list = {
   agents: [
@@ -63,9 +63,22 @@ test('mentionDelivery in a chat: the thread agent is quiet, another agent or a t
 
 test('mentionDelivery on a comment and a reply', () => {
   const people = boardPeople(comments, { agents: mentionAgents(list) })
-  const agents = list.agents.map((agent) => ({ name: agent.name, handles: agent.handles, online: agent.state !== 'offline' }))
+  const agents = deliveryAgents(list)
   const base = { people, agents, tokenHandles: tokenAuthorHandles(comments), suggest: 'harry' }
   assert.equal(mentionDelivery({ ...base, where: 'comment', text: '@harry please fix' }), null, 'Sent to ... already says it')
+  // Online connected chat agent: wakes on reply @mention, so no dead-end disclaimer.
+  assert.equal(mentionDelivery({ ...base, where: 'reply', text: '@harry check this' }), null)
+  // Offline connected chat agent: clear note without misleading "Use Send to agent".
+  assert.equal(
+    mentionDelivery({
+      ...base,
+      agents: [{ name: 'Antigravity', handles: ['antigravity'], online: false, linked: true }],
+      where: 'reply',
+      text: '@antigravity check this',
+    }),
+    'Antigravity is offline and will not see this mention until it reconnects.',
+  )
+  // Legacy watchers without a live link keep the watcher disclaimer.
   assert.equal(
     mentionDelivery({ ...base, where: 'reply', text: '@harry-ibuypower again' }),
     'Harry (ibuypower) is offline and may not see a mention in a reply. Use Send to agent to ask it about this comment.',

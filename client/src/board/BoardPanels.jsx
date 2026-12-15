@@ -12,7 +12,7 @@ import { SIDE_PANEL } from './toolbarFit'
 import { CommentComposer } from './CommentComposer'
 import { ThreadView } from './Thread'
 import { useOverlayEntry } from '../lib/hooks'
-import { viewportIcon, viewportLabel } from './viewports'
+import { viewportLabel } from './viewports'
 // Each loads on its own; one that fails shows a retry in its place (PanelBoundary).
 const ChecksPanel = lazyPanel(() => import('./ChecksPanel'))
 const BoardChat = lazyPanel(() => import('../chat/BoardChat'))
@@ -176,28 +176,6 @@ function Rail({ panel, defaultWidth: fixedDefault = null, className, children, .
   )
 }
 
-// The thread sheet's title on one line: the comment, its page and an icon
-// for the capture it is on (the words are there for screen readers). A
-// second line under it only pushed the comment further down the sheet.
-function ThreadSheetTitle({ comment, title }) {
-  const Icon = viewportIcon(comment.viewport, null)
-  return (
-    <span className="flex min-w-0 items-center gap-1.5" data-sw-thread-sheet-title="true">
-      <span className="min-w-0 truncate">
-        #{comment.id} · {title}
-      </span>
-      {Icon ? (
-        <>
-          <Icon size={14} className="shrink-0 text-faint" aria-hidden="true" />
-          <span className="sr-only">, {comment.viewport} capture</span>
-        </>
-      ) : (
-        <span className="shrink-0 text-xs font-normal text-faint">{comment.viewport}</span>
-      )}
-    </span>
-  )
-}
-
 function PhoneChecks({ close, checks }) {
   const [preview, setPreview] = useState(null)
   const opener = useRef(null)
@@ -279,10 +257,8 @@ export function PhoneSheets({
   // The thread sheet came from the comments list, so it says what it goes
   // back to.
   threadFromList = false,
-  // How tall the thread's box inside the sheet may be, so the sheet leaves a
-  // strip of board above itself for the pin (sheetFit.js). Null: unmeasured,
-  // and the stylesheet's own share stands.
-  sheetContentMax = null,
+  // How tall the thread sheet may be, so it leaves a strip of board above
+  // itself for the pin (sheetFit.js). Null: unmeasured, fallback class stands.
   sheetPanelMax = null,
   // The on-screen keyboard is up: the thread gives its share cap up and
   // takes what the sheet has above the keyboard (lib/keyboard.js).
@@ -335,23 +311,21 @@ export function PhoneSheets({
       <Dialog
         open={threadSheet && Boolean(threadProps) && !checksOpen}
         onClose={closeThread}
-        title={selectedComment ? <ThreadSheetTitle comment={selectedComment} title={targetTitle(selectedComment.pageId)} /> : 'Comment'}
+        title={selectedComment ? `#${selectedComment.id} · ${targetTitle(selectedComment.pageId)}` : 'Comment'}
         size="md"
-        back={threadFromList ? 'Comments' : null}
+        headerless
+        fixedBody
         maxHeight={sheetPanelMax}
+        className={sheetPanelMax ? undefined : 'max-h-[72dvh]'}
       >
         {threadProps ? (
-          // The thread keeps a strip of board above it. A long thread, or one
-          // carrying an image, used to grow until the sheet took four fifths
-          // of the screen, and the pin the board had just flown to had
-          // nowhere left to land (commentFocus.js: phoneFloor). The thread
-          // scrolls inside the sheet instead. How much it may take is measured
-          // against the canvas, not the window, so a bar over the canvas
-          // (compare mode's is 145 px at 390) comes off the sheet rather than
-          // off the strip of board the pin lands on (sheetFit.js).
+          // The thread keeps a strip of board above it (sheetFit.js: sheetPanelMax)
+          // and uses Dialog `fixedBody` so the thread's own scroll region flexes
+          // cleanly inside whatever height remains (including safe-area inset)
+          // without ever clipping the Reply composer at the bottom.
           <div
-            className="relative flex max-h-[62dvh] flex-col outline-none sm:[@media(max-height:500px)]:max-h-[calc(100dvh-4.5rem)]"
-            style={keyboardUp ? { maxHeight: 'none', ...composerClearance } : sheetContentMax ? { maxHeight: sheetContentMax } : undefined}
+            className="relative flex min-h-0 flex-1 flex-col outline-none"
+            style={keyboardUp ? composerClearance : undefined}
             tabIndex={-1}
             data-autofocus
             data-sw-thread-sheet={selectedComment.id}
@@ -359,13 +333,11 @@ export function PhoneSheets({
             {/* The note rides inside the thread, under its own header
                 (Thread.jsx `notice`): the sheet's height is what leaves a
                 strip of board for the pin (commentFocus.js: phoneFloor), so
-                the note must not add to it, and 0.7.3's answer -- an overlay
-                over the top of the thread -- covered the thread's own
-                previous, next, resolve and more buttons for the six seconds
-                it was up. The thread's scrolling box gives up the room
-                instead. */}
+                the note must not add to it. */}
             <ThreadView
               {...threadProps}
+              sheetBack={threadFromList ? 'Comments' : null}
+              onSheetClose={closeThread}
               notice={
                 viewNotice && viewNotice.id === selectedComment.id ? (
                   <RevealNotice notice={viewNotice} onUndo={undoViewNotice} modeLabel={modeLabel} compact inSheet />
