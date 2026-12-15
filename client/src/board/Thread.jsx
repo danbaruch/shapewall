@@ -292,7 +292,7 @@ function ReplyBox({ comment, busy, onReply, touch, people, autoFocus, askName = 
   const describedBy = [images.error ? errorId : null, dictation.describedBy].filter(Boolean)
   return (
     <form
-      className={cn('flex shrink-0 flex-col gap-2 border-t border-line', touch ? 'px-2.5 pt-1.5 pb-2' : 'px-3 py-2')}
+      className={cn('flex shrink-0 flex-col gap-2 border-t border-line', touch ? 'px-2.5 pt-2 pb-3' : 'px-3 py-2')}
       onSubmit={submit}
       {...imageDropProps(images, canAttach)}
       data-sw-reply-form={comment.id}
@@ -624,7 +624,7 @@ export function ThreadView({
             data-dialog-close
             data-sw-dialog-back="true"
             onClick={onSheetClose}
-            className="-ml-1 inline-flex h-9 shrink-0 items-center gap-0.5 rounded-md pr-1.5 pl-0.5 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+            className="-ml-1 inline-flex h-11 shrink-0 items-center gap-0.5 rounded-md pr-1.5 pl-0.5 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
             aria-label={`Back to ${sheetBack}`}
           >
             <ChevronLeft size={17} aria-hidden="true" />
@@ -651,7 +651,8 @@ export function ThreadView({
         {nav?.total > 1 ? (
           <div className="flex shrink-0 items-center gap-0.5" data-sw-thread-steps="true">
             <IconButton
-              size={sheet ? 'icon-sm' : size}
+              size={size}
+              className={sheet ? 'w-9' : undefined}
               onClick={nav.onPrev}
               label={withNote('Previous thread', nav.prevNote)}
               tooltip={withNote('Previous thread (Left arrow)', nav.prevNote)}
@@ -664,7 +665,8 @@ export function ThreadView({
               {sheet ? `${nav.index + 1}/${nav.total}` : `${nav.index + 1} of ${nav.total}`}
             </span>
             <IconButton
-              size={sheet ? 'icon-sm' : size}
+              size={size}
+              className={sheet ? 'w-9' : undefined}
               onClick={nav.onNext}
               label={withNote('Next thread', nav.nextNote)}
               tooltip={withNote('Next thread (Right arrow)', nav.nextNote)}
@@ -677,7 +679,7 @@ export function ThreadView({
         ) : null}
         {can.resolve ? (
           <IconButton
-            size={sheet ? 'icon-sm' : size}
+            size={size}
             variant={resolved ? 'default' : 'ghost'}
             className={cn('rounded-full', resolved && 'bg-ok text-ok-fg hover:bg-ok/90')}
             disabled={busy}
@@ -698,12 +700,7 @@ export function ThreadView({
           <DropdownMenu>
             <Tooltip content="More">
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size={sheet ? 'icon-sm' : size}
-                  aria-label={`More for comment ${comment.id}`}
-                  data-sw-thread-menu={comment.id}
-                >
+                <Button variant="ghost" size={size} aria-label={`More for comment ${comment.id}`} data-sw-thread-menu={comment.id}>
                   <MoreHorizontal size={16} aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
@@ -735,7 +732,7 @@ export function ThreadView({
         ) : null}
         {onClose || (sheet && onSheetClose && !sheetBack) ? (
           <IconButton
-            size={sheet ? 'icon-sm' : size}
+            size={size}
             onClick={onClose || onSheetClose}
             label="Close the thread"
             tooltip="Close (Esc)"
@@ -782,7 +779,6 @@ export function ThreadView({
                       list={agents}
                       busy={busy}
                       touch={touch}
-                      compact={sheet}
                       onFix={actions.onHostedFix}
                       onOpenChat={actions.onAskAgent || null}
                       onClear={actions.onClearAgent || null}

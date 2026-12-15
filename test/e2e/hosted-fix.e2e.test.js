@@ -730,6 +730,8 @@ test('phone & desktop hosted thread: Fix stays pinned while scrolling replies, R
     const root = `[data-sw-thread${view.phone ? '-sheet' : '-popover'}="${made.id}"]`
     await page.waitForSelector(`${root} [data-sw-hosted-fix="${made.id}"]`)
     await page.waitForSelector(`${root} [data-sw-reply-form="${made.id}"]`)
+    // Wait for the phone sheet's slide-in animation to settle before reading geometry.
+    await settledBoxes(page, [root, `${root} [data-sw-reply-form="${made.id}"]`])
 
     // Scroll thread replies all the way down, then check geometry.
     const metrics = await page.evaluate(

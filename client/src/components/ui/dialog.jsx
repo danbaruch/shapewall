@@ -207,11 +207,7 @@ function DialogPanel({
       <m.div
         ref={ref}
         className={cn(panelVariants({ size }), className)}
-        style={{
-          paddingBottom: phone ? 'max(8px, env(safe-area-inset-bottom, 0px))' : 'env(safe-area-inset-bottom, 0px)',
-          ...(maxHeight ? { maxHeight } : null),
-          ...overKeyboard,
-        }}
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', ...(maxHeight ? { maxHeight } : null), ...overKeyboard }}
         {...(phone ? sheet : pop)}
         {...(draggable
           ? {

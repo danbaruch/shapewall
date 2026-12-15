@@ -39,7 +39,6 @@ export default function HostedFix({
   list = null,
   busy = false,
   touch = false,
-  compact = false,
   slot = 'action',
   onFix,
   onOpenChat = null,
@@ -48,7 +47,7 @@ export default function HostedFix({
   const work = useAgentWork(comment)
   const focus = useCommentAgentFocus(comment.id)
   if (!list || comment.status !== 'open') return null
-  const size = compact ? 'sm' : touch ? 'sm' : 'sm'
+  const size = touch ? 'touch' : 'sm'
   // With an agent: the way into its chat ("Send to agent" says who has it).
   if (work || comment.agentStatus === 'branch-ready') {
     if (slot !== 'action') return null
