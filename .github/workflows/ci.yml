@@ -53,15 +53,16 @@ jobs:
         run: npm run check:pack
 
   peer-check:
-    # Real OS checks on macOS and Windows: tailnet socket table check plus OS-agnostic core unit tests
-    # (config, whiteboard exports, package manifest, CLI docs sync).
+    # Real OS checks on Windows: tailnet socket table check plus OS-agnostic core unit tests
+    # (config, whiteboard exports, package manifest, CLI docs sync). macOS checks run in macos.yml
+    # so GitHub's macos-latest queue does not stall releases.
     name: Cross-OS core checks (${{ matrix.os }})
     timeout-minutes: 10
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [windows-latest]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -74,16 +75,15 @@ jobs:
       - run: node --test --test-timeout=120000 test/tailnet-platform.test.js test/config.test.js test/whiteboard-export.test.js test/docs-help.test.js test/package.test.js
 
   sandbox:
-    # The OS sandbox agent commands run in (src/agent/sandbox-exec.js): bubblewrap on Linux, Seatbelt on
-    # macOS, through @anthropic-ai/sandbox-runtime. The escape tests, the exec tools and a hosted fix that
-    # runs npm test in it. SHAPEWALL_SANDBOX_TEST=1 makes a sandbox that does not start a failure.
+    # The OS sandbox agent commands run in (src/agent/sandbox-exec.js): bubblewrap on Linux
+    # through @anthropic-ai/sandbox-runtime. The macOS Seatbelt check runs in macos.yml.
     name: Agent command sandbox (${{ matrix.os }})
     timeout-minutes: 15
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -94,22 +94,16 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Install bubblewrap, socat and ripgrep, and check bubblewrap starts
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q bubblewrap socat ripgrep
           bash scripts/ci-bwrap-sandbox.sh
-      - name: Seatbelt is the sandbox on macOS
-        if: runner.os == 'macOS'
-        run: echo 'SHAPEWALL_SANDBOX_TEST=1' >> "$GITHUB_ENV"
       - name: Sandbox, exec tools and hosted fix commands
         run: node --test --test-concurrency=1 --test-timeout=300000 test/sandbox-exec.test.js test/exec-mcp.test.js test/dev-server.test.js test/hosted-exec.test.js test/acp-fs-race.test.js test/q7-exec.test.js test/q7-rereview-exec.test.js
       # The agent browser inside the OS sandbox (Linux): real Chromium under bubblewrap, its egress through srt's proxy.
       - name: Playwright Chromium for the sandboxed agent browser
-        if: runner.os == 'Linux'
         run: bash scripts/ci-install-browsers.sh chromium
       - name: Agent browser inside the OS sandbox
-        if: runner.os == 'Linux'
         run: node --test --test-concurrency=1 --test-timeout=300000 test/e2e/agent-browser-sandbox.e2e.test.js test/e2e/agent-browser.e2e.test.js
 
   website:

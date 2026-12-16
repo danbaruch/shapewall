@@ -1,0 +1,55 @@
+name: macOS Checks
+
+# macOS core and Seatbelt sandbox checks run alongside CI on every pull request
+# and push to main, in a separate non-blocking workflow so GitHub's macos-latest
+# runner queue does not stall merges or npm publishes.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  peer-check:
+    # Real OS checks on macOS: tailnet socket table check plus OS-agnostic core unit tests
+    # (config, whiteboard exports, package manifest, CLI docs sync).
+    name: Cross-OS core checks (macos-latest)
+    timeout-minutes: 10
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test --test-timeout=120000 test/tailnet-platform.test.js test/config.test.js test/whiteboard-export.test.js test/docs-help.test.js test/package.test.js
+
+  sandbox:
+    # The OS sandbox agent commands run in on macOS (Seatbelt via @anthropic-ai/sandbox-runtime).
+    # SHAPEWALL_SANDBOX_TEST=1 makes a sandbox that does not start a failure.
+    name: Agent command sandbox (macos-latest)
+    timeout-minutes: 15
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Seatbelt is the sandbox on macOS
+        run: echo 'SHAPEWALL_SANDBOX_TEST=1' >> "$GITHUB_ENV"
+      - name: Sandbox, exec tools and hosted fix commands
+        run: node --test --test-concurrency=1 --test-timeout=300000 test/sandbox-exec.test.js test/exec-mcp.test.js test/dev-server.test.js test/hosted-exec.test.js test/acp-fs-race.test.js test/q7-exec.test.js test/q7-rereview-exec.test.js
