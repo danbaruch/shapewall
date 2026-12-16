@@ -22,6 +22,7 @@ export const RELOADED_KEYS = [
   'timeouts',
   'versions',
   'block',
+  'hideSelectors',
   'reducedMotion',
   'checks',
 ]

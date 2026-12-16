@@ -20,9 +20,11 @@ export function describeAction(action) {
     case 'wait':
       return `wait ${action.ms} ms`
     case 'scrollTo':
-      return `scrollTo ${action.y}`
+      return action.selector ? `scrollTo ${action.y} in ${quote(action.selector)}` : `scrollTo ${action.y}`
     case 'mouse':
       return `mouse ${action.x}, ${action.y}`
+    case 'mouseMove':
+      return `mouseMove ${action.x}, ${action.y}`
     case 'hold':
       return `hold ${quote(action.key)} ${action.ms} ms`
     case 'press':
@@ -111,6 +113,8 @@ async function runOne(page, action, timeout) {
       return undefined
     case 'mouse':
       return page.mouse.click(action.x, action.y)
+    case 'mouseMove':
+      return page.mouse.move(action.x, action.y)
     case 'wait':
       return sleep(action.ms)
     case 'waitFor':
@@ -122,6 +126,11 @@ async function runOne(page, action, timeout) {
       return undefined
     }
     case 'scrollTo':
+      if (action.selector) {
+        const target = page.locator(action.selector).first()
+        await target.waitFor({ state: 'attached', timeout })
+        return target.evaluate((element, y) => element.scrollTo(0, y), action.y)
+      }
       // A function, not a string: a string is evaluated as an expression and never called.
       return page.evaluate((y) => globalThis.scrollTo(0, y), action.y)
     default:
