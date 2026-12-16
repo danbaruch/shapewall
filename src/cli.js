@@ -13,7 +13,7 @@ import { comments } from './cli/comments.js'
 import { variant } from './cli/variant.js'
 import { watch } from './cli/watch.js'
 import { acpFlag, doctor, github } from './cli/misc.js'
-import { capture, links } from './cli/capture.js'
+import { capture, importCommand, links } from './cli/capture.js'
 import { buzzBridge, events, exportCommand, journeys, mcp, settings } from './cli/commands.js'
 import { maybeNotifyCliUpdate } from './update/cli-check.js'
 
@@ -46,6 +46,7 @@ const COMMANDS = {
     return 0
   },
   capture: ({ flags, out, err }) => capture(flags, out, err),
+  import: ({ positional, flags, out, err }) => importCommand(positional, flags, out, err),
   checks: async ({ positional, flags, out, err }) => {
     const { checksCommand } = await import('./checks/cli.js')
     // Check reports live in the board folder: the engine's once it holds the project (src/cli/board-home.js).

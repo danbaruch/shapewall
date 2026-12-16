@@ -50,6 +50,15 @@ export const SECTIONS = {
       --check-external      also check links to other sites (default: same-site links only)
       --json                machine-readable summary on stdout (totals, failures, broken links); progress on stderr
                             exit code: 0 all shots ok, 2 some failed (an "expectStatus" page is ok), 1 error`,
+  import: `  import DIR                import PNG screenshots from a custom capture pipeline (<page>.<viewport>.png)
+                            generates thumbnails when absent; imports optional .thumb.png, .html, .elements.json and manifest.json
+      --board ID            board to import into (default: the first)
+      --env ID              environment to import into (default: the first)
+      --only ID|PATH        only these pages (repeat or comma-separate)
+      --push                also push the imported board (or --only pages) to a hosted project
+      --remote URL          push to this hosted Shapewall after importing (implies --push; or $SHAPEWALL_REMOTE)
+      --token-file FILE     project token file for --push / --remote (or $SHAPEWALL_TOKEN)
+      --json                machine-readable summary on stdout; progress on stderr`,
   checks: `  checks [run|list]         check original pages and save private diagnostic reports${EXPERIMENTAL}
   checks flow --flow-file FILE    run one explicit interaction flow, with an optional final accessibility snapshot
   checks accessibility --only ID [--viewport NAME]    audit one original page state with axe
@@ -447,7 +456,7 @@ ${GLOBAL_HELP}
 // newcomer runs, in the order they run them, then the rest by name only.
 const CORE = ['doctor', 'init', 'capture', 'serve', 'comments', 'watch', 'mcp']
 // The rest, roughly by how soon someone needs them; any command not named here goes last.
-const ADVANCED_ORDER = ['sitemap', 'variant', 'journeys', 'links', 'open', 'checks', 'export', 'notify', 'github', 'ci', 'events']
+const ADVANCED_ORDER = ['import', 'sitemap', 'variant', 'journeys', 'links', 'open', 'checks', 'export', 'notify', 'github', 'ci', 'events']
 const ADVANCED = [
   ...ADVANCED_ORDER,
   ...Object.keys(SECTIONS).filter((name) => !CORE.includes(name) && !ADVANCED_ORDER.includes(name) && !HIDDEN.includes(name)),

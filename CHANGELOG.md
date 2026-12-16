@@ -5,6 +5,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.8.4 - 2026-12-16
+
+### Added
+
+- **Import custom screenshots (`shapewall import <dir>`):** Public CLI contract for ingesting externally produced PNG screenshots (`<pageId>.<viewport>.png`) from Playwright, Cypress, Storybook, or mobile/desktop capture pipelines without writing into `.shapewall/` internals. Validates PNG headers and pixel bounds, rejects symlinks, auto-generates box-filtered thumbnails when `.thumb.png` is absent, imports optional sibling `.html`, `.elements.json`, and `manifest.json` metadata (auto-detecting `<dir>/captures/`), archives replaced shots into `versions/` for Before & After history, preserves untouched pages on partial or `--only` imports, works transparently with both pre-engine and solo-engine boards via `boardHome`, and supports `--push` / `--remote` to upload imported captures to a hosted board in one command.
+
 ## 1.8.3 - 2026-12-15
 
 ### Fixed

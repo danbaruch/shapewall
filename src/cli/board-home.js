@@ -1,5 +1,5 @@
 // Where a project's board folders live for the commands that write or read
-// captures in place (`capture`, `links`, `checks`, `variant`, `journeys`, `export`).
+// captures in place (`capture`, `import`, `links`, `checks`, `variant`, `journeys`, `export`).
 //
 // Once the solo engine holds the project (its database exists in
 // .shapewall/.engine/), its board folders are the engine's:
