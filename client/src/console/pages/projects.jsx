@@ -5,6 +5,7 @@ import { ArrowUpRight, Bot, FileText, FolderKanban, Layers, MessageSquare, Plus,
 const ImportBundleDialog = lazy(() => import('../../components/ImportBundleDialog'))
 import { Badge, Button, Dialog, EmptyState, Input, Spinner, TapTip } from '../../components/ui'
 import { Card, Field, FormError, PageHeader, Time } from '../components'
+import { DEMO } from '../../lib/demo'
 import { api, wsUrl } from '../lib/api'
 import { Link, navigateSoon } from '../lib/router'
 import { useAction, useToast } from '../state'
@@ -25,9 +26,11 @@ export function ProjectsSection() {
         actions={
           isAdmin ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="secondary" size="touch" onClick={() => setImportOpen(true)} className="lg:h-9" data-sw-import-bundle>
-                <Upload size={15} aria-hidden="true" /> Import board
-              </Button>
+              {!DEMO ? (
+                <Button variant="secondary" size="touch" onClick={() => setImportOpen(true)} className="lg:h-9" data-sw-import-bundle>
+                  <Upload size={15} aria-hidden="true" /> Import board
+                </Button>
+              ) : null}
               <Button variant="default" size="touch" onClick={() => setOpen(true)} className="lg:h-9" data-sw-new-project>
                 <Plus size={16} aria-hidden="true" /> New project
               </Button>

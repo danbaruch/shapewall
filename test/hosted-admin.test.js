@@ -493,6 +493,8 @@ test('share links: guest comments are labeled, untrusted and limited; passcodes;
     delete: false,
     react: false,
     recapture: false,
+    exportBoard: false,
+    importBoard: false,
   })
   // A guest comment: named as a guest, no mentions, whatever it says.
   const posted = await guest.post(shareApi('/boards/sample/comments'), {

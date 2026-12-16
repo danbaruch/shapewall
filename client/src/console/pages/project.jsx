@@ -3,6 +3,7 @@
 
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useMediaQuery } from '../../lib/hooks'
+import { DEMO } from '../../lib/demo'
 import { DESKTOP_LAYOUT_QUERY } from '../../lib/layout'
 import {
   ArrowUpRight,
@@ -327,30 +328,32 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                 title="Boards"
                 description="Usually one board per app: a visual wall of its screens. Add another board only if you want to split surfaces (like web app vs. marketing site)."
                 actions={
-                  <div className="flex flex-wrap items-center gap-2">
-                    {role !== 'viewer' && project.boards.length ? (
-                      <Button
-                        size="touch"
-                        variant="secondary"
-                        onClick={() => setExportBundleIds(project.boards.map((b) => b.id))}
-                        className="lg:h-9"
-                        data-sw-project-export-bundle
-                      >
-                        <Download size={15} aria-hidden="true" /> Export
-                      </Button>
-                    ) : null}
-                    {isAdmin ? (
-                      <Button
-                        size="touch"
-                        variant="secondary"
-                        onClick={() => setImportBundleOpen(true)}
-                        className="lg:h-9"
-                        data-sw-project-import-bundle
-                      >
-                        <Upload size={15} aria-hidden="true" /> Import board
-                      </Button>
-                    ) : null}
-                  </div>
+                  !DEMO ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {role !== 'viewer' && project.boards.length ? (
+                        <Button
+                          size="touch"
+                          variant="secondary"
+                          onClick={() => setExportBundleIds(project.boards.map((b) => b.id))}
+                          className="lg:h-9"
+                          data-sw-project-export-bundle
+                        >
+                          <Download size={15} aria-hidden="true" /> Export
+                        </Button>
+                      ) : null}
+                      {isAdmin ? (
+                        <Button
+                          size="touch"
+                          variant="secondary"
+                          onClick={() => setImportBundleOpen(true)}
+                          className="lg:h-9"
+                          data-sw-project-import-bundle
+                        >
+                          <Upload size={15} aria-hidden="true" /> Import board
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null
                 }
               />
               {project.boards.length ? (
@@ -364,7 +367,7 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                           {board.pushes} {board.pushes === 1 ? 'push' : 'pushes'} · last push <Time value={board.pushedAt} />
                         </span>
                       </span>
-                      {role !== 'viewer' ? (
+                      {!DEMO && role !== 'viewer' ? (
                         <Button
                           size="sm"
                           variant="ghost"
