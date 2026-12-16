@@ -144,7 +144,15 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
   // A static export is read-only, unless it keeps comments in the browser.
   const [shareOpen, setShareOpen] = useState(false)
   const [whiteboardExportOpen, setWhiteboardExportOpen] = useState(false)
+  const [bundleExportOpen, setBundleExportOpen] = useState(false)
+  const [bundleImportOpen, setBundleImportOpen] = useState(false)
   const canAct = !info?.readOnly && (!STATIC || BROWSER_COMMENTS)
+  const canExportBundle = Boolean(
+    !STATIC && !DEMO && info?.hosted && !info?.guest && !info?.public && !info?.share && info?.permissions?.exportBoard !== false,
+  )
+  const canImportBundle = Boolean(
+    !STATIC && !DEMO && info?.hosted && !info?.guest && !info?.public && !info?.share && info?.permissions?.importBoard === true,
+  )
   // Board-authored journeys work on local, solo, and hosted member boards (never read-only, static, guests or public visitors).
   const canEditJourneys = canAct && !STATIC && (info?.hosted ? Boolean(info?.canEditJourneys || hostedOrSolo(info, 'journeys')) : true)
   const canCapture = canAct && info?.allowCapture
@@ -2142,6 +2150,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     reopenChat,
     canChecks,
     openChecks,
+    openExportBundle: canExportBundle ? () => setBundleExportOpen(true) : null,
+    openImportBundle: canImportBundle ? () => setBundleImportOpen(true) : null,
     openWhiteboardExport: () => setWhiteboardExportOpen(true),
     openShortcuts: wide ? () => setShortcutsOpen(true) : null,
   })
@@ -2179,6 +2189,8 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
     toggleCompare: toggleCompareLeaving,
     settingsAvailable,
     openSettings,
+    openExportBundle: canExportBundle ? () => setBundleExportOpen(true) : null,
+    openImportBundle: canImportBundle ? () => setBundleImportOpen(true) : null,
     openWhiteboardExport: () => setWhiteboardExportOpen(true),
     capture,
     canCapture,
@@ -2843,6 +2855,11 @@ export default function Board({ boardId, boards, info, onPickBoard, onInfoChange
         startCapture={startCapture}
         whiteboardExportOpen={whiteboardExportOpen}
         setWhiteboardExportOpen={setWhiteboardExportOpen}
+        bundleExportOpen={bundleExportOpen}
+        setBundleExportOpen={setBundleExportOpen}
+        bundleImportOpen={bundleImportOpen}
+        setBundleImportOpen={setBundleImportOpen}
+        onPickBoard={onPickBoard}
         journeys={journeys}
         activeJourney={journey}
         currentMode={mode}

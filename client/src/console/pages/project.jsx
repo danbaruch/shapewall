@@ -1,7 +1,7 @@
 // /w/:ws/projects/:pid (admins): a project's boards (and removing one),
 // share links and API tokens, and deleting it.
 
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useMediaQuery } from '../../lib/hooks'
 import { DESKTOP_LAYOUT_QUERY } from '../../lib/layout'
 import {
@@ -9,6 +9,7 @@ import {
   Bell,
   Bot,
   Check,
+  Download,
   Pencil,
   ChevronLeft,
   ChevronRight,
@@ -21,7 +22,10 @@ import {
   Plus,
   Settings,
   Trash2,
+  Upload,
 } from 'lucide-react'
+const ExportBundleDialog = lazy(() => import('../../components/ExportBundleDialog'))
+const ImportBundleDialog = lazy(() => import('../../components/ImportBundleDialog'))
 import {
   Badge,
   Button,
@@ -116,6 +120,8 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
     navigate(`/w/${workspaceId}/projects/${projectId}?${params.toString()}${currentHash()}`, { replace: true })
   }, [legacyAgents, workspaceId, projectId, initialAgentId]) // eslint-disable-line react-hooks/exhaustive-deps
   const publicAction = useAction()
+  const [importBundleOpen, setImportBundleOpen] = useState(false)
+  const [exportBundleIds, setExportBundleIds] = useState(null)
   const wide = useMediaQuery(DESKTOP_LAYOUT_QUERY)
   const project = data.projects.find((item) => item.id === projectId)
   const shares = useLoad(isAdmin && project ? wsUrl(workspaceId, `/projects/${projectId}/shares`) : null)
@@ -320,6 +326,32 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                 icon={LayoutDashboard}
                 title="Boards"
                 description="Usually one board per app: a visual wall of its screens. Add another board only if you want to split surfaces (like web app vs. marketing site)."
+                actions={
+                  <div className="flex flex-wrap items-center gap-2">
+                    {role !== 'viewer' && project.boards.length ? (
+                      <Button
+                        size="touch"
+                        variant="secondary"
+                        onClick={() => setExportBundleIds(project.boards.map((b) => b.id))}
+                        className="lg:h-9"
+                        data-sw-project-export-bundle
+                      >
+                        <Download size={15} aria-hidden="true" /> Export
+                      </Button>
+                    ) : null}
+                    {isAdmin ? (
+                      <Button
+                        size="touch"
+                        variant="secondary"
+                        onClick={() => setImportBundleOpen(true)}
+                        className="lg:h-9"
+                        data-sw-project-import-bundle
+                      >
+                        <Upload size={15} aria-hidden="true" /> Import board
+                      </Button>
+                    ) : null}
+                  </div>
+                }
               />
               {project.boards.length ? (
                 <ul className="divide-y divide-line">
@@ -332,6 +364,16 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
                           {board.pushes} {board.pushes === 1 ? 'push' : 'pushes'} · last push <Time value={board.pushedAt} />
                         </span>
                       </span>
+                      {role !== 'viewer' ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setExportBundleIds([board.id])}
+                          data-sw-export-board-row={board.id}
+                        >
+                          <Download size={14} aria-hidden="true" /> Export
+                        </Button>
+                      ) : null}
                       <a
                         href={withParam(project.boardUrl, 'board', board.id)}
                         className="inline-flex h-11 shrink-0 items-center gap-1 text-sm font-medium text-accent underline-offset-2 hover:underline lg:h-auto"
@@ -726,7 +768,38 @@ export function ProjectPage({ projectId, defaultTab = 'boards', initialAgentId =
               one never comes back.
             </p>
           </ConfirmDialog>
+          {importBundleOpen ? (
+            <Suspense fallback={null}>
+              <ImportBundleDialog
+                open={importBundleOpen}
+                onClose={() => setImportBundleOpen(false)}
+                importUrl={`/api/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(project.id)}/import-bundle`}
+                existingBoards={project.boards}
+                touch={!wide}
+                onImported={async (res) => {
+                  await reload()
+                  const count = res?.boards?.length || 1
+                  toast(`Imported ${count} ${count === 1 ? 'board' : 'boards'}`)
+                }}
+              />
+            </Suspense>
+          ) : null}
         </>
+      ) : null}
+      {exportBundleIds ? (
+        <Suspense fallback={null}>
+          <ExportBundleDialog
+            open={Boolean(exportBundleIds)}
+            onClose={() => setExportBundleIds(null)}
+            title={exportBundleIds.length === 1 ? `${project.name} · ${exportBundleIds[0]}` : project.name}
+            infoUrl={`/api/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(project.id)}/bundle/info`}
+            downloadUrl={`/api/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(project.id)}/bundle`}
+            boards={project.boards.map((b) => ({ id: b.id, title: b.id }))}
+            initialSelectedIds={exportBundleIds}
+            touch={!wide}
+            onExported={(name) => toast(`Exported ${name}`)}
+          />
+        </Suspense>
       ) : null}
     </>
   )

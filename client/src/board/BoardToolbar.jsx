@@ -365,6 +365,8 @@ export function BoardToolbar({
   // one thread that needs the person.
   activity = { state: 'idle', count: 0, text: '', target: null },
   openAgentThread = () => {},
+  openExportBundle = null,
+  openImportBundle = null,
   openWhiteboardExport = null,
   // The Recapture menu (hooks/useRecapture.js, RecaptureMenu.jsx).
   recapture = null,
@@ -655,6 +657,8 @@ export function BoardToolbar({
           toggleCompare={toggleCompare}
           minimapOn={minimapOn}
           toggleMinimap={toggleMinimap}
+          openExportBundle={openExportBundle}
+          openImportBundle={openImportBundle}
           openWhiteboardExport={openWhiteboardExport}
           compact={off.view}
           boxed={BOXED}

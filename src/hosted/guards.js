@@ -194,7 +194,8 @@ export function createGuards({
   const guardWrites = (req, res, next) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next()
     if (!sameOrigin(req)) return fail(res, 403, 'bad_origin', 'Cross-site request refused.')
-    if (req.method !== 'DELETE' && !req.is('application/json'))
+    const isBundleUpload = req.method === 'POST' && /\/import-bundle\/?$/.test(req.path) && req.is('application/zip')
+    if (req.method !== 'DELETE' && !req.is('application/json') && !isBundleUpload)
       return fail(res, 415, 'json_required', 'Send JSON (Content-Type: application/json).')
     next()
   }
