@@ -113,6 +113,21 @@ Instead of listing every marketing route by hand, pull them from a sitemap:
 
 Preview what a sitemap will import anytime with `shapewall sitemap http://localhost:3000/sitemap.xml`.
 
+## Importing custom captures (`shapewall import`) <a id="import"></a>
+
+If you already capture screens with your own Playwright, Cypress, Storybook, or mobile/desktop script, you do not need to write into `.shapewall/` internals. Save PNGs named `<pageId>.<viewport>.png` (matching the page `id` and `viewports` in `shapewall.config.json`) into any folder and import them through the CLI:
+
+```sh
+shapewall import ./screenshots --board main
+shapewall import ./screenshots --board main --only home,pricing
+shapewall import ./screenshots --board main --push --remote https://shapewall.example.com
+```
+
+- **Thumbnails are automatic:** if `<pageId>.<viewport>.thumb.png` is absent, Shapewall generates one from the PNG.
+- **Optional sidecars:** sibling `<pageId>.<viewport>.html`, `<pageId>.<viewport>.elements.json`, and `manifest.json` files are imported when present; pointing at a folder that contains a `captures/` subfolder is also detected automatically.
+- **History & partial updates:** re-importing archives the previous shot into `versions/` for Before & After comparisons, and partial imports (or `--only`) leave untouched pages intact.
+- **Works with solo engine and hosted boards:** writes safely under the board capture lock whether `shapewall serve` is running or not, and `--push` / `--remote` uploads the imported board (or `--only` pages) in one step.
+
 ## Multiple boards & environments <a id="versions"></a>
 
 - **Multiple boards:** Use top-level `"boards": [{ "id": "marketing", ... }, { "id": "app", ... }]` to keep separate walls in one project (each board can override `auth` or set `"auth": null` to disable top-level auth).

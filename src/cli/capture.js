@@ -1,7 +1,8 @@
-// `shapewall capture` and `shapewall links`.
+// `shapewall capture`, `shapewall import`, and `shapewall links`.
 
 import { getBoard, getEnvironment, loadConfig } from '../config.js'
 import { runCapture } from '../capture/capture.js'
+import { importCaptures } from '../capture/import.js'
 import { readManifest } from '../store.js'
 import { cliCommand } from '../invocation.js'
 import { formatBroken } from '../broken-links.js'
@@ -57,6 +58,92 @@ export async function capture(flags, out, err) {
     )
   }
   return result.failed ? 2 : 0
+}
+
+// `import <dir>`: ingest PNG screenshots (and optional thumbnails, live HTML,
+// element maps, and manifest metadata) produced by a custom capture pipeline
+// into the board's capture folder, and optionally push them to a hosted board.
+export async function importCommand(positional, flags, out, err) {
+  if (!positional.length) {
+    throw new Error('usage: shapewall import <dir> [--board ID] [--env ID] [--only ID] [--push] [--remote URL] [--json]')
+  }
+  if (positional.length > 1) {
+    throw new Error(`import takes one folder path (got: ${positional.join(', ')})`)
+  }
+  const config = loadConfig(flags.config)
+  const json = Boolean(flags.json)
+  const log = json ? err : out
+  for (const line of keyWarningLines(config.warnings)) log(line)
+  const agentDocsLine = addAgentDocsOnce(config)
+  if (agentDocsLine) log(agentDocsLine)
+
+  const shouldPush = Boolean(flags.push || flags.remote)
+  const home = await boardHome(config)
+  const board = getBoard(home.config, flags.board)
+  const env = getEnvironment(board, flags.env || null)
+  const isDefault = env.id === board.environments[0].id
+  if (shouldPush && flags.only?.length && !isDefault) {
+    throw new Error('import --push with --only pushes default-environment pages only; omit --only or --env.')
+  }
+
+  const result = await importCaptures({
+    config: home.config,
+    dir: positional[0],
+    boardId: flags.board,
+    envId: flags.env || null,
+    only: flags.only,
+    log,
+  })
+
+  let pushed = null
+  if (shouldPush) {
+    const { createRemote, remoteSettings } = await import('../remote/remote.js')
+    const { pushBoard, pushPages } = await import('../remote/cli.js')
+    const { soloHost } = await import('../remote/loopback-pin.js')
+    const { safeOut } = await import('../remote/terminal.js')
+    const pushLog = safeOut(log)
+    const settings = remoteSettings(flags)
+    const remote = createRemote(settings)
+    if (flags.only?.length) {
+      const pagesMap = {}
+      for (const shot of result.shots) {
+        ;(pagesMap[shot.page] = pagesMap[shot.page] || []).push(shot.viewport)
+      }
+      pushed = await pushPages({ config: home.config, board, remote, pages: pagesMap, out: pushLog })
+    } else {
+      const project = await remote.project()
+      const environments = settings.source === 'engine' || soloHost(new URL(settings.origin).hostname)
+      pushed = await pushBoard({ config: home.config, board, remote, project, environments, out: pushLog })
+    }
+  }
+
+  if (json) {
+    out(
+      JSON.stringify(
+        {
+          ok: result.ok,
+          board: result.board,
+          env: result.env,
+          totals: {
+            planned: result.total,
+            imported: result.imported,
+            skipped: result.skipped.length,
+            unmatched: result.unmatched.length,
+          },
+          durationMs: result.durationMs,
+          sourceDir: result.sourceDir,
+          dir: result.dir,
+          shots: result.shots,
+          skipped: result.skipped,
+          unmatched: result.unmatched,
+          ...(pushed ? { pushed: { url: pushed.url || null, files: pushed.files ?? null } } : {}),
+        },
+        null,
+        2,
+      ),
+    )
+  }
+  return 0
 }
 
 // `links`: page-to-page links from the last capture, or (--broken) the links

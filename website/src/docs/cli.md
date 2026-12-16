@@ -2,15 +2,16 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 
 ## Core workflow commands
 
-| Command                                    | What it does                                                                                                             |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `shapewall doctor [--install-browser]`     | Check Node.js, Chromium, port 4600, and config. Downloads Chromium with `--install-browser`.                             |
-| `shapewall init [--base-url URL] [--ci]`   | Scan your app, write `shapewall.config.json`, update `.gitignore` and `AGENTS.md`. `--ci` adds a PR capture workflow.    |
-| `shapewall auth record [--url URL]`        | Open a real browser so you can sign in and save a private `.shapewall-auth/*.auth.json` session for captures.            |
-| `shapewall capture [--only ID] [--env ID]` | Capture every configured screen at desktop and phone width.                                                              |
-| `shapewall serve [--open] [--team]`        | Start the local board on port 4600 (`--open` opens it; `--team` shares it over Tailscale).                               |
-| `shapewall open [--page ID] [--comment N]` | Open or print (`--print`) a direct link to the board, a screen, a comment, or before/after.                              |
-| `shapewall update [--check] [--dry-run]`   | Check npm for a newer release and upgrade global or project npm installs directly (or print exact steps for git/Docker). |
+| Command                                      | What it does                                                                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `shapewall doctor [--install-browser]`       | Check Node.js, Chromium, port 4600, and config. Downloads Chromium with `--install-browser`.                             |
+| `shapewall init [--base-url URL] [--ci]`     | Scan your app, write `shapewall.config.json`, update `.gitignore` and `AGENTS.md`. `--ci` adds a PR capture workflow.    |
+| `shapewall auth record [--url URL]`          | Open a real browser so you can sign in and save a private `.shapewall-auth/*.auth.json` session for captures.            |
+| `shapewall capture [--only ID] [--env ID]`   | Capture every configured screen at desktop and phone width.                                                              |
+| `shapewall import DIR [--board ID] [--push]` | Import PNG screenshots from a custom capture script (`<page>.<viewport>.png`) and optionally push to a hosted board.     |
+| `shapewall serve [--open] [--team]`          | Start the local board on port 4600 (`--open` opens it; `--team` shares it over Tailscale).                               |
+| `shapewall open [--page ID] [--comment N]`   | Open or print (`--print`) a direct link to the board, a screen, a comment, or before/after.                              |
+| `shapewall update [--check] [--dry-run]`     | Check npm for a newer release and upgrade global or project npm installs directly (or print exact steps for git/Docker). |
 
 ## Agent & automation commands
 
@@ -82,7 +83,7 @@ Run `shapewall <command> --help` for any command's flags, or `shapewall --help a
 What `shapewall --help all` prints:
 
 ```text
-shapewall 1.6.2 -- every screen of your app on one wall; steer your coding agents from it
+shapewall 1.8.4 -- every screen of your app on one wall; steer your coding agents from it
 
 Usage: shapewall <command> [options]
 
@@ -126,6 +127,15 @@ Commands
       --check-external      also check links to other sites (default: same-site links only)
       --json                machine-readable summary on stdout (totals, failures, broken links); progress on stderr
                             exit code: 0 all shots ok, 2 some failed (an "expectStatus" page is ok), 1 error
+  import DIR                import PNG screenshots from a custom capture pipeline (<page>.<viewport>.png)
+                            generates thumbnails when absent; imports optional .thumb.png, .html, .elements.json and manifest.json
+      --board ID            board to import into (default: the first)
+      --env ID              environment to import into (default: the first)
+      --only ID|PATH        only these pages (repeat or comma-separate)
+      --push                also push the imported board (or --only pages) to a hosted project
+      --remote URL          push to this hosted Shapewall after importing (implies --push; or $SHAPEWALL_REMOTE)
+      --token-file FILE     project token file for --push / --remote (or $SHAPEWALL_TOKEN)
+      --json                machine-readable summary on stdout; progress on stderr
   checks [run|list]         check original pages and save private diagnostic reports (experimental)
   checks flow --flow-file FILE    run one explicit interaction flow, with an optional final accessibility snapshot
   checks accessibility --only ID [--viewport NAME]    audit one original page state with axe
