@@ -137,9 +137,9 @@ export function cleanDefinition(raw, { environments = false } = {}) {
   } catch (error) {
     throw new PushError(400, 'invalid_board', error.problems ? `Invalid board: ${error.problems.slice(0, 5).join('; ')}` : 'Invalid board.')
   }
-  // Capture-only settings never travel: auth, block lists, setup, seeds.
+  // Capture-only settings never travel: auth, block lists, hideSelectors, setup, seeds.
   // eslint-disable-next-line no-unused-vars
-  const { auth, block, reducedMotion, localStorage, setup, viewports, ...normalized } = config.boards[0]
+  const { auth, block, hideSelectors, reducedMotion, localStorage, setup, viewports, ...normalized } = config.boards[0]
   return {
     title: config.title,
     viewports: config.viewports,

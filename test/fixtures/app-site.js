@@ -86,6 +86,30 @@ const s = document.createElement('script'); s.src = 'http://localhost:' + locati
 <main id="themed">Themed</main>`,
     `out('scheme=' + (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));`,
   ),
+  // Inner scrollable pane, hover tooltip cleared by mouseMove, and cookie/floating banners for hideSelectors.
+  '/ergonomics': page(
+    'Ergonomics',
+    `<style>
+body{background:rgb(245,245,245)}
+#out{position:fixed;bottom:0;left:0}
+#cookie-banner{position:fixed;top:0;left:0;width:200px;height:120px;background:rgb(220,20,20);z-index:20}
+#floating-widget{position:fixed;top:0;left:220px;width:160px;height:120px;background:rgb(20,20,220);z-index:20}
+#pane{position:fixed;left:420px;top:20px;width:200px;height:200px;overflow-y:auto}
+#pane-top{height:400px;background:rgb(240,180,20)}
+#pane-bottom{height:400px;background:rgb(20,180,90)}
+#tip-btn{position:fixed;left:20px;top:200px;width:140px;height:40px}
+#tip{display:none;position:fixed;left:20px;top:260px;width:140px;height:60px;background:rgb(180,30,180)}
+#tip-btn:hover + #tip{display:block}
+</style>
+<div id="cookie-banner">Cookies</div>
+<div id="floating-widget">Chat</div>
+<div id="pane"><div id="pane-top">Top</div><div id="pane-bottom">Bottom</div></div>
+<button id="tip-btn">Hover me</button><div id="tip">Tooltip</div>`,
+    `const pane = document.getElementById('pane');
+pane.addEventListener('scroll', () => out('paneScroll=' + Math.round(pane.scrollTop)));
+document.getElementById('tip-btn').addEventListener('mouseenter', () => out('hover=in'));
+document.getElementById('tip-btn').addEventListener('mouseleave', () => out('hover=out'));`,
+  ),
 }
 
 const SCHEME_CSS = 'main{outline:4px solid rgb(0,0,200)}'

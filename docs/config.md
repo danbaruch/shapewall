@@ -39,6 +39,7 @@
 | `setup`         | Pre-capture actions run once per viewport (array of actions, or `{ path, actions, groups?, pages?, timeout? }`); resulting cookies/storage are shared.   |
 | `localStorage`  | Key/value pairs seeded into `window.localStorage` before load (top-level, per-board, or per-page).                                                       |
 | `block`         | URL patterns to block during capture (analytics, chat widgets, third-party scripts).                                                                     |
+| `hideSelectors` | CSS selectors hidden with `display: none !important` during capture (cookie banners, floating widgets; top-level, per-board, or per-page).               |
 | `reducedMotion` | Default `"reduce"` (freezes CSS animations). Set `"no-preference"` or `false` to opt out.                                                                |
 | `concurrency`   | Parallel browser tabs during capture (`1` to `8`, default `2`).                                                                                          |
 | `boardUrl`      | Public URL for links in notifications and GitHub issues (overridden by `SHAPEWALL_BOARD_URL`).                                                           |
@@ -55,6 +56,7 @@ Each entry in `pages` needs at least `id` (lowercase, dashes) and `path`:
 | `note`           | Short badge on the tile (e.g. `"Sample data"`, `"Signed-out state"`).                                                             |
 | `waitFor`        | CSS selector that must become visible before the screenshot.                                                                      |
 | `actions`        | Clicks, fills, waits, or JS wait expressions to run before capturing (see below).                                                 |
+| `hideSelectors`  | CSS selectors hidden with `display: none !important` on this page (merged with board and top-level `hideSelectors`).              |
 | `localStorage`   | Key/value pairs seeded into `window.localStorage` before load.                                                                    |
 | `viewports`      | Override which viewports apply to this page (e.g. `["desktop"]`).                                                                 |
 | `frameHeight`    | Override captured frame and card height (`240`--`8000` px, or `{ viewport: height }`); window layout height stays the viewport's. |
@@ -89,12 +91,13 @@ Use `actions` on a page to click buttons, fill inputs, or wait before the shot:
 }
 ```
 
-Supported steps: `click`, `tap`, `fill`, `press`, `hover`, `wait` (milliseconds), `waitFor`, `waitForFunction`, `scrollTo`, `mouse`, `hold`, `keyDown`, and `keyUp` (each supports optional `optional`, `viewports`, `force`, and `timeout` options).
+Supported steps: `click`, `tap`, `fill`, `press`, `hover`, `wait` (milliseconds), `waitFor`, `waitForFunction`, `scrollTo` (optional `selector` to scroll an inner container instead of the window, e.g. `{ "scrollTo": 400, "selector": ".inspector-pane" }`), `mouse` (`[x, y]` click), `mouseMove` (`[x, y]` pointer move, e.g. `[0, 0]` to clear stray hover tooltips), `hold`, `keyDown`, and `keyUp` (each supports optional `optional`, `viewports`, `force`, and `timeout` options).
 
 ## Viewports, blocking & localStorage
 
 - **Custom viewports:** Add `viewports` at top level as an object keyed by name (`{ "desktop": { "width": 1440, "height": 2200 }, "phone": { "width": 390, "height": 1800, "mobile": true } }`; optional `layoutHeight`, `touch`, and `userAgent`).
 - **Block noisy third parties:** `"block": ["*google-analytics*", "*intercom*"]` speeds up captures and eliminates flaky network warnings.
+- **Hide banners and floating widgets:** `"hideSelectors": [".cookie-banner", "#intercom-container"]` injects `display: none !important` per selector before actions and before capture (set at top level, per board, or per page).
 - **Seed `localStorage`:** Set `"localStorage": { "theme": "dark", "tourSeen": "1" }` on a page, at the top level, or on a board to force a clean UI state.
 
 ## Sitemap import <a id="sitemap-import"></a>

@@ -10,6 +10,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Added
 
 - **Import custom screenshots (`shapewall import <dir>`):** Public CLI contract for ingesting externally produced PNG screenshots (`<pageId>.<viewport>.png`) from Playwright, Cypress, Storybook, or mobile/desktop capture pipelines without writing into `.shapewall/` internals. Validates PNG headers and pixel bounds, rejects symlinks, auto-generates box-filtered thumbnails when `.thumb.png` is absent, imports optional sibling `.html`, `.elements.json`, and `manifest.json` metadata (auto-detecting `<dir>/captures/`), archives replaced shots into `versions/` for Before & After history, preserves untouched pages on partial or `--only` imports, works transparently with both pre-engine and solo-engine boards via `boardHome`, and supports `--push` / `--remote` to upload imported captures to a hosted board in one command.
+- **Capture action ergonomics (`scrollTo` container `selector`, `mouseMove`, and `hideSelectors`):** `scrollTo` now accepts an optional `selector` to scroll inner panes and inspector containers (`{ "scrollTo": 400, "selector": ".inspector" }`); new `mouseMove` action (`{ "mouseMove": [0, 0] }`) moves the pointer without clicking to clear stray hover tooltips; and `hideSelectors` (top-level, per-board, or per-page) injects per-selector `display: none !important` CSS rules to hide cookie banners and floating widgets cleanly during capture and live HTML snapshots.
 
 ## 1.8.3 - 2026-12-15
 

@@ -185,9 +185,41 @@ export function cleanShotStages(outDir, { olderThanMs = 0 } = {}) {
   }
 }
 
+// Injects a <style> sheet hiding configured selectors (cookie banners, floating
+// widgets) with `display: none !important`. Each selector is inserted via
+// `CSSStyleSheet.insertRule` and checked to be a single `display: none` style
+// rule so one bad selector never breaks the rest or injects other properties.
+export async function applyHideSelectors(page, selectors) {
+  if (!selectors?.length) return
+  await page
+    .evaluate((list) => {
+      let style = document.getElementById('shapewall-hide-style')
+      if (!style) {
+        style = document.createElement('style')
+        style.id = 'shapewall-hide-style'
+        ;(document.head || document.documentElement).appendChild(style)
+      }
+      const sheet = style.sheet
+      if (!sheet) return
+      while (sheet.cssRules.length) sheet.deleteRule(0)
+      for (const selector of list) {
+        try {
+          const idx = sheet.insertRule(`${selector} { display: none !important; }`, sheet.cssRules.length)
+          const rule = sheet.cssRules[idx]
+          if (!rule || rule.type !== 1 || rule.style.length !== 1 || rule.style.getPropertyValue('display') !== 'none') {
+            sheet.deleteRule(idx)
+          }
+        } catch {
+          /* ignore an invalid CSS selector rather than aborting the shot */
+        }
+      }
+    }, selectors)
+    .catch(() => {})
+}
+
 // One shot: new context at the viewport, load, settle, actions, screenshot
 // plus thumbnail, then live HTML. Returns a manifest entry. `options`: the
-// board's capture settings (captureOptions): block, reducedMotion, localStorage.
+// board's capture settings (captureOptions): block, hideSelectors, reducedMotion, localStorage.
 // The files are staged and moved into outDir only once the whole shot
 // succeeded; `beforeCommit()` runs (synchronously) just before they move, while
 // the files being replaced are still there (a partial run archives them then).
@@ -262,6 +294,8 @@ export async function shootPage({
     if (!expected?.length && httpStatus >= 400) throw new Error(`HTTP ${httpStatus}`)
     stage = 'waiting for the network to settle'
     await page.waitForLoadState('networkidle', { timeout: timeouts.settle }).catch(() => {})
+    const hideSelectors = [...new Set([...(options.hideSelectors || []), ...(pageConfig.hideSelectors || [])])]
+    if (hideSelectors.length) await applyHideSelectors(page, hideSelectors)
     if (pageConfig.waitFor) {
       stage = `waitFor ${JSON.stringify(pageConfig.waitFor)}`
       await page.waitForSelector(pageConfig.waitFor, { timeout: pageTimeout, state: 'visible' }).catch((error) => {
@@ -275,6 +309,8 @@ export async function shootPage({
         onStep: (step) => (stage = step),
       })
       skipped = result.skipped
+      // Re-apply in case an action navigated and replaced <head>.
+      if (hideSelectors.length) await applyHideSelectors(page, hideSelectors)
     }
     stage = 'waiting for images'
     await waitForImages(page, IMAGE_WAIT_MS)
@@ -392,6 +428,7 @@ export async function runSetup({ browser, setup, baseUrl, viewportName, size, st
     if (response && response.status() >= 400) throw new Error(`HTTP ${response.status()}`)
     stage = 'waiting for the network to settle'
     await page.waitForLoadState('networkidle', { timeout: timeouts.settle }).catch(() => {})
+    if (options.hideSelectors?.length) await applyHideSelectors(page, options.hideSelectors)
     await runActions(page, setup.actions, { timeout, viewport: viewportName, onStep: (step) => (stage = step) })
     stage = 'saving the browser state'
     // Requests the last action started (a guest token, a saved flag) finish first.
