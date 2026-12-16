@@ -95,7 +95,13 @@ export function assertSupportedActions(page) {
   if (
     page.localStorage ||
     (page.actions || []).some(
-      (action) => !LIGHTHOUSE_ACTIONS.includes(action.type) || action.optional || action.viewports || action.force || action.timeout,
+      (action) =>
+        !LIGHTHOUSE_ACTIONS.includes(action.type) ||
+        action.optional ||
+        action.viewports ||
+        action.force ||
+        action.timeout ||
+        (action.type === 'scrollTo' && action.selector),
     )
   )
     throw new AuditTargetError('unsupported-actions')

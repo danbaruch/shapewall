@@ -190,6 +190,7 @@ test('actions: every new type and option normalizes; old actions stay exactly as
           { click: '#play', force: true, optional: true, viewports: ['desktop'], timeout: 2000 },
           { tap: '#play', viewports: ['phone'] },
           { mouse: [120, 300] },
+          { mouseMove: [0, 0] },
           { hold: ['ArrowLeft', 800] },
           { keyDown: 'Shift' },
           { keyUp: 'Shift' },
@@ -197,6 +198,7 @@ test('actions: every new type and option normalizes; old actions stay exactly as
           { wait: 90000 },
           { fill: ['#name', 'Reviewer'], force: true },
           { scrollTo: 800 },
+          { scrollTo: 400, selector: ' .inspector-pane ', optional: true },
         ],
       }),
     ],
@@ -206,6 +208,7 @@ test('actions: every new type and option normalizes; old actions stay exactly as
     { type: 'click', selector: '#play', optional: true, force: true, timeout: 2000, viewports: ['desktop'] },
     { type: 'tap', selector: '#play', viewports: ['phone'] },
     { type: 'mouse', x: 120, y: 300 },
+    { type: 'mouseMove', x: 0, y: 0 },
     { type: 'hold', key: 'ArrowLeft', ms: 800 },
     { type: 'keyDown', key: 'Shift' },
     { type: 'keyUp', key: 'Shift' },
@@ -213,6 +216,7 @@ test('actions: every new type and option normalizes; old actions stay exactly as
     { type: 'wait', ms: 90000 },
     { type: 'fill', selector: '#name', value: 'Reviewer', force: true },
     { type: 'scrollTo', y: 800 },
+    { type: 'scrollTo', y: 400, selector: '.inspector-pane', optional: true },
   ])
 })
 
@@ -233,6 +237,9 @@ test('action problems name their path', () => {
           { waitForFunction: '' },
           { wait: 50000 },
           { click: '#a', tap: '#b' },
+          { mouseMove: [1, -1] },
+          { click: '#a', selector: '.pane' },
+          { scrollTo: 100, selector: '' },
         ],
       }),
     ],
@@ -249,6 +256,9 @@ test('action problems name their path', () => {
     'pages[0].actions[8].waitForFunction: a JavaScript expression',
     'pages[0].actions[9].wait: milliseconds from 0 to 45000',
     'pages[0].actions[10]: use exactly one of',
+    'pages[0].actions[11].mouseMove: [x, y]',
+    'pages[0].actions[12].selector: only for scrollTo',
+    'pages[0].actions[13].selector: a non-empty CSS selector',
   ])
     assert.ok(problems.includes(fragment), `${fragment}\n${problems}`)
 })
@@ -385,7 +395,36 @@ test('reducedMotion: reduce by default, no-preference or false to opt out, per b
   )
   assert.equal(normalizeConfig({ baseUrl: BASE, reducedMotion: false, pages: [page()] }).boards[0].reducedMotion, 'no-preference')
   assert.match(problemsOf({ baseUrl: BASE, reducedMotion: 'off', pages: [page()] }).join('\n'), /reducedMotion: "reduce", "no-preference"/)
-  assert.deepEqual(captureOptions(config, config.boards[1]), { block: [], reducedMotion: 'no-preference', localStorage: null })
+  assert.deepEqual(captureOptions(config, config.boards[1]), {
+    block: [],
+    hideSelectors: [],
+    reducedMotion: 'no-preference',
+    localStorage: null,
+  })
+})
+
+test('hideSelectors: top-level, board merge, and per-page validation', () => {
+  const config = normalizeConfig({
+    baseUrl: BASE,
+    hideSelectors: ['.cookie-banner', ' #chat-widget '],
+    boards: [
+      { id: 'a', hideSelectors: ['#chat-widget', '.promo-bar'], pages: [page({ hideSelectors: ['.page-tooltip'] })] },
+      { id: 'b', pages: [page()] },
+    ],
+  })
+  assert.deepEqual(config.hideSelectors, ['.cookie-banner', '#chat-widget'])
+  assert.deepEqual(config.boards[0].hideSelectors, ['.cookie-banner', '#chat-widget', '.promo-bar'])
+  assert.deepEqual(config.boards[0].pages[0].hideSelectors, ['.page-tooltip'])
+  assert.deepEqual(config.boards[1].hideSelectors, ['.cookie-banner', '#chat-widget'])
+  assert.equal(config.boards[1].pages[0].hideSelectors, undefined)
+  assert.deepEqual(captureOptions(config, config.boards[0]).hideSelectors, ['.cookie-banner', '#chat-widget', '.promo-bar'])
+  const problems = problemsOf({
+    baseUrl: BASE,
+    hideSelectors: ['.ok', '.bad { color: red }'],
+    pages: [page({ hideSelectors: [''] })],
+  }).join('\n')
+  assert.match(problems, /hideSelectors: up to 50 non-empty CSS selectors/)
+  assert.match(problems, /pages\[0\]\.hideSelectors: up to 50 non-empty CSS selectors/)
 })
 
 test('capture file names accept any viewport name, never a dot or a path', () => {
@@ -412,6 +451,7 @@ function fakePage({ fail = {} } = {}) {
     waitFor: call('locator.waitFor'),
     boundingBox: async () => ({ x: 10, y: 20, width: 100, height: 40 }),
     dispatchEvent: async (type, init) => calls.push(['dispatch', type, init.clientX, init.clientY]),
+    evaluate: call('locator.evaluate'),
   }
   return {
     calls,
@@ -424,7 +464,7 @@ function fakePage({ fail = {} } = {}) {
     evaluate: call('evaluate'),
     locator: (selector) => ({ first: () => (calls.push(['locator', selector]), target) }),
     keyboard: { press: call('press'), down: call('down'), up: call('up') },
-    mouse: { click: call('mouse.click') },
+    mouse: { click: call('mouse.click'), move: call('mouse.move') },
   }
 }
 const timeoutError = (log = '') =>
@@ -441,6 +481,8 @@ test('runActions: viewport guards, optional skips with a short timeout, forced c
       { type: 'tap', selector: '#touch', viewports: ['phone'] },
       { type: 'click', selector: '#play', force: true },
       { type: 'mouse', x: 5, y: 6 },
+      { type: 'mouseMove', x: 0, y: 0 },
+      { type: 'scrollTo', y: 250, selector: '.inspector' },
       { type: 'hold', key: 'ArrowLeft', ms: 5 },
       { type: 'waitForFunction', expression: 'window.ready' },
     ],
@@ -456,13 +498,25 @@ test('runActions: viewport guards, optional skips with a short timeout, forced c
     ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'],
   )
   assert.deepEqual(page.calls.find((item) => item[0] === 'dispatch').slice(2), [60, 40], 'at the element centre')
-  assert.ok(names.includes('mouse.click') && names.includes('down') && names.includes('up') && names.includes('dispose'))
+  assert.ok(
+    names.includes('mouse.click') &&
+      names.includes('mouse.move') &&
+      names.includes('down') &&
+      names.includes('up') &&
+      names.includes('dispose'),
+  )
+  assert.deepEqual(
+    page.calls.find((item) => item[0] === 'mouse.move'),
+    ['mouse.move', 0, 0],
+  )
+  assert.ok(page.calls.some((item) => item[0] === 'locator' && item[1] === '.inspector'))
+  assert.equal(page.calls.find((item) => item[0] === 'locator.evaluate')[2], 250)
   assert.deepEqual(page.calls.find((item) => item[0] === 'waitForFunction').slice(1), [
     'window.ready',
     undefined,
     { timeout: 45000, polling: 100 },
   ])
-  assert.equal(steps.length, 6)
+  assert.equal(steps.length, 8)
   assert.equal(steps[0], 'action 1 (click "#missing")')
 })
 
@@ -501,6 +555,9 @@ test('a failed action is named by number, action and selector; covered elements 
   )
   assert.equal(describeAction({ type: 'hold', key: 'ArrowLeft', ms: 800 }), 'hold "ArrowLeft" 800 ms')
   assert.equal(describeAction({ type: 'mouse', x: 1, y: 2 }), 'mouse 1, 2')
+  assert.equal(describeAction({ type: 'mouseMove', x: 0, y: 0 }), 'mouseMove 0, 0')
+  assert.equal(describeAction({ type: 'scrollTo', y: 400 }), 'scrollTo 400')
+  assert.equal(describeAction({ type: 'scrollTo', y: 400, selector: '.inspector' }), 'scrollTo 400 in ".inspector"')
   assert.equal(describeAction({ type: 'click', selector: 'x'.repeat(200) }).length < 100, true)
 })
 

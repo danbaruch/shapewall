@@ -52,13 +52,17 @@ export const ACTION_TYPES = [
   'waitForFunction',
   'scrollTo',
   'mouse',
+  'mouseMove',
   'hold',
   'keyDown',
   'keyUp',
 ]
 // Options any action may carry beside its one type key.
-export const ACTION_OPTIONS = ['optional', 'viewports', 'force', 'timeout']
+export const ACTION_OPTIONS = ['optional', 'viewports', 'force', 'timeout', 'selector']
 const FORCE_TYPES = ['click', 'tap', 'hover', 'fill']
+const SELECTOR_OPTION_TYPES = ['scrollTo']
+const HIDE_SELECTORS_MAX = 50
+const HIDE_SELECTOR_LEN_MAX = 500
 // A wait may always last 30 s (the old cap); longer up to the page's timeout.
 const WAIT_FLOOR_MS = 30000
 const EXPRESSION_MAX = 2000
@@ -207,6 +211,29 @@ function validateBlock(raw, where, problems) {
   return [...new Set(raw.flatMap((item) => BLOCK_LISTS[item.trim()] || [item.trim()]))]
 }
 
+// CSS selectors hidden with `display: none !important` during capture (cookie
+// banners, floating chat widgets). Braces and control characters are refused.
+function validateHideSelectors(raw, where, problems) {
+  if (raw === undefined || raw === null) return []
+  const bad = (item) => {
+    if (typeof item !== 'string') return true
+    const trimmed = item.trim()
+    if (!trimmed || trimmed.length > HIDE_SELECTOR_LEN_MAX) return true
+    if (/[{}]/.test(trimmed)) return true
+    return [...trimmed].some((ch) => {
+      const code = ch.charCodeAt(0)
+      return code < 32 || code === 127
+    })
+  }
+  if (!Array.isArray(raw) || raw.length > HIDE_SELECTORS_MAX || raw.some(bad)) {
+    problems.push(
+      `${where}: up to ${HIDE_SELECTORS_MAX} non-empty CSS selectors (each at most ${HIDE_SELECTOR_LEN_MAX} characters, without "{" or "}")`,
+    )
+    return []
+  }
+  return [...new Set(raw.map((item) => item.trim()))]
+}
+
 // "reduce" (the default: animations off), "no-preference", or a boolean.
 function validateReducedMotion(raw, where, problems, fallback) {
   if (raw === undefined || raw === null) return fallback
@@ -270,6 +297,12 @@ function validateAction(action, where, problems, limits = {}) {
       problems.push(`${where}.timeout: whole milliseconds from 100 to ${TIMEOUT_MAX}`)
     else options.timeout = action.timeout
   }
+  if (action.selector !== undefined) {
+    if (!SELECTOR_OPTION_TYPES.includes(type)) problems.push(`${where}.selector: only for ${SELECTOR_OPTION_TYPES.join(', ')}`)
+    else if (typeof action.selector !== 'string' || !action.selector.trim() || action.selector.length > 500)
+      problems.push(`${where}.selector: a non-empty CSS selector up to 500 characters`)
+    else options.selector = action.selector.trim()
+  }
   if (action.viewports !== undefined) {
     const names = limits.viewportNames || []
     if (!Array.isArray(action.viewports) || !action.viewports.length || action.viewports.some((name) => !names.includes(name)))
@@ -290,9 +323,9 @@ function validateAction(action, where, problems, limits = {}) {
     if (!Array.isArray(value) || value.length !== 2 || !value.every((item) => typeof item === 'string'))
       problems.push(`${where}.fill: [selector, value]`)
     else parsed = { type, selector: value[0], value: value[1] }
-  } else if (type === 'mouse') {
+  } else if (type === 'mouse' || type === 'mouseMove') {
     if (!Array.isArray(value) || value.length !== 2 || !value.every((item) => Number.isFinite(item) && item >= 0 && item <= 10000))
-      problems.push(`${where}.mouse: [x, y] in CSS pixels from the top left of the viewport`)
+      problems.push(`${where}.${type}: [x, y] in CSS pixels from the top left of the viewport`)
     else parsed = { type, x: value[0], y: value[1] }
   } else if (type === 'hold') {
     if (
@@ -356,6 +389,7 @@ function validatePage(page, where, viewportNames, problems, { pageTimeout = 4500
   const timeout = validateTimeout(page.timeout, `${where}.timeout`, problems)
   const actions = validateActions(page.actions, `${where}.actions`, problems, { viewportNames, waitMax: timeout || pageTimeout })
   const localStorage = validateLocalStorage(page.localStorage, `${where}.localStorage`, problems)
+  const hideSelectors = validateHideSelectors(page.hideSelectors, `${where}.hideSelectors`, problems)
   // An error page captured on purpose: "expectStatus": 404 or [404, 410].
   let expectStatus = null
   if (page.expectStatus !== undefined && page.expectStatus !== null) {
@@ -405,6 +439,7 @@ function validatePage(page, where, viewportNames, problems, { pageTimeout = 4500
     seo,
     ...(timeout ? { timeout } : {}),
     ...(localStorage ? { localStorage } : {}),
+    ...(hideSelectors.length ? { hideSelectors } : {}),
     ...(frameHeight ? { frameHeight } : {}),
   }
 }
@@ -598,6 +633,7 @@ function validateSetup(raw, where, pages, viewportNames, pageTimeout, problems) 
 
 export const captureOptions = (config, board) => ({
   block: board?.block || config.block || [],
+  hideSelectors: board?.hideSelectors || config.hideSelectors || [],
   reducedMotion: board?.reducedMotion || config.reducedMotion || 'reduce',
   localStorage: board?.localStorage || null,
 })
@@ -754,6 +790,9 @@ function validateBoard(raw, where, defaults, problems) {
   const sitemap = validateSitemap(raw.sitemap, `${at}sitemap`, defaults.dir, problems)
   // Capture settings a board may set for itself (top-level values are the defaults).
   const block = own ? [...new Set([...(defaults.block || []), ...validateBlock(raw.block, `${at}block`, problems)])] : defaults.block || []
+  const hideSelectors = own
+    ? [...new Set([...(defaults.hideSelectors || []), ...validateHideSelectors(raw.hideSelectors, `${at}hideSelectors`, problems)])]
+    : defaults.hideSelectors || []
   const reducedMotion = own
     ? validateReducedMotion(raw.reducedMotion, `${at}reducedMotion`, problems, defaults.reducedMotion || 'reduce')
     : defaults.reducedMotion || 'reduce'
@@ -775,6 +814,7 @@ function validateBoard(raw, where, defaults, problems) {
     viewports,
     ...(auth ? { auth } : {}),
     block,
+    hideSelectors,
     reducedMotion,
     ...(localStorage ? { localStorage } : {}),
     ...(setup ? { setup } : {}),
@@ -897,6 +937,7 @@ export function normalizeConfig(raw, { dir = process.cwd(), file = null, env = p
   }
   const auth = validateAuth(raw.auth, 'auth', dir, problems)
   const block = validateBlock(raw.block, 'block', problems)
+  const hideSelectors = validateHideSelectors(raw.hideSelectors, 'hideSelectors', problems)
   const reducedMotion = validateReducedMotion(raw.reducedMotion, 'reducedMotion', problems, 'reduce')
   const localStorage = raw.boards !== undefined ? validateLocalStorage(raw.localStorage, 'localStorage', problems) : null
   const browser = { channel: null, executablePath: null }
@@ -934,6 +975,7 @@ export function normalizeConfig(raw, { dir = process.cwd(), file = null, env = p
     pageTimeout: Number.isFinite(timeouts.page) ? timeouts.page : 45000,
     auth,
     block,
+    hideSelectors,
     reducedMotion,
     localStorage,
   }
@@ -1008,6 +1050,7 @@ export function normalizeConfig(raw, { dir = process.cwd(), file = null, env = p
     timeouts,
     auth,
     block,
+    hideSelectors,
     reducedMotion,
     browser,
     liveHtml: raw.liveHtml !== false,

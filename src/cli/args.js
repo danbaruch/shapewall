@@ -72,6 +72,7 @@ const BOOLEAN_FLAGS = new Set([
   'no-agent-docs',
   'smtp-secure',
   'metrics',
+  'push',
 ])
 
 const REPEATABLE = new Set(['only', 'exclude', 'allow-host', 'trusted'])
@@ -118,6 +119,7 @@ export const COMMAND_FLAGS = {
   init: ['base-url', 'sitemap', 'no-discover', 'force', 'limit', 'group', 'exclude', 'ci', 'no-agent-docs'],
   sitemap: ['limit', 'group', 'exclude', 'board', 'dry-run', 'json'],
   capture: ['board', 'only', 'env', 'json', 'check-external'],
+  import: ['board', 'env', 'only', 'push', 'remote', 'token-file', 'json'],
   // Every flag any `checks` action takes; SUBCOMMAND_FLAGS narrows it per action.
   checks: [...new Set([...CHECKS_FLAGS, ...LIGHTHOUSE_FLAGS])],
   serve: ['port', 'open', 'print-owner-link', 'read-only', 'no-capture', 'no-chat', 'skip-git-check', 'team', 'team-port'],

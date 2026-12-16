@@ -112,6 +112,19 @@ before(async () => {
           { id: 'site-two', path: '/device', group: 'Site' },
         ],
       },
+      {
+        id: 'ergonomics',
+        hideSelectors: ['#cookie-banner'],
+        pages: [
+          {
+            id: 'clean',
+            path: '/ergonomics',
+            viewports: ['desktop'],
+            hideSelectors: ['#floating-widget'],
+            actions: [{ hover: '#tip-btn' }, { mouseMove: [0, 0] }, { scrollTo: 400, selector: '#pane' }],
+          },
+        ],
+      },
     ],
   }
   config = normalizeConfig(raw, { dir, file: path.join(dir, 'shapewall.config.json') })
@@ -192,6 +205,27 @@ test('a failed step is named: index, action, selector, timeout; page output neve
   const expression = shot('actions', 'fails-expression', 'desktop').error
   assert.match(expression, /^action 1 \(waitForFunction "window\.nothing\.secretField"\) /)
   assert.doesNotMatch(expression, /properties|undefined|TypeError/, 'the page exception text stays out')
+})
+
+test('scrollTo container selector, mouseMove cursor park, and hideSelectors work in real Chromium', () => {
+  const result = results.ergonomics
+  assert.equal(result.failed, 0, JSON.stringify(result.shots))
+  const text = out('ergonomics', 'clean', 'desktop')
+  assert.match(text, /hover=in/)
+  assert.match(text, /hover=out/, 'mouseMove [0, 0] cleared the hover state')
+  assert.match(text, /paneScroll=400/, 'scrollTo scrolled the inner #pane container')
+  const png = path.join(result.dir, 'clean.desktop.png')
+  // Board hideSelectors hid #cookie-banner (red) and page hideSelectors hid #floating-widget (blue); background (245,245,245) shows through.
+  assert.deepEqual(pixel(png, 40, 40), [245, 245, 245], '#cookie-banner hidden')
+  assert.deepEqual(pixel(png, 260, 40), [245, 245, 245], '#floating-widget hidden')
+  // Hover tooltip (#tip, purple) is cleared after mouseMove [0, 0].
+  assert.deepEqual(pixel(png, 40, 280), [245, 245, 245], 'tooltip cleared by mouseMove')
+  // Inner #pane scrolled 400 px so #pane-bottom (green 20,180,90) is visible at (460, 60).
+  assert.deepEqual(pixel(png, 460, 60), [20, 180, 90], 'inner scroll container scrolled to bottom band')
+  // Live HTML snapshot retains the hidden rules.
+  const html = live('ergonomics', 'clean', 'desktop')
+  assert.match(html, /#cookie-banner\s*\{\s*display:\s*none\s*!important/i)
+  assert.match(html, /#floating-widget\s*\{\s*display:\s*none\s*!important/i)
 })
 
 test('blocked requests are not made and are not network failures', () => {
