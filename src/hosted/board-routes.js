@@ -17,6 +17,7 @@ import { mountCheckRoutes } from './board-checks.js'
 import { mountRecaptureRoutes } from './board-recapture.js'
 import { mountCompareRoutes } from './board-compare.js'
 import { mountJourneyRoutes } from './board-journeys.js'
+import { mountBoardBundleRoutes } from './bundle-routes.js'
 import { agentPolicy, dispatchHash } from './agent-policy.js'
 import { hostedBoardView, sendPng } from './board-context.js'
 import { mountChatRoutes } from './chat-routes.js'
@@ -911,6 +912,9 @@ export function mountBoardRoutes(
       }),
     )
     mountCompareRoutes(router, { withBoard })
+    if (router === boardApi) {
+      mountBoardBundleRoutes(router, { db, dataDir, handle, auditOf, cleaner, quotas, workspaceQuota, now })
+    }
     router.use((req, res) => fail(res, 404, 'not_found', 'No such API route.'))
   }
 

@@ -75,7 +75,7 @@ function decodePng(buffer, label) {
 }
 
 // Area-averaged box filter downsample in pure JS (uses existing pngjs dep).
-function createThumbnail(png, scale) {
+export function createThumbnail(png, scale) {
   const factor = Number.isFinite(scale) && scale > 0 && scale < 1 ? scale : 0.25
   const targetWidth = Math.max(1, Math.round(png.width * factor))
   const targetHeight = Math.max(1, Math.round(png.height * factor))

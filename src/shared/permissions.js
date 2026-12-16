@@ -57,14 +57,35 @@ export const can = (role, need) => roleAtLeast(role, NEEDS[need])
 // `recapture`: ask a connected machine to capture pages again (src/hosted/board-recapture.js).
 export function boardPermissions(role) {
   const write = roleAtLeast(role, 'member')
-  return { comment: write, reply: write, resolve: write, edit: write, delete: write, react: write, recapture: write }
+  const manage = roleAtLeast(role, NEEDS.projects)
+  return {
+    comment: write,
+    reply: write,
+    resolve: write,
+    edit: write,
+    delete: write,
+    react: write,
+    recapture: write,
+    exportBoard: write,
+    importBoard: manage,
+  }
 }
 
 // What a share link guest may do: comment links add comments and replies.
 // Guests do not react: a link has no account to tell its guests apart.
 export function guestPermissions(mode) {
   const comment = mode === 'comment'
-  return { comment, reply: comment, resolve: false, edit: false, delete: false, react: false, recapture: false }
+  return {
+    comment,
+    reply: comment,
+    resolve: false,
+    edit: false,
+    delete: false,
+    react: false,
+    recapture: false,
+    exportBoard: false,
+    importBoard: false,
+  }
 }
 
 // Comment changes beyond resolving: only the author edits the text; the
