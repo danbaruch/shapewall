@@ -5,7 +5,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-## 1.8.5 - 2026-12-16
+## 1.8.5 - 2026-12-17
 
 ### Added
 

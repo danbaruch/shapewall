@@ -221,7 +221,7 @@ export default function ImportBundleDialog({
     <Dialog
       open={open}
       onClose={handleClose}
-      title={step === 'done' ? 'Board imported' : 'Import board bundle'}
+      title={step === 'done' ? ((result?.boards?.length || 1) === 1 ? 'Board imported' : 'Boards imported') : 'Import board bundle'}
       description={
         step === 'pick'
           ? 'Drop a .shapewall.zip bundle shared from another Shapewall board.'
@@ -350,7 +350,10 @@ export default function ImportBundleDialog({
                       {preview.totals.boards} {preview.totals.boards === 1 ? 'board' : 'boards'} · {preview.totals.pages}{' '}
                       {preview.totals.pages === 1 ? 'page' : 'pages'} · {preview.totals.shots}{' '}
                       {preview.totals.shots === 1 ? 'shot' : 'shots'}
-                      {preview.totals.journeys ? ` · ${preview.totals.journeys} journeys` : ''} · {formatBytes(preview.fileSize)}
+                      {preview.totals.journeys
+                        ? ` · ${preview.totals.journeys} ${preview.totals.journeys === 1 ? 'journey' : 'journeys'}`
+                        : ''}{' '}
+                      · {formatBytes(preview.fileSize)}
                     </p>
                   </div>
                 </div>
