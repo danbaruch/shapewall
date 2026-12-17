@@ -5,6 +5,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.8.5 - 2026-12-17
+
+### Added
+
+- **Portable board bundles (`.shapewall.zip` export and import):** Export one or multiple boards from the board Views/More menu, Command Palette (`Ctrl+K`), or Console into a self-contained `.shapewall.zip` archive and share it with anyone to import onto their own Shapewall (local solo engine or hosted workspace). Preserves all pages, groups, viewports, frame heights, links, named and branching journeys, screenshots, and optional live HTML snapshots & element maps. Comments and drawings are opt-in and off by default so internal review threads never leak accidentally; sign-in sessions, tokens, local paths, and agent chats are never exported. The 3-step import flow reads bundle metadata client-side for an instant preview before upload, supports creating a new project or adding/replacing boards with Before & After history preservation, displays live byte upload progress, and validates every uploaded archive server-side against path traversal, symlinks, zip bombs, oversized entries, corrupt PNGs, and untrusted HTML.
+
 ## 1.8.4 - 2026-12-16
 
 ### Added

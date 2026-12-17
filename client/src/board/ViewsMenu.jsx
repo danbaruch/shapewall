@@ -1,4 +1,18 @@
-import { Check, Download, Eye, GitCompare, Link2Off, Map as MapIcon, Plus, Route, Search, Waypoints, X } from 'lucide-react'
+import {
+  Check,
+  Download,
+  Eye,
+  FileArchive,
+  GitCompare,
+  Link2Off,
+  Map as MapIcon,
+  Plus,
+  Route,
+  Search,
+  Upload,
+  Waypoints,
+  X,
+} from 'lucide-react'
 import { useRef, useState } from 'react'
 import { cn } from '../lib/utils'
 import {
@@ -53,6 +67,8 @@ export function ViewsMenu({
   toggleCompare,
   minimapOn,
   toggleMinimap,
+  openExportBundle = null,
+  openImportBundle = null,
   openWhiteboardExport = null,
   compact,
   // The toolbar's quiet box (BoardToolbar BOXED), worn while no journey is open.
@@ -272,22 +288,54 @@ export function ViewsMenu({
               </DropdownMenuItem>
             </>
           ) : null}
-          {openWhiteboardExport ? (
+          {openExportBundle || openImportBundle || openWhiteboardExport ? (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className={item}
-                onSelect={() => {
-                  afterClose.current = openWhiteboardExport
-                }}
-                data-sw-whiteboard-export-open="true"
-              >
-                <Download size={15} aria-hidden="true" />
-                <span className="min-w-0">
-                  <span className="block">Export for whiteboard...</span>
-                  <span className="block text-caption text-muted">Excalidraw, tldraw, Mermaid, or PNGs</span>
-                </span>
-              </DropdownMenuItem>
+              {openExportBundle ? (
+                <DropdownMenuItem
+                  className={item}
+                  onSelect={() => {
+                    afterClose.current = openExportBundle
+                  }}
+                  data-sw-bundle-export-open="true"
+                >
+                  <FileArchive size={15} aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block">Export board...</span>
+                    <span className="block text-caption text-muted">Portable .shapewall.zip bundle</span>
+                  </span>
+                </DropdownMenuItem>
+              ) : null}
+              {openImportBundle ? (
+                <DropdownMenuItem
+                  className={item}
+                  onSelect={() => {
+                    afterClose.current = openImportBundle
+                  }}
+                  data-sw-bundle-import-open="true"
+                >
+                  <Upload size={15} aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block">Import board...</span>
+                    <span className="block text-caption text-muted">Load a .shapewall.zip bundle</span>
+                  </span>
+                </DropdownMenuItem>
+              ) : null}
+              {openWhiteboardExport ? (
+                <DropdownMenuItem
+                  className={item}
+                  onSelect={() => {
+                    afterClose.current = openWhiteboardExport
+                  }}
+                  data-sw-whiteboard-export-open="true"
+                >
+                  <Download size={15} aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block">Export for whiteboard...</span>
+                    <span className="block text-caption text-muted">Excalidraw, tldraw, Mermaid, or PNGs</span>
+                  </span>
+                </DropdownMenuItem>
+              ) : null}
             </>
           ) : null}
           <DropdownMenuSeparator />

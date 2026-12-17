@@ -1,9 +1,11 @@
 // The workspace's projects: each one's boards come from `shapewall push`.
 
-import { useEffect, useState } from 'react'
-import { ArrowUpRight, Bot, FileText, FolderKanban, Layers, MessageSquare, Plus, Settings2, UserRoundCheck } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { ArrowUpRight, Bot, FileText, FolderKanban, Layers, MessageSquare, Plus, Settings2, Upload, UserRoundCheck } from 'lucide-react'
+const ImportBundleDialog = lazy(() => import('../../components/ImportBundleDialog'))
 import { Badge, Button, Dialog, EmptyState, Input, Spinner, TapTip } from '../../components/ui'
 import { Card, Field, FormError, PageHeader, Time } from '../components'
+import { DEMO } from '../../lib/demo'
 import { api, wsUrl } from '../lib/api'
 import { Link, navigateSoon } from '../lib/router'
 import { useAction, useToast } from '../state'
@@ -14,17 +16,25 @@ export function ProjectsSection() {
   const { data, role, isAdmin, workspaceId, reload } = useWorkspace()
   const canManageOwnAgents = !isAdmin && role === 'member' && data.workspace.settings?.memberAgents !== false
   const [open, setOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const toast = useToast()
   return (
     <>
       <PageHeader
         title="Projects"
-        description="Each project holds the boards you push from your machine or CI, plus its sharing, agents, tokens, and notifications."
+        description="Each project holds the boards you push from your machine or CI, or import from a .shapewall.zip bundle."
         actions={
           isAdmin ? (
-            <Button variant="default" size="touch" onClick={() => setOpen(true)} className="lg:h-9" data-sw-new-project>
-              <Plus size={16} aria-hidden="true" /> New project
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {!DEMO ? (
+                <Button variant="secondary" size="touch" onClick={() => setImportOpen(true)} className="lg:h-9" data-sw-import-bundle>
+                  <Upload size={15} aria-hidden="true" /> Import board
+                </Button>
+              ) : null}
+              <Button variant="default" size="touch" onClick={() => setOpen(true)} className="lg:h-9" data-sw-new-project>
+                <Plus size={16} aria-hidden="true" /> New project
+              </Button>
+            </div>
           ) : null
         }
       />
@@ -60,6 +70,21 @@ export function ProjectsSection() {
           navigateSoon(`/w/${workspaceId}/projects/${project.id}`)
         }}
       />
+      {isAdmin && importOpen ? (
+        <Suspense fallback={null}>
+          <ImportBundleDialog
+            open={importOpen}
+            onClose={() => setImportOpen(false)}
+            workspaceId={workspaceId}
+            projects={data.projects}
+            onImported={async (res) => {
+              await reload()
+              const count = res?.boards?.length || 1
+              toast(`Imported ${count} ${count === 1 ? 'board' : 'boards'}`)
+            }}
+          />
+        </Suspense>
+      ) : null}
     </>
   )
 }

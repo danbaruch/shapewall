@@ -1,6 +1,6 @@
 import { cn } from '../lib/utils'
 import { useState } from 'react'
-import { Download, Eye, Flag, GitCompare, LocateFixed, Plus, Route, Search, Settings, Waypoints } from 'lucide-react'
+import { Download, Eye, FileArchive, Flag, GitCompare, LocateFixed, Plus, Route, Search, Settings, Upload, Waypoints } from 'lucide-react'
 import { Button, Dialog, Input, ToggleGroup } from '../components/ui'
 import { BrokenBadge } from './BrokenLinks'
 import { CaptureLine } from './CaptureStatus'
@@ -38,6 +38,8 @@ export function BoardMenu({
   toggleCompare,
   settingsAvailable,
   openSettings,
+  openExportBundle = null,
+  openImportBundle = null,
   openWhiteboardExport = null,
   capture,
   canCapture,
@@ -217,6 +219,34 @@ export function BoardMenu({
               data-sw-compare-toggle="true"
             >
               <GitCompare size={15} aria-hidden="true" /> {comparePair ? 'Leave compare mode' : 'Compare environments'}
+            </Button>
+          ) : null}
+          {openExportBundle ? (
+            <Button
+              size="touch"
+              className="w-full justify-start"
+              variant="secondary"
+              onClick={() => {
+                setMenuOpen(false)
+                openExportBundle()
+              }}
+              data-sw-bundle-export-open="true"
+            >
+              <FileArchive size={15} aria-hidden="true" /> Export board...
+            </Button>
+          ) : null}
+          {openImportBundle ? (
+            <Button
+              size="touch"
+              className="w-full justify-start"
+              variant="secondary"
+              onClick={() => {
+                setMenuOpen(false)
+                openImportBundle()
+              }}
+              data-sw-bundle-import-open="true"
+            >
+              <Upload size={15} aria-hidden="true" /> Import board...
             </Button>
           ) : null}
           {openWhiteboardExport ? (

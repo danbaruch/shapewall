@@ -56,6 +56,7 @@ import { createMembership } from './membership.js'
 import { mountAuthRoutes } from './auth-routes.js'
 import { TOKEN_SCOPES, createApiTokens } from './tokens.js'
 import { INVITE_DAYS, mountConsoleRoutes, mountInviteLinks } from './console-routes.js'
+import { mountConsoleBundleRoutes } from './bundle-routes.js'
 import { mountDeviceApi } from './device-routes.js'
 import { createBoardContext } from './board-context.js'
 import { mountBoardRoutes } from './board-routes.js'
@@ -592,6 +593,18 @@ export function createHostedApp({
   const releaseCheck = createReleaseCheck({ env: checkEnv, current: runningVersion(checkEnv).version })
   mountHostedUpdateStatus({ consoleApi, db, env: checkEnv, releaseCheck })
   mountConsoleRoutes(consoleApi, consoleDeps)
+  mountConsoleBundleRoutes(consoleApi, {
+    db,
+    dataDir,
+    handle,
+    inWorkspace,
+    inProject,
+    auditOf,
+    cleaner,
+    quotas,
+    workspaceQuota,
+    now,
+  })
   mountNotificationRoutes(consoleApi, { notifier: hostedNotifier, handle, inWorkspace, inProject, auditOf, rateLimiter })
   mountTailnetAdmin(consoleApi, consoleDeps)
   mountAgentRoutes(consoleApi, consoleDeps)

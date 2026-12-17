@@ -1,4 +1,16 @@
-import { Bot, Download, Flag, GitCompare, Keyboard, Map as MapIcon, Maximize, MessageSquarePlus, Waypoints } from 'lucide-react'
+import {
+  Bot,
+  Download,
+  FileArchive,
+  Flag,
+  GitCompare,
+  Keyboard,
+  Map as MapIcon,
+  Maximize,
+  MessageSquarePlus,
+  Upload,
+  Waypoints,
+} from 'lucide-react'
 
 // The board's own actions in the command palette (Ctrl/Cmd+K), after pages,
 // journeys and comments: what this person can do on this board right now.
@@ -22,6 +34,8 @@ export function boardPaletteActions({
   reopenChat,
   canChecks,
   openChecks,
+  openExportBundle = null,
+  openImportBundle = null,
   openWhiteboardExport = null,
   openShortcuts = null,
 }) {
@@ -48,6 +62,22 @@ export function boardPaletteActions({
     wide ? { id: 'minimap', label: minimapOn ? 'Hide the minimap' : 'Show the minimap', icon: MapIcon, run: toggleMinimap } : null,
     chatAvailable ? { id: 'agent', label: 'Chat with your agent', icon: Bot, run: reopenChat } : null,
     canChecks ? { id: 'checks', label: 'Open page checks', icon: Flag, run: () => openChecks() } : null,
+    openExportBundle
+      ? {
+          id: 'bundle-export',
+          label: 'Export board (.shapewall.zip)',
+          icon: FileArchive,
+          run: openExportBundle,
+        }
+      : null,
+    openImportBundle
+      ? {
+          id: 'bundle-import',
+          label: 'Import board (.shapewall.zip)',
+          icon: Upload,
+          run: openImportBundle,
+        }
+      : null,
     openWhiteboardExport
       ? {
           id: 'whiteboard-export',

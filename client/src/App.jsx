@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ReactFlowProvider } from '@xyflow/react'
-import { LayoutDashboard } from 'lucide-react'
+import { LayoutDashboard, Upload } from 'lucide-react'
+import { STATIC } from './lib/api'
 import { useOpened, useParams, useResource } from './lib/hooks'
 import { Button, EmptyState, TooltipProvider } from './components/ui'
 import { BoardLoadError, BoardSkeleton } from './components/app-states'
@@ -15,12 +16,14 @@ import { PairingScreen, DevicesPanel } from './pairing/Pairing'
 import { DemoResetDialog, DemoShareProblem } from './components/demo-banner'
 import { capturesByPush } from './board/solo'
 const BuzzDialog = lazy(() => import('./buzz/BuzzDialog'))
+const ImportBundleDialog = lazy(() => import('./components/ImportBundleDialog'))
 
 const REMOTE = !DEMO && typeof document !== 'undefined' && Boolean(document.querySelector('meta[name="shapewall-remote"]'))
 
 export default function App() {
   const [pairingLost, setPairingLost] = useState(false)
   const [buzzOpen, setBuzzOpen] = useState(false)
+  const [emptyImportOpen, setEmptyImportOpen] = useState(false)
   const buzzOpened = useOpened(buzzOpen)
   useEffect(() => {
     const onLost = () => setPairingLost(true)
@@ -100,12 +103,39 @@ export default function App() {
     )
   }
   if (!board) {
+    const canImportEmpty = Boolean(
+      !STATIC &&
+      !DEMO &&
+      info.data?.hosted &&
+      !info.data?.guest &&
+      !info.data?.public &&
+      !info.data?.share &&
+      info.data?.permissions?.importBoard === true,
+    )
     return (
       <div className="flex h-full bg-sunken">
-        <EmptyState size="lg" icon={LayoutDashboard} title="No boards yet">
+        <EmptyState
+          size="lg"
+          icon={LayoutDashboard}
+          title="No boards yet"
+          action={
+            canImportEmpty ? (
+              <Button
+                size="touch"
+                variant="default"
+                onClick={() => setEmptyImportOpen(true)}
+                className="lg:h-9"
+                data-sw-empty-import-bundle="true"
+              >
+                <Upload size={15} aria-hidden="true" /> Import board (.shapewall.zip)
+              </Button>
+            ) : null
+          }
+        >
           {capturesByPush(info.data) ? (
             <>
-              Capture your app locally, then run <code className="font-mono text-ui text-fg">shapewall push</code> with a project token.
+              Capture your app locally, then run <code className="font-mono text-ui text-fg">shapewall push</code> with a project token, or
+              import a <code className="font-mono text-ui text-fg">.shapewall.zip</code> bundle.
             </>
           ) : (
             <>
@@ -114,6 +144,23 @@ export default function App() {
             </>
           )}
         </EmptyState>
+        {canImportEmpty && emptyImportOpen ? (
+          <Suspense fallback={null}>
+            <ImportBundleDialog
+              open={emptyImportOpen}
+              onClose={() => setEmptyImportOpen(false)}
+              importUrl="api/import-bundle"
+              existingBoards={boards}
+              onImported={async () => {
+                await Promise.all([info.refetch(), list.refetch()])
+              }}
+              onOpenBoard={(imported, url) => {
+                if (imported?.id) updateParams(boardSwitchChanges(imported.id))
+                else if (url) window.location.assign(url)
+              }}
+            />
+          </Suspense>
+        ) : null}
       </div>
     )
   }
@@ -130,7 +177,10 @@ export default function App() {
           boardId={board.id}
           boards={boards}
           info={info.data}
-          onInfoChanged={info.refetch}
+          onInfoChanged={() => {
+            info.refetch()
+            list.refetch()
+          }}
           onOpenBuzz={() => setBuzzOpen(true)}
           // Another board: everything that names something on this one goes (lib/boardParams.js).
           onPickBoard={(id) => (id === board.id ? null : updateParams(boardSwitchChanges(id)))}

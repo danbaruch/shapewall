@@ -258,6 +258,8 @@ test('share links: create, open as its guest, guest comments are audited, revoke
     delete: false,
     react: false,
     recapture: false,
+    exportBoard: false,
+    importBoard: false,
   })
   assert.equal(info.json.agent, undefined, 'no chat for guests')
   assert.equal(info.json.consoleUrl, undefined)
@@ -748,6 +750,8 @@ test('parity: the guest of a share link gets the server guest permissions', asyn
     delete: false,
     react: false,
     recapture: false,
+    exportBoard: false,
+    importBoard: false,
   })
   assert.equal(info.readOnly, false)
 })

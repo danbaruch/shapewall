@@ -8,6 +8,8 @@ const HistoryDialog = lazyPanel(() => import('./History'))
 const ShareDialog = lazyPanel(() => import('../share/ShareDialog').then((module) => ({ default: module.ShareDialog })))
 const LocalSettings = lazyPanel(() => import('../settings/LocalSettings'))
 const WhiteboardExportDialog = lazyPanel(() => import('./WhiteboardExportDialog'))
+const ExportBundleDialog = lazyPanel(() => import('../components/ExportBundleDialog'))
+const ImportBundleDialog = lazyPanel(() => import('../components/ImportBundleDialog'))
 
 // A dialog whose code did not load: the same place, a small dialog with the retry.
 const failedDialog =
@@ -51,6 +53,11 @@ export function BoardDialogs({
   startCapture,
   whiteboardExportOpen = false,
   setWhiteboardExportOpen = () => {},
+  bundleExportOpen = false,
+  setBundleExportOpen = () => {},
+  bundleImportOpen = false,
+  setBundleImportOpen = () => {},
+  onPickBoard = null,
   journeys = [],
   activeJourney = null,
   currentMode = 'desktop',
@@ -58,6 +65,8 @@ export function BoardDialogs({
   const shareOpened = useOpened(shareOpen)
   const settingsOpened = useOpened(settingsOpen)
   const whiteboardOpened = useOpened(whiteboardExportOpen)
+  const bundleExportOpened = useOpened(bundleExportOpen)
+  const bundleImportOpened = useOpened(bundleImportOpen)
   return (
     <>
       {info?.shareEnabled && shareOpened ? (
@@ -143,6 +152,49 @@ export function BoardDialogs({
               activeJourney={activeJourney}
               currentMode={currentMode}
               touch={!wide}
+            />
+          </Suspense>
+        </PanelBoundary>
+      ) : null}
+
+      {bundleExportOpened ? (
+        <PanelBoundary
+          retry={ExportBundleDialog}
+          fallback={failedDialog('Export board', bundleExportOpen, () => setBundleExportOpen(false))}
+        >
+          <Suspense fallback={null}>
+            <ExportBundleDialog
+              open={bundleExportOpen}
+              onClose={() => setBundleExportOpen(false)}
+              title={data?.board?.title || boardId}
+              infoUrl={`api/boards/${encodeURIComponent(boardId)}/bundle/info`}
+              downloadUrl={`api/boards/${encodeURIComponent(boardId)}/bundle`}
+              touch={!wide}
+            />
+          </Suspense>
+        </PanelBoundary>
+      ) : null}
+
+      {bundleImportOpened ? (
+        <PanelBoundary
+          retry={ImportBundleDialog}
+          fallback={failedDialog('Import board bundle', bundleImportOpen, () => setBundleImportOpen(false))}
+        >
+          <Suspense fallback={null}>
+            <ImportBundleDialog
+              open={bundleImportOpen}
+              onClose={() => setBundleImportOpen(false)}
+              importUrl="api/import-bundle"
+              existingBoards={boards}
+              touch={!wide}
+              onImported={() => {
+                onInfoChanged?.()
+                refetchView?.()
+              }}
+              onOpenBoard={(board, url) => {
+                if (onPickBoard && board?.id) onPickBoard(board.id)
+                else if (url) window.location.assign(url)
+              }}
             />
           </Suspense>
         </PanelBoundary>
